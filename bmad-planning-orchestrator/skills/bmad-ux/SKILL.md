@@ -12,6 +12,7 @@ description: |
   or "create DESIGN.md / EXPERIENCE.md". Runs after architecture is drafted and before
   stories are created. Supports Create / Update / Validate intents.
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, TodoWrite
+effort: medium
 ---
 
 # BMAD UX — Visual System & Experience Planning
@@ -193,6 +194,16 @@ Ambiguous, missing or contradictory requirement — or two+ materially different
 `bmad-cq` (options, reversal cost, recommendation) and let the user decide, Provisional or
 Confirmed. Cite the decision as `[Source: cq-log.md#CQ-NNN (provisional)]`. Small, easily
 reversible details with no behavioral impact may be decided inline and labelled `[Inference]`.
+
+## Validate runs on a stronger model
+
+The planning session runs on sonnet. **Validate** (and any "review / check this
+artifact" request) is delegated to the `readiness-auditor` subagent, which runs on opus
+in its own context: spawn it with domain `artifact`, the artifact path(s), this skill's
+`SKILL.md` (and `REFERENCE.md` if it holds the checklist) as the checklist source, and a
+report path `{outputFolder}/audit/validate-<artifact>-<date>.md`. Present its verdict and
+findings; apply fixes only after the user agrees. Do not validate inline on the session
+model. Fix → re-validate until PASS or the user accepts the CONCERNS.
 
 ## Existing projects (brownfield)
 

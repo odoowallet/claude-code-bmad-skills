@@ -10,6 +10,7 @@ description: |
   "which track should I use?" or "what scale is my project?". This is the FIRST skill
   to run before any other planning workflow (brief, PRD, architecture, stories).
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, TodoWrite
+effort: medium
 ---
 
 # BMAD Init — Workspace Scaffolder

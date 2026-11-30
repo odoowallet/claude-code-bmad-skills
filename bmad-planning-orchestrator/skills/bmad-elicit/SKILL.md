@@ -21,6 +21,7 @@ description: |
   Intents: Deepen (default), Menu (list methods for a section), Validate (rank an
   artifact's weakest sections). Edits planning documents only — NEVER writes code.
 allowed-tools: Read, Write, Edit, Glob, Grep, TodoWrite
+effort: medium
 ---
 
 # BMAD Elicit — Advanced Elicitation
@@ -157,6 +158,16 @@ starting a Deepen pass on the top item. Do not edit.
 - Stay consistent with accepted D-IDs. If the elicitation argues one is wrong, say so,
   show the evidence, and let the user decide (supersede via a new D-ID, never edit the old one).
 - Must-haves above ~40% of scope after MoSCoW Forcing → flag it.
+
+## Validate runs on a stronger model
+
+The planning session runs on sonnet. **Validate** (and any "review / check this
+artifact" request) is delegated to the `readiness-auditor` subagent, which runs on opus
+in its own context: spawn it with domain `artifact`, the artifact path(s), this skill's
+`SKILL.md` (and `REFERENCE.md` if it holds the checklist) as the checklist source, and a
+report path `{outputFolder}/audit/validate-<artifact>-<date>.md`. Present its verdict and
+findings; apply fixes only after the user agrees. Do not validate inline on the session
+model. Fix → re-validate until PASS or the user accepts the CONCERNS.
 
 ## Existing projects (brownfield)
 

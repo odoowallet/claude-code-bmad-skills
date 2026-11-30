@@ -18,6 +18,7 @@ description: |
   Validate (check completeness). Plans only — reads code but never writes
   it, runs no tests, no linters, no build tools, no application code.
 allowed-tools: Read, Glob, Grep, Write, TodoWrite
+effort: medium
 ---
 
 # BMAD Document Project
@@ -235,6 +236,16 @@ with what exists before prescribing what should change. The document is her
 field notes: precise, sourced, free of conjecture.
 
 ---
+
+## Validate runs on a stronger model
+
+The planning session runs on sonnet. **Validate** (and any "review / check this
+artifact" request) is delegated to the `readiness-auditor` subagent, which runs on opus
+in its own context: spawn it with domain `artifact`, the artifact path(s), this skill's
+`SKILL.md` (and `REFERENCE.md` if it holds the checklist) as the checklist source, and a
+report path `{outputFolder}/audit/validate-<artifact>-<date>.md`. Present its verdict and
+findings; apply fixes only after the user agrees. Do not validate inline on the session
+model. Fix → re-validate until PASS or the user accepts the CONCERNS.
 
 > ---
 > Part of the **BMAD Planning & Orchestrator** plugin — a Claude Code harness for the **BMAD Method** by the **BMAD Code Organization** (https://github.com/bmad-code-org/BMAD-METHOD). Implements the spirit of `bmad-document-project`. All methodology credit belongs to the BMAD Code Organization.

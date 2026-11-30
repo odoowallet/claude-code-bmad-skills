@@ -18,6 +18,7 @@ description: |
 
   Output is a planning artifact only — no code is written or run.
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, TodoWrite
+effort: medium
 ---
 
 # BMAD Product Brief
@@ -144,6 +145,16 @@ Main context assembles final brief from subagent outputs plus the conversation n
 - `${CLAUDE_PLUGIN_ROOT}/skills/bmad-product-brief/templates/product-brief.template.md` — Brief template
 - `${CLAUDE_PLUGIN_ROOT}/skills/bmad-product-brief/scripts/validate-brief.sh` — Completeness validator
 - `${CLAUDE_PLUGIN_ROOT}/skills/bmad-product-brief/scripts/discovery-checklist.sh` — Full question list (printable)
+
+## Validate runs on a stronger model
+
+The planning session runs on sonnet. **Validate** (and any "review / check this
+artifact" request) is delegated to the `readiness-auditor` subagent, which runs on opus
+in its own context: spawn it with domain `artifact`, the artifact path(s), this skill's
+`SKILL.md` (and `REFERENCE.md` if it holds the checklist) as the checklist source, and a
+report path `{outputFolder}/audit/validate-<artifact>-<date>.md`. Present its verdict and
+findings; apply fixes only after the user agrees. Do not validate inline on the session
+model. Fix → re-validate until PASS or the user accepts the CONCERNS.
 
 ## Existing projects (brownfield)
 

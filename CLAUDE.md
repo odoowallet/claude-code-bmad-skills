@@ -70,6 +70,11 @@ bmad-planning-orchestrator/
   (strategic = user decides, full record; tactical = one line). Artifacts cite them.
   `scripts/update-status.sh decision` assigns the next ID. See
   `resources/decision-traceability.md`.
+- **Models: sonnet plans, opus reviews.** Skills declare `effort: medium` and **no model**
+  (they inherit the sonnet session, so the prompt cache survives). Every Validate / review
+  is delegated to the `readiness-auditor` subagent (`model: opus`, domain `artifact`);
+  `bmad-readiness-check` runs as `context: fork` on opus. `story-author` and `epic-scoper`
+  are sonnet. Never add a `model:` to a skill that talks with the user mid-flow.
 - **Night mode is still planning.** `bmad-night` + its hooks must never allow code,
   tests, builds, git writes, `ready-for-dev`, or deciding for the user overnight.
 - **SKILL.md ≤ ~5K tokens**, overflow into `REFERENCE.md`. Every `SKILL.md` ends

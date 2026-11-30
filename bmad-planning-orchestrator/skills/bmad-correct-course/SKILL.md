@@ -17,6 +17,7 @@ description: |
   Produces: updated epics.md (affected only), revised/new story files, updated
   sprint-status.yaml, new decision-log.md entry. NEVER writes code or runs tests.
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, TodoWrite
+effort: medium
 ---
 
 # BMAD Correct Course

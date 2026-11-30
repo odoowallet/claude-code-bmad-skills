@@ -19,6 +19,9 @@ description: |
   (PRD + architecture + epics), and Enterprise (all of the above + DevOps plan
   and threat model).
 allowed-tools: Read, Write, Bash, Glob, Grep, TodoWrite
+model: opus
+effort: medium
+context: fork
 ---
 
 # BMAD Readiness Check

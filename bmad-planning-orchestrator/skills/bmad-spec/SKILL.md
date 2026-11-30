@@ -13,6 +13,7 @@ description: |
   actually solving?", or drops raw text/transcript and asks for structure. Also use
   when starting any new initiative and a clean shared definition is missing.
 allowed-tools: Read, Write, Edit, Glob, Grep, TodoWrite
+effort: medium
 ---
 
 # BMAD Spec — Five-Field Kernel Distiller
@@ -161,6 +162,16 @@ X reduced by Y%".
   skills.
 
 See `REFERENCE.md` for extended distillation patterns and edge cases.
+
+## Validate runs on a stronger model
+
+The planning session runs on sonnet. **Validate** (and any "review / check this
+artifact" request) is delegated to the `readiness-auditor` subagent, which runs on opus
+in its own context: spawn it with domain `artifact`, the artifact path(s), this skill's
+`SKILL.md` (and `REFERENCE.md` if it holds the checklist) as the checklist source, and a
+report path `{outputFolder}/audit/validate-<artifact>-<date>.md`. Present its verdict and
+findings; apply fixes only after the user agrees. Do not validate inline on the session
+model. Fix → re-validate until PASS or the user accepts the CONCERNS.
 
 ## Existing projects (brownfield)
 

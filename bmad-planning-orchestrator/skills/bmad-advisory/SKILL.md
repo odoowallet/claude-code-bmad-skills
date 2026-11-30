@@ -26,6 +26,7 @@ description: |
   Produces/updates advisory-log.md and decision-log.md entries.
   Plans only — NEVER writes code.
 allowed-tools: Read, Write, Edit, Glob, Grep, TodoWrite
+effort: medium
 ---
 
 # BMAD Advisory — Recommendations with Stakes

@@ -17,6 +17,7 @@ description: |
   Intents: Adopt (first pass), Update (new SDD items since last pass), Coverage,
   Sync (status write-back). Plans only — never writes or edits code.
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, TodoWrite, Agent
+effort: medium
 ---
 
 # BMAD Adopt SDD — one plan for old and new
@@ -117,6 +118,16 @@ status: an SDD marker changed by hand is overwritten on the next sync — say so
 
 Details, convention recipes (spec-kit, Kiro, OpenSpec, Taskmaster), and edge cases:
 [REFERENCE.md](REFERENCE.md).
+
+## Validate runs on a stronger model
+
+The planning session runs on sonnet. **Validate** (and any "review / check this
+artifact" request) is delegated to the `readiness-auditor` subagent, which runs on opus
+in its own context: spawn it with domain `artifact`, the artifact path(s), this skill's
+`SKILL.md` (and `REFERENCE.md` if it holds the checklist) as the checklist source, and a
+report path `{outputFolder}/audit/validate-<artifact>-<date>.md`. Present its verdict and
+findings; apply fixes only after the user agrees. Do not validate inline on the session
+model. Fix → re-validate until PASS or the user accepts the CONCERNS.
 
 ## Existing projects (brownfield)
 

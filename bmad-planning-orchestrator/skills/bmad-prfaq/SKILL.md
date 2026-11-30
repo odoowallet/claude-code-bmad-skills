@@ -12,6 +12,7 @@ description: |
   update an existing PRFAQ, or validate a draft against the Working-Backwards
   criteria. Supports three intents: Create / Update / Validate.
 allowed-tools: Read, Write, Edit, Glob, Grep, TodoWrite, WebSearch, WebFetch
+effort: medium
 ---
 
 # BMAD PRFAQ
@@ -246,6 +247,16 @@ Constraints:
 - Customer quotes should sound human. Revise until they pass the "would a real
   person say this?" test.
 - Do not proceed to architecture or story creation from this skill. Hand off.
+
+## Validate runs on a stronger model
+
+The planning session runs on sonnet. **Validate** (and any "review / check this
+artifact" request) is delegated to the `readiness-auditor` subagent, which runs on opus
+in its own context: spawn it with domain `artifact`, the artifact path(s), this skill's
+`SKILL.md` (and `REFERENCE.md` if it holds the checklist) as the checklist source, and a
+report path `{outputFolder}/audit/validate-<artifact>-<date>.md`. Present its verdict and
+findings; apply fixes only after the user agrees. Do not validate inline on the session
+model. Fix → re-validate until PASS or the user accepts the CONCERNS.
 
 ---
 
