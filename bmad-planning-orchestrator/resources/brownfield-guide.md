@@ -80,7 +80,8 @@ When a story must create or modify a path in the legacy zone:
 
 1. Prefer a design that avoids it (adapter, new module, extension point).
 2. Otherwise raise a CQ with `bmad-cq`. Its context **names each exact path** and the
-   smallest change needed. Only the user decides.
+   smallest change needed. The user decides — or, with `cq.preflight: auto`, the AI decides
+   it Provisionally and the user can reverse it.
 3. List each path in both `## Owned File/Module Scope` and the story section below,
    spelled the same way:
 

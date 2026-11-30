@@ -38,7 +38,8 @@ sources, in order, citing the source in `night/progress.md`:
 3. `bmad-elicit` Validate on the weakest sections of the PRD / architecture.
 4. Claim decay: `scripts/claims-lint.sh <artifact> --decay` on artifacts with claims tables.
 5. `bmad-cq` Review prep: provisional CQs whose review trigger may have fired → write the
-   evidence into the CQ History; **never decide**.
+   evidence into the CQ History; never confirm or reverse (that stays the user's). New Open
+   CQs are auto-decided Provisionally when `cq.preflight: auto`.
 6. `bmad-advisory` Reopen-scan: list rejected R-records whose trigger may have fired.
 7. `scripts/scope-conflict-check.sh` across backlog stories; fix overlaps in drafts.
 8. `bmad-retrospective` draft for an epic whose stories are all `done`.

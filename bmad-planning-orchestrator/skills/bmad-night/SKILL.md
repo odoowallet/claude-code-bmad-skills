@@ -6,7 +6,8 @@ description: |
   queue. Overnight it may draft and refine planning artifacts only (stories, audits,
   elicitation, research, claim checks, CQ / advisory prep) inside the output folder;
   it never writes code, runs tests, builds, installs, deploys, or makes git writes, never
-  moves a story to ready-for-dev, and never decides for the user: reversible choices are
+  moves a story to ready-for-dev; Open CQs are auto-decided Provisionally first (cq.preflight),
+  and new choices follow the Night Ladder: reversible choices are
   FORKED, low-stakes one-way choices become PROPOSED decisions, high-stakes ones are PARKED.
   Off by default (`night.enabled` in config.yaml).
 
@@ -70,9 +71,11 @@ Use TodoWrite with these steps.
    for epic 3", "readiness audit", "elicit PRD NFRs", "research X", "threat model
    draft", "retrospective draft for epic 2". Initiative: `queue-only` (default) or
    `planning` (see REFERENCE.md §Initiative).
-4. **Preflight.** Read `project-brain.md`, `sprint-status.yaml`, `cq-log.md`. Items that
-   need an Open CQ answered go straight to the parked list — say so now while the user is
-   still here; offer to decide them before sleeping.
+4. **Preflight.** Read `project-brain.md`, `sprint-status.yaml`, `cq-log.md`. Then run the
+   **CQ preflight**: `bmad-cq` Auto-decide (`cq.preflight`, missing = `auto`) decides every
+   Open CQ Provisionally on the best option, so the night does not stall on them. CQs a
+   floor keeps Open (contradict an accepted D-ID / user statement, or need facts only the
+   user has) are asked now while the user is still here; unanswered ones park their items.
 5. **Open the charter:**
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT}/skills/bmad-night/scripts/night-charter.sh" open \
@@ -92,7 +95,8 @@ Use TodoWrite with these steps.
    | Tactical | Decide; log a tactical D-ID. Same as by day. |
    | Strategic, reversible | **Rung 1 — FORK:** write both options as complete drafts in `night/forks/<slug>/` (A/B), each with its consequences. Continue on work that does not depend on the choice. |
    | Strategic, one-way, low stakes | **Rung 2 — PROPOSE:** draft on the recommended option; log it as a D-ID with `Status: proposed` and an R-record (`bmad-advisory`) carrying the rejected alternative and how to roll back. Dependent stories stay `backlog`. |
-   | One-way and high stakes, security / data / cost, or contradicts an accepted D-ID or user statement | **Rung 3 — PARK:** raise an Open CQ (`bmad-cq` Raise) and write a ≤10-line brief in `night/parked/<slug>.md` (claim, evidence, cost both ways, recommended call, default if approved). Park the dependent items; move on. |
+   | A new question the plan cannot answer (would be a CQ), no floor hit, `cq.preflight: auto` | **AUTO-DECIDE:** raise the CQ and decide it at once via `bmad-cq` Auto-decide (Provisional, best option, `Decided by: AI (auto-preflight)`). Dependent work continues; it shows in the morning under APPROVE THESE. |
+| One-way and high stakes, security / data / cost, or contradicts an accepted D-ID or user statement | **Rung 3 — PARK:** raise an Open CQ (`bmad-cq` Raise) and write a ≤10-line brief in `night/parked/<slug>.md` (claim, evidence, cost both ways, recommended call, default if approved). Park the dependent items; move on. |
 
    **Tripwire:** an item with no new planning state after ~3 attempts → park it with its
    trail. Value, not activity: going idle when nothing clears the bar is correct.

@@ -5,7 +5,9 @@ description: |
   with no Lead / BA / PO to answer open questions. Any planning skill that hits an
   ambiguous, missing, or contradictory requirement — or two+ materially different
   options (behavior, data, security, cost) — raises a CQ instead of guessing or
-  writing "TBD". The user decides; the decision may be Provisional (with an explicit
+  writing "TBD". The user decides — or, with `cq.preflight: auto` (default), the AI picks
+  the best option and decides it Provisionally before sprint planning, parallel planning,
+  and night runs; the decision may be Provisional (with an explicit
   assumption, reversal cost, and review trigger) and is later Confirmed or Reversed.
   Every decision is propagated to the source doc and appended to decision-log.md.
 
@@ -16,7 +18,7 @@ description: |
   or when any BMAD skill (prd, tech-spec, architecture, ux, epics-and-stories,
   readiness-check, correct-course) encounters an unresolved question.
 
-  Intents: Raise, Decide, Review, Reverse, Status. Produces/updates cq-log.md,
+  Intents: Raise, Decide, Auto-decide (preflight), Review, Reverse, Status. Produces/updates cq-log.md,
   decision-log.md entries, and CQ references in planning docs and stories.
   Plans only — NEVER writes code.
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, TodoWrite
@@ -25,8 +27,11 @@ effort: medium
 
 # BMAD CQ — Clarification Questions with Provisional Decisions
 
-**Role:** Decision desk for projects with no Lead/BA. The **user is the only decider**.
-This skill analyses options and recommends; it never decides on the user's behalf.
+**Role:** Decision desk for projects with no Lead/BA. The **user owns every decision**.
+With `cq.preflight: auto` (the default in `config.yaml`) the user has delegated the first
+call: before planning steps the AI decides Open CQs **Provisionally**, on the best option,
+and the user confirms or reverses them later (Review / Reverse). With `cq.preflight: ask`
+the AI only recommends and the user decides each CQ.
 
 ## Files
 
@@ -51,7 +56,9 @@ Open ──decide──▶ Provisional ──review──▶ Confirmed
 1. Ambiguous / missing / contradictory requirement, or 2+ materially different options →
    **raise a CQ**. Never guess; never leave "TBD".
 2. Small, easily reversible detail with no behavioral impact → decide inline, cite `[Inference]`.
-3. Only the user decides. Recommend the **most reversible** option; tie → simplest / industry standard.
+3. The user decides (`ask`) or has delegated a Provisional first call to the AI (`auto`,
+   see Auto-decide). Recommend the **best** option against the plan; tie → most reversible,
+   then simplest / industry standard.
 4. A story may NOT move to `ready-for-dev` while it lists any **Open** CQ.
    **Provisional** CQs do not block, but every dependent AC / Dev Note cites
    `[Source: cq-log.md#CQ-NNN (provisional)]`.
@@ -77,6 +84,22 @@ Provisional a concrete **review trigger** → warn on Provisional + High cost �
 update block + History → **propagate**: PRD/tech-spec (business), architecture.md or ADR
 with `Status: Provisional` (technical), stories (move CQ to resolved, add citations) →
 append `decision-log.md` entry (`Made by: user via bmad-cq (CQ-NNN, provisional)`).
+
+### Auto-decide (preflight)
+Runs automatically at the start of `bmad-sprint-planning`, `bmad-parallel-plan`, and
+`bmad-night` (Sleep), and at night for CQs raised overnight, when `cq.preflight` is `auto`
+(missing key = `auto`; `ask` → run Decide with the user instead; `off` → skip).
+List Open CQs: `sh "${CLAUDE_PLUGIN_ROOT}/skills/bmad-cq/scripts/cq-count.sh" <cq-log> --open`.
+For each: re-read its context and the plan (PRD, architecture, accepted D-IDs, project-context
+constraints, NFRs), score the options, **pick the best one**, and record it exactly like
+Decide with: status **Provisional**, `Decided by: AI (auto-preflight)`, an explicit assumption,
+a concrete review trigger (default "before release / end of current epic"), History
+`YYYY-MM-DD — auto-decided Open → Provisional (AI) — <one-line why>`, propagation, and a
+decision-log D-ID (`Made by: AI via bmad-cq auto-preflight`, `Source: bmad-cq (CQ-NNN, auto)`).
+**Floors — do not auto-decide, ask the user (at night: park as Rung 3):** the best option
+contradicts an accepted D-ID or something the user said explicitly; or the answer needs
+facts only the user has (prices, contracts, legal terms, people, dates). Finish with one
+table for the user: CQ · choice · why · reversal cost · review trigger. Details: REFERENCE.md.
 
 ### Review
 List Provisional CQs: due triggers first, then High → Low cost → note new evidence that
