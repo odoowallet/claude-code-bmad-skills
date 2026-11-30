@@ -188,6 +188,16 @@ if [ -n "$STORY_DIR" ]; then
   done
 fi
 
+# SDD adoption: map present + status markers that drifted from story status
+SDD_ADOPTED=0; SDD_DRIFT=0
+if [ -f "$OUT/sdd-map.md" ]; then
+  SDD_ADOPTED=1
+  if command -v python3 >/dev/null 2>&1; then
+    SDD_DRIFT=$(CLAUDE_PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$PWD}" python3 -I "$(cd "$(dirname "$0")/../.." && pwd)/bmad-adopt-sdd/scripts/sdd_sync.py" sync --count 2>/dev/null | tail -1)
+    case "$SDD_DRIFT" in ''|*[!0-9]*) SDD_DRIFT=0 ;; esac
+  fi
+fi
+
 # Machine-readable tail (consumed by recommend-next.sh)
 echo "PHASE=${PHASE}"
 echo "TRACK=${TRACK}"
@@ -205,6 +215,8 @@ echo "NIGHT_OPEN=${NIGHT_OPEN}"
 echo "MORNING_PENDING=${MORNING_PENDING}"
 echo "ADVISORY_PAUSE=${ADVISORY_PAUSE}"
 echo "RETRO_DUE=${RETRO_DUE}"
+echo "SDD_ADOPTED=${SDD_ADOPTED}"
+echo "SDD_DRIFT=${SDD_DRIFT}"
 echo "HAS_STORIES=$([ $HAS_STORIES -eq 0 ] && echo 1 || echo 0)"
 echo "STORY_COUNT=${STORY_COUNT}"
 echo "READY_COUNT=${READY_COUNT}"

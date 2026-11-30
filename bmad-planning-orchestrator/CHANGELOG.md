@@ -4,6 +4,24 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.10.0] — 2026-11-30
+
+Tracks upstream **BMAD Method v6.x**.
+
+### Added
+- `bmad-adopt-sdd` — brings an existing project's spec-driven documents (specs, plans,
+  tasks) under the BMAD plan instead of beside it: `sdd-map.md` maps every SDD file and
+  task to a BMAD target; PRD / architecture / stories are built from the SDD with
+  citations; gaps become CQs. `scripts/sdd_sync.py coverage` reports unmapped items;
+  `sync [--apply]` writes story status back to the mapped SDD task marker (checkbox or
+  `Status:` line) and nothing else, logging to `sdd-sync.log`.
+- `config.yaml` → `brownfield.legacy_docs_mode: protect | adopt` and `brownfield.sdd_writeback`.
+
+### Changed
+- Brownfield guide gains an "Adopt mode" section; protect remains the default.
+- `bmad-help` routes to `bmad-adopt-sdd` when SDD markers drift from story status.
+- `bmad-document-project` offers adoption when it finds SDD documents.
+
 ## [0.9.0] — 2026-11-30
 
 Tracks upstream **BMAD Method v6.x**. Adapts planning-side features of

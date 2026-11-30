@@ -41,6 +41,9 @@ brownfield:
   legacy_code: []        # e.g. ["src/**"]
   legacy_docs: []        # e.g. ["specs/**", "plans/**", "tasks/**"]
   new_code: []           # carve-outs for new modules; win over legacy
+  legacy_docs_mode: protect   # protect = SDD docs stay a separate world | adopt = bmad-adopt-sdd
+                              #   brings them under the BMAD plan (content stays read-only)
+  sdd_writeback: false        # adopt only: write story status back to the SDD task markers
 
 # Night mode (bmad-night): unattended PLANNING overnight behind a floor (plan only, inside the
 # output folder; nothing becomes ready-for-dev until the morning). OFF by default.
