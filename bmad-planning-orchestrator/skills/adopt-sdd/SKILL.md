@@ -95,7 +95,7 @@ A changed SDD spec that alters an adopted story's contract → `bmad:correct-cou
 ## Coverage
 
 ```bash
-python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/adopt-sdd/scripts/sdd_sync.py" coverage
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/adopt-sdd/scripts/sdd_sync.py" coverage
 ```
 Lists unmapped SDD files, task lines with no mapped locator, map rows pointing at
 missing files, FR IDs missing from the PRD, and stories that do not exist.
@@ -105,8 +105,8 @@ missing files, FR IDs missing from the PRD, and stories that do not exist.
 Run after story statuses change (the dev tool moves stories to in-progress / review /
 done; planning moves them to ready-for-dev):
 ```bash
-python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/adopt-sdd/scripts/sdd_sync.py" sync          # dry run
-python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/adopt-sdd/scripts/sdd_sync.py" sync --apply  # write
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/adopt-sdd/scripts/sdd_sync.py" sync          # dry run
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/adopt-sdd/scripts/sdd_sync.py" sync --apply  # write
 ```
 Show the dry run to the user first; apply when they agree (or when they have said "always
 sync"). The script edits only the mapped marker, refuses when write-back is off or a
@@ -121,7 +121,7 @@ status: an SDD marker changed by hand is overwritten on the next sync — say so
 The BMAD workspace stays on this machine; the team only ever sees the project's own
 formats. Run Export after decisions change and **before handoff**.
 
-1. **Setup (once):** `python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/adopt-sdd/scripts/sdd_export.py" setup`
+1. **Setup (once):** `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/adopt-sdd/scripts/sdd_export.py" setup`
    — adds the output folder and `CLAUDE.local.md` to `.git/info/exclude` (local, never
    `.gitignore`), warns about already-committed workspace files and BMAD lines in
    `CLAUDE.md` (move them to `CLAUDE.local.md`).

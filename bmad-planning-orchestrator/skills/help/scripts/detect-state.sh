@@ -192,10 +192,9 @@ fi
 SDD_ADOPTED=0; SDD_DRIFT=0
 if [ -f "$OUT/sdd-map.md" ]; then
   SDD_ADOPTED=1
-  if command -v python3 >/dev/null 2>&1; then
-    SDD_DRIFT=$(CLAUDE_PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$PWD}" python3 -I "$(cd "$(dirname "$0")/../.." && pwd)/adopt-sdd/scripts/sdd_sync.py" sync --count 2>/dev/null | tail -1)
-    case "$SDD_DRIFT" in ''|*[!0-9]*) SDD_DRIFT=0 ;; esac
-  fi
+  P=$(cd "$(dirname "$0")/../../.." && pwd)
+  SDD_DRIFT=$(CLAUDE_PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$PWD}" bash "$P/scripts/py.sh" "$P/skills/adopt-sdd/scripts/sdd_sync.py" sync --count 2>/dev/null | tail -1)
+  case "$SDD_DRIFT" in ''|*[!0-9]*) SDD_DRIFT=0 ;; esac
 fi
 
 # Machine-readable tail (consumed by recommend-next.sh)

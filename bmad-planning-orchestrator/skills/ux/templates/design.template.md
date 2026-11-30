@@ -17,7 +17,7 @@
 
 > Replace placeholder values with project-specific colors after running contrast checks.
 > Verify every text/background pair with:
-> `python "${CLAUDE_PLUGIN_ROOT}/skills/ux/scripts/contrast-check.py" #fg #bg`
+> `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/ux/scripts/contrast-check.py" #fg #bg`
 
 **Primary**
 
@@ -304,7 +304,7 @@ This visual system commits to the following:
 
 Verify each:
 ```
-python "${CLAUDE_PLUGIN_ROOT}/skills/ux/scripts/contrast-check.py" #fg #bg
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/ux/scripts/contrast-check.py" #fg #bg
 ```
 
 **Keyboard & focus**

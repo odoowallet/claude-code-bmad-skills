@@ -33,6 +33,10 @@ Every file or automation the plan calls for becomes a **DevOps work item**, whic
 2. `prd.md` — availability, performance, security, compliance and operability NFRs.
 3. `project-context.md` and `decision-log.md` — constraints, hosting, budget, team size.
 4. Existing repo, read-only: current container, CI and env-example files (brownfield).
+5. `pixi.toml` (or `[tool.pixi]` in `pyproject.toml`), when present. The local toolchain
+   is pixi, so every tool or runtime the plan needs is specified as `pixi add <pkg>` in the
+   project, and every local or CI command as `pixi run <task>` (CI: `pixi install --locked`).
+   Never specify a separate or global install.
 
 Write to `bmad-output/devops-plan.md` (honor the configured output folder). Write it in the user's language; keep IDs and variable names as-is.
 

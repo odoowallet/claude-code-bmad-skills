@@ -70,7 +70,7 @@ case "$tool" in
       && deny "git write operations wait for the morning (read-only git is fine)"
     chk "${S}(rm|rmdir|shred|truncate|dd|mkfs)[[:space:]]" && deny "deleting files is not allowed at night"
     chk "(curl|wget)[^|]*\|[[:space:]]*(ba|z|da)?sh" && deny "piping downloads into a shell"
-    chk "${S}(npm|pnpm|yarn|bun|pip[0-9]*|pipx|uv|poetry|gem|cargo|go|brew|apt|apt-get|yum|dnf|apk|composer|dotnet|mvn|gradle|make|cmake|bazel|docker|podman|kubectl|helm|terraform|tofu|pulumi|ansible|ansible-playbook|vagrant|serverless|sls|firebase|vercel|netlify|fly|heroku|aws|gcloud|az)([[:space:]]|$)" \
+    chk "${S}(npm|pnpm|yarn|bun|pip[0-9]*|pipx|uv|poetry|gem|cargo|go|brew|apt|apt-get|yum|dnf|apk|pixi|composer|dotnet|mvn|gradle|make|cmake|bazel|docker|podman|kubectl|helm|terraform|tofu|pulumi|ansible|ansible-playbook|vagrant|serverless|sls|firebase|vercel|netlify|fly|heroku|aws|gcloud|az)([[:space:]]|$)" \
       && deny "installs, builds, tests, deploys and cloud/GitHub calls are out of scope for planning — and never at night"
     # GitHub CLI: read-only CI results only (nightly test signals); everything else is denied
     if chk "${S}gh([[:space:]]|$)"; then

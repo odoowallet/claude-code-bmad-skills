@@ -95,7 +95,7 @@ Use TodoWrite with these steps.
    - Decision taken while mapping (scope, naming) → D-ID.
 8. **Index.** Fill `index.md`: landscape diagram (processes and how they hand off), the
    process × module × FR matrix, and a glossary of business terms used in the maps.
-9. **Check:** `python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/bpm/scripts/bpm_check.py"`
+9. **Check:** `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/bpm/scripts/bpm_check.py"`
    (numbering, sources, Mermaid blocks, cited files exist), then Validate.
 
 ## Update

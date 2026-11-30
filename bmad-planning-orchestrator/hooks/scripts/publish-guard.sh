@@ -26,8 +26,9 @@ if printf '%s' "$cmd" | grep -qE "${S}git([[:space:]]+-[cC][[:space:]]+[^[:space
   fi
 fi
 if printf '%s' "$cmd" | grep -qE "${S}git([[:space:]]+-[cC][[:space:]]+[^[:space:]]+)*[[:space:]]+commit([[:space:]]|$)"; then
+  P=$(cd "$(dirname "$0")/../.." && pwd)
   all=""; printf '%s' "$cmd" | grep -qE "commit[^;&|]*[[:space:]]-[a-zA-Z]*a" && all="--all"
-  report=$(CLAUDE_PROJECT_DIR="$ROOT" python3 -I "$(cd "$(dirname "$0")/../.." && pwd)/skills/adopt-sdd/scripts/sdd_export.py" leak-check $all 2>&1)
+  report=$(CLAUDE_PROJECT_DIR="$ROOT" bash "$P/scripts/py.sh" "$P/skills/adopt-sdd/scripts/sdd_export.py" leak-check $all 2>&1)
   if [ $? -ne 0 ]; then
     { echo "bmad publish guard: commit blocked (brownfield.publish: export)."; printf '%s\n' "$report"
       echo "Unstage planning-workspace files; replace BMAD ids with the SDD id (e.g. T021) or readable text."; } >&2

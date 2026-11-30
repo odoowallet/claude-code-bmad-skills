@@ -64,8 +64,8 @@ Determine intent from the request; if ambiguous, ask. Use `TodoWrite` to track m
 - **MoSCoW** (default) — Must / Should / Could / Won't. Won't is explicit out-of-scope; keep it visible. If everything is Must, nothing is — push back.
 - **RICE** (for contested or large feature sets) — `(Reach × Impact × Confidence) / Effort`. Run the helper:
   ```
-  python3 ${CLAUDE_PLUGIN_ROOT}/skills/prd/scripts/prioritize.py              # interactive
-  python3 ${CLAUDE_PLUGIN_ROOT}/skills/prd/scripts/prioritize.py -b feats.csv # batch (name,reach,impact,confidence,effort)
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/prd/scripts/prioritize.py"              # interactive
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/prd/scripts/prioritize.py" -b feats.csv # batch (name,reach,impact,confidence,effort)
   ```
   RICE produces a ranked list; you translate the ranking into MoSCoW buckets and log the rationale in `decision-log.md`. RICE/MoSCoW are planning **math**, not estimation — do NOT assign story points, velocity, or burndown. Story sizing ("small enough for one agent session, ~2-8h") happens in the sprint/story skills; delivery is count-based.
 

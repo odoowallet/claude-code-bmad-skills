@@ -9,7 +9,7 @@ Usage:
     python contrast-check.py "#333" "#fff"
 
 Run from the plugin root:
-    python "${CLAUDE_PLUGIN_ROOT}/skills/ux/scripts/contrast-check.py" #fg #bg
+    bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/ux/scripts/contrast-check.py" #fg #bg
 
 Use this to verify color pairs before committing them to DESIGN.md.
 """
