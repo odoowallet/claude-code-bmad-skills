@@ -4,6 +4,23 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.18.0] — 2026-11-30
+
+Tracks upstream **BMAD Method v6.x**.
+
+### Changed — BREAKING (shorter commands)
+- The plugin is now named **`bmad`** (was `bmad-planning-orchestrator`) and skills drop the
+  `bmad-` prefix: `/bmad:prd`, `/bmad:help`, `/bmad:cq`, `/bmad:night`, `/bmad:adopt-sdd`…
+  (was `/bmad-planning-orchestrator:bmad-prd`). Subagents: `bmad:story-author`,
+  `bmad:epic-scoper`, `bmad:readiness-auditor`.
+- Skill folders moved: `skills/bmad-<name>/` → `skills/<name>/`. Install with
+  `/plugin install bmad@bmad-method-harness`; an existing install must be uninstalled
+  (`bmad-planning-orchestrator@bmad-method-harness`) and reinstalled. Planning workspaces
+  (`bmad-output/`) are unaffected.
+- Upstream BMAD names (in the mapping table and attribution footers) are unchanged.
+- The repository folder stays `bmad-planning-orchestrator/`; the display name stays
+  "BMAD Planning & Orchestrator".
+
 ## [0.17.0] — 2026-11-30
 
 Tracks upstream **BMAD Method v6.x**.

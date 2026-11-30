@@ -20,7 +20,7 @@
 # Printed lines (always on stdout):
 #   PHASE=<phase>
 #   TRACK=<track>
-#   NEXT_SKILL=<bmad-planning-orchestrator:skill-name | none>
+#   NEXT_SKILL=<bmad:skill-name | none>
 #   REASON=<human-readable reason for the recommendation>
 #
 # Phase values:
@@ -66,7 +66,7 @@ exists_any() {
 if [ ! -d "$OUTPUT_FOLDER" ]; then
   printf 'PHASE=uninitialized\n'
   printf 'TRACK=unknown\n'
-  printf 'NEXT_SKILL=bmad-planning-orchestrator:bmad-init\n'
+  printf 'NEXT_SKILL=bmad:init\n'
   printf 'REASON=Output folder %s not found. Initialize the planning workspace first.\n' "$OUTPUT_FOLDER"
   exit 0
 fi
@@ -119,42 +119,42 @@ fi
 # Phase inference
 # --------------------------------------------------------------------------- #
 PHASE="uninitialized"
-NEXT_SKILL="bmad-planning-orchestrator:bmad-init"
-REASON="No planning workspace found. Run bmad-init to create one."
+NEXT_SKILL="bmad:init"
+REASON="No planning workspace found. Run bmad:init to create one."
 
 if [ "$HAS_CTX" -eq 1 ]; then
   PHASE="analysis"
-  NEXT_SKILL="bmad-planning-orchestrator:bmad-product-brief"
+  NEXT_SKILL="bmad:product-brief"
   REASON="Workspace initialized. Create a product brief to begin analysis."
 
   # Quick-flow: skip brief/PRD → need tech-spec first
   if [ "$TRACK" = "quick-flow" ]; then
-    NEXT_SKILL="bmad-planning-orchestrator:bmad-tech-spec"
+    NEXT_SKILL="bmad:tech-spec"
     REASON="Quick Flow track: write a tech-spec (no PRD required)."
     if [ "$HAS_SPEC" -eq 1 ]; then
       PHASE="planning"
-      NEXT_SKILL="bmad-planning-orchestrator:bmad-epics-and-stories"
+      NEXT_SKILL="bmad:epics-and-stories"
       REASON="Tech-spec complete. Break work into epics and stories."
     fi
   else
     # bmad-method / enterprise: brief → PRD → arch (→ security/devops for enterprise)
     if [ "$HAS_BRIEF" -eq 1 ]; then
       PHASE="planning"
-      NEXT_SKILL="bmad-planning-orchestrator:bmad-prd"
+      NEXT_SKILL="bmad:prd"
       REASON="Product brief complete. Create the PRD."
 
       if [ "$HAS_PRD" -eq 1 ]; then
-        NEXT_SKILL="bmad-planning-orchestrator:bmad-architecture"
+        NEXT_SKILL="bmad:architecture"
         REASON="PRD complete. Design the system architecture."
 
         if [ "$HAS_ARCH" -eq 1 ] || [ "$HAS_EPICS" -eq 1 ]; then
           PHASE="solutioning"
-          NEXT_SKILL="bmad-planning-orchestrator:bmad-epics-and-stories"
+          NEXT_SKILL="bmad:epics-and-stories"
           REASON="Architecture done. Decompose into epics and stories."
 
           if [ "$STORY_COUNT" -gt 0 ]; then
             PHASE="implementation-handoff"
-            NEXT_SKILL="bmad-planning-orchestrator:bmad-sprint-planning"
+            NEXT_SKILL="bmad:sprint-planning"
             REASON="Stories exist. Run sprint-planning to sequence waves and hand off."
 
             if [ "$READY_COUNT" -eq "$STORY_COUNT" ] && [ "$STORY_COUNT" -gt 0 ]; then

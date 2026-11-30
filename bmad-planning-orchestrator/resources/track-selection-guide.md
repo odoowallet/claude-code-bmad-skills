@@ -48,11 +48,11 @@ PRD and `architecture.md` are NOT required. Stories are compiled directly from t
 ### Planning Flow
 
 ```
-bmad-init (Quick Flow)
-  → bmad-spec (optional kernel)
-    → bmad-tech-spec
-      → bmad-epics-and-stories
-        → bmad-handoff
+bmad:init (Quick Flow)
+  → bmad:spec (optional kernel)
+    → bmad:tech-spec
+      → bmad:epics-and-stories
+        → bmad:handoff
 ```
 
 ### Heuristic Signals Pointing to Quick Flow
@@ -91,16 +91,16 @@ BMad Method is the right track when:
 ### Planning Flow
 
 ```
-bmad-init (BMad Method)
-  → bmad-product-brief (optional analysis)
-    → bmad-prd
-      → bmad-architecture
-        → bmad-ux (optional — only if UI exists)
-          → bmad-readiness-check (gate)
-            → bmad-epics-and-stories
-              → bmad-sprint-planning
-                → bmad-parallel-plan (optional)
-                  → bmad-handoff
+bmad:init (BMad Method)
+  → bmad:product-brief (optional analysis)
+    → bmad:prd
+      → bmad:architecture
+        → bmad:ux (optional — only if UI exists)
+          → bmad:readiness-check (gate)
+            → bmad:epics-and-stories
+              → bmad:sprint-planning
+                → bmad:parallel-plan (optional)
+                  → bmad:handoff
 ```
 
 ### Heuristic Signals Pointing to BMad Method
@@ -140,18 +140,18 @@ Everything BMad Method requires, plus:
 ### Planning Flow
 
 ```
-bmad-init (Enterprise)
-  → bmad-product-brief / bmad-prfaq (optional)
-    → bmad-prd (with Security and DevOps NFR sections)
-      → bmad-architecture (with security/infra ADRs)
-        → bmad-ux (optional)
+bmad:init (Enterprise)
+  → bmad:product-brief / bmad:prfaq (optional)
+    → bmad:prd (with Security and DevOps NFR sections)
+      → bmad:architecture (with security/infra ADRs)
+        → bmad:ux (optional)
           → security planning addendum
-            → DevOps planning addendum (bmad-devops → devops-plan.md)
-              → bmad-readiness-check (gate)
-                → bmad-epics-and-stories (includes Security and DevOps story streams)
-                  → bmad-sprint-planning
-                    → bmad-parallel-plan
-                      → bmad-handoff
+            → DevOps planning addendum (bmad:devops → devops-plan.md)
+              → bmad:readiness-check (gate)
+                → bmad:epics-and-stories (includes Security and DevOps story streams)
+                  → bmad:sprint-planning
+                    → bmad:parallel-plan
+                      → bmad:handoff
 ```
 
 ### Heuristic Signals Pointing to Enterprise
@@ -167,7 +167,7 @@ bmad-init (Enterprise)
 
 ## Track Selection Heuristic (Machine-Readable Form)
 
-This is the logic `scripts/select-track.sh` in the `bmad-init` skill applies:
+This is the logic `scripts/select-track.sh` in the `bmad:init` skill applies:
 
 ```
 if compliance/security/infra required OR ~30+ stories:
@@ -180,7 +180,7 @@ else:
 
 The heuristic produces a **suggestion**. Surface it with the reasoning, then ask the user to confirm or override.
 
-When unsure between two tracks, prefer the lighter one — you can always promote later via the `bmad-init` Update intent. Going lighter is cheaper to correct than over-engineering the planning phase.
+When unsure between two tracks, prefer the lighter one — you can always promote later via the `bmad:init` Update intent. Going lighter is cheaper to correct than over-engineering the planning phase.
 
 ---
 
@@ -188,21 +188,21 @@ When unsure between two tracks, prefer the lighter one — you can always promot
 
 Tracks are not locked at init. If scope grows during planning, promote:
 
-- Quick Flow → BMad Method: run `bmad-prd` and `bmad-architecture` before continuing to stories.
+- Quick Flow → BMad Method: run `bmad:prd` and `bmad:architecture` before continuing to stories.
 - BMad Method → Enterprise: add security and DevOps planning passes before the readiness gate.
 
-Record the track change in `decision-log.md` with a date and rationale. Update `config.yaml` via `bmad-init` (Update intent).
+Record the track change in `decision-log.md` with a date and rationale. Update `config.yaml` via `bmad:init` (Update intent).
 
 ---
 
 ## Reference Connections
 
-- Workspace initialization: `skills/bmad-init/SKILL.md`
-- Track decision detail: `skills/bmad-init/REFERENCE.md §Tracks in depth`
-- Track selection script: `${CLAUDE_PLUGIN_ROOT}/skills/bmad-init/scripts/select-track.sh`
-- Quick Flow spec skill: `skills/bmad-tech-spec/SKILL.md`
-- BMad Method PRD skill: `skills/bmad-prd/SKILL.md`
-- BMad Method architecture skill: `skills/bmad-architecture/SKILL.md`
+- Workspace initialization: `skills/init/SKILL.md`
+- Track decision detail: `skills/init/REFERENCE.md §Tracks in depth`
+- Track selection script: `${CLAUDE_PLUGIN_ROOT}/skills/init/scripts/select-track.sh`
+- Quick Flow spec skill: `skills/tech-spec/SKILL.md`
+- BMad Method PRD skill: `skills/prd/SKILL.md`
+- BMad Method architecture skill: `skills/architecture/SKILL.md`
 
 ---
 

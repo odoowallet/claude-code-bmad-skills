@@ -17,5 +17,5 @@ if [ -n "$NONCE" ]; then
   printf 'woken-by: user-prompt\nat: %s\nnonce: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$NONCE" > "$WAKE_MARKER" 2>/dev/null
 fi
 
-echo "BMAD night: the user is awake — the night floor is lifted. Before anything else, run the bmad-night Wake step (close the charter, generate the morning report under ${OUT}/night/) and present the ranked morning queue, then handle the user's message. Nothing became ready-for-dev overnight; every morning item needs the user's call."
+echo "BMAD night: the user is awake — the night floor is lifted. Before anything else, run the bmad:night Wake step (close the charter, generate the morning report under ${OUT}/night/) and present the ranked morning queue, then handle the user's message. Nothing became ready-for-dev overnight; every morning item needs the user's call."
 exit 0

@@ -21,13 +21,13 @@ publish=$(awk '/^[^ \t#]/{inside=($0 ~ /^brownfield:/)} inside && /^[ \t]+publis
 S='(^|[;&|(]|\$\()[[:space:]]*'
 if printf '%s' "$cmd" | grep -qE "${S}git([[:space:]]+-[cC][[:space:]]+[^[:space:]]+)*[[:space:]]+add[[:space:]]"; then
   if printf '%s' "$cmd" | grep -qE "(^|[[:space:]/\"'])(${OUT}(/|[[:space:]\"']|$)|CLAUDE\.local\.md)"; then
-    echo "bmad publish guard: ${OUT}/ and CLAUDE.local.md stay local (brownfield.publish: export). Export what the team needs with bmad-adopt-sdd Export instead." >&2
+    echo "bmad publish guard: ${OUT}/ and CLAUDE.local.md stay local (brownfield.publish: export). Export what the team needs with bmad:adopt-sdd Export instead." >&2
     exit 2
   fi
 fi
 if printf '%s' "$cmd" | grep -qE "${S}git([[:space:]]+-[cC][[:space:]]+[^[:space:]]+)*[[:space:]]+commit([[:space:]]|$)"; then
   all=""; printf '%s' "$cmd" | grep -qE "commit[^;&|]*[[:space:]]-[a-zA-Z]*a" && all="--all"
-  report=$(CLAUDE_PROJECT_DIR="$ROOT" python3 -I "$(cd "$(dirname "$0")/../.." && pwd)/skills/bmad-adopt-sdd/scripts/sdd_export.py" leak-check $all 2>&1)
+  report=$(CLAUDE_PROJECT_DIR="$ROOT" python3 -I "$(cd "$(dirname "$0")/../.." && pwd)/skills/adopt-sdd/scripts/sdd_export.py" leak-check $all 2>&1)
   if [ $? -ne 0 ]; then
     { echo "bmad publish guard: commit blocked (brownfield.publish: export)."; printf '%s\n' "$report"
       echo "Unstage planning-workspace files; replace BMAD ids with the SDD id (e.g. T021) or readable text."; } >&2

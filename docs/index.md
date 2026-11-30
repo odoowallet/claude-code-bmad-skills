@@ -59,11 +59,11 @@ From the Claude Code plugin marketplace:
 
 ```
 /plugin marketplace add aj-geddes/claude-code-bmad-skills
-/plugin install bmad-planning-orchestrator@bmad-method-harness
+/plugin install bmad@bmad-method-harness
 /reload-plugins
 ```
 
-Skills are namespaced `/bmad-planning-orchestrator:<skill>` and most auto-invoke based on what you are doing.
+Skills are namespaced `/bmad:<skill>` and most auto-invoke based on what you are doing.
 
 For local development and testing:
 
@@ -92,7 +92,7 @@ BMAD's four phases, right-sized by an interactive **track** selection at init ti
 | **Enterprise** | 30+ stories | PRD + Architecture + Security + DevOps |
 
 ```
-bmad-init ──▶ select track, create workspace + decision-log + project-context
+bmad:init ──▶ select track, create workspace + decision-log + project-context
     │
 ANALYSIS (optional)   brainstorm · research · product-brief · prfaq · spec
     │
@@ -106,7 +106,7 @@ ORCHESTRATION         sprint-planning · parallel-plan · handoff
 ready-for-dev story files + handoff-manifest.json  ──▶  YOUR DEV TOOL
 ```
 
-`bmad-help` is the spine: at any point it reads your artifact state and tells you which skill to run next. Sizing is one-dev-day story decomposition and count-based delivery — no Fibonacci points, no velocity, no burndown.
+`bmad:help` is the spine: at any point it reads your artifact state and tells you which skill to run next. Sizing is one-dev-day story decomposition and count-based delivery — no Fibonacci points, no velocity, no burndown.
 
 ---
 
@@ -118,51 +118,51 @@ The plugin ships **20 skills** across four groups:
 
 | Skill | What it does |
 |-------|--------------|
-| `bmad-help` | "What do I run next?" router; reads artifact state, skips optional phases |
-| `bmad-init` | Interactive track selection; scaffolds workspace, `decision-log.md`, `project-context.md` |
+| `bmad:help` | "What do I run next?" router; reads artifact state, skips optional phases |
+| `bmad:init` | Interactive track selection; scaffolds workspace, `decision-log.md`, `project-context.md` |
 
 **Analysis** (all optional — enter at any point)
 
 | Skill | What it does |
 |-------|--------------|
-| `bmad-brainstorm` | Structured ideation (SCAMPER, SWOT, 5 Whys, and more) |
-| `bmad-research` | Market, domain, and technical research — web-sourced and cited |
-| `bmad-product-brief` | Product brief — Create / Update / Validate |
-| `bmad-prfaq` | Working-Backwards press release + FAQ |
-| `bmad-spec` | Five-field `SPEC.md` kernel (problem, capabilities, constraints, non-goals, success metrics) |
+| `bmad:brainstorm` | Structured ideation (SCAMPER, SWOT, 5 Whys, and more) |
+| `bmad:research` | Market, domain, and technical research — web-sourced and cited |
+| `bmad:product-brief` | Product brief — Create / Update / Validate |
+| `bmad:prfaq` | Working-Backwards press release + FAQ |
+| `bmad:spec` | Five-field `SPEC.md` kernel (problem, capabilities, constraints, non-goals, success metrics) |
 
 **Planning**
 
 | Skill | What it does |
 |-------|--------------|
-| `bmad-prd` | PRD with FRs/NFRs, epics, MoSCoW — Create / Update / Validate; emits `prd.md` + `addendum.md` + `decision-log.md` |
-| `bmad-tech-spec` | Lightweight tech spec (Quick Flow track) |
+| `bmad:prd` | PRD with FRs/NFRs, epics, MoSCoW — Create / Update / Validate; emits `prd.md` + `addendum.md` + `decision-log.md` |
+| `bmad:tech-spec` | Lightweight tech spec (Quick Flow track) |
 
 **Solutioning**
 
 | Skill | What it does |
 |-------|--------------|
-| `bmad-ux` | Two-document UX contract: `DESIGN.md` (tokens, WCAG AA) + `EXPERIENCE.md` (journeys) |
-| `bmad-architecture` | `architecture.md` + ADRs; systematic NFR coverage; semantic-conflict prevention |
-| `bmad-epics-and-stories` | Shards into epics + `{epic}.{story}.{slug}.story.md` compiled-context stories with owned-file scope |
-| `bmad-readiness-check` | PASS / CONCERNS / FAIL gate before handoff |
+| `bmad:ux` | Two-document UX contract: `DESIGN.md` (tokens, WCAG AA) + `EXPERIENCE.md` (journeys) |
+| `bmad:architecture` | `architecture.md` + ADRs; systematic NFR coverage; semantic-conflict prevention |
+| `bmad:epics-and-stories` | Shards into epics + `{epic}.{story}.{slug}.story.md` compiled-context stories with owned-file scope |
+| `bmad:readiness-check` | PASS / CONCERNS / FAIL gate before handoff |
 
 **Orchestration and handoff**
 
 | Skill | What it does |
 |-------|--------------|
-| `bmad-sprint-planning` | `sprint-status.yaml` roadmap — sequencing only, no points or velocity |
-| `bmad-parallel-plan` | Dependency DAG → conflict-free waves with worktree branches and merge order |
-| `bmad-handoff` | Tool-agnostic `handoff-manifest.json` for external dev runners |
+| `bmad:sprint-planning` | `sprint-status.yaml` roadmap — sequencing only, no points or velocity |
+| `bmad:parallel-plan` | Dependency DAG → conflict-free waves with worktree branches and merge order |
+| `bmad:handoff` | Tool-agnostic `handoff-manifest.json` for external dev runners |
 
 **Cross-phase and meta**
 
 | Skill | What it does |
 |-------|--------------|
-| `bmad-correct-course` | Mid-stream scope change → re-plan (never re-code) |
-| `bmad-investigate` | Forensic, evidence-graded triage → a story to hand off |
-| `bmad-document-project` | Brownfield current-state docs (read-only) |
-| `bmad-builder` | Scaffold and validate custom planning skills |
+| `bmad:correct-course` | Mid-stream scope change → re-plan (never re-code) |
+| `bmad:investigate` | Forensic, evidence-graded triage → a story to hand off |
+| `bmad:document-project` | Brownfield current-state docs (read-only) |
+| `bmad:builder` | Scaffold and validate custom planning skills |
 
 ---
 
@@ -172,7 +172,7 @@ The plugin ships **20 skills** across four groups:
 
 <div class="docs-card">
 <h3><a href="./getting-started">Getting Started</a></h3>
-<p>Install the plugin, run your first bmad-init, and walk through a Quick Flow project end to end.</p>
+<p>Install the plugin, run your first bmad:init, and walk through a Quick Flow project end to end.</p>
 </div>
 
 <div class="docs-card">

@@ -7,7 +7,7 @@
 CONFIG_FILE="bmad-output/project-context.md"
 OUTPUT_FOLDER="bmad-output"
 
-# Quick config probe: bmad-init writes <output>/config.yaml (paths.output_folder);
+# Quick config probe: bmad:init writes <output>/config.yaml (paths.output_folder);
 # the legacy project-config.yaml is still honoured.
 for cfg in "bmad-output/config.yaml" "bmad-output/project-config.yaml"; do
   if [ -f "$cfg" ]; then
@@ -35,7 +35,7 @@ echo "BMAD context: track=${TRACK}, phase=${PHASE} — artifacts in ${OUTPUT_FOL
 # One-line CQ summary (silent when there are no Open / Provisional CQs)
 CQ_LOG="${OUTPUT_FOLDER}/cq-log.md"
 if [ -f "$CQ_LOG" ]; then
-  sh "${CLAUDE_PLUGIN_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}/skills/bmad-cq/scripts/cq-count.sh" "$CQ_LOG" --line 2>/dev/null
+  sh "${CLAUDE_PLUGIN_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}/skills/cq/scripts/cq-count.sh" "$CQ_LOG" --line 2>/dev/null
 fi
 
 # Project brain: comprehension before action (silent when the file is absent)
@@ -46,7 +46,7 @@ fi
 
 # Night mode: a charter left open or a morning report waiting
 if [ -f "${OUTPUT_FOLDER}/night/.active" ]; then
-  echo "BMAD night: a night charter is open (${OUTPUT_FOLDER}/night/$(head -1 "${OUTPUT_FOLDER}/night/.active")). Plan only inside ${OUTPUT_FOLDER}/ — see bmad-night."
+  echo "BMAD night: a night charter is open (${OUTPUT_FOLDER}/night/$(head -1 "${OUTPUT_FOLDER}/night/.active")). Plan only inside ${OUTPUT_FOLDER}/ — see bmad:night."
 fi
 
 exit 0

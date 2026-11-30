@@ -26,13 +26,13 @@ BRAIN="$ROOT/$OUT/project-brain.md"
     echo "----- end project-brain.md -----"
   else
     echo "No ${OUT}/project-brain.md yet. After compaction, create it from the plugin template"
-    echo "(skills/bmad-init/templates/project-brain.template.md): identity, current mental model,"
+    echo "(skills/init/templates/project-brain.template.md): identity, current mental model,"
     echo "load-bearing facts with pointers, active threads, dead ends, open questions."
   fi
   if [ -f "$POINTER" ]; then
     night_state
     if [ "$NIGHT_ACTIVE" = true ] && [ -f "$CHARTER" ]; then
-      echo "A bmad-night charter is OPEN (${CHARTER#$ROOT/}). Keep in the summary: the queue item in"
+      echo "A bmad:night charter is OPEN (${CHARTER#$ROOT/}). Keep in the summary: the queue item in"
       echo "progress, forks/parks made so far, and that the night floor applies (plan only, inside ${OUT}/)."
     fi
   fi

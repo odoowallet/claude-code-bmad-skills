@@ -15,14 +15,14 @@ work. It is **out of scope** the moment it tries to *write application code, run
 tests, lint, check coverage, build, or review an implemented diff*. The furthest
 the plugin goes is producing a `ready-for-dev` story file and a handoff manifest.
 
-`bmad-builder`'s `validate-skill.sh` flags scope-leak language; a PR that
+`bmad:builder`'s `validate-skill.sh` flags scope-leak language; a PR that
 introduces code execution will be rejected even if it "works."
 
 ## Adding or editing a skill
 
 Skills live in `bmad-planning-orchestrator/skills/<name>/`.
 
-1. Scaffold: `./bmad-planning-orchestrator/skills/bmad-builder/scripts/scaffold-skill.sh <name>`
+1. Scaffold: `./bmad-planning-orchestrator/skills/builder/scripts/scaffold-skill.sh <name>`
 2. `SKILL.md` rules:
    - YAML frontmatter: `name` (== directory), `description` (≤1024 chars, with
      concrete "use when…" trigger phrases), `allowed-tools` (planning tools only).
@@ -43,7 +43,7 @@ Skills live in `bmad-planning-orchestrator/skills/<name>/`.
 ```bash
 # Frontmatter + scope-leak check on every skill
 find bmad-planning-orchestrator/skills -name SKILL.md \
-  -exec ./bmad-planning-orchestrator/skills/bmad-builder/scripts/validate-skill.sh {} \;
+  -exec ./bmad-planning-orchestrator/skills/builder/scripts/validate-skill.sh {} \;
 
 # Manifests parse
 python3 -m json.tool .claude-plugin/marketplace.json >/dev/null

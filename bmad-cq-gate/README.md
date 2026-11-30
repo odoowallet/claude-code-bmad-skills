@@ -1,6 +1,6 @@
 # bmad-cq-gate — chốt CQ trước khi code
 
-Dev-time companion to `bmad-planning-orchestrator` (`bmad-cq`). The planning plugin never
+Dev-time companion to `bmad-planning-orchestrator` (`bmad:cq`). The planning plugin never
 touches code, so the gate lives here.
 
 | Hook | What it does |

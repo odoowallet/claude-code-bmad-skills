@@ -41,10 +41,10 @@ upstream version targeted by each plugin release is recorded in
 
 ## Third-party material
 
-The `bmad-devops` skill adapts ideas from
+The `bmad:devops` skill adapts ideas from
 [bmad-module-infrastructure-devops](https://github.com/matthew-on-git/bmad-module-infrastructure-devops)
 (commit `6dabd5d`): its infrastructure checklist domains (rewritten as planning
-questions in `skills/bmad-devops/CHECKLIST.md`), the six-dimension architecture
+questions in `skills/devops/CHECKLIST.md`), the six-dimension architecture
 feasibility review, the review and escalation flow, and several operating principles.
 Its license is reproduced below.
 
@@ -82,13 +82,13 @@ for any other purpose.
 Release 0.9.0 adapts planning-side ideas from
 [bmad-swarm](https://github.com/odoowallet/fork-BMAD-Swarm) (fork of bmad-swarm by
 Clayton Smith): D-ID decision traceability and tactical/strategic classification
-(`resources/decision-traceability.md`), the advisory layer (`bmad-advisory`), the
-lessons ledger (`bmad-retrospective`), the elicitation method library (`bmad-elicit`),
-the extended brainstorming techniques (`bmad-brainstorm/REFERENCE.md`), the security
-role's STRIDE/DREAD approach (`bmad-threat-model`), the claims table and claim decay
+(`resources/decision-traceability.md`), the advisory layer (`bmad:advisory`), the
+lessons ledger (`bmad:retrospective`), the elicitation method library (`bmad:elicit`),
+the extended brainstorming techniques (`bmad:brainstorm/REFERENCE.md`), the security
+role's STRIDE/DREAD approach (`bmad:threat-model`), the claims table and claim decay
 (`resources/claims-table.md`, `scripts/claims-lint.sh`), the project brain and
 PreCompact flush, the risk-factor score, and night mode with its Night Ladder and
-morning report (`bmad-night`). Everything was rewritten for planning only: bmad-swarm's
+morning report (`bmad:night`). Everything was rewritten for planning only: bmad-swarm's
 code-writing, testing, review, and merge features were not adopted. Its license:
 
 ```text

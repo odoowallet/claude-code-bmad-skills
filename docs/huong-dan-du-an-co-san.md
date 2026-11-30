@@ -2,7 +2,7 @@
 layout: default
 title: "Áp BMAD vào dự án có sẵn code và SDD"
 description: "Hướng dẫn từng bước: đưa dự án đã có code và tài liệu spec-driven (spec, plan, task) vào một kế hoạch BMAD chung, đồng bộ trạng thái về SDD, và dùng các công cụ mới của bản 0.9–0.10."
-keywords: "BMAD, SDD, spec-kit, brownfield, dự án có sẵn, bmad-adopt-sdd, chạy đêm"
+keywords: "BMAD, SDD, spec-kit, brownfield, dự án có sẵn, bmad:adopt-sdd, chạy đêm"
 ---
 
 # Áp BMAD vào dự án có sẵn code và SDD
@@ -23,13 +23,13 @@ Phần cài đặt và cách dùng chung xem ở [Hướng dẫn sử dụng](hu
    ```text
    /plugin marketplace update bmad-method-harness
    ```
-   Nếu `/plugin` vẫn báo bản cũ, gỡ ra rồi cài lại `bmad-planning-orchestrator@bmad-method-harness`.
+   Nếu `/plugin` vẫn báo bản cũ, gỡ ra rồi cài lại `bmad@bmad-method-harness`.
 2. **Commit toàn bộ dự án** để còn khôi phục được.
 3. Mở Claude Code ở thư mục gốc dự án.
 
 ## 2. Ghi lại hiện trạng
 
-Nói: **"Document this codebase"** (hoặc gọi `/bmad-planning-orchestrator:bmad-document-project`).
+Nói: **"Document this codebase"** (hoặc gọi `/bmad:document-project`).
 
 Claude **chỉ đọc**, không sửa gì, rồi viết `bmad-output/project-documentation.md` gồm:
 - stack, cấu trúc, luồng chính, quy ước code;
@@ -40,7 +40,7 @@ Claude **chỉ đọc**, không sửa gì, rồi viết `bmad-output/project-doc
 
 ## 2b. Vẽ lại quy trình nghiệp vụ (nên làm)
 
-Nói: **"Vẽ lại quy trình nghiệp vụ"** (hoặc gọi `/bmad-planning-orchestrator:bmad-bpm`).
+Nói: **"Vẽ lại quy trình nghiệp vụ"** (hoặc gọi `/bmad:bpm`).
 
 1. Claude quét code (chỉ đọc), liệt kê các điểm vào: API, cron/job, event, trường trạng thái, lời gọi hệ thống ngoài. Bạn cùng Claude chốt danh sách quy trình cần vẽ.
 2. Với mỗi quy trình, Claude tạo trong `bmad-output/business-processes/`:
@@ -57,7 +57,7 @@ Nói: **"Vẽ lại quy trình nghiệp vụ"** (hoặc gọi `/bmad-planning-or
    - **Luật nghiệp vụ:** ghi dạng `BR-NN`, kèm giá trị cụ thể và vị trí trong code.
    - **Nhánh ngoại lệ:** lỗi, hủy, hết hạn, chạy lại.
    - **Bảng chênh lệch:** so với PRD/SDD; mỗi chỗ lệch thành một CQ.
-4. Kiểm tra: `python3 -I "<thư mục plugin>/skills/bmad-bpm/scripts/bpm_check.py"` (số bước khớp bảng, nguồn tồn tại, sơ đồ đúng dạng), rồi nói "validate các sơ đồ" để subagent opus soát lại.
+4. Kiểm tra: `python3 -I "<thư mục plugin>/skills/bpm/scripts/bpm_check.py"` (số bước khớp bảng, nguồn tồn tại, sơ đồ đúng dạng), rồi nói "validate các sơ đồ" để subagent opus soát lại.
 
 Sơ đồ là Mermaid nên xem trực tiếp được trên GitHub, VS Code (Markdown Preview) hoặc mermaid.live. Khi code đổi, nói "cập nhật sơ đồ quy trình" để chỉ vẽ lại phần bị ảnh hưởng.
 
@@ -91,7 +91,7 @@ Trước khi lập kế hoạch hoặc sửa code, đọc và tuân theo mục
 
 ## 4. Đưa SDD vào BMAD
 
-Nói: **"Áp BMAD vào SDD cũ"** (hoặc gọi `/bmad-planning-orchestrator:bmad-adopt-sdd`).
+Nói: **"Áp BMAD vào SDD cũ"** (hoặc gọi `/bmad:adopt-sdd`).
 
 Claude làm lần lượt:
 
@@ -125,7 +125,7 @@ Ví dụ một dòng trong `sdd-map.md`:
 Nói **"kiểm tra độ phủ SDD"**, hoặc tự chạy:
 
 ```bash
-python3 -I "<thư mục plugin>/skills/bmad-adopt-sdd/scripts/sdd_sync.py" coverage
+python3 -I "<thư mục plugin>/skills/adopt-sdd/scripts/sdd_sync.py" coverage
 ```
 
 Kết quả liệt kê:
@@ -138,7 +138,7 @@ Lặp lại đến khi sạch, hoặc đến khi mỗi mục còn lại đã có
 
 ### Cổng kiểm tra
 
-Nói **"Are we ready to build?"** (`bmad-readiness-check`). Bản này kiểm tra thêm:
+Nói **"Are we ready to build?"** (`bmad:readiness-check`). Bản này kiểm tra thêm:
 - các mã quyết định (D-ID) có được trích đúng chỗ không, và có chỗ nào đi ngược quyết định đã chốt không;
 - CQ còn mở;
 - story có phạm vi file đi vào code cũ mà chưa có CQ đã chốt.
@@ -182,15 +182,15 @@ Lưu ý:
 
 ```text
 Có việc mới hoặc sửa việc cũ
-  → bmad-prd / bmad-architecture (Update) hoặc bmad-correct-course
-  → bmad-epics-and-stories (story mới, trích SDD nếu liên quan)
-  → bmad-readiness-check
-  → bmad-sprint-planning → bmad-parallel-plan → bmad-handoff
+  → bmad:prd / bmad:architecture (Update) hoặc bmad:correct-course
+  → bmad:epics-and-stories (story mới, trích SDD nếu liên quan)
+  → bmad:readiness-check
+  → bmad:sprint-planning → bmad:parallel-plan → bmad:handoff
   → (dev tool code)
   → "đồng bộ trạng thái về SDD"
 ```
 
-Không nhớ bước tiếp theo thì nói **"What's next?"** (`bmad-help`). Nó tự nhắc khi:
+Không nhớ bước tiếp theo thì nói **"What's next?"** (`bmad:help`). Nó tự nhắc khi:
 - có CQ chặn story;
 - trạng thái SDD bị lệch so với story;
 - một epic đã xong mà chưa có retrospective;
@@ -216,7 +216,7 @@ Quy tắc:
 
 ### Khi ai đó vẫn viết thêm SDD
 
-Nói **"cập nhật SDD map"** (intent *Update*). Claude đối chiếu các mục mới, bổ sung PRD, architecture và story, không đánh số lại mục cũ. Nếu một spec đã đối chiếu bị đổi nội dung làm thay đổi story, Claude chuyển sang `bmad-correct-course`.
+Nói **"cập nhật SDD map"** (intent *Update*). Claude đối chiếu các mục mới, bổ sung PRD, architecture và story, không đánh số lại mục cũ. Nếu một spec đã đối chiếu bị đổi nội dung làm thay đổi story, Claude chuyển sang `bmad:correct-course`.
 
 ### Muốn sửa một file code cũ
 
@@ -249,8 +249,8 @@ wave 2: story/1.2, story/2.2 ──merge──▶ integration/bmad ── chỉ 
 xong hết ──▶ PR cuối: integration/bmad → main ── TEST ĐẦY ĐỦ + yêu cầu của SDD
 ```
 
-- **Vùng xung đột** do `bmad-parallel-plan` tự tính: các story bị tách ra wave khác nhau vì trùng file hoặc trùng module dùng chung. Kế hoạch `parallelization-plan.md` ghi rõ từng wave cần test những gì.
-- **Yêu cầu test của SDD**, ví dụ constitution bắt buộc test đầy đủ hay e2e, hoặc `CONTRIBUTING.md` đòi coverage: `bmad-document-project` và `bmad-adopt-sdd` tự ghi vào `final_pr_requirements` kèm nguồn. Các yêu cầu này **chỉ chạy ở PR cuối**.
+- **Vùng xung đột** do `bmad:parallel-plan` tự tính: các story bị tách ra wave khác nhau vì trùng file hoặc trùng module dùng chung. Kế hoạch `parallelization-plan.md` ghi rõ từng wave cần test những gì.
+- **Yêu cầu test của SDD**, ví dụ constitution bắt buộc test đầy đủ hay e2e, hoặc `CONTRIBUTING.md` đòi coverage: `bmad:document-project` và `bmad:adopt-sdd` tự ghi vào `final_pr_requirements` kèm nguồn. Các yêu cầu này **chỉ chạy ở PR cuối**.
 - Mỗi story vẫn liệt kê test cần viết cho từng tiêu chí chấp nhận (AC), kèm dòng *Run policy*: không chạy riêng; test thuộc vùng xung đột chạy khi merge wave; tất cả chạy ở PR cuối.
 - `handoff-manifest.json` (schema 1.3) có `testPolicy`, nên dev tool biết khi nào chạy gì.
 - Muốn quay lại kiểu cũ (mỗi wave một PR vào `main`): đặt `full_suite: "per-wave"`.
@@ -276,7 +276,7 @@ testing:
 
 ### Chạy đêm và test
 
-`bmad-night` **không bao giờ chạy test**. Hai việc nó làm cho chính sách test:
+`bmad:night` **không bao giờ chạy test**. Hai việc nó làm cho chính sách test:
 
 1. **Việc lập kế hoạch**: tính lại vùng xung đột và bảng test cho các wave còn lại; soát mỗi story có test cho từng tiêu chí chấp nhận (AC) và có dòng Run policy; lập danh sách còn thiếu gì trước PR cuối.
 2. **Phân loại lỗi từ CI ban đêm** (khi `nightly_ci: true`):
@@ -289,11 +289,11 @@ testing:
 | Muốn | Nói | Skill / kết quả |
 |---|---|---|
 | Biết "vì sao" một yêu cầu tồn tại | "D-007 là gì?" | `decision-log.md`: mỗi quyết định có mã `D-NNN`, PRD/ADR/story trích lại |
-| Hỏi một chỗ chưa rõ | "raise a CQ" | `bmad-cq` → `cq-log.md`, chốt tạm hoặc chốt hẳn |
-| Nghe Claude phản biện | "có cách nào tốt hơn không?" | `bmad-advisory` → `advisory-log.md` (`R-NNN`). Mỗi ý chỉ nêu một lần. |
-| Làm rõ một phần tài liệu mỏng | "làm rõ phần NFR" | `bmad-elicit`: bản viết lại trước/sau để bạn duyệt |
-| Lập kế hoạch bảo mật | "lập mô hình mối đe dọa" | `bmad-threat-model` → `threat-model.md` + việc bảo mật thành story |
-| Tổng kết sau một epic | "retrospective epic 2" | `bmad-retrospective` → `lessons-learned.md` (`L-NNN`), đưa bài học vào story sau |
+| Hỏi một chỗ chưa rõ | "raise a CQ" | `bmad:cq` → `cq-log.md`, chốt tạm hoặc chốt hẳn |
+| Nghe Claude phản biện | "có cách nào tốt hơn không?" | `bmad:advisory` → `advisory-log.md` (`R-NNN`). Mỗi ý chỉ nêu một lần. |
+| Làm rõ một phần tài liệu mỏng | "làm rõ phần NFR" | `bmad:elicit`: bản viết lại trước/sau để bạn duyệt |
+| Lập kế hoạch bảo mật | "lập mô hình mối đe dọa" | `bmad:threat-model` → `threat-model.md` + việc bảo mật thành story |
+| Tổng kết sau một epic | "retrospective epic 2" | `bmad:retrospective` → `lessons-learned.md` (`L-NNN`), đưa bài học vào story sau |
 | Kiểm tra sự thật kế hoạch dựa vào | "kiểm tra claims" | Bảng `## Claims` (`C-NNN`); `claims-lint.sh --decay` báo claim cũ khi code đổi |
 | Mở phiên mới mà không mất ngữ cảnh | (tự động) | `project-brain.md`: Claude đọc đầu tiên rồi tóm tắt ≤6 dòng để bạn sửa |
 

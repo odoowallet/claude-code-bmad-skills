@@ -24,7 +24,7 @@ This project changed shape in two ways:
 
    ```text
    /plugin marketplace add aj-geddes/claude-code-bmad-skills
-   /plugin install bmad-planning-orchestrator@bmad-method-harness
+   /plugin install bmad@bmad-method-harness
    ```
 
 3. `/reload-plugins` (or restart Claude Code).
@@ -33,22 +33,22 @@ This project changed shape in two ways:
 
 | Old | New |
 |-----|-----|
-| `/workflow-init`, `/workflow-status` | `bmad-init`, `bmad-help` |
-| `/product-brief`, `/brainstorm`, `/research` | `bmad-product-brief`, `bmad-brainstorm`, `bmad-research` |
-| `/prd`, `/tech-spec` | `bmad-prd` *(Create/Update/Validate)*, `bmad-tech-spec` |
-| `/architecture`, `/solutioning-gate-check` | `bmad-architecture`, `bmad-readiness-check` |
-| `/create-ux-design` | `bmad-ux` (two docs: `DESIGN.md` + `EXPERIENCE.md`) |
-| `/sprint-planning`, `/create-story` | `bmad-sprint-planning`, `bmad-epics-and-stories` |
-| `/create-agent`, `/create-workflow` | `bmad-builder` |
+| `/workflow-init`, `/workflow-status` | `bmad:init`, `bmad:help` |
+| `/product-brief`, `/brainstorm`, `/research` | `bmad:product-brief`, `bmad:brainstorm`, `bmad:research` |
+| `/prd`, `/tech-spec` | `bmad:prd` *(Create/Update/Validate)*, `bmad:tech-spec` |
+| `/architecture`, `/solutioning-gate-check` | `bmad:architecture`, `bmad:readiness-check` |
+| `/create-ux-design` | `bmad:ux` (two docs: `DESIGN.md` + `EXPERIENCE.md`) |
+| `/sprint-planning`, `/create-story` | `bmad:sprint-planning`, `bmad:epics-and-stories` |
+| `/create-agent`, `/create-workflow` | `bmad:builder` |
 | Project Levels 0–4 | Tracks: Quick Flow / BMad Method / Enterprise |
 | **`/dev-story`, `developer` skill, lint/coverage** | **Removed** — handed off to your dev tool |
 | Fibonacci points / velocity / burndown | Removed — one-dev-day sizing + count-based delivery |
 
 ## New capabilities
 
-- `bmad-spec` (five-field `SPEC.md` kernel), `bmad-prfaq` (Working Backwards),
-  `bmad-investigate` (forensic triage), `bmad-document-project` (brownfield scan).
-- `bmad-parallel-plan` + `bmad-handoff` — dependency-ordered parallel **waves**
+- `bmad:spec` (five-field `SPEC.md` kernel), `bmad:prfaq` (Working Backwards),
+  `bmad:investigate` (forensic triage), `bmad:document-project` (brownfield scan).
+- `bmad:parallel-plan` + `bmad:handoff` — dependency-ordered parallel **waves**
   and a tool-agnostic `handoff-manifest.json` for external dev runners.
 - A persistent `decision-log.md` and a `project-context.md` "constitution."
 

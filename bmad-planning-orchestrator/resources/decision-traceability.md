@@ -23,7 +23,7 @@ All skills that append to the decision log follow this guide.
 | Class | What it is | Who decides | Record depth |
 |-------|------------|-------------|--------------|
 | **Tactical** | A planning-level choice where several options are fine and the difference does not change the product, the user experience, or the architecture spine (heading names, file layout of planning docs, the order of two independent stories, naming of a doc section). | The skill decides and logs it. | One-line record (no rationale / affects needed). |
-| **Strategic** | Changes product direction, user-visible behavior, business rules, data model, security posture, cost, or anything other plans build on. | **The user.** The skill presents 2–3 options with trade-offs and a recommendation. If the user cannot answer now, raise a CQ (`bmad-cq`). | Full record. |
+| **Strategic** | Changes product direction, user-visible behavior, business rules, data model, security posture, cost, or anything other plans build on. | **The user.** The skill presents 2–3 options with trade-offs and a recommendation. If the user cannot answer now, raise a CQ (`bmad:cq`). | Full record. |
 
 **When unsure, apply these tests** (any "yes" → strategic):
 
@@ -53,7 +53,7 @@ zero-padded, never reused, never skipped: **next D-ID = highest existing `D-NNN`
 - **Rationale:** Instant revocation is a compliance need (NFR-009); JWT revocation lists were the alternative and add a store anyway.
 - **Affects:** PRD:NFR-009, ARCH:auth, ARCH:data-model, Stories:1.*
 - **Status:** accepted
-- **Made by:** user via bmad-architecture
+- **Made by:** user via bmad:architecture
 - **Source:** human
 - **Supersedes:** none
 ```
@@ -62,7 +62,7 @@ zero-padded, never reused, never skipped: **next D-ID = highest existing `D-NNN`
 
 ```markdown
 ### D-008 · 2026-11-30 — Stories 2.3 and 2.4 ordered alphabetically (independent)
-- **Class:** tactical · **Status:** accepted · **Made by:** bmad-sprint-planning
+- **Class:** tactical · **Status:** accepted · **Made by:** bmad:sprint-planning
 ```
 
 ### Fields
@@ -75,7 +75,7 @@ zero-padded, never reused, never skipped: **next D-ID = highest existing `D-NNN`
 | **Affects** | strategic | `type:id` list — see §3. |
 | **Status** | yes | `proposed` → `accepted` → `superseded` |
 | **Made by** | yes | The skill, and `user via <skill>` when the user decided. |
-| **Source** | strategic | `human` · `skill` · `bmad-cq (CQ-NNN)` · `bmad-advisory (R-NNN)` · `bmad-retrospective (L-NNN)` · `bmad-threat-model (THR-NNN)` |
+| **Source** | strategic | `human` · `skill` · `bmad:cq (CQ-NNN)` · `bmad:advisory (R-NNN)` · `bmad:retrospective (L-NNN)` · `bmad:threat-model (THR-NNN)` |
 | **Supersedes** | strategic | `D-NNN` or `none` |
 
 **Status lifecycle (planning side).** `proposed` = written down, waiting for the
@@ -115,7 +115,7 @@ Comma-separate multiple targets.
 it never lives only in prose. When a skill writes a requirement, section, or AC
 that rests on an accepted decision, it cites the D-ID.
 
-`bmad-readiness-check` and the `readiness-auditor` agent verify the chain:
+`bmad:readiness-check` and the `readiness-auditor` agent verify the chain:
 every strategic D-ID with status `accepted` should be cited somewhere in the
 artifacts its `Affects` names, and no artifact should contradict an accepted
 D-ID.
@@ -130,7 +130,7 @@ Never edit or delete an old entry's rationale — history is context.
 2. Change only the old entry's status line to `superseded` and append
    `→ superseded by D-NEW`.
 3. Update the artifacts named in the old entry's `Affects` to cite the new D-ID;
-   if that changes scope or stories, route to `bmad-correct-course`.
+   if that changes scope or stories, route to `bmad:correct-course`.
 
 ---
 
@@ -139,11 +139,11 @@ Never edit or delete an old entry's rationale — history is context.
 | ID | File | Owner skill | What it records |
 |----|------|-------------|-----------------|
 | `D-NNN` | `decision-log.md` | every planning skill | a decision that was made |
-| `CQ-NNN` | `cq-log.md` | `bmad-cq` | a question the plan cannot answer; its decision becomes a D-ID |
-| `R-NNN` | `advisory-log.md` | `bmad-advisory` | a recommendation (decision-in-waiting); accepted → D-ID |
-| `L-NNN` | `lessons-learned.md` | `bmad-retrospective` | a lesson from finished work; a promoted lesson → D-ID |
+| `CQ-NNN` | `cq-log.md` | `bmad:cq` | a question the plan cannot answer; its decision becomes a D-ID |
+| `R-NNN` | `advisory-log.md` | `bmad:advisory` | a recommendation (decision-in-waiting); accepted → D-ID |
+| `L-NNN` | `lessons-learned.md` | `bmad:retrospective` | a lesson from finished work; a promoted lesson → D-ID |
 | `C-NNN` | inside each artifact | any skill | a load-bearing factual claim and its evidence (see `claims-table.md`) |
-| `THR-NNN` | `threat-model.md` | `bmad-threat-model` | a threat and its planned mitigation |
+| `THR-NNN` | `threat-model.md` | `bmad:threat-model` | a threat and its planned mitigation |
 
 **Contradiction floor.** A recommendation, lesson, or skill output that would
 contradict an **accepted** D-ID (or something the user stated explicitly) is

@@ -5,10 +5,10 @@
     "url": "https://github.com/aj-geddes"
   },
   "description": "A community marketplace hosting the BMAD Planning & Orchestrator — a Claude Code harness for the BMAD Method by the BMAD Code Organization, focused on planning, roadmapping, and conflict-free parallel orchestration. Also hosts two companions: bmad-cq-gate (decide CQs before coding) and pixi-env (pixi-only environments).",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "plugins": [
     {
-      "name": "bmad-planning-orchestrator",
+      "name": "bmad",
       "source": "./bmad-planning-orchestrator",
       "description": "Plan, document, and orchestrate software work the BMAD way — product briefs, PRDs, architecture, epics, and ready-for-dev stories — then fan the work out as conflict-free parallel workstreams that your dev tools execute. Implements the BMAD Method (v6.x) by the BMAD Code Organization. This plugin does the planning and orchestration; it never writes the code.",
       "category": "planning",
@@ -26,13 +26,13 @@
         "parallel-workstreams",
         "context-engineering"
       ],
-      "version": "0.17.0"
+      "version": "0.18.0"
     },
     {
       "name": "bmad-cq-gate",
       "source": "./bmad-cq-gate",
       "version": "0.2.0",
-      "description": "Dev-time companion to bmad-planning-orchestrator: before coding a story, Claude must have the user decide its Open CQs (provisional or confirmed). Injects context on dev prompts and blocks code edits until they are decided.",
+      "description": "Dev-time companion to bmad: before coding a story, Claude must have the user decide its Open CQs (provisional or confirmed). Injects context on dev prompts and blocks code edits until they are decided.",
       "category": "workflow",
       "keywords": [
         "bmad",

@@ -61,7 +61,7 @@ Before diving into specific issues, try these in order:
 
 ```
 /plugin marketplace add aj-geddes/claude-code-bmad-skills
-/plugin install bmad-planning-orchestrator@bmad-method-harness
+/plugin install bmad@bmad-method-harness
 /reload-plugins
 ```
 
@@ -75,7 +75,7 @@ Before diving into specific issues, try these in order:
 
 ### Skills Still Not Appearing After Install
 
-**Symptom:** Install reported success but `/bmad-planning-orchestrator:bmad-help` (or any other skill) is not recognized.
+**Symptom:** Install reported success but `/bmad:help` (or any other skill) is not recognized.
 
 **Causes & Fixes:**
 
@@ -117,13 +117,13 @@ Before diving into specific issues, try these in order:
 
 1. **Use explicit skill syntax:**
    ```
-   /bmad-planning-orchestrator:bmad-help
+   /bmad:help
    ```
    This bypasses auto-invocation and runs the skill directly.
 
-2. **Start with `bmad-help`:**
+2. **Start with `bmad:help`:**
 
-   `bmad-help` reads your current artifact state and routes you to the correct next skill. When in doubt, run it first.
+   `bmad:help` reads your current artifact state and routes you to the correct next skill. When in doubt, run it first.
 
 3. **Rephrase toward planning intent:**
 
@@ -133,7 +133,7 @@ Before diving into specific issues, try these in order:
 
 ### "Unknown skill" Error
 
-**Symptom:** `/bmad-planning-orchestrator:<skill-name>` returns "unknown skill".
+**Symptom:** `/bmad:<skill-name>` returns "unknown skill".
 
 **Causes & Fixes:**
 
@@ -143,26 +143,26 @@ Before diving into specific issues, try these in order:
 
    | Skill | Phase |
    |-------|-------|
-   | `bmad-help` | Orchestration spine |
-   | `bmad-init` | Orchestration spine |
-   | `bmad-brainstorm` | Analysis |
-   | `bmad-research` | Analysis |
-   | `bmad-product-brief` | Analysis |
-   | `bmad-prfaq` | Analysis |
-   | `bmad-spec` | Analysis |
-   | `bmad-prd` | Planning |
-   | `bmad-tech-spec` | Planning |
-   | `bmad-ux` | Solutioning |
-   | `bmad-architecture` | Solutioning |
-   | `bmad-epics-and-stories` | Solutioning |
-   | `bmad-readiness-check` | Solutioning |
-   | `bmad-sprint-planning` | Orchestration & Handoff |
-   | `bmad-parallel-plan` | Orchestration & Handoff |
-   | `bmad-handoff` | Orchestration & Handoff |
-   | `bmad-correct-course` | Cross-phase |
-   | `bmad-investigate` | Cross-phase |
-   | `bmad-document-project` | Cross-phase |
-   | `bmad-builder` | Meta |
+   | `bmad:help` | Orchestration spine |
+   | `bmad:init` | Orchestration spine |
+   | `bmad:brainstorm` | Analysis |
+   | `bmad:research` | Analysis |
+   | `bmad:product-brief` | Analysis |
+   | `bmad:prfaq` | Analysis |
+   | `bmad:spec` | Analysis |
+   | `bmad:prd` | Planning |
+   | `bmad:tech-spec` | Planning |
+   | `bmad:ux` | Solutioning |
+   | `bmad:architecture` | Solutioning |
+   | `bmad:epics-and-stories` | Solutioning |
+   | `bmad:readiness-check` | Solutioning |
+   | `bmad:sprint-planning` | Orchestration & Handoff |
+   | `bmad:parallel-plan` | Orchestration & Handoff |
+   | `bmad:handoff` | Orchestration & Handoff |
+   | `bmad:correct-course` | Cross-phase |
+   | `bmad:investigate` | Cross-phase |
+   | `bmad:document-project` | Cross-phase |
+   | `bmad:builder` | Meta |
 
 ---
 
@@ -214,13 +214,13 @@ claude --plugin-dir ./bmad-planning-orchestrator
 
 **Symptom:** A skill cannot find `project-context.md`, `prd.md`, `architecture.md`, or other expected artifacts.
 
-**Fix:** Run `bmad-init` first. It creates the workspace, `decision-log.md`, and `project-context.md` that every downstream skill depends on:
+**Fix:** Run `bmad:init` first. It creates the workspace, `decision-log.md`, and `project-context.md` that every downstream skill depends on:
 
 ```
-/bmad-planning-orchestrator:bmad-init
+/bmad:init
 ```
 
-Then use `bmad-help` to check which phase you are in and which skill to run next.
+Then use `bmad:help` to check which phase you are in and which skill to run next.
 
 ---
 
@@ -236,17 +236,17 @@ Then use `bmad-help` to check which phase you are in and which skill to run next
 | **BMad Method** | 10–50+ stories | PRD + Architecture (+ optional UX) |
 | **Enterprise** | 30+ stories | PRD + Architecture + Security + DevOps |
 
-If you selected the wrong track during `bmad-init`, run `bmad-correct-course` to adjust scope without re-doing work:
+If you selected the wrong track during `bmad:init`, run `bmad:correct-course` to adjust scope without re-doing work:
 
 ```
-/bmad-planning-orchestrator:bmad-correct-course
+/bmad:correct-course
 ```
 
 ---
 
 ### Readiness Check Fails
 
-**Symptom:** `bmad-readiness-check` returns CONCERNS or FAIL.
+**Symptom:** `bmad:readiness-check` returns CONCERNS or FAIL.
 
 This is expected behavior. The readiness check is a gate before handoff — a FAIL means your planning artifacts have gaps that would cause problems during implementation. Read the check output, address the flagged items in the relevant upstream skill (`bmad-architecture`, `bmad-prd`, `bmad-epics-and-stories`), then re-run the check.
 
@@ -256,13 +256,13 @@ Do not skip this gate. A FAIL here costs minutes to fix in planning; the same ga
 
 ### Handoff Manifest Not Generated
 
-**Symptom:** `bmad-handoff` does not produce `handoff-manifest.json`.
+**Symptom:** `bmad:handoff` does not produce `handoff-manifest.json`.
 
 **Causes & Fixes:**
 
-1. **Stories not marked `ready-for-dev`** — `bmad-handoff` only includes stories with `status: ready-for-dev`. Run `bmad-epics-and-stories` and `bmad-readiness-check` first.
+1. **Stories not marked `ready-for-dev`** — `bmad:handoff` only includes stories with `status: ready-for-dev`. Run `bmad:epics-and-stories` and `bmad:readiness-check` first.
 
-2. **`bmad-parallel-plan` not run** — the manifest includes wave/parallel-set data produced by `bmad-parallel-plan`. Run it before `bmad-handoff`.
+2. **`bmad:parallel-plan` not run** — the manifest includes wave/parallel-set data produced by `bmad:parallel-plan`. Run it before `bmad:handoff`.
 
 3. **Output directory missing** — confirm your configured output folder exists. By default it is `bmad-output/` in your project root.
 
@@ -284,7 +284,7 @@ Run the full install sequence:
 
 ```
 /plugin marketplace add aj-geddes/claude-code-bmad-skills
-/plugin install bmad-planning-orchestrator@bmad-method-harness
+/plugin install bmad@bmad-method-harness
 /reload-plugins
 ```
 
@@ -313,15 +313,17 @@ You should see all 20 skill directories. If any are missing, re-clone the reposi
 To update to the latest version:
 
 ```
-/plugin update bmad-planning-orchestrator
+/plugin update bmad
 /reload-plugins
 ```
 
-If the update command is not available in your Claude Code version, uninstall and reinstall:
+If the update command is not available in your Claude Code version — or you are moving
+from a version before 0.18.0, when the plugin was still named `bmad-planning-orchestrator`
+— uninstall and reinstall:
 
 ```
 /plugin uninstall bmad-planning-orchestrator
-/plugin install bmad-planning-orchestrator@bmad-method-harness
+/plugin install bmad@bmad-method-harness
 /reload-plugins
 ```
 
@@ -360,9 +362,9 @@ Include:
 | Plugin not trusted in new project | Confirm trust prompt or check `.claude/settings.json` |
 | Local dev skills not loading | Launch with `claude --plugin-dir ./bmad-planning-orchestrator` |
 | `${CLAUDE_PLUGIN_ROOT}` wrong | `unset CLAUDE_PLUGIN_ROOT` then relaunch |
-| Skill not auto-invoking | Use `/bmad-planning-orchestrator:<skill>` directly or run `bmad-help` |
-| No workspace / missing artifacts | Run `bmad-init` first |
-| Wrong track chosen | Run `bmad-correct-course` |
+| Skill not auto-invoking | Use `/bmad:<skill>` directly or run `bmad:help` |
+| No workspace / missing artifacts | Run `bmad:init` first |
+| Wrong track chosen | Run `bmad:correct-course` |
 | Readiness check fails | Fix flagged items upstream, then re-run the check |
-| Handoff manifest missing | Run `bmad-parallel-plan` before `bmad-handoff` |
+| Handoff manifest missing | Run `bmad:parallel-plan` before `bmad:handoff` |
 | Plugin asked to write code | Out of scope — pass story files to your dev tool |

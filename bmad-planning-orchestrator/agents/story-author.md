@@ -6,7 +6,7 @@ description: |
   shared sharding-context path) and produces one {epic}.{story}.{slug}.story.md that is
   self-contained (~8K tokens) and ready for the orchestrator's scope-conflict check.
 
-  Spawned by the bmad-epics-and-stories skill when fanning out story compilation across
+  Spawned by the bmad:epics-and-stories skill when fanning out story compilation across
   parallel agents. Use when the orchestrator says "compile story {epic}.{story}" or
   "author the story file for {slug}".
 
@@ -102,7 +102,7 @@ the specific action; value is the business or user outcome. Keep it precise.
 List every CQ that affects this story: `- [ ] CQ-NNN — <title> (Open)` or
 `- [x] CQ-NNN — <outcome> (Provisional, review: <trigger>)`. If a source is ambiguous and
 no CQ exists yet, do NOT guess — write `- [ ] CQ-? — <question> (needs raising)` and report
-it to the orchestrator, who raises it with `bmad-cq`. Write `- none` when nothing is open.
+it to the orchestrator, who raises it with `bmad:cq`. Write `- none` when nothing is open.
 
 **Acceptance Criteria** — LOCKED
 Numbered, independently testable outcomes (not tasks). 3-7 criteria. More than 7 is a sign
@@ -171,7 +171,7 @@ If no completed siblings exist, write: `(none — first story in this epic)`
 
 **Risk** (header line)
 Score the five risk factors 1–3 (constraint density, blast radius, reversibility,
-verifiability, ambiguity) per `${CLAUDE_PLUGIN_ROOT}/skills/bmad-epics-and-stories/REFERENCE.md`
+verifiability, ambiguity) per `${CLAUDE_PLUGIN_ROOT}/skills/epics-and-stories/REFERENCE.md`
 §5a and write `**Risk:** <sum> (<tier>) — …`. Score the risk of the RESULT, not the effort.
 A critical score (12–15) is reported to the orchestrator; never re-slice a story because of it.
 
@@ -229,7 +229,7 @@ AC count: N
 Owned scope: [list of paths]
 Sizing flag: none | SPLIT RECOMMENDED — <reason>
 Source citation gaps: none | <what could not be sourced>
-Open CQs: none | <CQ ids or questions needing bmad-cq>
+Open CQs: none | <CQ ids or questions needing bmad:cq>
 ```
 
 The orchestrator reads this summary to decide whether to proceed, request a split, or escalate

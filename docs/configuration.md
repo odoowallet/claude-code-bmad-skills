@@ -7,7 +7,7 @@ keywords: "BMAD configuration, bmad-output, userConfig, track selection, decisio
 
 # Configuration Guide
 
-The **BMAD Planning & Orchestrator** plugin is configured at two levels: **plugin-level `userConfig`** (set once at install time) and **workspace-level files** created by `bmad-init` for each project. This page covers both.
+The **BMAD Planning & Orchestrator** plugin is configured at two levels: **plugin-level `userConfig`** (set once at install time) and **workspace-level files** created by `bmad:init` for each project. This page covers both.
 
 > **Attribution:** The BMAD Method™ is created and maintained by the [BMAD Code Organization](https://github.com/bmad-code-org/BMAD-METHOD). This plugin is an independent Claude Code harness — not an official BMAD product, and no endorsement is implied. All methodology credit belongs to the BMAD Code Organization.
 
@@ -20,7 +20,7 @@ When you enable the plugin, Claude Code exposes a small set of `userConfig` opti
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `outputFolder` | string | `bmad-output` | The folder under your project root where all planning artifacts are written (stories, PRD, architecture, etc.). Relative paths are resolved from the project root. |
-| `defaultTrack` | string | *(none)* | Pre-select a track so `bmad-init` skips the heuristic suggestion. Accepted values: `quick-flow`, `bmad-method`, `enterprise`. Leave unset to let the skill recommend based on scope. |
+| `defaultTrack` | string | *(none)* | Pre-select a track so `bmad:init` skips the heuristic suggestion. Accepted values: `quick-flow`, `bmad-method`, `enterprise`. Leave unset to let the skill recommend based on scope. |
 | `maxParallel` | integer | `3` | Default maximum number of stories planned to run concurrently in a parallel wave. Your dev tool enforces the actual concurrency; this is a planning constraint only. |
 
 ### Examples
@@ -29,7 +29,7 @@ Default config (nothing to set — the plugin runs with these values out of the 
 
 ```
 outputFolder  = bmad-output
-defaultTrack  = (not set — bmad-init suggests based on scope)
+defaultTrack  = (not set — bmad:init suggests based on scope)
 maxParallel   = 3
 ```
 
@@ -41,13 +41,13 @@ defaultTrack  = bmad-method
 maxParallel   = 6
 ```
 
-> **Note:** `userConfig` options apply globally across all projects where the plugin is active. Per-project overrides live in `config.yaml` inside the output folder (managed by `bmad-init`).
+> **Note:** `userConfig` options apply globally across all projects where the plugin is active. Per-project overrides live in `config.yaml` inside the output folder (managed by `bmad:init`).
 
 ---
 
 ## Workspace Files
 
-Running `/bmad-planning-orchestrator:bmad-init` (or just asking Claude to "initialize BMAD") scaffolds the workspace. The result under your output folder:
+Running `/bmad:init` (or just asking Claude to "initialize BMAD") scaffolds the workspace. The result under your output folder:
 
 ```
 bmad-output/
@@ -59,7 +59,7 @@ bmad-output/
 
 ### `config.yaml`
 
-Every planning skill reads this file to know where to write output and which track is active. `bmad-init` creates it; edit it only via `bmad-init` (Update intent) so the decision log stays consistent.
+Every planning skill reads this file to know where to write output and which track is active. `bmad:init` creates it; edit it only via `bmad:init` (Update intent) so the decision log stays consistent.
 
 ```yaml
 bmad_version: "6.x"
@@ -79,13 +79,13 @@ languages:
 
 ### `decision-log.md`
 
-An append-only thread of every major planning decision across all workflows. The first entry is always the track choice made at `bmad-init`. Subsequent skills (PRD, architecture, readiness check, etc.) append entries as they make significant choices. Do not delete entries — the log is intentionally cumulative.
+An append-only thread of every major planning decision across all workflows. The first entry is always the track choice made at `bmad:init`. Subsequent skills (PRD, architecture, readiness check, etc.) append entries as they make significant choices. Do not delete entries — the log is intentionally cumulative.
 
 The log lets you answer "why did we decide X?" months later without reconstructing context from artifact diffs.
 
 ### `project-context.md`
 
-The project "constitution." Every downstream skill loads this file before generating any artifact so they all share the same ground truth. Fill in at least these sections after running `bmad-init`:
+The project "constitution." Every downstream skill loads this file before generating any artifact so they all share the same ground truth. Fill in at least these sections after running `bmad:init`:
 
 - **Project Goal** — one or two sentences on the outcome.
 - **Primary Users** — who it is for and what they need.
@@ -121,10 +121,10 @@ PRD and `architecture.md` are not required. Stories are compiled directly from t
 
 **Planning flow:**
 ```
-bmad-init (Quick Flow)
-  → bmad-tech-spec
-    → bmad-epics-and-stories
-      → bmad-handoff
+bmad:init (Quick Flow)
+  → bmad:tech-spec
+    → bmad:epics-and-stories
+      → bmad:handoff
 ```
 
 ### BMad Method
@@ -140,16 +140,16 @@ Use BMad Method when the backlog spans 10+ stories, multiple distinct capabiliti
 
 **Planning flow:**
 ```
-bmad-init (BMad Method)
-  → bmad-product-brief (optional analysis)
-    → bmad-prd
-      → bmad-architecture
-        → bmad-ux (optional)
-          → bmad-readiness-check (gate)
-            → bmad-epics-and-stories
-              → bmad-sprint-planning
-                → bmad-parallel-plan (optional)
-                  → bmad-handoff
+bmad:init (BMad Method)
+  → bmad:product-brief (optional analysis)
+    → bmad:prd
+      → bmad:architecture
+        → bmad:ux (optional)
+          → bmad:readiness-check (gate)
+            → bmad:epics-and-stories
+              → bmad:sprint-planning
+                → bmad:parallel-plan (optional)
+                  → bmad:handoff
 ```
 
 ### Enterprise
@@ -164,28 +164,28 @@ These are **planning documents only.** The plugin never runs security scans, pro
 
 **Planning flow:**
 ```
-bmad-init (Enterprise)
-  → bmad-product-brief / bmad-prfaq (optional)
-    → bmad-prd (with Security and DevOps NFR sections)
-      → bmad-architecture (with security/infra ADRs)
-        → bmad-ux (optional)
+bmad:init (Enterprise)
+  → bmad:product-brief / bmad:prfaq (optional)
+    → bmad:prd (with Security and DevOps NFR sections)
+      → bmad:architecture (with security/infra ADRs)
+        → bmad:ux (optional)
           → security planning addendum
             → DevOps planning addendum
-              → bmad-readiness-check (gate)
-                → bmad-epics-and-stories
-                  → bmad-sprint-planning
-                    → bmad-parallel-plan
-                      → bmad-handoff
+              → bmad:readiness-check (gate)
+                → bmad:epics-and-stories
+                  → bmad:sprint-planning
+                    → bmad:parallel-plan
+                      → bmad:handoff
 ```
 
 ### Promoting Between Tracks
 
 Tracks are not locked at init. If scope grows during planning, promote:
 
-- Quick Flow → BMad Method: run `bmad-prd` and `bmad-architecture` before continuing to stories.
+- Quick Flow → BMad Method: run `bmad:prd` and `bmad:architecture` before continuing to stories.
 - BMad Method → Enterprise: add security and DevOps planning passes before the readiness gate.
 
-Record the track change in `decision-log.md` with a date and rationale, then run `bmad-init` (Update intent) to rewrite `config.yaml`.
+Record the track change in `decision-log.md` with a date and rationale, then run `bmad:init` (Update intent) to rewrite `config.yaml`.
 
 ---
 
@@ -204,9 +204,9 @@ It **never** writes application code, runs tests, lints files, checks coverage, 
 | Output folder | `userConfig.outputFolder` | `bmad-output` |
 | Default track | `userConfig.defaultTrack` | *(auto-suggest)* |
 | Max parallel subagents | `userConfig.maxParallel` | `3` |
-| Project track | `bmad-output/config.yaml` → `project.track` | Set at `bmad-init` |
-| Decision log | `bmad-output/decision-log.md` | Created by `bmad-init` |
-| Project constitution | `bmad-output/project-context.md` | Created by `bmad-init` |
+| Project track | `bmad-output/config.yaml` → `project.track` | Set at `bmad:init` |
+| Decision log | `bmad-output/decision-log.md` | Created by `bmad:init` |
+| Project constitution | `bmad-output/project-context.md` | Created by `bmad:init` |
 
 ---
 

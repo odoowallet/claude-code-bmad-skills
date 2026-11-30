@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # BMAD Planning & Orchestrator — NIGHT FLOOR (PreToolUse)
 #
-# Dormant (exit 0 immediately) unless a bmad-night charter is open. While it is open,
+# Dormant (exit 0 immediately) unless a bmad:night charter is open. While it is open,
 # the unattended session may only PLAN:
 #   - Edit / Write / MultiEdit / NotebookEdit: only files inside the output folder,
 #     never the night control files or config.yaml, and never a change that moves a
@@ -27,9 +27,9 @@ deny() {
   mkdir -p "$NIGHT_DIR" 2>/dev/null
   printf '%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$tool" "$1" >> "$NIGHT_DIR/floor-denials.log" 2>/dev/null
   {
-    echo "bmad-night floor: blocked — $1"
+    echo "bmad:night floor: blocked — $1"
     echo "A night charter is open: plan only, inside ${OUT}/. Do not retry this another way."
-    echo "If the work truly needs it, park it as a morning item (bmad-night: PARK) and move on."
+    echo "If the work truly needs it, park it as a morning item (bmad:night: PARK) and move on."
   } >&2
   exit 2
 }

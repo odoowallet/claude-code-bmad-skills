@@ -33,7 +33,7 @@
 #
 # Implementation note:
 #   sprint-status.yaml is YAML but we edit it with portable sed/awk (no yq).
-#   The story entry format produced by bmad-sprint-planning always puts status
+#   The story entry format produced by bmad:sprint-planning always puts status
 #   on its own indented line directly following the `- id:` block. We locate
 #   the id and update the next `status:` occurrence in that block.
 #
