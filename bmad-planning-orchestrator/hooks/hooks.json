@@ -1,5 +1,5 @@
 {
-  "description": "BMAD Planning & Orchestrator hooks — context at session start, next-step nudge on stop, project-brain flush before compaction, and the bmad-night floor / wake / continue hooks (dormant unless a night charter is open).",
+  "description": "BMAD Planning & Orchestrator hooks \u2014 context at session start, next-step nudge on stop, project-brain flush before compaction, and the bmad-night floor / wake / continue hooks (dormant unless a night charter is open), and a publish guard that keeps the planning workspace out of commits when brownfield.publish is export.",
   "hooks": {
     "SessionStart": [
       {
@@ -31,6 +31,16 @@
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/night-floor.sh\"",
             "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/publish-guard.sh\"",
+            "timeout": 10
           }
         ]
       }

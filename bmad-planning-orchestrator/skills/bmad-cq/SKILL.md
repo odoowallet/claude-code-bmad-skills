@@ -63,7 +63,8 @@ Open ──decide──▶ Provisional ──review──▶ Confirmed
    **Provisional** CQs do not block, but every dependent AC / Dev Note cites
    `[Source: cq-log.md#CQ-NNN (provisional)]`.
 5. Reversal cost **Medium/High** → story Dev Notes instruct the dev tool to mark code with
-   `CQ-NNN provisional` and to isolate it (config / interface / feature flag) when **High**.
+   `CQ-NNN provisional` (with `brownfield.publish: export`: the SDD task id instead, e.g.
+   `T021 provisional`, so no BMAD id reaches the code) and to isolate it (config / interface / feature flag) when **High**.
 6. Decide / Reverse that changes scope or plan → route to `bmad-correct-course`.
 
 ## Workflow

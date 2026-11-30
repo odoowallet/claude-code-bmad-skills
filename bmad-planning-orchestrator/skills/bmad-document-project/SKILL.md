@@ -155,6 +155,11 @@ and the tool if the files show one. Cite the files read. Mark anything seen in o
 file as unconfirmed. Where examples disagree, record both and add an Open Question; do
 not pick one. None found: write "None found".
 
+Also record the project's **test requirements** (read-only, never run anything): what a
+constitution / `CONTRIBUTING.md` / SDD plan "Testing" section / CI workflow says must pass
+before merge (full suite, e2e, coverage gate, contract tests). Cite each. These become
+`testing.final_pr_requirements` in `config.yaml` — checks that run only on the final PR.
+
 Then **propose** the zones (legacy code, legacy documents, new code) to the user. Do not
 treat them as decided: `bmad-init` writes `brownfield:` to `config.yaml` after the user
 confirms (if the workspace exists, hand the proposal to its Update intent).

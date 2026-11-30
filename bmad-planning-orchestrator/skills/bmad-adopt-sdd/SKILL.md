@@ -15,7 +15,9 @@ description: |
   "dung hoà BMAD với SDD", "nhận SDD vào BMAD", "đồng bộ trạng thái về SDD".
 
   Intents: Adopt (first pass), Update (new SDD items since last pass), Coverage,
-  Sync (status write-back). Plans only — never writes or edits code.
+  Sync (status write-back), Export (publish: export — write what the team needs into
+  the project's own locations and formats; the BMAD workspace stays local).
+  Plans only — never writes or edits code.
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, TodoWrite, Agent
 effort: medium
 ---
@@ -75,9 +77,12 @@ there are many.
    spec. Story status mirrors the SDD status (a task already done → story `done`, Dev
    Agent Record "completed before adoption"). Legacy-code paths still need Legacy
    Touchpoints + decided CQs.
-6. **Gaps.** List in the map's "Gaps and conflicts" and raise CQs: tasks with no spec,
+6. **Test requirements.** Copy what the SDD / constitution / plans require to pass (full
+   suite, e2e, coverage gate…) into `testing.final_pr_requirements`, each with its source.
+   Under the BMAD test policy these run once, on the final PR — say so to the user.
+7. **Gaps.** List in the map's "Gaps and conflicts" and raise CQs: tasks with no spec,
    specs with no task, duplicate or conflicting statements, unclear status.
-7. **Check.** Run Coverage (below) until nothing is unmapped, then
+8. **Check.** Run Coverage (below) until nothing is unmapped, then
    `bash "${CLAUDE_PLUGIN_ROOT}/scripts/brownfield-check.sh" {outputFolder}` and offer
    `bmad-readiness-check`.
 
@@ -106,8 +111,40 @@ python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/bmad-adopt-sdd/scripts/sdd_sync.py" syn
 Show the dry run to the user first; apply when they agree (or when they have said "always
 sync"). The script edits only the mapped marker, refuses when write-back is off or a
 night charter is open, reports (never guesses) a locator found zero or several times, and
-logs every change to `{outputFolder}/sdd-sync.log`. BMAD is the source of truth for
+logs every change to `{outputFolder}/sdd-sync.log`. With `testing.full_suite: final-pr`, a
+`done` story is written to the SDD as **review** (checkbox stays `[ ]`) until the final PR
+passed: then run `sync --apply --final-pr-passed`. BMAD is the source of truth for
 status: an SDD marker changed by hand is overwritten on the next sync — say so.
+
+## Export (`brownfield.publish: export`)
+
+The BMAD workspace stays on this machine; the team only ever sees the project's own
+formats. Run Export after decisions change and **before handoff**.
+
+1. **Setup (once):** `python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/bmad-adopt-sdd/scripts/sdd_export.py" setup`
+   — adds the output folder and `CLAUDE.local.md` to `.git/info/exclude` (local, never
+   `.gitignore`), warns about already-committed workspace files and BMAD lines in
+   `CLAUDE.md` (move them to `CLAUDE.local.md`).
+2. **Write, in the project's format and location** (from *Existing Artifact Conventions*
+   and `sdd-map.md`; no convention → ask, never invent a location):
+
+   | What | Where / how |
+   |---|---|
+   | Decided CQs (Provisional / Confirmed) | the feature spec's clarification section (spec-kit: `## Clarifications` → `### Session YYYY-MM-DD` → `- Q: … → A: …`) |
+   | New / changed requirements | the feature spec, in its own requirement format and numbering |
+   | Architecture decisions | `plan.md` / `research.md`, or the ADR folder **only if the repo has one** |
+   | New stories | task lines in the feature's tasks file with the **next SDD task ID**; add the row to `sdd-map.md` so Sync covers them |
+   | Business-process maps, threat model | `sdd_export.py docs` (dry run, then `--apply`) → `<export_docs_dir>/business-processes/`, `<export_docs_dir>/security/` |
+
+   Rules: show the proposed text / diff first and write after the user agrees; write
+   **readable text, never BMAD ids** (CQ-/D-/R-/L-NNN, story numbers) — use SDD ids and
+   titles; wrap every exported block in an opaque marker from `sdd_export.py key <id>`
+   (`<!-- bmad:k… -->` … `<!-- /bmad:k… -->`) so a later Export updates it in place and
+   never touches text people wrote; log each export in `{outputFolder}/export-log.md`.
+3. **Code markers:** story Dev Notes tell the dev tool to mark provisional code with the
+   **SDD task id** (`T021 provisional`), never a CQ id.
+4. **Check:** `sdd_export.py leak-check --all` before the user commits. The publish-guard
+   hook also blocks `git add` of the workspace and commits with BMAD ids in added lines.
 
 ## Integration
 

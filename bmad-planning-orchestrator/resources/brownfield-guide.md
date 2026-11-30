@@ -59,6 +59,16 @@ Run `bmad-adopt-sdd`. What changes, for SDD **documents only**:
 Everything about legacy **code** below (Legacy architecture, Legacy Touchpoints, Check)
 applies unchanged.
 
+### Export mode (`brownfield.publish: export`)
+
+The BMAD workspace is never committed. What the team needs is written by
+`bmad-adopt-sdd` **Export** into the project's own locations and formats — decided CQs
+into the spec's clarifications, requirements into the spec, new stories as SDD task
+lines, architecture decisions into the plan / ADR folder (if one exists), and
+business-process maps and the threat model into `docs/` (`export_docs_dir`). No BMAD id
+(CQ-, D-, R-, L-NNN, story numbers) appears in committed files or code: use SDD ids and
+readable titles. The publish-guard hook enforces the workspace and id rules at commit.
+
 ## Which skills do not apply to legacy-only work
 
 (Protect mode only — in adopt mode every skill applies.) When all the work is in the legacy zone, there is no PRD, architecture, or story file to

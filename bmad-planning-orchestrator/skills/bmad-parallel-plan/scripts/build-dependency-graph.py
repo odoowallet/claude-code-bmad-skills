@@ -103,6 +103,39 @@ def _section_body(lines, start_idx):
             yield m.group(1).strip()
 
 
+RISK_RE = re.compile(r"^\*\*Risk:\*\*\s*(\d{1,2})")
+
+
+def parse_risk(path):
+    """Risk score (5-15) from the story header line `**Risk:** 12 (critical) ...`, else None."""
+    for line in path.read_text(encoding="utf-8").splitlines()[:40]:
+        m = RISK_RE.match(line.strip())
+        if m:
+            return int(m.group(1))
+    return None
+
+
+def shared_from_architecture(arch_path):
+    """Backticked paths listed under an architecture heading that mentions
+    'Shared Surfaces' (or 'cross-cutting'); these feed semantic conflicts and conflict zones."""
+    p = Path(arch_path)
+    if not p.is_file():
+        return []
+    out, inside = [], False
+    for line in p.read_text(encoding="utf-8").splitlines():
+        h = SECTION_RE.match(line)
+        if h:
+            t = h.group(1).lower()
+            inside = "shared surface" in t or "cross-cutting module" in t
+            continue
+        if inside:
+            for tok in re.findall(r"`([^`]+)`", line):
+                tok = tok.strip()
+                if "/" in tok or "." in tok:
+                    out.append(tok)
+    return list(dict.fromkeys(out))
+
+
 def parse_story(path):
     """Return (scope_paths, depends_on_ids) for one story file."""
     lines = path.read_text(encoding="utf-8").splitlines()
@@ -165,7 +198,7 @@ def shared_touch(scope, shared):
     return out
 
 
-def build(stories_dir, status_map, shared):
+def build(stories_dir, status_map, shared, epics=None):
     nodes, blocked = [], []
     scope_by_id, deps_by_id, epic_members = {}, {}, {}
 
@@ -174,6 +207,8 @@ def build(stories_dir, status_map, shared):
         if not m:
             continue
         epic, story, slug = int(m.group(1)), int(m.group(2)), m.group(3)
+        if epics and epic not in epics:
+            continue
         sid = f"{epic}.{story}"
         status = status_map.get(sid, "ready-for-dev")
         if status not in ELIGIBLE:
@@ -185,7 +220,7 @@ def build(stories_dir, status_map, shared):
             continue
 
         nodes.append({"id": sid, "slug": slug, "epic": epic,
-                      "status": status, "scope": scope})
+                      "status": status, "scope": scope, "risk": parse_risk(f)})
         scope_by_id[sid] = scope
         deps_by_id[sid] = deps
         epic_members.setdefault(epic, []).append((story, sid))
@@ -238,6 +273,10 @@ def main(argv=None):
     ap.add_argument("--max-parallel", type=int, default=3)
     ap.add_argument("--shared", nargs="*", default=[],
                     help="Shared/cross-cutting module paths from architecture.md")
+    ap.add_argument("--architecture", default=None,
+                    help="architecture.md: paths under a 'Shared Surfaces' heading are added to --shared")
+    ap.add_argument("--epics", default=None,
+                    help="Comma-separated epic numbers to plan (one batch per epic when testing.final_pr_scope=epic)")
     args = ap.parse_args(argv)
 
     sdir = Path(args.stories)
@@ -246,10 +285,16 @@ def main(argv=None):
         return 2
 
     status_map = load_status_map(args.status)
-    nodes, ordering, conflicts, blocked = build(sdir, status_map, args.shared)
+    shared = list(args.shared)
+    if args.architecture:
+        shared += [s for s in shared_from_architecture(args.architecture) if s not in shared]
+    epics = {int(e) for e in args.epics.split(",") if e.strip().isdigit()} if args.epics else None
+    nodes, ordering, conflicts, blocked = build(sdir, status_map, shared, epics)
 
     graph = {
         "max_parallel": args.max_parallel,
+        "shared": shared,
+        "epics": sorted(epics) if epics else None,
         "nodes": nodes,
         "ordering_edges": ordering,
         "conflicts": conflicts,

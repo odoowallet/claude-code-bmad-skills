@@ -126,6 +126,16 @@ The NFRs that most constrain the design (extracted from the PRD):
 
 {Repeat per component.}
 
+### Shared Surfaces
+
+Things several components (and so several stories) depend on. `bmad-parallel-plan` reads the
+backticked paths here: stories touching the same surface never share a wave, and the surface
+is in the conflict zone tested after each wave merge.
+
+| Surface | Kind (table / event / API / config / module) | Owning path | Contract tests |
+|---|---|---|---|
+| {orders table} | table | `{src/db/migrations/}` | {tests/contracts/orders.*} |
+
 ---
 
 ## 5. Data Model

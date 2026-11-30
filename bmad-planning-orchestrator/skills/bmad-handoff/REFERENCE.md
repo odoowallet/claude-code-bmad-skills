@@ -13,7 +13,7 @@ dependency on any specific runner.
 
 ```json
 {
-  "schemaVersion": "1.2",
+  "schemaVersion": "1.3",
   "generatedAt": "2026-06-19T14:30:00Z",
   "projectName": "my-project",
   "outputFolder": "bmad-output",
@@ -24,9 +24,10 @@ dependency on any specific runner.
 
 | Field | Description |
 |---|---|
-| `schemaVersion` | Semver string. Tools should reject or warn on unknown major versions. Current stable: `"1.2"` (1.1 added the optional `risk` and `decisionIds` story fields; 1.2 added the optional top-level `modelHint`). |
+| `schemaVersion` | Semver string. Tools should reject or warn on unknown major versions. Current stable: `"1.2"` (1.1 added the optional `risk` and `decisionIds` story fields; 1.2 added the optional top-level `modelHint`; 1.3 added the optional top-level `testPolicy`). |
 | `generatedAt` | ISO-8601 UTC timestamp of when the manifest was written. |
 | `projectName` | Human-readable project name. Sourced from `project-context.md` or user input. |
+| `testPolicy` | Optional (1.3). `duringEpic: conflict` → after each wave merge, run only tests covering `conflictZones[wave]` (+ contract tests of `sharedSurfaces`); `fullSuite: final-pr` → the full suite and `finalPrRequirements` run once, on `finalPr`. |
 | `modelHint` | Optional (1.2). Model the planner recommends for every story, from `delivery.dev_model` in `config.yaml` (default `opus`). The dev tool decides. |
 | `outputFolder` | The relative path (from project root) where story files live. Useful for tools that need to resolve `storyFilePath`. |
 | `stories` | Array of story objects, sorted by `wave` ascending then `id` ascending. |

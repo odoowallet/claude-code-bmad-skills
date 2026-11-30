@@ -143,6 +143,39 @@ Nói **"Are we ready to build?"** (`bmad-readiness-check`). Bản này kiểm tr
 - CQ còn mở;
 - story có phạm vi file đi vào code cũ mà chưa có CQ đã chốt.
 
+## 4b. Không commit file BMAD — xuất sang đúng chỗ của dự án (chế độ export)
+
+Dùng khi bạn **không muốn đưa thư mục `bmad-output/` lên repo**. Nhóm vẫn làm việc theo SDD và code cũ, và chỉ thấy nội dung đúng định dạng của dự án.
+
+1. Trong `config.yaml`:
+   ```yaml
+   brownfield:
+     publish: export          # commit (mặc định) | export
+     export_docs_dir: "docs"  # nơi đặt sơ đồ quy trình và threat model
+   ```
+2. Nói **"thiết lập chế độ export"**. Claude sẽ:
+   - đưa `bmad-output/` và `CLAUDE.local.md` vào `.git/info/exclude`. Đây là danh sách bỏ qua chỉ có trên máy bạn, nên **không cần sửa `.gitignore`** và không để lại dấu vết BMAD trên repo;
+   - nhắc nếu repo đã lỡ commit file BMAD, hoặc `CLAUDE.md` có dòng nhắc BMAD (chuyển những dòng đó sang `CLAUDE.local.md`).
+3. Mỗi khi chốt CQ, thêm story, hay trước khi bàn giao, nói **"xuất sang SDD"**. Claude cho bạn xem trước, bạn đồng ý rồi mới ghi:
+
+| Nội dung BMAD | Được ghi vào (đúng định dạng dự án) |
+|---|---|
+| CQ đã chốt | Mục `## Clarifications` của `spec.md`, dạng `- Q: … → A: …` |
+| Yêu cầu mới hoặc sửa | `spec.md` của feature, đúng cách đánh số của nó |
+| Quyết định kiến trúc | `plan.md`, hoặc thư mục ADR (chỉ khi repo đã có) |
+| Story mới | Dòng task trong `tasks.md` với **mã SDD kế tiếp** (`T0xx`) |
+| Sơ đồ quy trình | `docs/business-processes/` |
+| Threat model | `docs/security/threat-model.md` |
+
+4. Ba quy tắc giữ cho repo sạch:
+   - **Không có mã BMAD trong file commit hay trong code.** `CQ-013` được viết thành «Approval threshold (provisional: 10 triệu)». Ghi chú trong code dùng mã task SDD (`T021 provisional`).
+   - **Không đụng chữ người khác viết.** Mỗi đoạn do Claude xuất được bọc bằng dấu ẩn `<!-- bmad:k… -->`. Lần xuất sau chỉ cập nhật đúng đoạn đó.
+   - **Hook tự chặn** `git add` thư mục `bmad-output/` và `git commit` có mã BMAD. Có thể tự kiểm tra trước bằng `sdd_export.py leak-check --all`.
+
+Lưu ý:
+- Kế hoạch đầy đủ (story chi tiết, quyết định, CQ) chỉ nằm trên máy bạn. Nên sao lưu `bmad-output/`, ví dụ biến nó thành một repo riêng tư.
+- Dev tool cần chạy trên máy có `bmad-output/` mới đọc được story đầy đủ.
+
 ## 5. Làm việc hằng ngày
 
 ### Vòng lặp chính
@@ -192,6 +225,64 @@ Nói **"cập nhật SDD map"** (intent *Update*). Claude đối chiếu các m�
 3. File đó được ghi vào cả *Owned File/Module Scope* lẫn *Legacy Touchpoints* của story.
 
 Thay đổi "bề mặt dùng chung" như schema DB, API, event, config hay phiên bản thư viện cũng cần CQ, kể cả khi không sửa file code cũ nào.
+
+## 5b. Chính sách test: test xung đột trong lúc làm, test đầy đủ ở PR cuối
+
+Plugin **lập kế hoạch** test, còn **dev tool chạy**. Mặc định trong `config.yaml`:
+
+```yaml
+testing:
+  during_epic: "conflict"            # trong lúc làm: chỉ test vùng xung đột
+  full_suite: "final-pr"             # test đầy đủ chỉ ở PR cuối
+  integration_branch: "integration/bmad"
+  final_pr_requirements: []          # yêu cầu test của dự án/SDD, Claude tự điền kèm nguồn
+```
+
+Luồng làm việc:
+
+```text
+wave 1: story/1.1, story/2.1 ──merge──▶ integration/bmad ── kiểm tra merge sạch
+wave 2: story/1.2, story/2.2 ──merge──▶ integration/bmad ── chỉ test VÙNG XUNG ĐỘT
+...                                                           (file/module wave này
+                                                               đụng chung với wave trước,
+                                                               + API/schema/event bị đổi)
+xong hết ──▶ PR cuối: integration/bmad → main ── TEST ĐẦY ĐỦ + yêu cầu của SDD
+```
+
+- **Vùng xung đột** do `bmad-parallel-plan` tự tính: các story bị tách ra wave khác nhau vì trùng file hoặc trùng module dùng chung. Kế hoạch `parallelization-plan.md` ghi rõ từng wave cần test những gì.
+- **Yêu cầu test của SDD**, ví dụ constitution bắt buộc test đầy đủ hay e2e, hoặc `CONTRIBUTING.md` đòi coverage: `bmad-document-project` và `bmad-adopt-sdd` tự ghi vào `final_pr_requirements` kèm nguồn. Các yêu cầu này **chỉ chạy ở PR cuối**.
+- Mỗi story vẫn liệt kê test cần viết cho từng tiêu chí chấp nhận (AC), kèm dòng *Run policy*: không chạy riêng; test thuộc vùng xung đột chạy khi merge wave; tất cả chạy ở PR cuối.
+- `handoff-manifest.json` (schema 1.3) có `testPolicy`, nên dev tool biết khi nào chạy gì.
+- Muốn quay lại kiểu cũ (mỗi wave một PR vào `main`): đặt `full_suite: "per-wave"`.
+
+### Các chốt an toàn (mặc định bật)
+
+```yaml
+testing:
+  final_pr_scope: "epic"                      # mỗi epic một nhánh integration/epic-N và một PR cuối
+  own_tests_at_merge: ["wave-1", "critical"]  # story nền móng & rủi ro 12–15 chạy test của chính nó khi merge
+  sync_main_each_wave: true                   # kéo main vào nhánh tích hợp trước mỗi wave, giữ merge commit
+  nightly_ci: false                           # bật nếu dự án có CI
+  nightly_ci_workflow: "nightly-full-suite"
+```
+
+| Chốt | Tác dụng |
+|---|---|
+| Story nền móng / rủi ro cao chạy test riêng | Lỗi ở schema, auth… lộ ra ngay khi merge, không lan sang các wave sau |
+| SDD chỉ ghi `[x]` sau PR cuối | Story `done` được ghi "In Review" trong SDD. Khi PR cuối pass, nói "đồng bộ trạng thái về SDD, PR cuối đã pass" (`--final-pr-passed`) |
+| Kéo `main` mỗi wave, giữ merge commit `merge story X.Y (wave N)` | Không lệch xa `main`. Nếu PR cuối fail thì `git bisect` ra ngay wave và story |
+| PR cuối theo epic | PR nhỏ, dễ review. Epic phụ thuộc epic khác thì bắt đầu sau khi epic kia merge |
+| Bề mặt dùng chung trong `architecture.md` (mục *Shared Surfaces*) | Bảng DB, event, config, API được tính là xung đột dù không trùng file |
+
+### Chạy đêm và test
+
+`bmad-night` **không bao giờ chạy test**. Hai việc nó làm cho chính sách test:
+
+1. **Việc lập kế hoạch**: tính lại vùng xung đột và bảng test cho các wave còn lại; soát mỗi story có test cho từng tiêu chí chấp nhận (AC) và có dòng Run policy; lập danh sách còn thiếu gì trước PR cuối.
+2. **Phân loại lỗi từ CI ban đêm** (khi `nightly_ci: true`):
+   - CI chạy test đầy đủ trên nhánh tích hợp mỗi đêm, chỉ cảnh báo, không chặn. Plugin đưa ra spec cho workflow CI dưới dạng một việc DevOps; dev tool là bên viết file CI.
+   - Trong đêm, Claude **chỉ đọc** kết quả (`gh run list/view`; các lệnh `gh` khác vẫn bị chặn). Script `test-signal-map.py` lần từ file lỗi ra story, wave và vùng xung đột liên quan.
+   - Sáng ra, báo cáo có mục **0. TEST SIGNALS**: lỗi nào, nghi story nào, có phải test chập chờn không. Kèm hồ sơ điều tra và story sửa lỗi ở trạng thái `backlog`, chờ bạn duyệt.
 
 ## 6. Các công cụ đi kèm
 

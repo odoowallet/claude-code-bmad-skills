@@ -14,6 +14,10 @@
 
 ## 2. The floor (what `night-floor.sh` blocks)
 
+Allowed exception: read-only GitHub CLI for CI results — `gh run list|view`,
+`gh pr view|checks|list`, `gh workflow list`. Every other `gh` command is blocked.
+
+
 - Edit / Write / MultiEdit / NotebookEdit outside `{outputFolder}/`; writes to
   `night/.active`, `night/.human-wake`, `night/.stop-state`, `night/charter-*`,
   `config.yaml`, `handoff-manifest.json`; any edit that adds a `ready-for-dev` status line.
@@ -33,6 +37,15 @@ is to make the honest path the only easy one and to log every attempt.
 `queue-only` → write the report and stop. `planning` → pick the best item from these
 sources, in order, citing the source in `night/progress.md`:
 
+0. **Test signals** (`testing.nightly_ci: true`): read the latest nightly CI run on each open
+   integration branch, read-only — `gh run list --workflow <testing.nightly_ci_workflow>
+   --branch <integration> --limit 2` and `gh run view <id> --log-failed`. Take the failing
+   test files and the source files in their stack traces, run
+   `python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/bmad-night/scripts/test-signal-map.py" --paths …`,
+   and write `night/test-signals.md`: per failure, the suspected wave / story, conflict-zone
+   hit, flaky? (failed in only one of the last two runs). For real failures, open a
+   `bmad-investigate` case file and draft a fix story (`backlog`, never `ready-for-dev`).
+   Never re-run CI, never run tests.
 1. Items newly unblocked by work done tonight (not by decisions — those wait).
 2. `bmad-readiness-check` / `readiness-auditor` on artifacts changed tonight.
 3. `bmad-elicit` Validate on the weakest sections of the PRD / architecture.
@@ -43,6 +56,10 @@ sources, in order, citing the source in `night/progress.md`:
 6. `bmad-advisory` Reopen-scan: list rejected R-records whose trigger may have fired.
 7. `scripts/scope-conflict-check.sh` across backlog stories; fix overlaps in drafts.
 8. `bmad-retrospective` draft for an epic whose stories are all `done`.
+9. **Test-policy upkeep:** re-run `bmad-parallel-plan` Update for batches whose stories
+   moved today (fresh conflict zones and per-wave test tables); have `readiness-auditor`
+   check every story names tests for each AC and has a Run policy line; build the
+   final-PR readiness list per batch (stories not done, `final_pr_requirements` present).
 
 Never: speculative new epics, scope the user did not ask for, anything that needs a
 decision to be useful.

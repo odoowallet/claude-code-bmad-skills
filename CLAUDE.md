@@ -79,6 +79,12 @@ bmad-planning-orchestrator/
   the first call Provisionally before sprint/parallel planning and night runs, never past
   a floor (contradicting an accepted D-ID / user statement, or facts only the user has).
   Confirm / Reverse always stay with the user.
+- **Export mode keeps BMAD out of the repo.** With `brownfield.publish: export` nothing
+  under the output folder is committed, team-facing content is exported in the project's
+  own format, and no BMAD id (CQ-/D-/R-/L-NNN) may reach committed files or code.
+- **Test policy is planned, never run.** Default: conflict-zone tests after each wave
+  merge, full suite + project/SDD test rules only on the final PR (integration branch →
+  main). Skills write this into plans, stories, and the handoff; the dev tool runs tests.
 - **Night mode is still planning.** `bmad-night` + its hooks must never allow code,
   tests, builds, git writes, `ready-for-dev`, or deciding for the user overnight.
 - **SKILL.md ≤ ~5K tokens**, overflow into `REFERENCE.md`. Every `SKILL.md` ends
