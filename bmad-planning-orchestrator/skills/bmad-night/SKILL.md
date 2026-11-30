@@ -19,6 +19,7 @@ description: |
   Intents: Sleep (open the charter and run the night), Wake (close + morning report),
   Report (regenerate the morning report), Status. Plans only — NEVER writes code.
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, TodoWrite, WebSearch, WebFetch, Agent
+effort: medium
 ---
 
 # BMAD Night — Unattended Planning with a Morning Queue

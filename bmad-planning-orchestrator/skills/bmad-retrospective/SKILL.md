@@ -20,6 +20,7 @@ description: |
   velocity, no story points, no burndown. PLANS only — never reads code diffs, never
   runs tests, never judges code quality.
 allowed-tools: Read, Write, Edit, Glob, Grep, TodoWrite
+effort: medium
 ---
 
 # BMAD Retrospective — Lessons Ledger (L-IDs)
@@ -176,6 +177,16 @@ per item; do not edit unless asked.
   `observed` or `promoted`) when filling `## Learnings from Previous Stories`.
 - `bmad-advisory` receives process-change R-records; `bmad-cq` receives Review prompts.
 - `bmad-sprint-planning` keeps epic status; this skill never rewrites sprint-status.yaml.
+
+## Validate runs on a stronger model
+
+The planning session runs on sonnet. **Validate** (and any "review / check this
+artifact" request) is delegated to the `readiness-auditor` subagent, which runs on opus
+in its own context: spawn it with domain `artifact`, the artifact path(s), this skill's
+`SKILL.md` (and `REFERENCE.md` if it holds the checklist) as the checklist source, and a
+report path `{outputFolder}/audit/validate-<artifact>-<date>.md`. Present its verdict and
+findings; apply fixes only after the user agrees. Do not validate inline on the session
+model. Fix → re-validate until PASS or the user accepts the CONCERNS.
 
 ## Existing projects (brownfield)
 

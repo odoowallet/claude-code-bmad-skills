@@ -21,6 +21,7 @@ description: |
   Validate (check draft for completeness before handoff). Output lands in
   bmad-output/; a fix story is drafted on handoff.
 allowed-tools: Read, Write, Edit, Glob, Grep, TodoWrite
+effort: medium
 ---
 
 # BMAD Investigate
@@ -286,6 +287,16 @@ case file using the template. Delete scratch files after synthesis.
 - `/bmad-planning-orchestrator:bmad-epics-and-stories` — creates the fix story
 - `/bmad-planning-orchestrator:bmad-readiness-check` — if investigation reveals
   systemic planning gaps before the fix story is safe to hand off
+
+## Validate runs on a stronger model
+
+The planning session runs on sonnet. **Validate** (and any "review / check this
+artifact" request) is delegated to the `readiness-auditor` subagent, which runs on opus
+in its own context: spawn it with domain `artifact`, the artifact path(s), this skill's
+`SKILL.md` (and `REFERENCE.md` if it holds the checklist) as the checklist source, and a
+report path `{outputFolder}/audit/validate-<artifact>-<date>.md`. Present its verdict and
+findings; apply fixes only after the user agrees. Do not validate inline on the session
+model. Fix → re-validate until PASS or the user accepts the CONCERNS.
 
 ## Existing projects (brownfield)
 

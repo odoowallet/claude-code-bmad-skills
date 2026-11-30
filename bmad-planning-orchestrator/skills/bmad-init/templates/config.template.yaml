@@ -58,5 +58,9 @@ delivery:
   metric: "count-based"
   story_sizing: "one agent session (~2-8h, one dev-day max); split if larger"
   dev_model: "opus"   # model recommended to the dev tool for every story (handoff modelHint).
-                      # One model for all work: no per-story tiering. The plugin's planning
-                      # subagents (story-author, epic-scoper, readiness-auditor) also run on opus.
+                      # One model for all dev work: no per-story tiering.
+# Models for the plugin itself (frontmatter, effort: medium everywhere):
+#   - Run the session on sonnet. Skills declare no model, so they inherit it and the prompt
+#     cache is never broken by a model switch.
+#   - Review / Validate runs on opus inside the readiness-auditor subagent (own context);
+#     bmad-readiness-check runs as an opus fork. story-author and epic-scoper use sonnet.

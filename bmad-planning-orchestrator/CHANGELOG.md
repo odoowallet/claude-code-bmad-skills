@@ -4,6 +4,21 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.12.0] — 2026-11-30
+
+Tracks upstream **BMAD Method v6.x**.
+
+### Changed
+- **Sonnet plans, opus reviews.** Every skill declares `effort: medium` and no model, so
+  it inherits the session model (run the session on sonnet) and never breaks the prompt
+  cache with a model switch. `story-author` and `epic-scoper` subagents: sonnet.
+- Every skill's **Validate** intent is delegated to the `readiness-auditor` subagent
+  (opus, own context); the auditor gains a generic `artifact` domain that applies the
+  calling skill's own checklist plus D-ID / claims / CQ / brownfield checks.
+- `bmad-readiness-check` runs as `context: fork` on opus.
+- `bmad-builder`'s scaffold emits `effort: medium` and no model.
+- The dev-tool `modelHint` in the handoff manifest stays `opus` (`delivery.dev_model`).
+
 ## [0.11.0] — 2026-11-30
 
 Tracks upstream **BMAD Method v6.x**.

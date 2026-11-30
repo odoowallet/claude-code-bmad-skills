@@ -3,6 +3,7 @@ name: bmad-threat-model
 description: |
   Security PLANNING for the Solutioning phase: threat-model.md built from the architecture — trust boundaries and data flows, assets, STRIDE threats per component and flow (THR-NNN), DREAD risk scoring and priority, mitigations mapped to an architecture component and an NFR, explicitly accepted residual risks, and Security work items that bmad-epics-and-stories turns into stories and acceptance criteria. Use when the user says "threat model", "/threat-model", "STRIDE", "DREAD", "security planning", "security design", "attack surface", "trust boundaries", "data flow security", "security requirements", "security addendum", "what could go wrong security-wise", "mô hình mối đe dọa", "bảo mật kiến trúc", "kế hoạch bảo mật", "phân tích rủi ro bảo mật". Required on the Enterprise track; recommended when the PRD touches auth, PII, payments, multi-tenancy or external integrations. Create, Update, Validate. PLANS only - never audits code, scans dependencies for CVEs, pen-tests, or runs security tools.
 allowed-tools: Read, Write, Edit, Glob, Grep, Bash, WebSearch, WebFetch, TodoWrite
+effort: medium
 ---
 
 # BMAD Threat Model (Security Planning)
@@ -115,6 +116,16 @@ with `[Source: threat-model.md#SWI-NN]`, its acceptance criteria into Acceptance
 the covered THR-IDs into Testing as abuse cases to verify. Then `bmad-readiness-check`, which
 expects `threat-model.md` on Enterprise and checks that every Critical/High THR is covered by
 an SWI or an accepted residual risk.
+
+## Validate runs on a stronger model
+
+The planning session runs on sonnet. **Validate** (and any "review / check this
+artifact" request) is delegated to the `readiness-auditor` subagent, which runs on opus
+in its own context: spawn it with domain `artifact`, the artifact path(s), this skill's
+`SKILL.md` (and `REFERENCE.md` if it holds the checklist) as the checklist source, and a
+report path `{outputFolder}/audit/validate-<artifact>-<date>.md`. Present its verdict and
+findings; apply fixes only after the user agrees. Do not validate inline on the session
+model. Fix → re-validate until PASS or the user accepts the CONCERNS.
 
 ## Existing projects (brownfield)
 

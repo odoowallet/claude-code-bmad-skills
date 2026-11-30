@@ -67,6 +67,13 @@ Cụm từ kích hoạt trong các skill chủ yếu là tiếng Anh (`bmad-devo
 
 ---
 
+### Chọn model (tiết kiệm token mà vẫn giữ chất lượng)
+
+- **Chạy phiên bằng sonnet, effort medium** (`/model` → Sonnet). Các skill không khai báo model riêng nên dùng luôn model của phiên. Không đổi model giữa chừng nên không mất cache.
+- **Review / Validate chạy bằng opus**: khi bạn nói "kiểm tra PRD", "validate story 2.3"…, skill giao việc cho subagent `readiness-auditor` (opus, context riêng), rồi trả về PASS / CONCERNS / FAIL. `bmad-readiness-check` cũng chạy bằng opus.
+- Viết story dùng subagent `story-author` (sonnet); chia epic dùng `epic-scoper` (sonnet).
+- Sau mỗi phase lớn, gõ `/clear`. Phiên mới đọc `project-brain.md` thay vì kéo theo cả hội thoại dài.
+
 ## 3. Bắt đầu một dự án
 
 ```text

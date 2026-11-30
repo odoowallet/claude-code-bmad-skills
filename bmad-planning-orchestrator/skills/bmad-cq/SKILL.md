@@ -20,6 +20,7 @@ description: |
   decision-log.md entries, and CQ references in planning docs and stories.
   Plans only — NEVER writes code.
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, TodoWrite
+effort: medium
 ---
 
 # BMAD CQ — Clarification Questions with Provisional Decisions

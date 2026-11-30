@@ -16,6 +16,7 @@ description: |
   See REFERENCE.md (bundled) for the full manifest schema and adapter notes for
   git-worktree parallel development and autonomous dependency-graph orchestrators.
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, TodoWrite
+effort: medium
 ---
 
 # BMAD Handoff

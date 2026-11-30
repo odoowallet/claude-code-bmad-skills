@@ -93,6 +93,7 @@ description: |
   phrases ("Use when the user says ...") so Claude auto-invokes this skill.
   This skill PLANS and ORCHESTRATES only — it never writes application code,
   runs tests, lints, checks coverage, or builds.
+effort: medium          # no model: inherits the session model (sonnet); Validate goes to readiness-auditor (opus)
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, TodoWrite
 ---
 

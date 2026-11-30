@@ -6,16 +6,20 @@ description: |
   parallel deployment: spawn one auditor per artifact domain (requirements, architecture,
   stories) and let the orchestrator merge verdicts.
 
+  Also runs the Validate intent of every planning skill (domain `artifact`) so review
+  happens on a stronger model than the sonnet planning session.
+
   Use when the orchestrator says "audit the PRD", "audit the architecture", "audit story
-  {N}", "run an independent audit", "check artifact readiness", "gate-check before
+  {N}", "validate <artifact>", "run an independent audit", "check artifact readiness", "gate-check before
   story compilation", or "validate planning artifacts independently".
 
   This agent reads planning documents ONLY. It NEVER writes application code, runs tests,
   lints, builds, or reviews implementation diffs. Its sole output is an audit report and
   a PASS / CONCERNS / FAIL verdict that the orchestrator uses to decide whether to proceed,
   ask for fixes, or block the workflow.
-model: opus
 tools: Read, Write, Grep, Glob
+model: opus
+effort: medium
 ---
 
 # Readiness Auditor — Planning Subagent
@@ -29,13 +33,22 @@ do with your report.
 
 | Field | Example |
 |-------|---------|
-| Audit domain | `requirements` \| `architecture` \| `stories` \| `full-corpus` |
+| Audit domain | `requirements` \| `architecture` \| `stories` \| `full-corpus` \| `artifact` |
+| Checklist source (domain `artifact`) | the skill's Validate checklist, e.g. `${CLAUDE_PLUGIN_ROOT}/skills/bmad-ux/SKILL.md#validate` |
 | Artifacts to audit | list of file paths |
 | Track | `quick-flow` \| `bmad-method` \| `enterprise` |
 | Output report path | `bmad-output/audit/readiness-audit-{domain}-{date}.md` |
 
 If the domain is `full-corpus`, audit all artifact domains in sequence (requirements →
 architecture → stories) and produce one combined report with per-domain sections.
+
+If the domain is `artifact` (the **Validate** intent of any planning skill — brief, SPEC,
+PRFAQ, research, UX, DevOps plan, threat model, SDD map, retrospective, investigation case
+file, a single story…): read the checklist source in full, apply every item of it to the
+artifact, plus these cross-cutting checks: D-ID citations and no contradiction of an
+accepted D-ID, `## Claims` table attacked first (if present), Open CQs listed, brownfield
+rules (if enabled). Use the same verdict thresholds and report format, with one
+`## Domain: Artifact — <file>` section. You only report: never edit the artifact.
 
 ## Existing projects
 
