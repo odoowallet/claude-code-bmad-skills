@@ -42,6 +42,7 @@ NIGHT_OPEN="$(get NIGHT_OPEN)"
 MORNING_PENDING="$(get MORNING_PENDING)"
 ADVISORY_PAUSE="$(get ADVISORY_PAUSE)"
 RETRO_DUE="$(get RETRO_DUE)"
+SDD_DRIFT="$(get SDD_DRIFT)"
 
 # Track flags
 needs_arch=0; needs_epics=0; needs_prd=0
@@ -62,6 +63,10 @@ elif [ "${MORNING_PENDING:-0}" = "1" ]; then
   SKILL="bmad-night"
   WHY="A morning report is waiting. Walk the user through ANSWER THESE and PICK ONE before new planning."
   NOTE="When done, the skill marks it reviewed (night/.reviewed-<report-name>)."
+elif [ "${SDD_DRIFT:-0}" -gt 0 ]; then
+  SKILL="bmad-adopt-sdd"
+  WHY="${SDD_DRIFT} SDD task marker(s) no longer match their BMAD story status. Run Sync (dry run first) so people reading the SDD see the current status."
+  NOTE="Write-back needs brownfield.legacy_docs_mode: adopt and sdd_writeback: true."
 elif [ "${ADVISORY_PAUSE:-0}" -gt 0 ]; then
   SKILL="bmad-advisory"
   WHY="${ADVISORY_PAUSE} pause-tier recommendation(s) are open in advisory-log.md. Get the user's accept/reject before building further on the affected artifacts."

@@ -141,6 +141,31 @@ Nguyên tắc: **phần mới làm theo BMAD**. Phần đã có (code và cách 
    "Existing Project Constraints" trong bmad-output/project-context.md.
    ```
 
+#### Đưa SDD cũ vào kế hoạch BMAD (`bmad-adopt-sdd`)
+
+Hướng dẫn từng bước đầy đủ: [Áp BMAD vào dự án có sẵn code và SDD](huong-dan-du-an-co-san.md).
+
+Mặc định (`legacy_docs_mode: protect`), spec/plan/task cũ nằm riêng: việc sửa phần cũ vẫn viết theo mẫu SDD, và `bmad-help`, sprint planning, chạy song song, handoff, chạy đêm **không thấy** các task đó. Muốn **một kế hoạch chung cho cả cũ lẫn mới**:
+
+1. Thêm vào khối `brownfield:` của `config.yaml`:
+   ```yaml
+     legacy_docs_mode: adopt
+     sdd_writeback: true      # ghi ngược trạng thái story về task SDD
+   ```
+2. Nói: *"Áp BMAD vào SDD cũ"*. Claude sẽ:
+   - lập `bmad-output/sdd-map.md`: mỗi spec ứng với FR/NFR, mỗi plan ứng với ADR/architecture, mỗi task ứng với story;
+   - viết PRD, architecture và story từ SDD, kèm trích dẫn `[Source: specs/...]`;
+   - mở CQ cho chỗ SDD thiếu hoặc mâu thuẫn;
+   - đặt trạng thái story giống SDD (task đã xong thì story là `done`).
+3. Kiểm tra độ phủ: `python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/bmad-adopt-sdd/scripts/sdd_sync.py" coverage` (hoặc nói "kiểm tra độ phủ SDD").
+4. Ghi ngược trạng thái: khi story đổi trạng thái, nói *"đồng bộ trạng thái về SDD"*. Claude chạy thử trước, rồi với `--apply` sẽ sửa **đúng dấu** `[ ]`→`[x]` hoặc dòng `Status:` của task tương ứng, và ghi lại vào `sdd-sync.log`. `bmad-help` tự nhắc khi có trạng thái bị lệch.
+
+Lưu ý:
+- **Nội dung SDD không bị sửa, đổi tên hay chuyển đổi**; chỉ dấu trạng thái được cập nhật.
+- Sau khi nhận vào, **BMAD là nguồn sự thật**: dấu trạng thái sửa tay trong SDD sẽ bị ghi đè ở lần đồng bộ sau.
+- Code cũ vẫn được bảo vệ như trước (Legacy Touchpoints và CQ).
+- Ban đêm (`bmad-night`) không ghi ngược trạng thái; việc đó để sáng hôm sau.
+
 **Sửa file thuộc vùng cũ từ một story:** ghi một CQ nêu đúng từng đường dẫn, tự bạn chốt (chốt tạm cũng được), rồi liệt kê file đó trong cả *Owned File/Module Scope* lẫn *Legacy Touchpoints*:
 
 ```markdown

@@ -158,6 +158,10 @@ Then **propose** the zones (legacy code, legacy documents, new code) to the user
 treat them as decided: `bmad-init` writes `brownfield:` to `config.yaml` after the user
 confirms (if the workspace exists, hand the proposal to its Update intent).
 
+If spec / plan / task documents were found, also ask whether to keep them as a separate
+world (`legacy_docs_mode: protect`, the default) or bring them under the BMAD plan with
+`bmad-adopt-sdd` (`adopt`, optionally with status write-back to the SDD).
+
 **Write the document**
 
 Fill `${CLAUDE_PLUGIN_ROOT}/skills/bmad-document-project/templates/project-documentation.template.md`

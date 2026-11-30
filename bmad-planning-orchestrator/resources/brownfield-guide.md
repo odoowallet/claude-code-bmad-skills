@@ -40,9 +40,28 @@ zone it belongs to and update `config.yaml` after they answer.
 - `bmad-help`, sprint planning, parallel planning, and handoff track BMAD stories only.
   Say so when work is recorded as a legacy-format task.
 
+## Adopt mode (existing SDD under the BMAD plan)
+
+When `brownfield.legacy_docs_mode: adopt`, the project's spec-driven documents (specs,
+plans, tasks) become a **cited source** for BMAD artifacts instead of a separate world.
+Run `bmad-adopt-sdd`. What changes, for SDD **documents only**:
+
+- Work on legacy behavior is planned as BMAD stories (citing the SDD task and spec), not
+  as new SDD-format tasks — "Classify the work" and "Writing in the legacy convention"
+  above no longer apply to documents.
+- `{outputFolder}/sdd-map.md` maps every SDD file and task to its BMAD target.
+- SDD content stays read-only (never moved, renamed, reformatted, converted). With
+  `brownfield.sdd_writeback: true`, the mapped task **status marker** is written back
+  from story status by `sdd_sync.py sync --apply` — the only edit ever made to SDD files.
+- `bmad-help`, sprint planning, parallel planning, handoff, readiness check, and night
+  mode cover adopted stories.
+
+Everything about legacy **code** below (Legacy architecture, Legacy Touchpoints, Check)
+applies unchanged.
+
 ## Which skills do not apply to legacy-only work
 
-When all the work is in the legacy zone, there is no PRD, architecture, or story file to
+(Protect mode only — in adopt mode every skill applies.) When all the work is in the legacy zone, there is no PRD, architecture, or story file to
 produce, so `bmad-readiness-check` (which requires them) does not apply. Keep using the
 project's own review and tracking process.
 
