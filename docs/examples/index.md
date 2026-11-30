@@ -22,13 +22,13 @@ phase of the **BMAD Planning & Orchestrator** plugin, from a two-sentence idea t
 
 ```text
 /plugin marketplace add aj-geddes/claude-code-bmad-skills
-/plugin install bmad-planning-orchestrator@bmad-method-harness
+/plugin install bmad@bmad-method-harness
 /reload-plugins
 ```
 
 Local development: `claude --plugin-dir ./bmad-planning-orchestrator`
 
-Skills are namespaced `/bmad-planning-orchestrator:<skill>` and most are auto-invoked
+Skills are namespaced `/bmad:<skill>` and most are auto-invoked
 based on context. The plugin **plans and orchestrates only**. It never writes code,
 runs tests, lints, or reviews diffs. Its last artifact is a `ready-for-dev` story file
 plus a `handoff-manifest.json` for your dev tool.
@@ -44,12 +44,12 @@ plus a `handoff-manifest.json` for your dev tool.
 
 ## Phase 1 — Analysis: product brief
 
-The user starts from nothing and invokes `bmad-init`. The plugin suggests **BMad Method**
+The user starts from nothing and invokes `bmad:init`. The plugin suggests **BMad Method**
 track (PRD + Architecture) for a 12–18 story scope, the user confirms, and the workspace is
 scaffolded at `bmad-output/`.
 
 ```
-/bmad-planning-orchestrator:bmad-init
+/bmad:init
 
 > Project name: TaskFlow API
 > Estimated story count: ~15
@@ -63,10 +63,10 @@ Scaffolded:
   bmad-output/stories/   (empty)
 ```
 
-Then `bmad-product-brief` captures the product's core problem and success metrics:
+Then `bmad:product-brief` captures the product's core problem and success metrics:
 
 ```
-/bmad-planning-orchestrator:bmad-product-brief
+/bmad:product-brief
 
 Problem: teams lose track of tasks across Slack, email, and spreadsheets.
 Users: developers and their team leads.
@@ -82,11 +82,11 @@ Saved: bmad-output/product-brief.md
 
 ## Phase 2 — Planning: PRD
 
-`bmad-prd` reads the product brief and produces `prd.md` with functional requirements
+`bmad:prd` reads the product brief and produces `prd.md` with functional requirements
 (FR-###), non-functional requirements (NFR-###), and an epic outline.
 
 ```
-/bmad-planning-orchestrator:bmad-prd
+/bmad:prd
 
 Loading: bmad-output/product-brief.md
 
@@ -119,12 +119,12 @@ Saved: bmad-output/prd.md
 
 ## Phase 3 — Solutioning: architecture
 
-`bmad-architecture` reads the PRD and produces `architecture.md` plus ADRs. Its job here is
+`bmad:architecture` reads the PRD and produces `architecture.md` plus ADRs. Its job here is
 **semantic-conflict prevention**: every module boundary it declares becomes the wall between
 stories that will run in parallel.
 
 ```
-/bmad-planning-orchestrator:bmad-architecture
+/bmad:architecture
 
 Loading: bmad-output/prd.md
 
@@ -158,7 +158,7 @@ Saved: bmad-output/architecture.md
 
 ## Phase 3 — Solutioning: epics and stories with Owned File/Module Scope
 
-`bmad-epics-and-stories` shards the PRD and architecture into an epic map and per-story
+`bmad:epics-and-stories` shards the PRD and architecture into an epic map and per-story
 context objects. Each story is sized to roughly one dev-day (2–8 hours). No story points —
 delivery is tracked by count.
 
@@ -167,7 +167,7 @@ exhaustive list of paths a story is allowed to touch. Two stories whose scope li
 intersect may not share a wave.
 
 ```
-/bmad-planning-orchestrator:bmad-epics-and-stories
+/bmad:epics-and-stories
 
 Loading: bmad-output/prd.md, bmad-output/architecture.md
 
@@ -267,7 +267,7 @@ No e2e in this story — covered by auth-routes story.
 
 ## Phase 3 — Orchestration: parallel plan
 
-`bmad-parallel-plan` reads the dependency maps and owned scopes, builds a DAG, and
+`bmad:parallel-plan` reads the dependency maps and owned scopes, builds a DAG, and
 topologically sorts it into conflict-free waves (capped at `maxParallel: 3`).
 
 The rules are:
@@ -276,7 +276,7 @@ The rules are:
 - No two stories in a wave may both touch a shared/cross-cutting module (semantic safety).
 
 ```
-/bmad-planning-orchestrator:bmad-parallel-plan
+/bmad:parallel-plan
 
 Loading: bmad-output/sprint-status.yaml, bmad-output/stories/, bmad-output/architecture.md
 Shared modules (semantic exclusion): src/types/, src/db/migrations/, src/middleware/
@@ -332,11 +332,11 @@ what that file looks like is in the companion artifact:
 
 ## Phase 3 — Orchestration: handoff manifest
 
-`bmad-handoff` scans every `ready-for-dev` story and emits `handoff-manifest.json` —
+`bmad:handoff` scans every `ready-for-dev` story and emits `handoff-manifest.json` —
 the stable, versioned interface your external dev tool reads.
 
 ```
-/bmad-planning-orchestrator:bmad-handoff
+/bmad:handoff
 
 Discovered 14 stories at status: ready-for-dev
 Computing wave order from Dependency Maps ...
@@ -467,7 +467,7 @@ safe beyond file diffing.
 
 **Why Owned File/Module Scope is explicit and exhaustive.**
 A story with no declared scope cannot enter a wave — the planner has no way to prove
-it is conflict-free. `bmad-epics-and-stories` runs `scope-conflict-check.sh` before
+it is conflict-free. `bmad:epics-and-stories` runs `scope-conflict-check.sh` before
 marking stories `ready-for-dev`, ensuring every path is declared and disjoint.
 
 **Why delivery is count-based, not velocity-based.**

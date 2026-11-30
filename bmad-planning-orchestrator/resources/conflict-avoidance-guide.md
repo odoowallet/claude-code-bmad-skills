@@ -38,7 +38,7 @@ These are semantic conflicts: invisible to version control, expensive to diagnos
 
 ### How Architecture Prevents Semantic Conflicts
 
-The `bmad-architecture` skill locks every shared decision into a single document — `architecture.md` — before any story is written. The minimum required Architecture Decision Records (ADRs) for a BMad Method project are:
+The `bmad:architecture` skill locks every shared decision into a single document — `architecture.md` — before any story is written. The minimum required Architecture Decision Records (ADRs) for a BMad Method project are:
 
 | Cross-cutting decision | If left unstated, parallel agents will… |
 |------------------------|------------------------------------------|
@@ -75,7 +75,7 @@ Two dev agents edit the same source file. When their branches are merged, git pr
 
 ### Prevention Step 1: Owned File/Module Scope
 
-Every story compiled by `bmad-epics-and-stories` must declare an explicit `Owned File/Module Scope` section — an enumerated list of every source file or tight directory glob the story is permitted to create or modify:
+Every story compiled by `bmad:epics-and-stories` must declare an explicit `Owned File/Module Scope` section — an enumerated list of every source file or tight directory glob the story is permitted to create or modify:
 
 ```
 ## Owned File/Module Scope
@@ -93,7 +93,7 @@ Rules for declaring scope:
 - **Call out shared/contended files.** If two stories must both edit a shared file (e.g., `routes.ts`, `schema.prisma`, a DI container), that is a conflict: either make one `Blocked-by` the other, or extract the shared edit into its own enabling story.
 - **No wildcards over the whole repo.** A story claiming `src/**` can never run in parallel.
 
-A story with no declared scope is a **planning blocker**. The `bmad-parallel-plan` skill will not schedule it; the `bmad-sprint-planning` skill will flag it. Fix the scope declaration; never invent paths.
+A story with no declared scope is a **planning blocker**. The `bmad:parallel-plan` skill will not schedule it; the `bmad:sprint-planning` skill will flag it. Fix the scope declaration; never invent paths.
 
 ### Prevention Step 2: Scope-Conflict Check
 
@@ -121,7 +121,7 @@ story/{epic}.{story}-{slug}   (e.g., story/2.1-stripe-integration)
 
 One worktree per story guarantees that the working tree on disk is not shared between concurrent dev agents. Even if two story branches were to share a file (a scope-declaration error), the physical working trees remain separate until the merge step. This provides a second layer of isolation after scope checking.
 
-The `bmad-parallel-plan` skill emits the branch naming and worktree recommendations. Creating and managing actual worktrees is the external dev tool's responsibility — this plugin plans, it does not run `git worktree`.
+The `bmad:parallel-plan` skill emits the branch naming and worktree recommendations. Creating and managing actual worktrees is the external dev tool's responsibility — this plugin plans, it does not run `git worktree`.
 
 ### Prevention Step 4: Ordered Merges
 
@@ -158,12 +158,12 @@ The earlier a conflict class is caught, the cheaper it is to resolve. Architectu
 
 ## Reference Connections
 
-- Architecture / ADR authoring: `skills/bmad-architecture/SKILL.md`
-- NFR and ADR coverage: `skills/bmad-architecture/REFERENCE.md`
-- Scope declaration discipline: `skills/bmad-epics-and-stories/REFERENCE.md §4`
+- Architecture / ADR authoring: `skills/architecture/SKILL.md`
+- NFR and ADR coverage: `skills/architecture/REFERENCE.md`
+- Scope declaration discipline: `skills/epics-and-stories/REFERENCE.md §4`
 - Scope conflict checker: `${CLAUDE_PLUGIN_ROOT}/scripts/scope-conflict-check.sh`
-- Wave algorithm and conflict edge types: `skills/bmad-parallel-plan/REFERENCE.md §2`
-- Worktree and branch naming: `skills/bmad-parallel-plan/REFERENCE.md §5`
+- Wave algorithm and conflict edge types: `skills/parallel-plan/REFERENCE.md §2`
+- Worktree and branch naming: `skills/parallel-plan/REFERENCE.md §5`
 
 ---
 

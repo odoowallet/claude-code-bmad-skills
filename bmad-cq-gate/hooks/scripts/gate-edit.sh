@@ -25,7 +25,7 @@ cqs=$(blocking_cqs)
   printf '%s\n' "$cqs" | awk -F'|' '{ printf "  - %s: %s (stories: %s)\n", $1, $2, $3 }'
   echo "Do this now: for each CQ, show the options + recommendation from the CQ log and ASK the user"
   echo "to decide (AskUserQuestion if available): choice, Provisional or Confirmed, review trigger."
-  echo "Never decide for the user. Record it with the bmad-cq workflow (status, decision-log, story"
+  echo "Never decide for the user. Record it with the bmad:cq workflow (status, decision-log, story"
   echo "citations), then retry this edit. Mark code that depends on a Provisional CQ with \`CQ-NNN provisional\`."
 } >&2
 exit 2

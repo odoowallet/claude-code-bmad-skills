@@ -15,37 +15,37 @@ This file maps every skill in the BMAD Planning & Orchestrator plugin to its ups
 
 ## Skill-to-Upstream Mapping
 
-| Plugin skill (namespace: `bmad-planning-orchestrator:`) | Upstream BMAD counterpart | Phase / Role | Notes |
+| Plugin skill (namespace: `bmad:`) | Upstream BMAD counterpart | Phase / Role | Notes |
 |----------------------------------------------------------|--------------------------|--------------|-------|
-| `bmad-init` | `bmad-init` | Cross-phase scaffolder | Workspace initialization, track selection (Quick Flow / BMad Method / Enterprise), `config.yaml`, `decision-log.md`, `project-context.md` |
-| `bmad-help` | `bmad-help` | Cross-phase router | Orchestration spine; detects planning state from artifacts present; routes to next skill; replaces a heavyweight orchestrator persona |
-| `bmad-spec` | `bmad-spec` | Pre-planning kernel | Five-field distiller (Problem, Capabilities, Constraints, Non-Goals, Success Metrics); accepts any messy input; feeds PRD or tech-spec |
-| `bmad-prfaq` | `bmad-prfaq` | Pre-planning / Analysis | Amazon Working-Backwards press release + internal and external FAQs; stress-tests concept before PRD |
-| `bmad-product-brief` | `bmad-business-analyst` | Phase 1: Analysis | Guided discovery conversation; produces `product-brief.md`; persona Mary (Business Analyst) |
-| `bmad-research` | `bmad-market/domain/technical-research` | Phase 1: Analysis | Live web research (market, competitive, technical, domain); cited `research-report.md` |
-| `bmad-brainstorm` | `bmad-brainstorming` | Phase 1: Analysis | Structured ideation (SCAMPER, SWOT, 5 Whys, Six Thinking Hats, etc.); `brainstorming-report.md` |
-| `bmad-document-project` | `bmad-document-project` | Phase 1: Analysis (brownfield) | READ-ONLY codebase scan; produces `project-documentation.md` as brownfield planning ground truth, including existing spec / plan / task conventions (brownfield zone rules are an extension of this plugin) |
-| `bmad-prd` | `bmad-prd` | Phase 2: Planning | PRD facilitator (John the PM); FR-###, NFR-###, MoSCoW, RICE, epics outline; `prd.md` |
-| `bmad-tech-spec` | `bmad-tech-spec` | Phase 2: Planning (Quick Flow) | Lightweight planning doc for 1–15 story scope; replaces PRD + architecture for Quick Flow track |
-| `bmad-architecture` | `bmad-create-architecture` | Phase 3: Solutioning | System design, ADRs, FR/NFR coverage matrix; semantic conflict prevention; persona Winston (Architect) |
-| `bmad-ux` | `bmad-ux-designer` | Phase 3: Solutioning (optional) | Visual system (`DESIGN.md`) + user journeys (`EXPERIENCE.md`); WCAG 2.1 AA contract; persona Sally (UX) |
-| `bmad-devops` | *(extension — adapts ideas from community module `bmad-module-infrastructure-devops`)* | Phase 3: Solutioning (required Enterprise) | Local / dev / staging / production deployment planning; `devops-plan.md` + DevOps work items for story creation |
-| `bmad-readiness-check` | `bmad-check-implementation-readiness` | Phase 3: Solutioning gate | Cross-references PRD, architecture, and epics for coverage; PASS / CONCERNS / FAIL verdict before stories begin |
-| `bmad-epics-and-stories` | `bmad-create-epics-and-stories` | Phase 4: Implementation handoff | Shards PRD + architecture into `epics.md` + per-story context objects; compiled self-contained ~8K-token story files; the last planning artifact |
-| `bmad-sprint-planning` | `bmad-sprint-planning` | Phase 4: Orchestration handoff | Sequences stories by dependency; assigns parallel waves; emits `sprint-status.yaml`; no velocity, no points |
-| `bmad-parallel-plan` | `bmad-parallel-plan` | Phase 4: Orchestration handoff | Builds dependency DAG; topologically sorts into conflict-free concurrent waves; emits `parallelization-plan.md` with worktree branch names and merge order |
-| `bmad-handoff` | `bmad-handoff` | Phase 4: Implementation handoff | Emits `handoff-manifest.json` for dev-tool-agnostic consumption; the final plugin artifact |
-| `bmad-correct-course` | `bmad-correct-course` | Cross-phase correction | Mid-stream scope / architecture change handler; minimum-blast-radius re-shard; routes to epics-and-stories, sprint-planning, or parallel-plan as needed |
-| `bmad-investigate` | `bmad-investigate` | Cross-phase triage | Forensic bug triage; graded evidence (A/B/C); hypothesis ranking; produces investigation case file + optional fix story |
-| `bmad-cq` | *(extension — no direct upstream skill)* | Cross-phase decision desk | Clarification questions with **Provisional** decisions for teams with no Lead/BA; extends upstream's decision log + `bmad-correct-course` (Raise / Decide / Review / Reverse / Status) |
-| `bmad-threat-model` | *(extension — adapts ideas from bmad-swarm's security role)* | Phase 3: Solutioning (required Enterprise) | STRIDE/DREAD `threat-model.md` from the architecture; THR-NNN threats, mitigations mapped to component + NFR, residual-risk register, Security work items (SWI-NN) for story creation; never audits code or scans CVEs |
-| `bmad-advisory` | *(extension — adapts bmad-swarm's advisory layer)* | Cross-phase advisory desk | Stakes-judged R-NNN recommendations (silent / inline / pause), contradiction floor, one-pitch rule with re-open triggers; accepted R → D-NNN in decision-log (Raise / Decide / Reopen-scan / Status) |
-| `bmad-elicit` | advanced elicitation | Cross-phase quality pass | Deepens ONE weak section of any planning artifact with 16 focused methods; before/after rewrite approved by the user; decisions → D-IDs, unknowns → CQ, unverified claims → `assumed` C-IDs. Method library adapted from bmad-swarm |
-| `bmad-retrospective` | `bmad-retrospective` | Cross-phase / post-epic (SM) | Epic retrospective from planning-side evidence only; sourced L-NNN lessons in `lessons-learned.md` (observed → promoted → retired); human-gated promotion with a D-ID; feeds L-IDs into next-epic stories. L-ID ledger adapted from bmad-swarm |
-| `bmad-night` | *(extension — adapts bmad-swarm's `/sleep` night mode to planning only)* | Cross-phase runtime | Unattended planning behind a fail-closed floor hook (edits only inside the output folder; no code / tests / git writes / ready-for-dev); Night Ladder fork / propose / park; deterministic morning report |
-| `bmad-bpm` | *(extension — analysis phase, Mary the Business Analyst; builds on `bmad-document-project`)* | Phase 1: Analysis (brownfield) / Phase 2–3 (to-be) | Read-only scan → annotated Mermaid business-process maps: swimlane flowcharts (BP), entity lifecycles as state diagrams (LC), integrations as sequence diagrams (INT); numbered steps with plain-language explanations, cited to code; business rules (BR-NN), exceptions, gap table vs PRD / SDD; `bpm-discover.sh` + `bpm_check.py` |
-| `bmad-adopt-sdd` | *(extension — builds on upstream `bmad-document-project`)* | Phase 1–4: Brownfield adoption | Brings existing SDD specs / plans / tasks (spec-kit, Kiro, OpenSpec, Taskmaster, home-grown) under the BMAD plan as a cited source: `sdd-map.md`, adopted FR / ADR / stories, CQs for gaps, `sdd_sync.py` coverage and optional status write-back to SDD task markers; SDD content stays read-only |
-| `bmad-builder` | `bmad-bmb-builder` | Meta / tooling | Scaffolds and validates new planning/orchestration skills for this plugin; enforces scope law |
+| `bmad:init` | `bmad-init` | Cross-phase scaffolder | Workspace initialization, track selection (Quick Flow / BMad Method / Enterprise), `config.yaml`, `decision-log.md`, `project-context.md` |
+| `bmad:help` | `bmad-help` | Cross-phase router | Orchestration spine; detects planning state from artifacts present; routes to next skill; replaces a heavyweight orchestrator persona |
+| `bmad:spec` | `bmad-spec` | Pre-planning kernel | Five-field distiller (Problem, Capabilities, Constraints, Non-Goals, Success Metrics); accepts any messy input; feeds PRD or tech-spec |
+| `bmad:prfaq` | `bmad-prfaq` | Pre-planning / Analysis | Amazon Working-Backwards press release + internal and external FAQs; stress-tests concept before PRD |
+| `bmad:product-brief` | `bmad-business-analyst` | Phase 1: Analysis | Guided discovery conversation; produces `product-brief.md`; persona Mary (Business Analyst) |
+| `bmad:research` | `bmad-market/domain/technical-research` | Phase 1: Analysis | Live web research (market, competitive, technical, domain); cited `research-report.md` |
+| `bmad:brainstorm` | `bmad-brainstorming` | Phase 1: Analysis | Structured ideation (SCAMPER, SWOT, 5 Whys, Six Thinking Hats, etc.); `brainstorming-report.md` |
+| `bmad:document-project` | `bmad-document-project` | Phase 1: Analysis (brownfield) | READ-ONLY codebase scan; produces `project-documentation.md` as brownfield planning ground truth, including existing spec / plan / task conventions (brownfield zone rules are an extension of this plugin) |
+| `bmad:prd` | `bmad-prd` | Phase 2: Planning | PRD facilitator (John the PM); FR-###, NFR-###, MoSCoW, RICE, epics outline; `prd.md` |
+| `bmad:tech-spec` | `bmad-tech-spec` | Phase 2: Planning (Quick Flow) | Lightweight planning doc for 1–15 story scope; replaces PRD + architecture for Quick Flow track |
+| `bmad:architecture` | `bmad-create-architecture` | Phase 3: Solutioning | System design, ADRs, FR/NFR coverage matrix; semantic conflict prevention; persona Winston (Architect) |
+| `bmad:ux` | `bmad-ux-designer` | Phase 3: Solutioning (optional) | Visual system (`DESIGN.md`) + user journeys (`EXPERIENCE.md`); WCAG 2.1 AA contract; persona Sally (UX) |
+| `bmad:devops` | *(extension — adapts ideas from community module `bmad-module-infrastructure-devops`)* | Phase 3: Solutioning (required Enterprise) | Local / dev / staging / production deployment planning; `devops-plan.md` + DevOps work items for story creation |
+| `bmad:readiness-check` | `bmad-check-implementation-readiness` | Phase 3: Solutioning gate | Cross-references PRD, architecture, and epics for coverage; PASS / CONCERNS / FAIL verdict before stories begin |
+| `bmad:epics-and-stories` | `bmad-create-epics-and-stories` | Phase 4: Implementation handoff | Shards PRD + architecture into `epics.md` + per-story context objects; compiled self-contained ~8K-token story files; the last planning artifact |
+| `bmad:sprint-planning` | `bmad-sprint-planning` | Phase 4: Orchestration handoff | Sequences stories by dependency; assigns parallel waves; emits `sprint-status.yaml`; no velocity, no points |
+| `bmad:parallel-plan` | `bmad-parallel-plan` | Phase 4: Orchestration handoff | Builds dependency DAG; topologically sorts into conflict-free concurrent waves; emits `parallelization-plan.md` with worktree branch names and merge order |
+| `bmad:handoff` | `bmad-handoff` | Phase 4: Implementation handoff | Emits `handoff-manifest.json` for dev-tool-agnostic consumption; the final plugin artifact |
+| `bmad:correct-course` | `bmad-correct-course` | Cross-phase correction | Mid-stream scope / architecture change handler; minimum-blast-radius re-shard; routes to epics-and-stories, sprint-planning, or parallel-plan as needed |
+| `bmad:investigate` | `bmad-investigate` | Cross-phase triage | Forensic bug triage; graded evidence (A/B/C); hypothesis ranking; produces investigation case file + optional fix story |
+| `bmad:cq` | *(extension — no direct upstream skill)* | Cross-phase decision desk | Clarification questions with **Provisional** decisions for teams with no Lead/BA; extends upstream's decision log + `bmad-correct-course` (Raise / Decide / Review / Reverse / Status) |
+| `bmad:threat-model` | *(extension — adapts ideas from bmad-swarm's security role)* | Phase 3: Solutioning (required Enterprise) | STRIDE/DREAD `threat-model.md` from the architecture; THR-NNN threats, mitigations mapped to component + NFR, residual-risk register, Security work items (SWI-NN) for story creation; never audits code or scans CVEs |
+| `bmad:advisory` | *(extension — adapts bmad-swarm's advisory layer)* | Cross-phase advisory desk | Stakes-judged R-NNN recommendations (silent / inline / pause), contradiction floor, one-pitch rule with re-open triggers; accepted R → D-NNN in decision-log (Raise / Decide / Reopen-scan / Status) |
+| `bmad:elicit` | advanced elicitation | Cross-phase quality pass | Deepens ONE weak section of any planning artifact with 16 focused methods; before/after rewrite approved by the user; decisions → D-IDs, unknowns → CQ, unverified claims → `assumed` C-IDs. Method library adapted from bmad-swarm |
+| `bmad:retrospective` | `bmad-retrospective` | Cross-phase / post-epic (SM) | Epic retrospective from planning-side evidence only; sourced L-NNN lessons in `lessons-learned.md` (observed → promoted → retired); human-gated promotion with a D-ID; feeds L-IDs into next-epic stories. L-ID ledger adapted from bmad-swarm |
+| `bmad:night` | *(extension — adapts bmad-swarm's `/sleep` night mode to planning only)* | Cross-phase runtime | Unattended planning behind a fail-closed floor hook (edits only inside the output folder; no code / tests / git writes / ready-for-dev); Night Ladder fork / propose / park; deterministic morning report |
+| `bmad:bpm` | *(extension — analysis phase, Mary the Business Analyst; builds on `bmad-document-project`)* | Phase 1: Analysis (brownfield) / Phase 2–3 (to-be) | Read-only scan → annotated Mermaid business-process maps: swimlane flowcharts (BP), entity lifecycles as state diagrams (LC), integrations as sequence diagrams (INT); numbered steps with plain-language explanations, cited to code; business rules (BR-NN), exceptions, gap table vs PRD / SDD; `bpm-discover.sh` + `bpm_check.py` |
+| `bmad:adopt-sdd` | *(extension — builds on upstream `bmad-document-project`)* | Phase 1–4: Brownfield adoption | Brings existing SDD specs / plans / tasks (spec-kit, Kiro, OpenSpec, Taskmaster, home-grown) under the BMAD plan as a cited source: `sdd-map.md`, adopted FR / ADR / stories, CQs for gaps, `sdd_sync.py` coverage and optional status write-back to SDD task markers; SDD content stays read-only |
+| `bmad:builder` | `bmad-bmb-builder` | Meta / tooling | Scaffolds and validates new planning/orchestration skills for this plugin; enforces scope law |
 
 ---
 
@@ -53,29 +53,29 @@ This file maps every skill in the BMAD Planning & Orchestrator plugin to its ups
 
 ```
 Phase 1: Analysis (optional)
-  bmad-product-brief, bmad-research, bmad-brainstorm,
-  bmad-document-project, bmad-bpm, bmad-adopt-sdd (brownfield), bmad-prfaq, bmad-spec
+  bmad:product-brief, bmad:research, bmad:brainstorm,
+  bmad:document-project, bmad:bpm, bmad:adopt-sdd (brownfield), bmad:prfaq, bmad:spec
 
 Phase 2: Planning (required)
-  Quick Flow:     bmad-tech-spec
-  BMad / Enterprise: bmad-prd
+  Quick Flow:     bmad:tech-spec
+  BMad / Enterprise: bmad:prd
 
 Phase 3: Solutioning (track-dependent)
-  bmad-architecture, bmad-ux (optional), bmad-devops, bmad-threat-model,
-  bmad-readiness-check
+  bmad:architecture, bmad:ux (optional), bmad:devops, bmad:threat-model,
+  bmad:readiness-check
 
 Phase 4: Implementation handoff (required)
-  bmad-epics-and-stories → bmad-sprint-planning
-                         → bmad-parallel-plan (optional)
-                         → bmad-handoff
+  bmad:epics-and-stories → bmad:sprint-planning
+                         → bmad:parallel-plan (optional)
+                         → bmad:handoff
 
 Cross-phase (any point):
-  bmad-init, bmad-help, bmad-correct-course,
-  bmad-investigate, bmad-cq, bmad-advisory, bmad-elicit,
-  bmad-retrospective, bmad-night, bmad-builder
+  bmad:init, bmad:help, bmad:correct-course,
+  bmad:investigate, bmad:cq, bmad:advisory, bmad:elicit,
+  bmad:retrospective, bmad:night, bmad:builder
 
 Shared conventions (resources/): decision-traceability.md (D-IDs),
-  claims-table.md (C-IDs); project-brain.md seeded by bmad-init
+  claims-table.md (C-IDs); project-brain.md seeded by bmad:init
 ```
 
 ---

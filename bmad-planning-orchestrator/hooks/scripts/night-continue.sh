@@ -16,7 +16,7 @@ night_state
 
 STATE="$NIGHT_DIR/.stop-state"
 now=$(date +%s)
-[ -f "$NIGHT_DIR/.done" ] && exit 0      # bmad-night wrote the morning report and finished
+[ -f "$NIGHT_DIR/.done" ] && exit 0      # bmad:night wrote the morning report and finished
 
 progress=true
 if [ -f "$STATE" ]; then
@@ -36,9 +36,9 @@ fi
 
 ends_h=$(date -r "$ENDS_EPOCH" +%H:%M 2>/dev/null || date -d "@$ENDS_EPOCH" +%H:%M 2>/dev/null)
 if [ $((ENDS_EPOCH - now)) -le 1800 ]; then
-  reason="BMAD night (wake at ${ends_h}): dawn slice. Generate the morning report now (bmad-night Report: scripts/morning-report.sh + dawn narrative), then create ${OUT}/night/.done and stop."
+  reason="BMAD night (wake at ${ends_h}): dawn slice. Generate the morning report now (bmad:night Report: scripts/morning-report.sh + dawn narrative), then create ${OUT}/night/.done and stop."
 else
-  reason="BMAD night (wake at ${ends_h}): do not stop yet. Take the next item from the charter queue (or, if initiative allows, the best planning initiative) per bmad-night. Apply the Night Ladder: fork reversible choices, default low-stakes ones as proposed D-IDs, park one-way/high-stakes ones. If nothing left clears the value bar, write the morning report, create ${OUT}/night/.done, and stop."
+  reason="BMAD night (wake at ${ends_h}): do not stop yet. Take the next item from the charter queue (or, if initiative allows, the best planning initiative) per bmad:night. Apply the Night Ladder: fork reversible choices, default low-stakes ones as proposed D-IDs, park one-way/high-stakes ones. If nothing left clears the value bar, write the morning report, create ${OUT}/night/.done, and stop."
 fi
 printf '{"decision":"block","reason":"%s"}\n' "$(printf '%s' "$reason" | sed 's/"/\\"/g')"
 exit 0

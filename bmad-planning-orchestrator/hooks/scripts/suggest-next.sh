@@ -22,21 +22,21 @@ fi
 has() { ls "${OUTPUT_FOLDER}/$1" 2>/dev/null | head -1 | grep -q .; }
 
 if ! has "project-context.md"; then
-  echo "BMAD next: run /bmad-planning-orchestrator:bmad-init to initialize this project"
+  echo "BMAD next: run /bmad:init to initialize this project"
 elif ! has "product-brief*.md"; then
-  echo "BMAD next: run /bmad-planning-orchestrator:bmad-product-brief to create the product brief"
+  echo "BMAD next: run /bmad:product-brief to create the product brief"
 elif ! has "prd*.md" && ! has "tech-spec*.md"; then
-  echo "BMAD next: run /bmad-planning-orchestrator:bmad-prd to create the PRD or tech spec"
+  echo "BMAD next: run /bmad:prd to create the PRD or tech spec"
 elif ! has "architecture*.md"; then
-  echo "BMAD next: run /bmad-planning-orchestrator:bmad-architecture to design the architecture"
+  echo "BMAD next: run /bmad:architecture to design the architecture"
 elif ! has "epics*.md" && ! has "stories/" && ! ls "${OUTPUT_FOLDER}"/*.story.md 2>/dev/null | grep -q .; then
-  echo "BMAD next: run /bmad-planning-orchestrator:bmad-epics-and-stories to plan epics and stories"
+  echo "BMAD next: run /bmad:epics-and-stories to plan epics and stories"
 else
   # All major planning artifacts present — check for any story still in backlog/ready state
   PENDING=$(grep -rlE "^\*\*Status:\*\* *(backlog|ready-for-dev)" "${OUTPUT_FOLDER}" 2>/dev/null | head -1)
   if [ -n "$PENDING" ]; then
     STORY=$(basename "$PENDING")
-    echo "BMAD next: run /bmad-planning-orchestrator:bmad-sprint-planning to sequence or hand off story ${STORY}"
+    echo "BMAD next: run /bmad:sprint-planning to sequence or hand off story ${STORY}"
   fi
   # If nothing pending, stay silent — project is fully planned
 fi

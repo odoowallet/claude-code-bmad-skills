@@ -19,10 +19,10 @@ allowed-tools: Read, Edit, Write, Grep, Glob, AskUserQuestion
      option first, labelled "(Recommended)"). Also ask Provisional vs Confirmed and, if
      Provisional, the review trigger. Batch up to 4 CQs per question card.
    - Never pick for the user, even if they are away — wait.
-3. Record each decision exactly as the `bmad-cq` Decide step does: CQ block + History,
+3. Record each decision exactly as the `bmad:cq` Decide step does: CQ block + History,
    overview row, `decision-log.md` entry, story `## Clarifications (CQ)` → resolved,
    citations `[Source: cq-log.md#CQ-NNN (provisional)]` in dependent ACs/Dev Notes.
-   (If the planning plugin is installed, follow its `bmad-cq` skill.)
+   (If the planning plugin is installed, follow its `bmad:cq` skill.)
 4. Then implement. For code that depends on a Provisional CQ with reversal cost ≥ Medium,
    add a comment `CQ-NNN provisional`; for High, isolate behind config / interface / flag.
 

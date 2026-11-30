@@ -19,13 +19,13 @@ Marketplace `bmad-method-harness` gồm ba plugin:
 
 ## 1. Cài đặt
 
-**Yêu cầu:** Claude Code và `bash` (trên Windows dùng Git Bash). `bmad-parallel-plan` cần thêm Python 3.
+**Yêu cầu:** Claude Code và `bash` (trên Windows dùng Git Bash). `bmad:parallel-plan` cần thêm Python 3.
 
 Chạy trong Claude Code:
 
 ```text
 /plugin marketplace add odoowallet/claude-code-bmad-skills
-/plugin install bmad-planning-orchestrator@bmad-method-harness
+/plugin install bmad@bmad-method-harness
 /reload-plugins
 ```
 
@@ -58,11 +58,11 @@ Khi bật plugin, bạn có thể đặt ba tùy chọn:
 Có hai cách:
 
 - **Nói tự nhiên**, ví dụ "Khởi tạo BMAD cho dự án này" hoặc "Bước tiếp theo là gì?". Claude tự chọn skill.
-- **Gọi đích danh** khi Claude không tự chọn đúng: `/bmad-planning-orchestrator:<tên-skill>`.
+- **Gọi đích danh** khi Claude không tự chọn đúng: `/bmad:<tên-skill>`.
 
-Cụm từ kích hoạt trong các skill chủ yếu là tiếng Anh (`bmad-devops` và `bmad-cq` có thêm một số cụm tiếng Việt). Nếu câu tiếng Việt không kích hoạt đúng skill, hãy gọi đích danh.
+Cụm từ kích hoạt trong các skill chủ yếu là tiếng Anh (`bmad:devops` và `bmad:cq` có thêm một số cụm tiếng Việt). Nếu câu tiếng Việt không kích hoạt đúng skill, hãy gọi đích danh.
 
-> **Chỉ cần nhớ một lệnh:** `/bmad-planning-orchestrator:bmad-help`.
+> **Chỉ cần nhớ một lệnh:** `/bmad:help`.
 > Lệnh này đọc trạng thái dự án và đề xuất **một** bước tiếp theo.
 
 ---
@@ -70,14 +70,14 @@ Cụm từ kích hoạt trong các skill chủ yếu là tiếng Anh (`bmad-devo
 ### Chọn model (tiết kiệm token mà vẫn giữ chất lượng)
 
 - **Chạy phiên bằng sonnet, effort medium** (`/model` → Sonnet). Các skill không khai báo model riêng nên dùng luôn model của phiên. Không đổi model giữa chừng nên không mất cache.
-- **Review / Validate chạy bằng opus**: khi bạn nói "kiểm tra PRD", "validate story 2.3"…, skill giao việc cho subagent `readiness-auditor` (opus, context riêng), rồi trả về PASS / CONCERNS / FAIL. `bmad-readiness-check` cũng chạy bằng opus.
+- **Review / Validate chạy bằng opus**: khi bạn nói "kiểm tra PRD", "validate story 2.3"…, skill giao việc cho subagent `readiness-auditor` (opus, context riêng), rồi trả về PASS / CONCERNS / FAIL. `bmad:readiness-check` cũng chạy bằng opus.
 - Viết story dùng subagent `story-author` (sonnet); chia epic dùng `epic-scoper` (sonnet).
 - Sau mỗi phase lớn, gõ `/clear`. Phiên mới đọc `project-brain.md` thay vì kéo theo cả hội thoại dài.
 
 ## 3. Bắt đầu một dự án
 
 ```text
-/bmad-planning-orchestrator:bmad-init
+/bmad:init
 ```
 
 Claude hỏi sơ bộ về quy mô, số nhóm làm việc và yêu cầu tuân thủ, sau đó đề xuất một **track**. Bạn là người xác nhận.
@@ -110,7 +110,7 @@ bmad-output/
      document_output: "Vietnamese"
    ```
 
-> **Lưu ý:** chạy lại script khởi tạo của `bmad-init` **giữ nguyên** `config.yaml`, chỉ cập nhật tên dự án và track. `project-context.md`, `decision-log.md` và `cq-log.md` đã có nội dung cũng được giữ nguyên. Nếu thư mục đích có file không do BMAD tạo, script dừng lại và không ghi gì.
+> **Lưu ý:** chạy lại script khởi tạo của `bmad:init` **giữ nguyên** `config.yaml`, chỉ cập nhật tên dự án và track. `project-context.md`, `decision-log.md` và `cq-log.md` đã có nội dung cũng được giữ nguyên. Nếu thư mục đích có file không do BMAD tạo, script dừng lại và không ghi gì.
 
 Với **dự án đã có code hoặc tài liệu**, làm theo mục dưới đây.
 
@@ -127,8 +127,8 @@ Nguyên tắc: **phần mới làm theo BMAD**. Phần đã có (code và cách 
 **Các bước:**
 
 1. Commit trước, để còn khôi phục được.
-2. Chạy `bmad-document-project`. Skill này chỉ đọc code, ghi lại hiện trạng và quy ước của spec, plan, task (mục *Existing Artifact Conventions*), rồi **đề xuất** các vùng. Hãy kiểm tra lại phần này vì các bước sau dựa vào nó.
-3. Chạy `bmad-init` với thư mục kết quả **không trùng** thư mục tài liệu cũ.
+2. Chạy `bmad:document-project`. Skill này chỉ đọc code, ghi lại hiện trạng và quy ước của spec, plan, task (mục *Existing Artifact Conventions*), rồi **đề xuất** các vùng. Hãy kiểm tra lại phần này vì các bước sau dựa vào nó.
+3. Chạy `bmad:init` với thư mục kết quả **không trùng** thư mục tài liệu cũ.
 4. Xác nhận các vùng. Chúng được ghi vào `config.yaml` (sửa đường dẫn cho đúng dự án):
 
    ```yaml
@@ -148,11 +148,11 @@ Nguyên tắc: **phần mới làm theo BMAD**. Phần đã có (code và cách 
    "Existing Project Constraints" trong bmad-output/project-context.md.
    ```
 
-#### Đưa SDD cũ vào kế hoạch BMAD (`bmad-adopt-sdd`)
+#### Đưa SDD cũ vào kế hoạch BMAD (`bmad:adopt-sdd`)
 
 Hướng dẫn từng bước đầy đủ: [Áp BMAD vào dự án có sẵn code và SDD](huong-dan-du-an-co-san.md).
 
-Mặc định (`legacy_docs_mode: protect`), spec/plan/task cũ nằm riêng: việc sửa phần cũ vẫn viết theo mẫu SDD, và `bmad-help`, sprint planning, chạy song song, handoff, chạy đêm **không thấy** các task đó. Muốn **một kế hoạch chung cho cả cũ lẫn mới**:
+Mặc định (`legacy_docs_mode: protect`), spec/plan/task cũ nằm riêng: việc sửa phần cũ vẫn viết theo mẫu SDD, và `bmad:help`, sprint planning, chạy song song, handoff, chạy đêm **không thấy** các task đó. Muốn **một kế hoạch chung cho cả cũ lẫn mới**:
 
 1. Thêm vào khối `brownfield:` của `config.yaml`:
    ```yaml
@@ -164,14 +164,14 @@ Mặc định (`legacy_docs_mode: protect`), spec/plan/task cũ nằm riêng: vi
    - viết PRD, architecture và story từ SDD, kèm trích dẫn `[Source: specs/...]`;
    - mở CQ cho chỗ SDD thiếu hoặc mâu thuẫn;
    - đặt trạng thái story giống SDD (task đã xong thì story là `done`).
-3. Kiểm tra độ phủ: `python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/bmad-adopt-sdd/scripts/sdd_sync.py" coverage` (hoặc nói "kiểm tra độ phủ SDD").
-4. Ghi ngược trạng thái: khi story đổi trạng thái, nói *"đồng bộ trạng thái về SDD"*. Claude chạy thử trước, rồi với `--apply` sẽ sửa **đúng dấu** `[ ]`→`[x]` hoặc dòng `Status:` của task tương ứng, và ghi lại vào `sdd-sync.log`. `bmad-help` tự nhắc khi có trạng thái bị lệch.
+3. Kiểm tra độ phủ: `python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/adopt-sdd/scripts/sdd_sync.py" coverage` (hoặc nói "kiểm tra độ phủ SDD").
+4. Ghi ngược trạng thái: khi story đổi trạng thái, nói *"đồng bộ trạng thái về SDD"*. Claude chạy thử trước, rồi với `--apply` sẽ sửa **đúng dấu** `[ ]`→`[x]` hoặc dòng `Status:` của task tương ứng, và ghi lại vào `sdd-sync.log`. `bmad:help` tự nhắc khi có trạng thái bị lệch.
 
 Lưu ý:
 - **Nội dung SDD không bị sửa, đổi tên hay chuyển đổi**; chỉ dấu trạng thái được cập nhật.
 - Sau khi nhận vào, **BMAD là nguồn sự thật**: dấu trạng thái sửa tay trong SDD sẽ bị ghi đè ở lần đồng bộ sau.
 - Code cũ vẫn được bảo vệ như trước (Legacy Touchpoints và CQ).
-- Ban đêm (`bmad-night`) không ghi ngược trạng thái; việc đó để sáng hôm sau.
+- Ban đêm (`bmad:night`) không ghi ngược trạng thái; việc đó để sáng hôm sau.
 
 **Sửa file thuộc vùng cũ từ một story:** ghi một CQ nêu đúng từng đường dẫn, tự bạn chốt (chốt tạm cũng được), rồi liệt kê file đó trong cả *Owned File/Module Scope* lẫn *Legacy Touchpoints*:
 
@@ -181,7 +181,7 @@ Lưu ý:
 - `src/app/router.ts` — CQ-004 — đăng ký route mới
 ```
 
-Kiểm tra (thường do skill tự chạy; `bmad-readiness-check` báo **FAIL** nếu có vi phạm):
+Kiểm tra (thường do skill tự chạy; `bmad:readiness-check` báo **FAIL** nếu có vi phạm):
 
 ```bash
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/brownfield-check.sh" bmad-output
@@ -191,7 +191,7 @@ sh "${CLAUDE_PLUGIN_ROOT}/scripts/brownfield-check.sh" bmad-output
 
 - Script chỉ đọc phạm vi file mà story khai báo. Đường dẫn không thuộc vùng nào sẽ **không** bị báo.
 - Các quy tắc còn lại (không di chuyển, không đổi tên, viết theo mẫu cũ) là chỉ dẫn cho Claude, không phải cơ chế chặn. Không có gì ngăn công cụ dev sửa file lúc code. Hãy xem `git status` và `git diff` sau mỗi bước.
-- Task ghi theo kiểu cũ không được `bmad-sprint-planning`, `bmad-parallel-plan` và `bmad-handoff` theo dõi.
+- Task ghi theo kiểu cũ không được `bmad:sprint-planning`, `bmad:parallel-plan` và `bmad:handoff` theo dõi.
 - Nếu `config.yaml` được tạo bằng phiên bản cũ của plugin, hãy tự thêm khối `brownfield:`.
 
 ---
@@ -201,28 +201,28 @@ sh "${CLAUDE_PLUGIN_ROOT}/scripts/brownfield-check.sh" bmad-output
 ### Quick Flow: tính năng nhỏ
 
 ```text
-bmad-init → bmad-tech-spec → bmad-epics-and-stories → bmad-sprint-planning → bmad-handoff
+bmad:init → bmad:tech-spec → bmad:epics-and-stories → bmad:sprint-planning → bmad:handoff
 ```
 
 ### BMad Method: sản phẩm hoặc tính năng lớn
 
 ```text
-bmad-init
-  → (tùy chọn) bmad-brainstorm / bmad-research / bmad-product-brief
-  → bmad-prd
-  → bmad-ux                  (chỉ khi có giao diện)
-  → bmad-architecture
-  → bmad-devops              (nên làm nếu có triển khai)
-  → bmad-epics-and-stories
-  → bmad-readiness-check     (cổng kiểm tra)
-  → bmad-sprint-planning
-  → bmad-parallel-plan       (khi nhiều agent code cùng lúc)
-  → bmad-handoff
+bmad:init
+  → (tùy chọn) bmad:brainstorm / bmad:research / bmad:product-brief
+  → bmad:prd
+  → bmad:ux                  (chỉ khi có giao diện)
+  → bmad:architecture
+  → bmad:devops              (nên làm nếu có triển khai)
+  → bmad:epics-and-stories
+  → bmad:readiness-check     (cổng kiểm tra)
+  → bmad:sprint-planning
+  → bmad:parallel-plan       (khi nhiều agent code cùng lúc)
+  → bmad:handoff
 ```
 
 ### Enterprise
 
-Giống BMad Method, nhưng `bmad-devops` và `bmad-threat-model` (mô hình mối đe dọa STRIDE/DREAD) là **bắt buộc**, chạy sau `bmad-architecture` và trước khi chia story.
+Giống BMad Method, nhưng `bmad:devops` và `bmad:threat-model` (mô hình mối đe dọa STRIDE/DREAD) là **bắt buộc**, chạy sau `bmad:architecture` và trước khi chia story.
 
 ---
 
@@ -232,18 +232,18 @@ Mỗi skill tạo tài liệu thường có ba chế độ: **Create** (tạo m�
 
 | Bước | Skill | Bạn nói | Kết quả trong `bmad-output/` |
 |------|-------|---------|------------------------------|
-| Tóm tắt sản phẩm | `bmad-product-brief` | "Tạo product brief" | `product-brief.md` |
-| Yêu cầu | `bmad-prd` | "Tạo PRD" | `prd.md`, `addendum.md` |
-| Đặc tả gọn | `bmad-tech-spec` | "Viết tech spec" | `tech-spec.md` |
-| Trải nghiệm người dùng | `bmad-ux` | "Thiết kế UX" | `DESIGN.md`, `EXPERIENCE.md` |
-| Kiến trúc | `bmad-architecture` | "Thiết kế kiến trúc" | `architecture.md` kèm ADR |
-| Triển khai | `bmad-devops` | "Lập kế hoạch triển khai" | `devops-plan.md` |
-| Bảo mật | `bmad-threat-model` | "Lập mô hình mối đe dọa" | `threat-model.md` |
-| Story | `bmad-epics-and-stories` | "Chia epic và story" | `epics.md`, `stories/*.story.md` |
-| Cổng kiểm tra | `bmad-readiness-check` | "Đã sẵn sàng để code chưa?" | báo cáo `readiness-report-*.md` |
-| Sắp thứ tự | `bmad-sprint-planning` | "Lập sprint plan" | `sprint-status.yaml` |
-| Chạy song song | `bmad-parallel-plan` | "Story nào làm song song được?" | `parallelization-plan.md` |
-| Bàn giao | `bmad-handoff` | "Tạo file bàn giao" | `handoff-manifest.json` |
+| Tóm tắt sản phẩm | `bmad:product-brief` | "Tạo product brief" | `product-brief.md` |
+| Yêu cầu | `bmad:prd` | "Tạo PRD" | `prd.md`, `addendum.md` |
+| Đặc tả gọn | `bmad:tech-spec` | "Viết tech spec" | `tech-spec.md` |
+| Trải nghiệm người dùng | `bmad:ux` | "Thiết kế UX" | `DESIGN.md`, `EXPERIENCE.md` |
+| Kiến trúc | `bmad:architecture` | "Thiết kế kiến trúc" | `architecture.md` kèm ADR |
+| Triển khai | `bmad:devops` | "Lập kế hoạch triển khai" | `devops-plan.md` |
+| Bảo mật | `bmad:threat-model` | "Lập mô hình mối đe dọa" | `threat-model.md` |
+| Story | `bmad:epics-and-stories` | "Chia epic và story" | `epics.md`, `stories/*.story.md` |
+| Cổng kiểm tra | `bmad:readiness-check` | "Đã sẵn sàng để code chưa?" | báo cáo `readiness-report-*.md` |
+| Sắp thứ tự | `bmad:sprint-planning` | "Lập sprint plan" | `sprint-status.yaml` |
+| Chạy song song | `bmad:parallel-plan` | "Story nào làm song song được?" | `parallelization-plan.md` |
+| Bàn giao | `bmad:handoff` | "Tạo file bàn giao" | `handoff-manifest.json` |
 
 ### Cấu trúc một story
 
@@ -289,7 +289,7 @@ Quy tắc cần nhớ:
 
 **Tự chốt CQ trước khi lập kế hoạch** (`cq.preflight` trong `config.yaml`):
 
-| Giá trị | Trước `bmad-sprint-planning`, `bmad-parallel-plan` và khi mở chạy đêm |
+| Giá trị | Trước `bmad:sprint-planning`, `bmad:parallel-plan` và khi mở chạy đêm |
 |---|---|
 | `auto` (mặc định) | AI chọn phương án tốt nhất và **chốt tạm luôn** mọi CQ đang Open, rồi cho bạn xem bảng: CQ · lựa chọn · lý do · chi phí đảo ngược · điều kiện xem lại. Ban đêm, CQ mới phát sinh cũng được chốt tạm ngay, và sáng ra nằm trong mục *APPROVE THESE*. |
 | `ask` | Claude hỏi bạn chốt từng CQ |
@@ -317,15 +317,15 @@ Muốn xem lại các quyết định AI đã chốt: nói *"Review provisional 
 | Skill / quy ước | Dùng khi | Kết quả |
 |---|---|---|
 | **D-ID** (`decision-log.md`) | Mọi quyết định đều có mã `D-NNN`. Quyết định *chiến lược* do bạn chốt (ghi đầy đủ lý do và phạm vi ảnh hưởng); quyết định *chiến thuật* do skill tự chọn (ghi một dòng). PRD, ADR và story trích lại mã này. | Truy được "vì sao" của từng yêu cầu |
-| `bmad-advisory` | Claude thấy một cách tốt hơn yêu cầu hoặc quyết định đã ghi. Mỗi đề xuất (`R-NNN`) chỉ được nêu một lần; nếu bạn từ chối, nó chỉ được nêu lại khi điều kiện mở lại xảy ra. Đề xuất đi ngược một D-ID đã chốt thì không bao giờ được âm thầm áp dụng. | `advisory-log.md` |
-| `bmad-bpm` | Muốn **vẽ lại quy trình nghiệp vụ** từ code: "vẽ lại quy trình nghiệp vụ", "vòng đời đơn hàng", "sequence diagram tích hợp thanh toán" | `business-processes/`: flowchart chia làn (BP), state diagram (LC), sequence diagram (INT), mỗi bước có giải thích và dẫn nguồn code |
-| `bmad-elicit` | Một phần tài liệu còn mơ hồ hoặc mỏng: "làm rõ phần NFR", "đào sâu phần này" | Bản viết lại (trước/sau) để bạn duyệt |
-| `bmad-retrospective` | Mọi story của một epic đã `done` | `retrospectives/epic-N-retro.md`, `lessons-learned.md` (`L-NNN`) |
+| `bmad:advisory` | Claude thấy một cách tốt hơn yêu cầu hoặc quyết định đã ghi. Mỗi đề xuất (`R-NNN`) chỉ được nêu một lần; nếu bạn từ chối, nó chỉ được nêu lại khi điều kiện mở lại xảy ra. Đề xuất đi ngược một D-ID đã chốt thì không bao giờ được âm thầm áp dụng. | `advisory-log.md` |
+| `bmad:bpm` | Muốn **vẽ lại quy trình nghiệp vụ** từ code: "vẽ lại quy trình nghiệp vụ", "vòng đời đơn hàng", "sequence diagram tích hợp thanh toán" | `business-processes/`: flowchart chia làn (BP), state diagram (LC), sequence diagram (INT), mỗi bước có giải thích và dẫn nguồn code |
+| `bmad:elicit` | Một phần tài liệu còn mơ hồ hoặc mỏng: "làm rõ phần NFR", "đào sâu phần này" | Bản viết lại (trước/sau) để bạn duyệt |
+| `bmad:retrospective` | Mọi story của một epic đã `done` | `retrospectives/epic-N-retro.md`, `lessons-learned.md` (`L-NNN`) |
 | Claims (`C-NNN`) | Các sự thật mà kế hoạch dựa vào, kèm trạng thái `checked / cited / attested / assumed`. `scripts/claims-lint.sh <file> --decay` báo claim đã cũ khi file mã liên quan thay đổi. | Bảng `## Claims` cuối tài liệu |
 | `project-brain.md` | Tệp ngắn mà phiên mới (hoặc sau khi nén ngữ cảnh) đọc đầu tiên. Hook PreCompact giữ nó cập nhật. | Claude tóm tắt lại hiểu biết trong ≤6 dòng để bạn sửa |
 | Điểm rủi ro story | Mỗi story có `**Risk:**` 5–15. Mức critical (12–15) cần bạn duyệt trước khi chuyển sang `ready-for-dev`. | Trường `risk` trong `handoff-manifest.json` (schema 1.1) |
 
-## 6c. Chạy đêm (`bmad-night`)
+## 6c. Chạy đêm (`bmad:night`)
 
 Cho Claude **tiếp tục lập kế hoạch** khi bạn vắng mặt (qua đêm, giờ nghỉ trưa…), và sáng ra bạn nhận một danh sách việc cần quyết, đã xếp hạng. Ban đêm Claude chỉ được viết tài liệu kế hoạch. Không code, không test, không chuyển story sang `ready-for-dev`, và không quyết thay bạn.
 
@@ -359,7 +359,7 @@ Lưu ý:
 
 ## 7. Bàn giao và bắt đầu code
 
-`bmad-handoff` gom mọi story `ready-for-dev` vào `handoff-manifest.json`. File này gồm đường dẫn story, phạm vi file, đợt chạy (wave) và các phụ thuộc. Đây là sản phẩm cuối của plugin lập kế hoạch.
+`bmad:handoff` gom mọi story `ready-for-dev` vào `handoff-manifest.json`. File này gồm đường dẫn story, phạm vi file, đợt chạy (wave) và các phụ thuộc. Đây là sản phẩm cuối của plugin lập kế hoạch.
 
 Sau đó bạn đưa story cho công cụ dev. Ví dụ ngay trong Claude Code:
 
@@ -383,12 +383,12 @@ Plugin chỉ **lập kế hoạch** cho các bước này. Nó không tạo work
 
 | Tình huống | Skill |
 |------------|-------|
-| Yêu cầu hoặc phạm vi thay đổi giữa chừng | `bmad-correct-course` (chỉ lập lại kế hoạch) |
-| Gặp lỗi, chưa rõ nguyên nhân | `bmad-investigate` (ghi bằng chứng, tạo story sửa lỗi, không sửa code) |
-| Có ghi chú lộn xộn cần cô đọng | `bmad-spec` |
-| Muốn thử thách ý tưởng trước khi làm | `bmad-prfaq` |
-| Muốn tạo skill lập kế hoạch riêng | `bmad-builder` |
-| Muốn đổi track | `bmad-init` ở chế độ Update: sửa `config.yaml` và ghi lý do vào `decision-log.md` |
+| Yêu cầu hoặc phạm vi thay đổi giữa chừng | `bmad:correct-course` (chỉ lập lại kế hoạch) |
+| Gặp lỗi, chưa rõ nguyên nhân | `bmad:investigate` (ghi bằng chứng, tạo story sửa lỗi, không sửa code) |
+| Có ghi chú lộn xộn cần cô đọng | `bmad:spec` |
+| Muốn thử thách ý tưởng trước khi làm | `bmad:prfaq` |
+| Muốn tạo skill lập kế hoạch riêng | `bmad:builder` |
+| Muốn đổi track | `bmad:init` ở chế độ Update: sửa `config.yaml` và ghi lý do vào `decision-log.md` |
 
 ---
 
@@ -439,25 +439,36 @@ Nếu dùng cùng plugin lập kế hoạch, hãy đặt `environment.manager: p
 | Hiện tượng | Cách xử lý |
 |------------|------------|
 | Cài xong không thấy skill | `/reload-plugins`, nếu chưa được thì khởi động lại Claude Code |
-| Claude không tự chọn skill | Gọi đích danh `/bmad-planning-orchestrator:<skill>` |
-| Báo thiếu `project-context.md` | Chạy `bmad-init` |
-| `bmad-init` báo `STOP` | Thư mục đích có file không do BMAD tạo. Chọn thư mục khác. Chỉ dùng `--adopt` khi bạn chắc những file đó được phép dùng làm workspace |
-| `bmad-help` vẫn đề xuất `bmad-ux` | Xem ghi chú bên dưới |
+| Claude không tự chọn skill | Gọi đích danh `/bmad:<skill>` |
+| Báo thiếu `project-context.md` | Chạy `bmad:init` |
+| `bmad:init` báo `STOP` | Thư mục đích có file không do BMAD tạo. Chọn thư mục khác. Chỉ dùng `--adopt` khi bạn chắc những file đó được phép dùng làm workspace |
+| `bmad:help` vẫn đề xuất `bmad:ux` | Xem ghi chú bên dưới |
 | Gợi ý cuối lượt đòi tạo product brief | Bước Analysis là tùy chọn, có thể bỏ qua gợi ý này |
-| `bmad-handoff` không tạo file | Cần ít nhất một story có `**Status:** ready-for-dev` |
+| `bmad:handoff` không tạo file | Cần ít nhất một story có `**Status:** ready-for-dev` |
 | Story không được xếp vào đợt nào | Kiểm tra mục Owned File/Module Scope, không được để trống |
 | Sửa code bị `bmad-cq-gate` chặn | Chốt CQ Open liên quan (mục 6) |
 | Lệnh bị `pixi-env` chặn | Viết lại bằng `pixi run` hoặc `pixi add` |
 
-**Ghi chú về `bmad-ux`:** hiện `bmad-help` chỉ nhận ra UX qua file `ux-design*.md`, trong khi `bmad-ux` tạo `DESIGN.md` và `EXPERIENCE.md`. Vì vậy ở track BMad Method và Enterprise, `bmad-help` có thể đề xuất `bmad-ux` dù bạn đã làm xong, hoặc dự án không có giao diện. Trong trường hợp đó, hãy chạy thẳng bước kế tiếp, thường là `bmad-architecture`.
+**Ghi chú về `bmad:ux`:** hiện `bmad:help` chỉ nhận ra UX qua file `ux-design*.md`, trong khi `bmad:ux` tạo `DESIGN.md` và `EXPERIENCE.md`. Vì vậy ở track BMad Method và Enterprise, `bmad:help` có thể đề xuất `bmad:ux` dù bạn đã làm xong, hoặc dự án không có giao diện. Trong trường hợp đó, hãy chạy thẳng bước kế tiếp, thường là `bmad:architecture`.
 
 Cập nhật plugin:
 
 ```text
 /plugin marketplace update bmad-method-harness
-/plugin update bmad-planning-orchestrator@bmad-method-harness
+/plugin update bmad@bmad-method-harness
 /reload-plugins
 ```
+
+**Chuyển từ bản cũ (trước 0.18.0):** plugin đã đổi tên từ `bmad-planning-orchestrator` thành `bmad`, nên lệnh giờ ngắn hơn, ví dụ `/bmad:prd`, `/bmad:help`, `/bmad:cq`, thay cho `/bmad-planning-orchestrator:bmad-prd`. Lệnh `update` không tự chuyển được, cần gỡ bản cũ rồi cài lại:
+
+```text
+/plugin uninstall bmad-planning-orchestrator@bmad-method-harness
+/plugin marketplace update bmad-method-harness
+/plugin install bmad@bmad-method-harness
+/reload-plugins
+```
+
+Thư mục `bmad-output/` và mọi tài liệu kế hoạch giữ nguyên, không cần sửa gì.
 
 ---
 

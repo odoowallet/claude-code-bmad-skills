@@ -54,7 +54,7 @@ CONFIG_FILE="${OUTPUT_FOLDER}/config.yaml"
 
 if [ ! -f "$CONFIG_FILE" ]; then
   printf 'ERROR: BMAD not initialized. No config found at: %s\n' "$CONFIG_FILE" >&2
-  printf 'Run /bmad-planning-orchestrator:bmad-init to set up the planning workspace.\n' >&2
+  printf 'Run /bmad:init to set up the planning workspace.\n' >&2
   exit 1
 fi
 

@@ -17,7 +17,7 @@ The **BMAD Planning & Orchestrator** plugin is a Claude Code plugin that impleme
 
 ```text
 /plugin marketplace add aj-geddes/claude-code-bmad-skills
-/plugin install bmad-planning-orchestrator@bmad-method-harness
+/plugin install bmad@bmad-method-harness
 /reload-plugins
 ```
 
@@ -27,7 +27,7 @@ Local dev / testing:
 claude --plugin-dir ./bmad-planning-orchestrator
 ```
 
-Skills are namespaced `/bmad-planning-orchestrator:<skill>` and most auto-invoke based on what you are doing. See [Getting Started](getting-started.md) for the full walkthrough.
+Skills are namespaced `/bmad:<skill>` and most auto-invoke based on what you are doing. See [Getting Started](getting-started.md) for the full walkthrough.
 
 ---
 
@@ -46,7 +46,7 @@ The plugin's job ends when it emits `ready-for-dev` story files and a `handoff-m
 
 ## The three planning subagents
 
-The plugin ships three subagents that the orchestrating skills (`bmad-epics-and-stories`, `bmad-readiness-check`) spawn in parallel during the Solutioning and Implementation-Handoff phases.
+The plugin ships three subagents that the orchestrating skills (`bmad:epics-and-stories`, `bmad:readiness-check`) spawn in parallel during the Solutioning and Implementation-Handoff phases.
 
 ### story-author
 
@@ -61,7 +61,7 @@ Every claim in Dev Notes carries a source citation back to the planning document
 **Fan-out pattern:**
 
 ```
-bmad-epics-and-stories (orchestrator)
+bmad:epics-and-stories (orchestrator)
   │
   ├── Write sharding-context.md  (shared context for all agents)
   │
@@ -92,7 +92,7 @@ The epic-scoper applies the same sizing rule as everything else in the plugin: a
 **Fan-out pattern:**
 
 ```
-bmad-epics-and-stories (orchestrator)
+bmad:epics-and-stories (orchestrator)
   │
   ├── epic-scoper [Epic 1 requirements slice]  ──▶  epic-1-scope.json
   ├── epic-scoper [Epic 2 requirements slice]  ──▶  epic-2-scope.json
@@ -113,7 +113,7 @@ The key output of the epic-scoper is precise, path-specific Owned File/Module Sc
 
 **Role:** Independently audits one artifact domain (requirements, architecture, or stories) and returns a structured PASS / CONCERNS / FAIL verdict.
 
-The `readiness-auditor` is spawned by `bmad-readiness-check` in parallel — one auditor per artifact domain — so that requirements, architecture, and stories are all reviewed simultaneously rather than sequentially. Each auditor applies a fixed checklist against its assigned domain and returns an honest verdict without softening findings. The orchestrating skill merges the verdicts and computes the overall gate result.
+The `readiness-auditor` is spawned by `bmad:readiness-check` in parallel — one auditor per artifact domain — so that requirements, architecture, and stories are all reviewed simultaneously rather than sequentially. Each auditor applies a fixed checklist against its assigned domain and returns an honest verdict without softening findings. The orchestrating skill merges the verdicts and computes the overall gate result.
 
 Audit domains:
 
@@ -131,7 +131,7 @@ Verdict thresholds mirror the readiness-check gate: ≥90% pass rate is PASS, 80
 **Fan-out pattern:**
 
 ```
-bmad-readiness-check (orchestrator)
+bmad:readiness-check (orchestrator)
   │
   ├── readiness-auditor [domain: requirements]  ──▶  audit-requirements-{date}.md
   ├── readiness-auditor [domain: architecture]  ──▶  audit-architecture-{date}.md
@@ -149,7 +149,7 @@ bmad-readiness-check (orchestrator)
 
 ## How parallel WORKSTREAM planning works
 
-Parallel workstream planning — via `bmad-parallel-plan` — is not about running dev agents. It is about computing which stories can safely be developed at the same time and in what order they should merge. The skill produces a `parallelization-plan.md` that your dev tool consumes.
+Parallel workstream planning — via `bmad:parallel-plan` — is not about running dev agents. It is about computing which stories can safely be developed at the same time and in what order they should merge. The skill produces a `parallelization-plan.md` that your dev tool consumes.
 
 ### The two conflict layers planning prevents
 
@@ -164,15 +164,15 @@ Catching a conflict in a planning document costs one editing pass on one file. T
 
 ### Semantic conflict prevention (architecture phase)
 
-The `bmad-architecture` skill locks every cross-cutting decision into `architecture.md` before any story is written. The minimum required Architecture Decision Records (ADRs) for a BMad Method project cover API style and response envelope, data model, state management, naming conventions, authN/authZ model, and error/response conventions. A downstream dev agent can follow each ADR mechanically without making judgment calls that could collide with a sibling agent's assumptions.
+The `bmad:architecture` skill locks every cross-cutting decision into `architecture.md` before any story is written. The minimum required Architecture Decision Records (ADRs) for a BMad Method project cover API style and response envelope, data model, state management, naming conventions, authN/authZ model, and error/response conventions. A downstream dev agent can follow each ADR mechanically without making judgment calls that could collide with a sibling agent's assumptions.
 
 ### File/Merge conflict prevention (story scope + waves)
 
-Every story compiled by `bmad-epics-and-stories` declares an explicit `Owned File/Module Scope` section — a list of every path the story is permitted to create or modify. The scope-conflict checker (`scripts/scope-conflict-check.sh`) computes pairwise path intersections across all ready-for-dev stories. Any pair that shares a path must either be serialized with a Blocked-by dependency or re-sliced so their scopes are disjoint.
+Every story compiled by `bmad:epics-and-stories` declares an explicit `Owned File/Module Scope` section — a list of every path the story is permitted to create or modify. The scope-conflict checker (`scripts/scope-conflict-check.sh`) computes pairwise path intersections across all ready-for-dev stories. Any pair that shares a path must either be serialized with a Blocked-by dependency or re-sliced so their scopes are disjoint.
 
 ### Wave assignment
 
-`bmad-parallel-plan` builds a dependency DAG from three conflict classes:
+`bmad:parallel-plan` builds a dependency DAG from three conflict classes:
 
 - **Ordering edges** — epic order and per-story Blocked-by dependencies
 - **File-scope edges** — stories whose Owned File/Module Scopes intersect cannot share a wave
@@ -245,7 +245,7 @@ The plugin owns the `backlog` and `ready-for-dev` statuses. All status transitio
 
 ## Tracks: Quick Flow, BMad Method, Enterprise
 
-Fan-out depth scales with the planning track selected at `bmad-init`. Tracks are not numbered levels — they are planning-need decisions.
+Fan-out depth scales with the planning track selected at `bmad:init`. Tracks are not numbered levels — they are planning-need decisions.
 
 | Track | Story count signal | Planning fan-out |
 |-------|--------------------|-----------------|
@@ -261,19 +261,19 @@ Story count is a soft signal. The real driver is how much up-front coordination 
 
 The 20 plugin skills that fan out or coordinate planning work:
 
-**Orchestration spine:** `bmad-help`, `bmad-init`
+**Orchestration spine:** `bmad:help`, `bmad:init`
 
-**Analysis:** `bmad-brainstorm`, `bmad-research`, `bmad-product-brief`, `bmad-prfaq`, `bmad-spec`
+**Analysis:** `bmad:brainstorm`, `bmad:research`, `bmad:product-brief`, `bmad:prfaq`, `bmad:spec`
 
-**Planning:** `bmad-prd`, `bmad-tech-spec`
+**Planning:** `bmad:prd`, `bmad:tech-spec`
 
-**Solutioning:** `bmad-ux`, `bmad-architecture`, `bmad-epics-and-stories`, `bmad-readiness-check`
+**Solutioning:** `bmad:ux`, `bmad:architecture`, `bmad:epics-and-stories`, `bmad:readiness-check`
 
-**Orchestration and handoff:** `bmad-sprint-planning`, `bmad-parallel-plan`, `bmad-handoff`
+**Orchestration and handoff:** `bmad:sprint-planning`, `bmad:parallel-plan`, `bmad:handoff`
 
-**Cross-phase and meta:** `bmad-correct-course`, `bmad-investigate`, `bmad-document-project`, `bmad-builder`
+**Cross-phase and meta:** `bmad:correct-course`, `bmad:investigate`, `bmad:document-project`, `bmad:builder`
 
-All skills are namespaced `/bmad-planning-orchestrator:<skill>`. See the [skill catalog in the README](https://github.com/aj-geddes/claude-code-bmad-skills/blob/main/bmad-planning-orchestrator/README.md) for full descriptions.
+All skills are namespaced `/bmad:<skill>`. See the [skill catalog in the README](https://github.com/aj-geddes/claude-code-bmad-skills/blob/main/bmad-planning-orchestrator/README.md) for full descriptions.
 
 ---
 
@@ -283,8 +283,8 @@ All skills are namespaced `/bmad-planning-orchestrator:<skill>`. See the [skill 
 - Story sizing and split heuristics: `bmad-planning-orchestrator/resources/story-sizing-guide.md`
 - Track selection detail: `bmad-planning-orchestrator/resources/track-selection-guide.md`
 - Skill-to-upstream BMAD mapping: `bmad-planning-orchestrator/resources/bmad-method-mapping.md`
-- Wave algorithm and merge-order rationale: `bmad-planning-orchestrator/skills/bmad-parallel-plan/REFERENCE.md`
-- Story context-object contract: `bmad-planning-orchestrator/skills/bmad-epics-and-stories/REFERENCE.md`
+- Wave algorithm and merge-order rationale: `bmad-planning-orchestrator/skills/parallel-plan/REFERENCE.md`
+- Story context-object contract: `bmad-planning-orchestrator/skills/epics-and-stories/REFERENCE.md`
 
 ---
 

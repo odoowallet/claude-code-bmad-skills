@@ -16,7 +16,7 @@ zone it belongs to and update `config.yaml` after they answer.
 ## Before planning anything
 
 1. Read `project-documentation.md` in the output folder, including **Existing Artifact
-   Conventions**. Missing → run `bmad-document-project` first.
+   Conventions**. Missing → run `bmad:document-project` first.
 2. Read the "existing project constraints" in `project-context.md`.
 3. Say which zone the work falls in. Work that spans both is planned per zone.
 
@@ -37,14 +37,14 @@ zone it belongs to and update `config.yaml` after they answer.
 - Never move, rename, merge, reformat, or convert existing documents to BMAD shape.
 - Link to legacy documents from BMAD artifacts; do not copy their content.
 - Edit an existing legacy document only when the user asked for that change.
-- `bmad-help`, sprint planning, parallel planning, and handoff track BMAD stories only.
+- `bmad:help`, sprint planning, parallel planning, and handoff track BMAD stories only.
   Say so when work is recorded as a legacy-format task.
 
 ## Adopt mode (existing SDD under the BMAD plan)
 
 When `brownfield.legacy_docs_mode: adopt`, the project's spec-driven documents (specs,
 plans, tasks) become a **cited source** for BMAD artifacts instead of a separate world.
-Run `bmad-adopt-sdd`. What changes, for SDD **documents only**:
+Run `bmad:adopt-sdd`. What changes, for SDD **documents only**:
 
 - Work on legacy behavior is planned as BMAD stories (citing the SDD task and spec), not
   as new SDD-format tasks — "Classify the work" and "Writing in the legacy convention"
@@ -53,7 +53,7 @@ Run `bmad-adopt-sdd`. What changes, for SDD **documents only**:
 - SDD content stays read-only (never moved, renamed, reformatted, converted). With
   `brownfield.sdd_writeback: true`, the mapped task **status marker** is written back
   from story status by `sdd_sync.py sync --apply` — the only edit ever made to SDD files.
-- `bmad-help`, sprint planning, parallel planning, handoff, readiness check, and night
+- `bmad:help`, sprint planning, parallel planning, handoff, readiness check, and night
   mode cover adopted stories.
 
 Everything about legacy **code** below (Legacy architecture, Legacy Touchpoints, Check)
@@ -62,7 +62,7 @@ applies unchanged.
 ### Export mode (`brownfield.publish: export`)
 
 The BMAD workspace is never committed. What the team needs is written by
-`bmad-adopt-sdd` **Export** into the project's own locations and formats — decided CQs
+`bmad:adopt-sdd` **Export** into the project's own locations and formats — decided CQs
 into the spec's clarifications, requirements into the spec, new stories as SDD task
 lines, architecture decisions into the plan / ADR folder (if one exists), and
 business-process maps and the threat model into `docs/` (`export_docs_dir`). No BMAD id
@@ -72,7 +72,7 @@ readable titles. The publish-guard hook enforces the workspace and id rules at c
 ## Which skills do not apply to legacy-only work
 
 (Protect mode only — in adopt mode every skill applies.) When all the work is in the legacy zone, there is no PRD, architecture, or story file to
-produce, so `bmad-readiness-check` (which requires them) does not apply. Keep using the
+produce, so `bmad:readiness-check` (which requires them) does not apply. Keep using the
 project's own review and tracking process.
 
 ## Legacy architecture
@@ -89,7 +89,7 @@ project's own review and tracking process.
 When a story must create or modify a path in the legacy zone:
 
 1. Prefer a design that avoids it (adapter, new module, extension point).
-2. Otherwise raise a CQ with `bmad-cq`. Its context **names each exact path** and the
+2. Otherwise raise a CQ with `bmad:cq`. Its context **names each exact path** and the
    smallest change needed. The user decides — or, with `cq.preflight: auto`, the AI decides
    it Provisionally and the user can reverse it.
 3. List each path in both `## Owned File/Module Scope` and the story section below,

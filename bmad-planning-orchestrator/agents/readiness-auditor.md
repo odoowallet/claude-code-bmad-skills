@@ -34,7 +34,7 @@ do with your report.
 | Field | Example |
 |-------|---------|
 | Audit domain | `requirements` \| `architecture` \| `stories` \| `full-corpus` \| `artifact` |
-| Checklist source (domain `artifact`) | the skill's Validate checklist, e.g. `${CLAUDE_PLUGIN_ROOT}/skills/bmad-ux/SKILL.md#validate` |
+| Checklist source (domain `artifact`) | the skill's Validate checklist, e.g. `${CLAUDE_PLUGIN_ROOT}/skills/ux/SKILL.md#validate` |
 | Artifacts to audit | list of file paths |
 | Track | `quick-flow` \| `bmad-method` \| `enterprise` |
 | Output report path | `bmad-output/audit/readiness-audit-{domain}-{date}.md` |

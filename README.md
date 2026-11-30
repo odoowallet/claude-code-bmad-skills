@@ -40,7 +40,7 @@ concepts are the intellectual property of the BMAD Code Organization. See
 
 ```text
 /plugin marketplace add aj-geddes/claude-code-bmad-skills
-/plugin install bmad-planning-orchestrator@bmad-method-harness
+/plugin install bmad@bmad-method-harness
 ```
 
 Then `/reload-plugins` (or restart Claude Code). That's it — no installer script,

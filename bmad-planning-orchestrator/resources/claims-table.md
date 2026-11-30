@@ -68,11 +68,11 @@ against the pinned commit. It only reads git history; it flags and never gates.
 
 | Skill | Use |
 |-------|-----|
-| `bmad-research` | Every key finding the plan depends on gets a C-ID (`cited` with its source). |
-| `bmad-document-project` | Surprising facts about the existing code are `checked` with a commit. |
-| `bmad-architecture` / `bmad-tech-spec` | Facts the design rests on (limits, behavior of external systems). |
-| `bmad-elicit` (Evidence Demand) | Unverified claims found in a section become `assumed` C-IDs. |
-| `bmad-readiness-check` / `readiness-auditor` | **Attack the table first:** try to refute each C-ID, and hunt for load-bearing assertions that should carry a C-ID but don't. An important `assumed` claim with no CQ or trigger → CONCERNS. A stale `checked` claim → CONCERNS. |
+| `bmad:research` | Every key finding the plan depends on gets a C-ID (`cited` with its source). |
+| `bmad:document-project` | Surprising facts about the existing code are `checked` with a commit. |
+| `bmad:architecture` / `bmad:tech-spec` | Facts the design rests on (limits, behavior of external systems). |
+| `bmad:elicit` (Evidence Demand) | Unverified claims found in a section become `assumed` C-IDs. |
+| `bmad:readiness-check` / `readiness-auditor` | **Attack the table first:** try to refute each C-ID, and hunt for load-bearing assertions that should carry a C-ID but don't. An important `assumed` claim with no CQ or trigger → CONCERNS. A stale `checked` claim → CONCERNS. |
 
 ## Lint (advisory)
 

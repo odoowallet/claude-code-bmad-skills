@@ -76,7 +76,7 @@ sh "${CLAUDE_PLUGIN_ROOT}/scripts/check-phase.sh" [--output <folder>]
 ```
 PHASE=<phase>
 TRACK=<track>
-NEXT_SKILL=<bmad-planning-orchestrator:skill-name | none>
+NEXT_SKILL=<bmad:skill-name | none>
 REASON=<human-readable rationale>
 ```
 
@@ -94,7 +94,7 @@ REASON=<human-readable rationale>
 **Skill usage pattern (routing):**
 ```
 1. Run check-phase.sh to get PHASE and NEXT_SKILL.
-2. If PHASE=uninitialized → invoke bmad-init first.
+2. If PHASE=uninitialized → invoke bmad:init first.
 3. If PHASE=handoff-complete → inform user; do not plan further.
 4. Otherwise → suggest NEXT_SKILL to the user and let them confirm.
 ```
@@ -136,11 +136,11 @@ Prepends a new entry with the next **D-ID** to `decision-log.md` and prints the 
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/update-status.sh" decision \
     --title "Chose PostgreSQL over SQLite" \
     --body  "SQLite cannot handle concurrent writes at our expected load." \
-    --skill "bmad-architecture" \
+    --skill "bmad:architecture" \
     [--class strategic|tactical]      # default tactical
     [--rationale "<why; alternatives>"] \
     [--affects "PRD:NFR-004, ARCH:data-model"] \
-    [--source "human | bmad-cq (CQ-003) | ..."] \
+    [--source "human | bmad:cq (CQ-003) | ..."] \
     [--supersedes "D-NNN"] \
     [--output <folder>]
 ```
@@ -206,7 +206,7 @@ SUGGESTION_REASON=<rationale>
 **Promotion rule:** when unsure between two tracks, prefer the lighter one.
 Promote later if scope grows. This avoids over-engineering.
 
-**Skill usage pattern (bmad-init):**
+**Skill usage pattern (bmad:init):**
 ```
 1. Gather signals from the user: rough story estimate, team size, compliance needs.
 2. Run select-track.sh with those signals to get SUGGESTED_TRACK.
@@ -266,7 +266,7 @@ Stories with conflicts or missing scope MUST NOT share a parallel wave.
 - Directory prefix: `src/auth/` matches any descendant `src/auth/login.ts`
 - Normalization: leading `./` and trailing `/` are stripped before comparison
 
-**Skill usage pattern (bmad-parallel-plan and bmad-sprint-planning):**
+**Skill usage pattern (bmad:parallel-plan and bmad:sprint-planning):**
 ```
 Before assigning stories to the same parallel wave:
   1. Run scope-conflict-check.sh on the candidate set.
@@ -313,12 +313,12 @@ After writing a planning artifact to disk:
 
 ### Pattern: Check Phase Before Acting
 
-Referenced by the bmad-help routing skill.
+Referenced by the bmad:help routing skill.
 
 ```
 1. sh "${CLAUDE_PLUGIN_ROOT}/scripts/check-phase.sh" --output bmad-output
 2. Parse PHASE and NEXT_SKILL from stdout.
-3. If PHASE=uninitialized  → tell user to run bmad-init; stop.
+3. If PHASE=uninitialized  → tell user to run bmad:init; stop.
 4. If PHASE=handoff-complete → tell user all stories are ready-for-dev;
      the external dev tool should take over; stop planning.
 5. Otherwise → present NEXT_SKILL suggestion; let user confirm or redirect.
@@ -326,7 +326,7 @@ Referenced by the bmad-help routing skill.
 
 ### Pattern: Scope Conflict Gate (Parallel Planning)
 
-Referenced by bmad-parallel-plan and bmad-sprint-planning.
+Referenced by bmad:parallel-plan and bmad:sprint-planning.
 
 ```
 Before producing a parallelization plan:
@@ -359,11 +359,11 @@ so later skills have traceability back to why choices were made.
 
 ```
 Append after:
-  - Track selection (bmad-init)
-  - Key architecture decisions (bmad-architecture)
-  - Scope changes / course corrections (bmad-correct-course)
-  - Epic decomposition rationale (bmad-epics-and-stories)
-  - Parallel wave cap or deferred-story decisions (bmad-parallel-plan)
+  - Track selection (bmad:init)
+  - Key architecture decisions (bmad:architecture)
+  - Scope changes / course corrections (bmad:correct-course)
+  - Epic decomposition rationale (bmad:epics-and-stories)
+  - Parallel wave cap or deferred-story decisions (bmad:parallel-plan)
 
 Format (newest first — never rewrite past entries): every entry gets a D-ID,
 classified strategic (user decides, full record) or tactical (skill decides, one line).
@@ -377,7 +377,7 @@ Full rules: resources/decision-traceability.md
   - **Affects:** <PRD:FR-012, ARCH:..., Stories:2.*>   (strategic)
   - **Status:** proposed | accepted | superseded
   - **Made by:** <skill-name, or "user via <skill>">
-  - **Source:** <human | skill | bmad-cq (CQ-NNN) | bmad-advisory (R-NNN) | ...>
+  - **Source:** <human | skill | bmad:cq (CQ-NNN) | bmad:advisory (R-NNN) | ...>
   - **Supersedes:** <D-NNN | none>
 ```
 
@@ -390,7 +390,7 @@ Full rules: resources/decision-traceability.md
 ```
 If load-config.sh exits 1 (config missing):
   → Inform the user: "No BMAD planning workspace found."
-  → Offer: "Run /bmad-planning-orchestrator:bmad-init to initialize."
+  → Offer: "Run /bmad:init to initialize."
   → Do not proceed with the requested skill.
 ```
 
@@ -398,7 +398,7 @@ If load-config.sh exits 1 (config missing):
 
 ```
 If sprint-status.yaml does not exist when update-status.sh story is called:
-  → Run init-sprint-status.sh (bmad-sprint-planning) first to scaffold the file.
+  → Run init-sprint-status.sh (bmad:sprint-planning) first to scaffold the file.
   → Then retry the status update.
   → Log the scaffold event in decision-log.md.
 ```
@@ -408,7 +408,7 @@ If sprint-status.yaml does not exist when update-status.sh story is called:
 ```
 If scope-conflict-check.sh reports BLOCKED stories:
   → Do not assign them to any wave.
-  → Return to bmad-epics-and-stories to declare scope.
+  → Return to bmad:epics-and-stories to declare scope.
   → Re-run scope-conflict-check.sh after scope is declared.
   → The planner must never invent file paths to unblock a story.
 ```
@@ -419,7 +419,7 @@ If scope-conflict-check.sh reports BLOCKED stories:
 If plan-parallel-waves.py (or equivalent logic) detects a cycle:
   → Report the cycle to the user with the affected story ids.
   → Do not produce a wave plan.
-  → Refer to bmad-correct-course to resolve the cyclic dependency.
+  → Refer to bmad:correct-course to resolve the cyclic dependency.
 ```
 
 ---
