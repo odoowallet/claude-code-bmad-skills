@@ -6,6 +6,12 @@ Usage (run from the project root, or set CLAUDE_PROJECT_DIR):
   python3 -I sdd_sync.py sync                # dry run: SDD status markers that differ
   python3 -I sdd_sync.py sync --apply        # write the BMAD story status back to SDD
   python3 -I sdd_sync.py sync --count        # print only the number of drifted items
+  python3 -I sdd_sync.py sync --apply --final-pr-passed
+                                             # after the final PR passed: done → done in the SDD
+
+With testing.full_suite: final-pr (config.yaml), a story that is `done` is written to the
+SDD as `review` (checkbox stays [ ]) until --final-pr-passed: nothing looks finished in
+the SDD before the full suite and the project's required checks have passed.
 
 Reads <output>/sdd-map.md (see templates/sdd-map.template.md):
   ## Status vocabulary   | BMAD status | SDD word |
@@ -252,6 +258,8 @@ def main():
     # sync
     apply = "--apply" in args
     count_only = "--count" in args
+    testing = read_block(cfg, "testing")
+    hold_done = str(testing.get("full_suite", "final-pr")).lower() == "final-pr" and "--final-pr-passed" not in args
     mode = str(bf.get("legacy_docs_mode", "protect")).lower()
     wb = str(bf.get("sdd_writeback", "false")).lower() in ("true", "yes")
     if apply and not (mode == "adopt" and wb):
@@ -272,6 +280,8 @@ def main():
         if not st:
             problems.append("%s → story %s: no story file / Status line" % (it["item"], sid))
             continue
+        if st == "done" and hold_done:
+            st = "review"   # final-pr policy: not "done" in the SDD until the final PR passed
         rel = it["item"].split("#")[0]
         p = safe_path(rel)
         if not p or not os.path.isfile(p):

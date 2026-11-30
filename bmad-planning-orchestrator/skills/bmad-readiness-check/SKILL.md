@@ -139,6 +139,9 @@ without an isolation note in the story Dev Notes, as concerns.
   A Critical/High threat with no security work item, no Avoid/Transfer response, and no
   user-accepted residual risk → FAIL; a work item no story cites → CONCERNS.
 - **Risk**: stories scored critical (12–15) without a logged user approval → CONCERNS.
+- **Test policy** (`testing:` in `config.yaml`): project / SDD test rules found
+  (`project-documentation.md` → Test requirements) but `testing.final_pr_requirements` empty
+  → CONCERNS. A story whose Testing section has no Run policy line → CONCERNS.
 
 #### 3d. Architecture Quality Spot-Checks
 Verify the architecture document contains:

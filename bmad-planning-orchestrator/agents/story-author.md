@@ -175,6 +175,11 @@ verifiability, ambiguity) per `${CLAUDE_PLUGIN_ROOT}/skills/bmad-epics-and-stori
 §5a and write `**Risk:** <sum> (<tier>) — …`. Score the risk of the RESULT, not the effort.
 A critical score (12–15) is reported to the orchestrator; never re-slice a story because of it.
 
+**Testing → Run policy**
+Write the Run policy line from `testing:` in `config.yaml` (default: not run per story;
+tests covering this story's conflict-zone paths run in the wave conflict check; all run
+at the final PR). The story still names the tests to author for each AC.
+
 **Decision citations**
 When a Dev Note or AC rests on an accepted decision, cite it: `[Source: decision-log.md#D-NNN]`
 in Dev Notes, `(D-NNN)` at the end of an AC.

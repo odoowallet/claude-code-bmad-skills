@@ -82,6 +82,7 @@ so that **{{business value}}**.
 - **Per-AC verification:** AC #1 → {{how it's checked}}; AC #2 → {{...}}; AC #3 → {{...}}
 - **Fixtures / mocks:** {{data, stubs, or doubles the dev tool will need}}
 - **Edge cases to cover:** {{error paths, boundaries}}
+- **Run policy:** {{per config testing: — default "not run per story; tests covering this story's conflict-zone paths run in the wave conflict check; everything runs at the final PR". Wave-1 or critical-risk story: "its own tests ALSO run when it is merged"}}
 
 ## Dependency Maps
 

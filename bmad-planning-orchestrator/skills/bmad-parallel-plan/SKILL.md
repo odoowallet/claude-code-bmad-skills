@@ -95,15 +95,21 @@ Both scripts are deterministic and read-only. Resolve paths via `${CLAUDE_PLUGIN
 
 ```bash
 # 1) Build the dependency DAG (edges + conflict class) from status + story scopes
+#    --architecture adds the "Shared Surfaces" paths; --epics plans one epic (final_pr_scope: epic)
 python3 "${CLAUDE_PLUGIN_ROOT}/skills/bmad-parallel-plan/scripts/build-dependency-graph.py" \
   --status   "<output>/sprint-status.yaml" \
   --stories  "<output>/stories" \
+  --architecture "<output>/architecture.md" \
+  --epics    2 \
   --out      "<output>/dependency-graph.json"
 
 # 2) Topologically sort into capped waves
 python3 "${CLAUDE_PLUGIN_ROOT}/skills/bmad-parallel-plan/scripts/plan-parallel-waves.py" \
   --graph        "<output>/dependency-graph.json" \
   --max-parallel 3 \
+  --full-suite   final-pr \
+  --integration-branch integration/epic-2 \
+  --own-tests    wave-1,critical \
   --out          "<output>/waves.json"
 
 # 3) (Optional) cross-check two scope lists for overlap — shared orchestrator helper
@@ -115,13 +121,46 @@ Then render `waves.json` into the human-facing plan using
 [`templates/parallelization-plan.template.md`](templates/parallelization-plan.template.md)
 and write it to `<output>/parallelization-plan.md`.
 
-## Branch & merge conventions
+## Branch, merge & test conventions
 
-- Branch per story: `story/{epic}.{story}-{slug}` (one worktree each, fully isolated).
-- Integration branch per wave: `integration/wave-{N}`.
-- Merge order **inside** a wave: ascending story id into `integration/wave-{N}`.
-- After all of a wave's stories merge: integration-review checkpoint, then PR
-  `integration/wave-{N}` -> `main`. Wave *N+1* branches off the merged `main`.
+Read `testing:` from `config.yaml` (defaults: `during_epic: conflict`,
+`full_suite: final-pr`, `integration_branch: integration/bmad`) and pass
+`--full-suite` / `--integration-branch` to `plan-parallel-waves.py`.
+
+**`full_suite: final-pr` (default):**
+- Branch per story: `story/{epic}.{story}-{slug}` (one worktree each), branched from the
+  integration branch.
+- Every wave merges, ascending story id, into **one** integration branch
+  (`integration/bmad`). Wave *N+1* branches from it after wave *N* merged.
+- **After each wave merge — conflict check only:** merge is clean, then run only the
+  tests that cover the wave's `conflict_zone` (paths and shared modules it shares with
+  earlier waves) plus contract tests for shared surfaces the wave changes (API, schema,
+  events, config). Wave 1 has no earlier wave: merge-clean check only. No full suite.
+- **Final PR** `integration/bmad -> main`, opened once every story is done: the full
+  test suite plus every item in `testing.final_pr_requirements` (the project's / SDD's
+  own rules, e.g. a constitution that mandates full or e2e tests).
+
+**Safeguards (defaults in `testing:`):**
+- **Own tests at merge** (`own_tests_at_merge: [wave-1, critical]`): foundation stories
+  (wave 1) and critical-risk stories (12–15) get their own tests scheduled for the dev tool
+  at merge — only the tests that story wrote, never the full suite. `waves.json` marks them `run_own_tests_at_merge`.
+- **Sync main each wave** (`sync_main_each_wave: true`): before wave *N* (N ≥ 2), merge
+  `main` into the integration branch. Merge commits are kept (no squash) with the message
+  `merge story X.Y (wave N)`, so a failing final PR can be bisected to a wave and a story.
+- **Final PR per epic** (`final_pr_scope: epic`, default): plan one batch per epic
+  (`--epics N`, branch `integration/epic-N`); epics that depend on another epic start
+  after that epic's final PR merged. `release`: one batch for the epics the user names;
+  `all`: every ready story.
+- **Shared surfaces** come from `architecture.md` → "Shared Surfaces" (`--architecture`),
+  so tables, events, config, and APIs count as conflicts even when no file overlaps.
+- **Nightly CI** (`nightly_ci: true`): the plan includes the CI spec in REFERENCE.md §Nightly
+  CI as a DevOps work item (the dev tool writes the workflow; this skill never does);
+  `bmad-night` triages its failures each morning.
+
+**`full_suite: per-wave` (legacy):** integration branch per wave `integration/wave-{N}`,
+PR to `main` after every wave.
+
+The plan states these rules; the dev tool runs the tests. This skill never runs them.
 
 ## Output
 

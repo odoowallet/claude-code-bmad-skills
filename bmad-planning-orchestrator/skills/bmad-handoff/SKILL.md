@@ -43,6 +43,10 @@ Use TodoWrite to track progress through these steps.
 Look for `bmad-output/project-context.md` (the default output folder) or ask the
 user for the output folder. Default: `bmad-output/`.
 
+If `config.yaml` has `brownfield.publish: export`, run `bmad-adopt-sdd` **Export** first
+(decided CQs, new stories as SDD tasks, docs) so the team's documents match what is
+handed off. The manifest itself stays in the local workspace.
+
 ### 2. Discover story files
 
 Glob for `**/{epic}.{story}.*.story.md` under the output folder.
@@ -91,7 +95,9 @@ Write to `{outputFolder}/handoff-manifest.json`.
 
 Use the schema from
 `${CLAUDE_PLUGIN_ROOT}/skills/bmad-handoff/templates/handoff-manifest.schema.json`
-as the structural contract. Populate `schemaVersion: "1.2"` and `modelHint` from `delivery.dev_model` in `config.yaml` (default `"opus"`).
+as the structural contract. Populate `schemaVersion: "1.3"`, `testPolicy` (from `testing:` in `config.yaml` and each wave's `conflict_zone` in `waves.json`; `finalPrRequirements` = `testing.final_pr_requirements` plus "full test suite";
+per wave `ownTests` (stories marked `run_own_tests_at_merge`) and `beforeWave`;
+`finalPrScope`, `nightlyCi`), and `modelHint` from `delivery.dev_model` in `config.yaml` (default `"opus"`).
 
 Sort stories by `wave` ascending, then by `id` ascending within each wave.
 
@@ -101,7 +107,8 @@ Print a compact summary:
 
 ```
 Handoff manifest written → bmad-output/handoff-manifest.json
-  schemaVersion : 1.2
+  schemaVersion : 1.3
+  test policy   : conflict checks per wave; full suite on <integration branch> -> main
   modelHint     : <delivery.dev_model, default opus>
   critical risk : <K> stories (score 12-15 — the user approves their plan before dev starts)
   stories       : <N> ready-for-dev
@@ -118,7 +125,8 @@ See REFERENCE.md for the full schema narrative and adapter notes.
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `schemaVersion` | string | yes | Semver string; current = `"1.2"` |
+| `schemaVersion` | string | yes | Semver string; current = `"1.3"` |
+| `testPolicy` | object | no | During-epic conflict checks, final-PR full run and its requirements, conflict zones per wave (1.3) |
 | `modelHint` | string | no | Recommended dev model for all stories (1.2); default `"opus"` |
 | `generatedAt` | string | yes | ISO-8601 UTC timestamp |
 | `projectName` | string | yes | From project-context.md or user input |

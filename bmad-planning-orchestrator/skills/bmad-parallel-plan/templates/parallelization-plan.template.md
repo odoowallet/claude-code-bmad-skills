@@ -43,13 +43,35 @@ prerequisite landed in an earlier wave.
 
 **Merge sequence (ascending story id):**
 
-1. Merge `{{branch_lowest_id}}` -> `integration/wave-{{N}}`
-2. Merge next id -> `integration/wave-{{N}}`
+0. {{before_wave — wave ≥ 2: merge `main` into `{{integration_branch}}` (keep merge commits)}}
+1. Merge `{{branch_lowest_id}}` -> `{{integration_branch}}` with message `merge story {{id}} (wave {{N}})`
+2. Merge next id -> `{{integration_branch}}`
 3. ... (continue in ascending id order)
-4. **Integration review checkpoint** on `integration/wave-{{N}}` — verify the combined
-   result (the only place a hidden same-wave semantic interaction would surface).
-5. Open PR: `integration/wave-{{N}}` -> `main`.
-6. Wave {{N_plus_1}} branches off the merged `main`.
+4. **Conflict check** on `{{integration_branch}}` — merge must be clean, then run **only**
+   the tests covering this wave's conflict zone (no full suite):
+
+   | Conflict zone | Why it is at risk | Tests to run |
+   |---|---|---|
+   | {{path_or_module}} | {{story X (this wave) and story Y (wave M) both change it}} | {{tests that cover it}} |
+
+   Shared surfaces changed in this wave (API / schema / events / config): {{surfaces | none}} → their contract tests.
+   Own tests at merge: {{stories marked run_own_tests_at_merge — foundation (wave 1) / critical risk — or none}}.
+   Wave 1: no earlier wave — merge-clean check only.
+5. Wave {{N_plus_1}} branches off `{{integration_branch}}`.
+
+---
+
+## Final PR — the only full test run
+
+Scope: **{{final_pr_scope — epic N / release <name> / all}}**. When every wave of this batch is
+merged: open **`{{integration_branch}} -> main`**. It must pass:
+
+- the full test suite
+{{final_pr_requirements_bullets}}  <!-- from testing.final_pr_requirements, each with its source -->
+
+---
+
+{{nightly_ci — if testing.nightly_ci: "Nightly CI runs the full suite on `{{integration_branch}}` (warning only); bmad-night triages failures into the morning report. CI spec: DevOps work item W-NN."}}
 
 ---
 
@@ -58,10 +80,11 @@ prerequisite landed in an earlier wave.
 - Branches in a wave are file-disjoint, so they merge without textual conflict; the
   ascending-id order is for **predictable, reproducible review**, growing the integration
   branch from the most foundational change outward.
-- One reviewed PR per wave (`integration/wave-N -> main`) keeps `main` green instead of
-  racing N independent PRs.
-- Each wave starts from a known-good `main`, so later waves automatically inherit earlier
-  waves' changes and their prerequisites hold.
+- Waves accumulate on one integration branch; `main` changes once, through the final PR,
+  after the full suite and the project's required checks pass.
+- Each wave starts from the integration branch, so later waves inherit earlier waves'
+  changes and their prerequisites hold; the conflict check after each merge catches the
+  places two waves meet, cheaply, without a full run.
 
 ---
 

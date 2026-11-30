@@ -49,7 +49,26 @@ split and note "done when 2.3–2.5 are done" in the map row's target
 - Story Dev Notes: `[Source: specs/003-auth/tasks.md#T021]`, `[Source: specs/003-auth/spec.md#reset]`
 - Story header: keep the SDD task ID in the title when it has one: `# 2.3: T021 — Password reset email`
 
-## 5. Validation checklist
+## 5. Export mode details
+
+| Setting | Effect |
+|---|---|
+| `brownfield.publish: commit` (default) | Nothing special: the BMAD workspace may be committed. |
+| `brownfield.publish: export` | Workspace local-only (`.git/info/exclude`); Export writes team-facing content in the project's formats; publish-guard blocks workspace files and BMAD ids in commits; story code markers use SDD ids. |
+
+- **Source of truth after export:** exported spec / task / ADR text is the project's
+  document — the BMAD artifact keeps a pointer (`sdd-map.md`) and a later Update reads
+  changes back from it. CQ decisions and task status flow one way, BMAD → project.
+- **Markers:** `<!-- bmad:k1a2b3c4 -->` … `<!-- /bmad:k1a2b3c4 -->`, key = first 8 hex of
+  sha1 of the BMAD id (`sdd_export.py key CQ-012`). Re-export replaces only the text
+  between a pair; text outside markers belongs to people and is never edited.
+- **Generated docs** (maps, threat model) start with `<!-- generated:k… -->`; Export
+  refuses to overwrite a file at that path that does not start with it.
+- **spec-kit clarification format:** `## Clarifications` → `### Session YYYY-MM-DD` →
+  `- Q: <question> → A: <answer>` (one line per decided question).
+- **Night:** Export is refused while a charter is open.
+
+## 6. Validation checklist
 
 - [ ] `config.yaml`: `legacy_docs_mode: adopt`; `sdd_writeback` set; D-ID logged.
 - [ ] `coverage` reports no unmapped file and no unmapped task line (or each is listed
@@ -58,6 +77,7 @@ split and note "done when 2.3–2.5 are done" in the map row's target
 - [ ] Story status mirrors SDD status at adoption; `sync` dry run shows no drift.
 - [ ] No SDD file was moved, renamed, or edited except status markers (check `git diff --stat` on the SDD folders: only marker lines changed).
 - [ ] `brownfield-check.sh` passes; legacy-code paths go through Legacy Touchpoints.
+- [ ] Export mode: workspace excluded locally; every decided CQ and new story is exported; `sdd_export.py leak-check --all` is clean.
 
 > ---
 > Part of the **BMAD Planning & Orchestrator** plugin — a Claude Code harness for the **BMAD Method** by the **BMAD Code Organization** (https://github.com/bmad-code-org/BMAD-METHOD). All methodology credit belongs to the BMAD Code Organization.

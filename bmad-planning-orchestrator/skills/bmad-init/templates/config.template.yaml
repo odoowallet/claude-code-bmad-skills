@@ -49,6 +49,35 @@ brownfield:
   legacy_docs_mode: protect   # protect = SDD docs stay a separate world | adopt = bmad-adopt-sdd
                               #   brings them under the BMAD plan (content stays read-only)
   sdd_writeback: false        # adopt only: write story status back to the SDD task markers
+  publish: commit             # commit = the BMAD workspace may be committed (default)
+                              # export = the BMAD workspace stays local (.git/info/exclude) and
+                              #   bmad-adopt-sdd Export writes what the team needs into the
+                              #   project's own locations and formats; a guard blocks leaks
+  export_docs_dir: "docs"     # export: business-process maps → <dir>/business-processes/,
+                              #   threat model → <dir>/security/threat-model.md
+
+# Test policy (planned here, executed by the dev tool — this plugin never runs tests).
+testing:
+  during_epic: "conflict"        # after each wave merges: run ONLY tests covering the wave's
+                                 #   conflict zone (paths / shared modules it shares with earlier
+                                 #   waves, plus shared surfaces: API, schema, events, config).
+                                 #   No per-story full runs, no full suite mid-epic.
+  full_suite: "final-pr"         # final-pr = full suite + project/SDD-required checks run once, on the
+                                 #   final PR (integration branch -> main) when every story is done
+                                 # per-wave = legacy: integration/wave-N -> main after every wave
+  integration_branch: "integration/bmad"   # final-pr: every wave merges here; wave N+1 branches from it
+                                 #   (final_pr_scope: epic → integration/epic-<N>, one per epic)
+  final_pr_scope: "epic"         # epic = one integration branch + final PR per epic (smaller, easier to fix)
+                                 # release = per group of epics you name · all = every ready story in one batch
+  own_tests_at_merge: ["wave-1", "critical"]  # these stories ALSO run their own tests when merged:
+                                 #   wave-1 = foundation stories, critical = risk score 12-15; [] = none
+  sync_main_each_wave: true      # merge main into the integration branch before each wave; keep merge
+                                 #   commits (no squash) so a failing final PR can be bisected to a wave
+  nightly_ci: false              # true = CI runs the full suite on the integration branch every night
+                                 #   (warning only, never blocks); bmad-night triages failures each morning
+  nightly_ci_workflow: "nightly-full-suite"   # CI workflow name bmad-night reads (gh run list/view, read-only)
+  final_pr_requirements: []      # what the final PR must pass, copied from the project / SDD with source,
+                                 #   e.g. "full test suite (CONTRIBUTING.md)", "e2e smoke (.specify/memory/constitution.md §III)"
 
 # Night mode (bmad-night): unattended PLANNING overnight behind a floor (plan only, inside the
 # output folder; nothing becomes ready-for-dev until the morning). OFF by default.

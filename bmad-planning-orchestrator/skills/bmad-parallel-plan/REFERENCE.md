@@ -187,3 +187,24 @@ planner must never invent file paths to make a story schedulable.
   "deferred": [{"id": "4.1", "reason": "no declared scope"}]
 }
 ```
+
+---
+
+## Nightly CI (spec — the dev tool writes the workflow)
+
+When `testing.nightly_ci: true`, the plan adds a DevOps work item with this spec (route it
+through `bmad-devops` work items / `bmad-epics-and-stories`; never write the CI file here):
+
+| Item | Spec |
+|---|---|
+| Name | `testing.nightly_ci_workflow` (default `nightly-full-suite`) |
+| Trigger | schedule (e.g. `0 18 * * *` UTC) + manual dispatch; **no** push / PR trigger |
+| Branch | the integration branch(es) of open batches (`integration/epic-*` or `testing.integration_branch`) |
+| Steps | checkout → install → full test suite + every `testing.final_pr_requirements` item that can run headless |
+| Output | JUnit / test report artifact; failing test names and file paths in the log (`--log-failed` readable) |
+| Gate | **none** — warning only; never blocks merges or the integration branch |
+| Retention | keep 7 days of runs so the morning triage can compare with the previous night (flaky detection) |
+
+Morning triage (bmad-night, read-only): `gh run list --workflow <name> --branch <integration> --limit 2`,
+`gh run view <id> --log-failed`, then `skills/bmad-night/scripts/test-signal-map.py --paths …`.
+

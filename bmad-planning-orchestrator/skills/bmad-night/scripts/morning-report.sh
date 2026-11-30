@@ -5,6 +5,7 @@
 #
 # Builds <output>/night/morning-report-<date>.md ONLY from durable files, so the
 # same queue comes out even if the session that ran the night died:
+#   0 TEST SIGNALS   nightly-CI failures mapped to waves / stories (night/test-signals.md), if any
 #   1 ANSWER THESE   Open CQs + parked briefs (night/parked/*.md)
 #   2 PICK ONE       forks (night/forks/<slug>/)
 #   3 APPROVE THESE  proposed D-IDs, CQs the AI auto-decided overnight, stories drafted
@@ -42,6 +43,13 @@ changed_files() {  # planning files modified after the charter was written
   echo ""
   echo "<!-- DAWN NARRATIVE: bmad-night writes ≤5 sentences here + the one item it most believes in. -->"
   echo ""
+
+  if [ -s "$NIGHT_DIR/test-signals.md" ] && [ "$NIGHT_DIR/test-signals.md" -nt "$CH" ]; then
+    echo "## 0. TEST SIGNALS (nightly CI on the integration branch)"
+    echo ""
+    sed -n '1,60p' "$NIGHT_DIR/test-signals.md" | grep -v '^# '
+    echo ""
+  fi
 
   echo "## 1. ANSWER THESE (parked decisions)"
   echo ""

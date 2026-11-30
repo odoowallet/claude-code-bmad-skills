@@ -218,6 +218,7 @@ zone (see the plugin's brownfield guide). Write "None found" if there are none._
 - **Links between kinds:** {{ARTIFACT_LINKS}}
 - **Language:** {{ARTIFACT_LANGUAGE}}
 - **Unconfirmed or conflicting:** {{ARTIFACT_CONFLICTS}}
+- **Test requirements before merge:** {{TEST_REQUIREMENTS — e.g. "full suite + e2e smoke (.specify/memory/constitution.md §III)", or "None found"}}
 
 ### Proposed Zones (user confirms)
 

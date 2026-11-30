@@ -4,6 +4,93 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.17.0] — 2026-11-30
+
+Tracks upstream **BMAD Method v6.x**.
+
+### Added
+- **Test-policy safeguards** (`testing:` in `config.yaml`):
+  - `own_tests_at_merge: [wave-1, critical]`: foundation and critical-risk stories also
+    have their own tests scheduled at merge.
+  - `sync_main_each_wave`: `main` is merged into the integration branch before each wave,
+    and merge commits are kept (`merge story X.Y (wave N)`) so a failing final PR can be
+    bisected.
+  - `final_pr_scope: epic | release | all` (default epic: `integration/epic-N`).
+  - "Shared Surfaces" in the architecture template feed conflicts and conflict zones.
+  - SDD write-back keeps `done` as review until `sdd_sync.py --final-pr-passed`.
+- `build-dependency-graph.py`: `--architecture` (shared surfaces), `--epics`, and the story
+  risk score. `plan-parallel-waves.py`: `--own-tests`, `run_own_tests_at_merge`,
+  `before_wave`, merge messages.
+- **Night mode × tests**:
+  - Planning upkeep for the test policy, as an initiative source: fresh conflict zones,
+    AC-to-test coverage, final-PR readiness.
+  - Nightly-CI triage: read-only `gh run list/view` (the only `gh` the night floor now
+    allows), `scripts/test-signal-map.py` maps failures to stories / waves / conflict
+    zones, investigations and backlog fix stories, and a **TEST SIGNALS** section in the
+    morning report.
+  - The nightly-CI workflow spec lives in `bmad-parallel-plan/REFERENCE.md` and is handed
+    off as a DevOps work item.
+- Handoff `testPolicy`: `ownTests`, `beforeWave`, `finalPrScope`, and `nightlyCi`
+  (optional fields, schema 1.3).
+
+## [0.16.0] — 2026-11-30
+
+Tracks upstream **BMAD Method v6.x**.
+
+### Added
+- **Test policy** (`testing:` in `config.yaml`, planned here, run by the dev tool):
+  - `during_epic: conflict`: after each wave merges, run only the tests covering the
+    wave's conflict zone. That zone is the paths and shared modules the wave shares with
+    earlier waves, plus contract tests for the shared surfaces it changes. No full suite
+    mid-epic.
+  - `full_suite: final-pr`: all waves merge into one integration branch
+    (`integration/bmad`). The full suite plus `final_pr_requirements` run once, on the
+    final PR to `main`.
+- `plan-parallel-waves.py`: `--full-suite final-pr|per-wave`, `--integration-branch`;
+  each wave gets a `conflict_zone` (paths, modules, story pairs), and the output has a
+  top-level `test_policy`.
+- Handoff manifest schema **1.2 → 1.3**: optional top-level `testPolicy` (conflict zones
+  per wave, final PR and its requirements).
+- `bmad-document-project` and `bmad-adopt-sdd` record the project's / SDD's own test
+  rules (constitution, CONTRIBUTING, plan "Testing", CI) into
+  `testing.final_pr_requirements`, each with its source.
+
+### Changed
+- Parallelization plan template: conflict-check table per wave and a "Final PR" section;
+  waves no longer PR to `main` one by one (`per-wave` keeps the old behaviour).
+- Story Testing section gains a **Run policy** line; readiness-check flags a missing one
+  and an empty `final_pr_requirements` when the project has test rules.
+
+## [0.15.0] — 2026-11-30
+
+Tracks upstream **BMAD Method v6.x**.
+
+### Added
+- **Export mode** for existing projects (`brownfield.publish: export`): the BMAD workspace
+  stays local (`.git/info/exclude`, never `.gitignore`), and `bmad-adopt-sdd` **Export**
+  writes what the team needs into the project's own locations and formats:
+  - decided CQs go into the spec's clarifications, and requirements into the spec;
+  - new stories become SDD task lines with the next SDD id;
+  - architecture decisions go into the plan, or the ADR folder if the repo has one;
+  - business-process maps and the threat model go into `docs/`.
+
+  Exported blocks carry opaque markers so a re-export updates them in place without
+  touching text people wrote. BMAD ids never reach committed files or code (story code
+  markers use the SDD task id).
+- `scripts/sdd_export.py`:
+  - `setup` adds the workspace to `.git/info/exclude`;
+  - `docs [--apply]` exports the maps and the threat model with readable text instead
+    of BMAD ids;
+  - `leak-check [--all]` checks for workspace files and BMAD ids;
+  - `key` prints an opaque marker.
+- `hooks/scripts/publish-guard.sh` (PreToolUse Bash): blocks `git add` of the workspace
+  and commits whose added lines contain BMAD ids, when publish is export.
+- `config.yaml`: `brownfield.publish` (commit | export) and `brownfield.export_docs_dir`.
+
+### Changed
+- `bmad-handoff` runs Export first in export mode; the bmad-cq code-marker rule uses
+  SDD ids in export mode.
+
 ## [0.14.0] — 2026-11-30
 
 Tracks upstream **BMAD Method v6.x**.
