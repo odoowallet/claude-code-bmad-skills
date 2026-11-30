@@ -164,7 +164,7 @@ Mặc định (`legacy_docs_mode: protect`), spec/plan/task cũ nằm riêng: vi
    - viết PRD, architecture và story từ SDD, kèm trích dẫn `[Source: specs/...]`;
    - mở CQ cho chỗ SDD thiếu hoặc mâu thuẫn;
    - đặt trạng thái story giống SDD (task đã xong thì story là `done`).
-3. Kiểm tra độ phủ: `python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/adopt-sdd/scripts/sdd_sync.py" coverage` (hoặc nói "kiểm tra độ phủ SDD").
+3. Kiểm tra độ phủ: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/adopt-sdd/scripts/sdd_sync.py" coverage` (hoặc nói "kiểm tra độ phủ SDD").
 4. Ghi ngược trạng thái: khi story đổi trạng thái, nói *"đồng bộ trạng thái về SDD"*. Claude chạy thử trước, rồi với `--apply` sẽ sửa **đúng dấu** `[ ]`→`[x]` hoặc dòng `Status:` của task tương ứng, và ghi lại vào `sdd-sync.log`. `bmad:help` tự nhắc khi có trạng thái bị lệch.
 
 Lưu ý:
@@ -430,7 +430,16 @@ Chỉ có tác dụng trong dự án có cấu hình pixi.
 | Tắt cho một dự án | Tạo file `.claude/pixi-guard.off`, hoặc đặt `PIXI_GUARD=off` |
 | Cho chạy runtime trực tiếp nhưng vẫn chặn lệnh cài đặt | `PIXI_GUARD_BARE=allow` |
 
-Nếu dùng cùng plugin lập kế hoạch, hãy đặt `environment.manager: pixi` trong `bmad-output/config.yaml` để kiến trúc và story được lập theo pixi.
+**Dùng cùng plugin `bmad`:** không cần cài gì thêm. Dự án đã có `pixi.toml` (hoặc `[tool.pixi]` trong `pyproject.toml`) thì các script Python của `bmad` tự chạy qua `scripts/py.sh`, theo thứ tự:
+
+1. Biến `BMAD_PYTHON`, nếu bạn đặt.
+2. Python có sẵn trong môi trường pixi của dự án (`.pixi/envs/default`). Script dùng thẳng interpreter này nên không kích hoạt `pixi install` và không sửa `pixi.lock`.
+3. `python3` của hệ thống (≥ 3.8), khi môi trường pixi không có python.
+4. Không có python nào thì script dừng và báo cài bằng pixi trong dự án: `pixi add python`.
+
+**Cần cài thêm gì thì cài bằng pixi trong dự án.** Ở dự án có `pixi.toml`, đầu mỗi phiên plugin `bmad` nhắc Claude rằng mọi thứ cần cài (runtime, thư viện, CLI) đều phải nói và lập kế hoạch dưới dạng `pixi add <gói>` trong dự án (`--pypi` chỉ khi conda-forge không có), còn lệnh chạy thì dùng `pixi run …`. Claude không được đề xuất `pip`, `uv`, `npm -g`, `brew`, `apt` hay cài riêng. Story (subagent `story-author`) và kế hoạch triển khai (`bmad:devops`) cũng theo quy tắc này.
+
+Vì lệnh được gọi dạng `bash …/py.sh …`, hook `pixi-env` không chặn. Khi có cả `pixi-env`, đầu mỗi phiên Claude được báo dự án dùng pixi kèm danh sách `[tasks]`, nên kiến trúc và story sẽ ghi lệnh chạy dạng `pixi run <task>`. Trong chế độ chạy đêm, mọi lệnh `pixi` đều bị chặn.
 
 ---
 
@@ -448,6 +457,8 @@ Nếu dùng cùng plugin lập kế hoạch, hãy đặt `environment.manager: p
 | Story không được xếp vào đợt nào | Kiểm tra mục Owned File/Module Scope, không được để trống |
 | Sửa code bị `bmad-cq-gate` chặn | Chốt CQ Open liên quan (mục 6) |
 | Lệnh bị `pixi-env` chặn | Viết lại bằng `pixi run` hoặc `pixi add` |
+| Script của `bmad` bị chặn vì gọi `python3` trực tiếp | Cập nhật lên 0.18.1. Từ bản này mọi script chạy qua `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" …` |
+| Báo `bmad: no Python found` | Thêm python vào dự án bằng `pixi add python`, hoặc đặt `BMAD_PYTHON=<đường dẫn python>` |
 
 **Ghi chú về `bmad:ux`:** hiện `bmad:help` chỉ nhận ra UX qua file `ux-design*.md`, trong khi `bmad:ux` tạo `DESIGN.md` và `EXPERIENCE.md`. Vì vậy ở track BMad Method và Enterprise, `bmad:help` có thể đề xuất `bmad:ux` dù bạn đã làm xong, hoặc dự án không có giao diện. Trong trường hợp đó, hãy chạy thẳng bước kế tiếp, thường là `bmad:architecture`.
 

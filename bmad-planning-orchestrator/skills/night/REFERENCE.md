@@ -41,7 +41,7 @@ sources, in order, citing the source in `night/progress.md`:
    integration branch, read-only — `gh run list --workflow <testing.nightly_ci_workflow>
    --branch <integration> --limit 2` and `gh run view <id> --log-failed`. Take the failing
    test files and the source files in their stack traces, run
-   `python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/night/scripts/test-signal-map.py" --paths …`,
+   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/night/scripts/test-signal-map.py" --paths …`,
    and write `night/test-signals.md`: per failure, the suspected wave / story, conflict-zone
    hit, flaky? (failed in only one of the last two runs). For real failures, open a
    `bmad:investigate` case file and draft a fix story (`backlog`, never `ready-for-dev`).

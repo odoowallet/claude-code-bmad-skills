@@ -100,7 +100,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/skills/ux/scripts/wcag-checklist.sh"
 Check specific color pairs with:
 
 ```bash
-python "${CLAUDE_PLUGIN_ROOT}/skills/ux/scripts/contrast-check.py" #foreground #background
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/ux/scripts/contrast-check.py" #foreground #background
 ```
 
 Verify responsive breakpoint rules:

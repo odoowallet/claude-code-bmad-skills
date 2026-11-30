@@ -18,6 +18,12 @@ for cfg in "bmad-output/config.yaml" "bmad-output/project-config.yaml"; do
   fi
 done
 
+# pixi project (whether or not BMAD is initialised): anything to install is a `pixi add`
+# in the project, never a separate install
+if [ -f pixi.toml ] || { [ -f pyproject.toml ] && grep -q '^\[tool\.pixi' pyproject.toml 2>/dev/null; }; then
+  echo "BMAD pixi: this project uses pixi. Whenever something must be installed (runtime, package, CLI), say and plan it as \`pixi add <pkg>\` in the project (\`--pypi\` only if not on conda-forge), and run commands as \`pixi run …\`. Never suggest pip/uv/npm -g/brew/apt or a separate install. BMAD helper scripts run via \"\${CLAUDE_PLUGIN_ROOT}/scripts/py.sh\" and need nothing extra."
+fi
+
 # Must have both an output folder AND project-context.md to be a BMAD project
 if [ ! -d "$OUTPUT_FOLDER" ] || [ ! -f "$CONFIG_FILE" ]; then
   exit 0
@@ -31,6 +37,7 @@ TRACK=${TRACK:-unknown}
 PHASE=${PHASE:-unknown}
 
 echo "BMAD context: track=${TRACK}, phase=${PHASE} — artifacts in ${OUTPUT_FOLDER}/"
+
 
 # One-line CQ summary (silent when there are no Open / Provisional CQs)
 CQ_LOG="${OUTPUT_FOLDER}/cq-log.md"

@@ -62,6 +62,12 @@ If `config.yaml` has `brownfield.enabled: true`, also read
 Scope goes under `## Legacy Touchpoints` with a decided CQ that names it. No such CQ:
 keep the story `backlog` and report it. Never raise or decide the CQ yourself.
 
+If the project root has `pixi.toml` (or `pyproject.toml` with `[tool.pixi]`), plan every
+runtime, package or CLI the story needs as **`pixi add <pkg>` in the project**
+(`pixi add --pypi <pkg>` only when it is not on conda-forge). Tasks, Dev Notes and Testing
+run commands as `pixi run <task|cmd>` and cite existing `[tasks]` from the manifest. Never
+plan a pip, uv, poetry, npm -g, brew or apt install, or a separate global install.
+
 ## Step 2 — Derive story content from sources
 
 Work directly from the source documents. For every claim you write in Dev Notes:

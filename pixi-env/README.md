@@ -28,5 +28,9 @@ before the wrapped command is checked. Requires `bash` (Git Bash on Windows).
 > Note: `bmad:builder/validate-skill.sh` flags `npm run dev` in this skill as a "scope
 > violation". That rule is for the planning plugin only; pixi-env is a dev-time plugin.
 
-Works with `bmad-planning-orchestrator`: set `environment.manager: pixi` in `bmad-output/config.yaml`
-so architecture and stories plan around pixi.
+Works with the `bmad` planning plugin with no extra setup. Its Python helpers run through
+`bmad/scripts/py.sh`, which uses the python already in the project's pixi env (`.pixi/envs/default`,
+no `pixi install`). It falls back to the system `python3`, it is never blocked by this guard,
+and when no Python exists it asks for `pixi add python`. In pixi projects `bmad` also tells
+Claude that anything to install is a `pixi add` in the project, so stories and deployment
+plans never call for a separate install.

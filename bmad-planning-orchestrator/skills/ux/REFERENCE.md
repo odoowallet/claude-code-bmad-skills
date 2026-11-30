@@ -141,7 +141,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/skills/ux/scripts/wcag-checklist.sh"
 
 Color pair verification:
 ```bash
-python "${CLAUDE_PLUGIN_ROOT}/skills/ux/scripts/contrast-check.py" #foreground #background
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/ux/scripts/contrast-check.py" #foreground #background
 ```
 
 ### Key thresholds

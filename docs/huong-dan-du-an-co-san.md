@@ -57,7 +57,7 @@ Nói: **"Vẽ lại quy trình nghiệp vụ"** (hoặc gọi `/bmad:bpm`).
    - **Luật nghiệp vụ:** ghi dạng `BR-NN`, kèm giá trị cụ thể và vị trí trong code.
    - **Nhánh ngoại lệ:** lỗi, hủy, hết hạn, chạy lại.
    - **Bảng chênh lệch:** so với PRD/SDD; mỗi chỗ lệch thành một CQ.
-4. Kiểm tra: `python3 -I "<thư mục plugin>/skills/bpm/scripts/bpm_check.py"` (số bước khớp bảng, nguồn tồn tại, sơ đồ đúng dạng), rồi nói "validate các sơ đồ" để subagent opus soát lại.
+4. Kiểm tra: `bash "<thư mục plugin>/scripts/py.sh" "<thư mục plugin>/skills/bpm/scripts/bpm_check.py"` (số bước khớp bảng, nguồn tồn tại, sơ đồ đúng dạng), rồi nói "validate các sơ đồ" để subagent opus soát lại.
 
 Sơ đồ là Mermaid nên xem trực tiếp được trên GitHub, VS Code (Markdown Preview) hoặc mermaid.live. Khi code đổi, nói "cập nhật sơ đồ quy trình" để chỉ vẽ lại phần bị ảnh hưởng.
 
@@ -125,7 +125,7 @@ Ví dụ một dòng trong `sdd-map.md`:
 Nói **"kiểm tra độ phủ SDD"**, hoặc tự chạy:
 
 ```bash
-python3 -I "<thư mục plugin>/skills/adopt-sdd/scripts/sdd_sync.py" coverage
+bash "<thư mục plugin>/scripts/py.sh" "<thư mục plugin>/skills/adopt-sdd/scripts/sdd_sync.py" coverage
 ```
 
 Kết quả liệt kê:

@@ -47,7 +47,7 @@ case "$sub" in
       echo "STOP: night mode is off. Set  night: → enabled: true  in ${OUT}/config.yaml (off by default — the floor changes how the session behaves) and re-run." >&2
       exit 3; }
     [ -n "$ENDS" ] || { echo "--ends <ISO-8601 with offset> is required" >&2; exit 1; }
-    ENDS_EPOCH=$(python3 -I -c '
+    ENDS_EPOCH=$(bash "$(cd "$(dirname "$0")/../../.." && pwd)/scripts/py.sh" -c '
 import sys
 from datetime import datetime
 s = sys.argv[1].strip().replace("Z", "+00:00")

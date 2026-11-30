@@ -4,6 +4,31 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.18.1] — 2026-11-30
+
+Tracks upstream **BMAD Method v6.x**.
+
+### Fixed
+- **pixi projects:** every bundled Python helper now runs through the shared
+  `scripts/py.sh` (`bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" <script.py> …`), which
+  replaces the bare `python3` calls. The pixi-env guard blocked those calls, and Claude
+  then tried to install Python. The interpreter is chosen in this order:
+  - `$BMAD_PYTHON`;
+  - the python already in the project's pixi env (`.pixi/envs/<env>`, used directly so
+    nothing is installed and the lock is not touched);
+  - `python3` (≥ 3.8) on PATH.
+  Nothing is ever installed. In a pixi project with no python at all, the helper stops
+  and asks for `pixi add python` in the project.
+- **Installs in pixi projects go through pixi.** The SessionStart hook now runs in any
+  project with `pixi.toml` or `[tool.pixi]`, even one without BMAD set up. It tells
+  Claude to state and plan every install as `pixi add <pkg>` in the project and every
+  command as `pixi run …`, never pip, uv, npm -g, brew, apt or a separate install. The
+  `story-author` subagent and `bmad:devops` follow the same rule in stories and
+  deployment plans. The publish-guard hook, `bmad:help`'s
+  detect-state and `night-charter.sh` use the same wrapper.
+- **Night floor:** `pixi` (run / exec / add / install) is now denied overnight, like the
+  other runners. Before this fix, `pixi run pytest` slipped through.
+
 ## [0.18.0] — 2026-11-30
 
 Tracks upstream **BMAD Method v6.x**.

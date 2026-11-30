@@ -96,7 +96,7 @@ Both scripts are deterministic and read-only. Resolve paths via `${CLAUDE_PLUGIN
 ```bash
 # 1) Build the dependency DAG (edges + conflict class) from status + story scopes
 #    --architecture adds the "Shared Surfaces" paths; --epics plans one epic (final_pr_scope: epic)
-python3 "${CLAUDE_PLUGIN_ROOT}/skills/parallel-plan/scripts/build-dependency-graph.py" \
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/parallel-plan/scripts/build-dependency-graph.py" \
   --status   "<output>/sprint-status.yaml" \
   --stories  "<output>/stories" \
   --architecture "<output>/architecture.md" \
@@ -104,7 +104,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/parallel-plan/scripts/build-dependency-gra
   --out      "<output>/dependency-graph.json"
 
 # 2) Topologically sort into capped waves
-python3 "${CLAUDE_PLUGIN_ROOT}/skills/parallel-plan/scripts/plan-parallel-waves.py" \
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/parallel-plan/scripts/plan-parallel-waves.py" \
   --graph        "<output>/dependency-graph.json" \
   --max-parallel 3 \
   --full-suite   final-pr \

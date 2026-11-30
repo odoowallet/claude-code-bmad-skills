@@ -85,6 +85,13 @@ bmad-planning-orchestrator/
 - **Test policy is planned, never run.** Default: conflict-zone tests after each wave
   merge, full suite + project/SDD test rules only on the final PR (integration branch →
   main). Skills write this into plans, stories, and the handoff; the dev tool runs tests.
+- **Python helpers go through `scripts/py.sh`.** Never write a bare `python3 …` call in a
+  skill, hook or doc. Use `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" <script.py> …`. The
+  wrapper picks the project's pixi env python, then system `python3`, and it installs
+  nothing. Bare calls get blocked by the pixi-env guard in pixi projects.
+- **pixi projects install only through pixi.** Whatever a skill, story or plan says to
+  install is `pixi add <pkg>` in the project (`--pypi` only if not on conda-forge), and
+  commands run as `pixi run …`. Never pip, uv, npm -g, brew, apt or a separate install.
 - **Night mode is still planning.** `bmad:night` + its hooks must never allow code,
   tests, builds, git writes, `ready-for-dev`, or deciding for the user overnight.
 - **SKILL.md ≤ ~5K tokens**, overflow into `REFERENCE.md`. Every `SKILL.md` ends

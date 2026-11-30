@@ -61,7 +61,7 @@ PERCEIVABLE — Information and UI components must be presentable to users
        - Text contrast >= 4.5:1 (normal text)
        - Text contrast >= 3:1 (large text 18px+ or bold 14px+)
        - UI component contrast >= 3:1
-       - Use: python "${CLAUDE_PLUGIN_ROOT}/skills/ux/scripts/contrast-check.py" #fg #bg
+       - Use: bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/ux/scripts/contrast-check.py" #fg #bg
    [ ] 1.4.4 Resize Text (AA)
        - Text can be resized up to 200% without loss of content/functionality
    [ ] 1.4.5 Images of Text (AA)
@@ -220,7 +220,7 @@ Paste this block into DESIGN.md §3 (WCAG Contract) after verifying each item:
   Touch: Min 44x44px targets, 8px spacing. Tested at 320px viewport width.
 
 Check pairs:
-  python "${CLAUDE_PLUGIN_ROOT}/skills/ux/scripts/contrast-check.py" #fg #bg
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/ux/scripts/contrast-check.py" #fg #bg
 
 Breakpoint reference:
   bash "${CLAUDE_PLUGIN_ROOT}/skills/ux/scripts/responsive-breakpoints.sh"
