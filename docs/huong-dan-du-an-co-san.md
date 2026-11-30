@@ -38,6 +38,29 @@ Claude **chỉ đọc**, không sửa gì, rồi viết `bmad-output/project-doc
 
 👉 **Đọc kỹ bảng *Existing Artifact Conventions***. Các bước sau dựa vào nó; chỗ nào sai thì bảo Claude sửa ngay.
 
+## 2b. Vẽ lại quy trình nghiệp vụ (nên làm)
+
+Nói: **"Vẽ lại quy trình nghiệp vụ"** (hoặc gọi `/bmad-planning-orchestrator:bmad-bpm`).
+
+1. Claude quét code (chỉ đọc), liệt kê các điểm vào: API, cron/job, event, trường trạng thái, lời gọi hệ thống ngoài. Bạn cùng Claude chốt danh sách quy trình cần vẽ.
+2. Với mỗi quy trình, Claude tạo trong `bmad-output/business-processes/`:
+
+| File | Sơ đồ | Trả lời câu hỏi |
+|---|---|---|
+| `BP-NNN-<tên>.md` | Flowchart chia làn theo người/hệ thống | Ai làm gì, theo thứ tự nào, điều gì quyết định nhánh rẽ? |
+| `LC-NNN-<thực thể>.md` | State diagram | Đơn/hóa đơn có những trạng thái nào, cái gì làm nó chuyển trạng thái? |
+| `INT-NNN-<tên>.md` | Sequence diagram | Trao đổi gì với cổng thanh toán/ERP, lỗi thì sao, có thử lại không? |
+| `index.md` | Bản đồ tổng | Các quy trình nối nhau thế nào, quy trình nào nằm ở module nào, ứng với FR nào |
+
+3. Trong mỗi file, các thành phần được trình bày như sau:
+   - **Bước:** đánh số khớp với sơ đồ, giải thích bằng lời thường, dẫn nguồn `src/...:dòng`. Chỗ suy đoán ghi `[Inference]`.
+   - **Luật nghiệp vụ:** ghi dạng `BR-NN`, kèm giá trị cụ thể và vị trí trong code.
+   - **Nhánh ngoại lệ:** lỗi, hủy, hết hạn, chạy lại.
+   - **Bảng chênh lệch:** so với PRD/SDD; mỗi chỗ lệch thành một CQ.
+4. Kiểm tra: `python3 -I "<thư mục plugin>/skills/bmad-bpm/scripts/bpm_check.py"` (số bước khớp bảng, nguồn tồn tại, sơ đồ đúng dạng), rồi nói "validate các sơ đồ" để subagent opus soát lại.
+
+Sơ đồ là Mermaid nên xem trực tiếp được trên GitHub, VS Code (Markdown Preview) hoặc mermaid.live. Khi code đổi, nói "cập nhật sơ đồ quy trình" để chỉ vẽ lại phần bị ảnh hưởng.
+
 ## 3. Khởi tạo và chọn chế độ "adopt"
 
 Nói: **"Initialize BMAD"** rồi chọn track (thường là *BMad Method*; *Enterprise* nếu có yêu cầu tuân thủ hoặc hạ tầng phức tạp).

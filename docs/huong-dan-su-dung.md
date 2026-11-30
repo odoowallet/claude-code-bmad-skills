@@ -318,6 +318,7 @@ Muốn xem lại các quyết định AI đã chốt: nói *"Review provisional 
 |---|---|---|
 | **D-ID** (`decision-log.md`) | Mọi quyết định đều có mã `D-NNN`. Quyết định *chiến lược* do bạn chốt (ghi đầy đủ lý do và phạm vi ảnh hưởng); quyết định *chiến thuật* do skill tự chọn (ghi một dòng). PRD, ADR và story trích lại mã này. | Truy được "vì sao" của từng yêu cầu |
 | `bmad-advisory` | Claude thấy một cách tốt hơn yêu cầu hoặc quyết định đã ghi. Mỗi đề xuất (`R-NNN`) chỉ được nêu một lần; nếu bạn từ chối, nó chỉ được nêu lại khi điều kiện mở lại xảy ra. Đề xuất đi ngược một D-ID đã chốt thì không bao giờ được âm thầm áp dụng. | `advisory-log.md` |
+| `bmad-bpm` | Muốn **vẽ lại quy trình nghiệp vụ** từ code: "vẽ lại quy trình nghiệp vụ", "vòng đời đơn hàng", "sequence diagram tích hợp thanh toán" | `business-processes/`: flowchart chia làn (BP), state diagram (LC), sequence diagram (INT), mỗi bước có giải thích và dẫn nguồn code |
 | `bmad-elicit` | Một phần tài liệu còn mơ hồ hoặc mỏng: "làm rõ phần NFR", "đào sâu phần này" | Bản viết lại (trước/sau) để bạn duyệt |
 | `bmad-retrospective` | Mọi story của một epic đã `done` | `retrospectives/epic-N-retro.md`, `lessons-learned.md` (`L-NNN`) |
 | Claims (`C-NNN`) | Các sự thật mà kế hoạch dựa vào, kèm trạng thái `checked / cited / attested / assumed`. `scripts/claims-lint.sh <file> --decay` báo claim đã cũ khi file mã liên quan thay đổi. | Bảng `## Claims` cuối tài liệu |

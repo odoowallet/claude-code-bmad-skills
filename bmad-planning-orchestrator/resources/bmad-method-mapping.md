@@ -43,6 +43,7 @@ This file maps every skill in the BMAD Planning & Orchestrator plugin to its ups
 | `bmad-elicit` | advanced elicitation | Cross-phase quality pass | Deepens ONE weak section of any planning artifact with 16 focused methods; before/after rewrite approved by the user; decisions → D-IDs, unknowns → CQ, unverified claims → `assumed` C-IDs. Method library adapted from bmad-swarm |
 | `bmad-retrospective` | `bmad-retrospective` | Cross-phase / post-epic (SM) | Epic retrospective from planning-side evidence only; sourced L-NNN lessons in `lessons-learned.md` (observed → promoted → retired); human-gated promotion with a D-ID; feeds L-IDs into next-epic stories. L-ID ledger adapted from bmad-swarm |
 | `bmad-night` | *(extension — adapts bmad-swarm's `/sleep` night mode to planning only)* | Cross-phase runtime | Unattended planning behind a fail-closed floor hook (edits only inside the output folder; no code / tests / git writes / ready-for-dev); Night Ladder fork / propose / park; deterministic morning report |
+| `bmad-bpm` | *(extension — analysis phase, Mary the Business Analyst; builds on `bmad-document-project`)* | Phase 1: Analysis (brownfield) / Phase 2–3 (to-be) | Read-only scan → annotated Mermaid business-process maps: swimlane flowcharts (BP), entity lifecycles as state diagrams (LC), integrations as sequence diagrams (INT); numbered steps with plain-language explanations, cited to code; business rules (BR-NN), exceptions, gap table vs PRD / SDD; `bpm-discover.sh` + `bpm_check.py` |
 | `bmad-adopt-sdd` | *(extension — builds on upstream `bmad-document-project`)* | Phase 1–4: Brownfield adoption | Brings existing SDD specs / plans / tasks (spec-kit, Kiro, OpenSpec, Taskmaster, home-grown) under the BMAD plan as a cited source: `sdd-map.md`, adopted FR / ADR / stories, CQs for gaps, `sdd_sync.py` coverage and optional status write-back to SDD task markers; SDD content stays read-only |
 | `bmad-builder` | `bmad-bmb-builder` | Meta / tooling | Scaffolds and validates new planning/orchestration skills for this plugin; enforces scope law |
 
@@ -53,7 +54,7 @@ This file maps every skill in the BMAD Planning & Orchestrator plugin to its ups
 ```
 Phase 1: Analysis (optional)
   bmad-product-brief, bmad-research, bmad-brainstorm,
-  bmad-document-project, bmad-adopt-sdd (brownfield), bmad-prfaq, bmad-spec
+  bmad-document-project, bmad-bpm, bmad-adopt-sdd (brownfield), bmad-prfaq, bmad-spec
 
 Phase 2: Planning (required)
   Quick Flow:     bmad-tech-spec

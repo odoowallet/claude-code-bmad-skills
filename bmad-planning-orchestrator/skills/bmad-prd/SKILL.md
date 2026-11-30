@@ -22,7 +22,7 @@ Artifacts go under the user-configured output folder (default `bmad-output/`):
 - `bmad-output/addendum.md` — overflow detail, deferred notes, open questions, research dumps that would bloat the PRD
 - `bmad-output/decision-log.md` — append-only log of decisions (priority calls, scope cuts, track choice)
 
-Load `bmad-output/project-context.md` (the project "constitution") and any `bmad-output/product-brief*.md` for context before starting.
+Load `bmad-output/project-context.md` (the project "constitution") and any `bmad-output/product-brief*.md` for context before starting. If `bmad-output/business-processes/` exists (from `bmad-bpm`), read its maps: business rules (BR-NN) and gap tables become FR candidates, cited `[Source: business-processes/BP-NNN-<slug>.md#BR-NN]`.
 
 ## Three Intents
 

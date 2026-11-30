@@ -84,6 +84,9 @@ elif [ "${HAS_PRD:-0}" != "1" ] && [ "${HAS_SPEC:-0}" != "1" ]; then
   else
     SKILL="bmad-prd"
     WHY="No PRD yet. This track requires a PRD before solutioning."
+    if [ -f "$OUT/project-documentation.md" ] && [ ! -d "$OUT/business-processes" ]; then
+      NOTE="Existing code: run bmad-bpm first (optional) to map the business processes as built — the PRD then starts from real rules, states, and integrations."
+    fi
   fi
 elif [ "$needs_arch" = "1" ] && [ "${HAS_UX:-0}" != "1" ]; then
   SKILL="bmad-ux"

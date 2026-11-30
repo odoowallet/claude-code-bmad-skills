@@ -135,6 +135,8 @@ if [ "$IS_WORKSPACE" = false ] && [ "$ADOPT" = false ] && [ -d "$OUTPUT_FOLDER" 
     if [ "$f" = "${OUTPUT_FOLDER%/}/project-documentation.md" ] && grep -q 'bmad-document-project' "$f"; then
       continue
     fi
+    # bmad-bpm maps may be drawn right after bmad-document-project, before init
+    case "$f" in "${OUTPUT_FOLDER%/}"/business-processes/*.md) continue ;; esac
     # Analysis-phase skills (brief, brainstorm, research) may run before init
     if [ "$(dirname "$f")" = "${OUTPUT_FOLDER%/}" ]; then
       case "$(basename "$f")" in
