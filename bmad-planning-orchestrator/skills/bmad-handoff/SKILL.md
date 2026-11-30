@@ -90,7 +90,7 @@ Write to `{outputFolder}/handoff-manifest.json`.
 
 Use the schema from
 `${CLAUDE_PLUGIN_ROOT}/skills/bmad-handoff/templates/handoff-manifest.schema.json`
-as the structural contract. Populate `schemaVersion: "1.1"`.
+as the structural contract. Populate `schemaVersion: "1.2"` and `modelHint` from `delivery.dev_model` in `config.yaml` (default `"opus"`).
 
 Sort stories by `wave` ascending, then by `id` ascending within each wave.
 
@@ -100,7 +100,8 @@ Print a compact summary:
 
 ```
 Handoff manifest written → bmad-output/handoff-manifest.json
-  schemaVersion : 1.1
+  schemaVersion : 1.2
+  modelHint     : <delivery.dev_model, default opus>
   critical risk : <K> stories (score 12-15 — the user approves their plan before dev starts)
   stories       : <N> ready-for-dev
   waves         : <W>  (wave 1 has <X> stories, can start immediately)
@@ -116,7 +117,8 @@ See REFERENCE.md for the full schema narrative and adapter notes.
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `schemaVersion` | string | yes | Semver string; current = `"1.1"` |
+| `schemaVersion` | string | yes | Semver string; current = `"1.2"` |
+| `modelHint` | string | no | Recommended dev model for all stories (1.2); default `"opus"` |
 | `generatedAt` | string | yes | ISO-8601 UTC timestamp |
 | `projectName` | string | yes | From project-context.md or user input |
 | `outputFolder` | string | yes | Relative path used to find stories |

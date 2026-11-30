@@ -17,7 +17,7 @@ description: |
   This agent NEVER writes story files, application code, tests, or lint. Its sole
   output is a scoping manifest — a planning artifact the orchestrator uses to drive
   story-author subagents.
-model: sonnet
+model: opus
 tools: Read, Write, Grep, Glob
 ---
 

@@ -15,7 +15,7 @@
   "properties": {
     "schemaVersion": {
       "type": "string",
-      "description": "Semantic version of this manifest schema. Current stable: '1.1'. Consumers should reject manifests with a higher major version than they support.",
+      "description": "Semantic version of this manifest schema. Current stable: '1.2'. Consumers should reject manifests with a higher major version than they support.",
       "pattern": "^\\d+\\.\\d+(\\.\\d+)?$",
       "examples": ["1.0"]
     },
@@ -28,6 +28,12 @@
       "type": "string",
       "description": "Human-readable project name. Sourced from project-context.md or user input.",
       "minLength": 1
+    },
+    "modelHint": {
+      "type": "string",
+      "description": "Optional (added in 1.2). The model the planner recommends the dev tool use for every story in this manifest, from delivery.dev_model in config.yaml (default 'opus'). A recommendation only: the dev tool decides.",
+      "minLength": 1,
+      "examples": ["opus"]
     },
     "outputFolder": {
       "type": "string",
