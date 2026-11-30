@@ -110,7 +110,7 @@ you which skill to run next.
 
 ---
 
-## Skill catalog (28 skills)
+## Skill catalog (29 skills)
 
 **Orchestration spine**
 - `bmad-help` — “what do I run next?” router; skips optional phases
@@ -148,6 +148,7 @@ you which skill to run next.
 - `bmad-elicit` — deepen one weak section of any planning artifact with 16 elicitation methods (Socratic, Edge Case Mining, Pre-Mortem, Evidence Demand, …)
 - `bmad-retrospective` — epic retrospective from planning-side evidence → `lessons-learned.md` (L-IDs) fed into the next epic's stories
 - `bmad-night` — **night mode**: keep planning unattended (`/sleep`-style) behind a fail-closed floor — plan only, nothing becomes ready-for-dev — then a ranked **morning report** (off by default)
+- `bmad-bpm` — scan the code (read-only) and redraw the business processes as annotated Mermaid maps: swimlane flowcharts, entity state diagrams, integration sequence diagrams; numbered steps explained in plain language and cited to code, business rules, exceptions, and gaps vs the PRD
 - `bmad-adopt-sdd` — bring an existing project's SDD (spec-kit, Kiro, OpenSpec, Taskmaster, home-grown specs / plans / tasks) under the BMAD plan: `sdd-map.md`, adopted FR / ADR / stories citing the SDD, and optional status write-back to the SDD task markers (SDD content stays read-only)
 - `bmad-document-project` — brownfield current-state docs, including the existing spec / plan / task conventions (read-only)
 - `bmad-builder` — scaffold/validate custom **planning** skills

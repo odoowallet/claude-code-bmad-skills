@@ -4,6 +4,27 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.14.0] — 2026-11-30
+
+Tracks upstream **BMAD Method v6.x**.
+
+### Added
+- `bmad-bpm` — business process mapping from the code (read-only). Under
+  `business-processes/` it writes swimlane flowcharts (`BP-NNN`), entity lifecycles as
+  state diagrams (`LC-NNN`), and integrations as sequence diagrams (`INT-NNN`), all in
+  Mermaid, plus an `index.md` landscape, a process × module × FR matrix, and a glossary.
+  Every step is numbered, explained in plain language, and cited to `path:line` or marked
+  `[Inference]`; business rules (BR-NN), exceptions, and a gap table vs PRD / SDD / UX.
+  Contradictions → CQs, load-bearing facts → claims. Intents: Create, Update, Validate
+  (opus auditor), To-be.
+- `scripts/bpm-discover.sh` (grep for routes, jobs, events, states, workflows,
+  integrations) and `scripts/bpm_check.py` (numbering ↔ tables, sources exist, Mermaid
+  shape and quoting).
+
+### Changed
+- `bmad-prd` and `bmad-threat-model` read the maps when present; `bmad-document-project`
+  offers `bmad-bpm`; `bmad-help` suggests it before the PRD on existing code.
+
 ## [0.13.0] — 2026-11-30
 
 Tracks upstream **BMAD Method v6.x**.

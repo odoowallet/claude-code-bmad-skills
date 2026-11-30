@@ -1,0 +1,38 @@
+# Business Processes — {{PROJECT_NAME}}
+
+Mapped at commit `{{COMMIT_SHA}}` · {{DATE}} · by `bmad-bpm`. Maps describe what the code
+does (as-is) unless marked to-be.
+
+## Landscape
+
+```mermaid
+flowchart LR
+  BP1["BP-001 {{Register customer}}"] --> BP2["BP-002 {{Place order}}"]
+  BP2 --> BP3["BP-003 {{Approve order}}"]
+  BP3 --> BP4["BP-004 {{Ship order}}"]
+  BP3 -. "{{rejected}}" .-> BP7["BP-007 {{Refund}}"]
+```
+
+## Maps
+
+| ID | Name | Kind | Status | Actors / systems | File |
+|----|------|------|--------|------------------|------|
+| BP-001 | {{…}} | process | as-is | {{…}} | [BP-001-{{slug}}.md](BP-001-{{slug}}.md) |
+| LC-001 | {{Order}} | lifecycle | as-is | — | [LC-001-{{entity}}.md](LC-001-{{entity}}.md) |
+| INT-001 | {{Payment gateway}} | integration | as-is | {{…}} | [INT-001-{{slug}}.md](INT-001-{{slug}}.md) |
+
+## Process × module × requirement
+
+| Process | Code modules | PRD requirements | Stories |
+|---|---|---|---|
+| BP-003 | {{src/order, src/inventory}} | {{FR-021, FR-022}} | {{2.3, 2.4}} |
+
+## Glossary
+
+| Term | Meaning | In code |
+|---|---|---|
+| {{Giữ hàng}} | {{stock reserved but not yet deducted}} | {{stock.reserved}} |
+
+## Open points across processes
+
+- {{CQ-NNN — …}}

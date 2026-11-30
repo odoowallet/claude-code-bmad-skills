@@ -36,6 +36,8 @@ external dev / review tool.
 3. `ux-design.md` / `EXPERIENCE.md` (if present) — user-facing auth, consent, and error flows.
 4. `devops-plan.md` (if present) — environments, secrets storage, CI/CD trust, network exposure.
 5. `project-context.md`, `decision-log.md`, `cq-log.md` — constraints, prior decisions, open questions.
+6. `business-processes/` (if present, from `bmad-bpm`) — INT sequence diagrams show trust
+   boundaries and data crossing them; LC maps show state changes an attacker could force.
 
 Write to `bmad-output/threat-model.md` (honor the configured output folder). Write prose in the
 user's language; keep IDs (THR-, SWI-, NFR-, D-, CQ-) as-is.
