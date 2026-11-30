@@ -110,7 +110,7 @@ you which skill to run next.
 
 ---
 
-## Skill catalog (29 skills)
+## Skill catalog (30 skills)
 
 **Orchestration spine**
 - `bmad:help` — “what do I run next?” router; skips optional phases
@@ -133,6 +133,7 @@ you which skill to run next.
 - `bmad:devops` — `devops-plan.md`: local / dev / staging / production on cloud, on-prem or hybrid; tool selection (Docker, Kubernetes, Terraform, Ansible, CI systems, Argo CD / Flux); artifact catalog; parity & local simulation; config & secrets inventory, CI/CD design, rollback, runbooks → DevOps work items
 - `bmad:epics-and-stories` — shards into epics + `{epic}.{story}.{slug}.story.md` compiled-context stories with **owned-file scope**
 - `bmad:threat-model` — STRIDE/DREAD `threat-model.md` from the architecture → security work items for stories (required on Enterprise; never audits code)
+- `bmad:cybersec` — security review (8 control domains, ASVS level, attack paths, zero-trust / OWASP API / LLM lenses, operational readiness), compliance matrix, and abuse cases → SWIs, story ACs and planned security tests (never pen-tests or scans)
 - `bmad:readiness-check` — PASS / CONCERNS / FAIL gate before handoff (also checks D-ID citations, claims, advisories, threats)
 
 **Orchestration & handoff**

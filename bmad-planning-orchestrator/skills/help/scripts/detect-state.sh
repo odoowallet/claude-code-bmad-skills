@@ -74,6 +74,7 @@ echo -e "${BLUE}Solutioning:${NC}"
 mark "$OUT/architecture*.md $OUT/solutioning/architecture*.md" "architecture"; HAS_ARCH=$?
 mark "$OUT/devops-plan*.md $OUT/solutioning/devops-plan*.md" "devops-plan"; HAS_DEVOPS=$?
 mark "$OUT/threat-model*.md $OUT/solutioning/threat-model*.md" "threat-model"; HAS_THREAT=$?
+mark "$OUT/security/security-review*.md $OUT/security/abuse-cases*.md" "security (cybersec)"; HAS_CYBERSEC=$?
 echo ""
 
 echo -e "${BLUE}Implementation-handoff:${NC}"
@@ -210,6 +211,7 @@ echo "HAS_UX=$([ $HAS_UX -eq 0 ] && echo 1 || echo 0)"
 echo "HAS_ARCH=$([ $HAS_ARCH -eq 0 ] && echo 1 || echo 0)"
 echo "HAS_DEVOPS=$([ $HAS_DEVOPS -eq 0 ] && echo 1 || echo 0)"
 echo "HAS_THREAT=$([ $HAS_THREAT -eq 0 ] && echo 1 || echo 0)"
+echo "HAS_CYBERSEC=$([ $HAS_CYBERSEC -eq 0 ] && echo 1 || echo 0)"
 echo "NIGHT_OPEN=${NIGHT_OPEN}"
 echo "MORNING_PENDING=${MORNING_PENDING}"
 echo "ADVISORY_PAUSE=${ADVISORY_PAUSE}"

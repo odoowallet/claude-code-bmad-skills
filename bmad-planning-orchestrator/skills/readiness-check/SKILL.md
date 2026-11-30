@@ -138,6 +138,10 @@ without an isolation note in the story Dev Notes, as concerns.
   BMad Method with none while the PRD handles auth / personal data / payments → CONCERNS.
   A Critical/High threat with no security work item, no Avoid/Transfer response, and no
   user-accepted residual risk → FAIL; a work item no story cites → CONCERNS.
+- **Cybersec** (`security/`, `bmad:cybersec`): a P0 SREC or P0 OBL with no SWI and no
+  user-accepted risk → FAIL on Enterprise, CONCERNS elsewhere. A critical ABU no story
+  carries → FAIL. Enterprise whose PRD names a regulation but has no `compliance-matrix.md`
+  → CONCERNS. Run `cybersec_check.py` (via `scripts/py.sh`) and attach its output.
 - **Risk**: stories scored critical (12–15) without a logged user approval → CONCERNS.
 - **Test policy** (`testing:` in `config.yaml`): project / SDD test rules found
   (`project-documentation.md` → Test requirements) but `testing.final_pr_requirements` empty

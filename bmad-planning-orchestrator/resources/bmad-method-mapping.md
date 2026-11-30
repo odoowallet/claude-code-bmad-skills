@@ -38,6 +38,7 @@ This file maps every skill in the BMAD Planning & Orchestrator plugin to its ups
 | `bmad:correct-course` | `bmad-correct-course` | Cross-phase correction | Mid-stream scope / architecture change handler; minimum-blast-radius re-shard; routes to epics-and-stories, sprint-planning, or parallel-plan as needed |
 | `bmad:investigate` | `bmad-investigate` | Cross-phase triage | Forensic bug triage; graded evidence (A/B/C); hypothesis ranking; produces investigation case file + optional fix story |
 | `bmad:cq` | *(extension — no direct upstream skill)* | Cross-phase decision desk | Clarification questions with **Provisional** decisions for teams with no Lead/BA; extends upstream's decision log + `bmad-correct-course` (Raise / Decide / Review / Reverse / Status) |
+| `bmad:cybersec` | *(extension — adapts planning-relevant ideas from BMAD-CYBERSEC, MIT)* | Phase 3: Solutioning (after threat-model) | `security/security-review.md` (8 control domains + ASVS level, cross-component pass, attack paths, zero-trust / API / LLM lenses, operational readiness, SREC-NN), `compliance-matrix.md` (OBL-NN, Risk × Audit P0–P4, evidence by design), `abuse-cases.md` (ABU-NN → ACs + planned security tests); accepted controls become SWIs; never pen-tests, scans or operates |
 | `bmad:threat-model` | *(extension — adapts ideas from bmad-swarm's security role)* | Phase 3: Solutioning (required Enterprise) | STRIDE/DREAD `threat-model.md` from the architecture; THR-NNN threats, mitigations mapped to component + NFR, residual-risk register, Security work items (SWI-NN) for story creation; never audits code or scans CVEs |
 | `bmad:advisory` | *(extension — adapts bmad-swarm's advisory layer)* | Cross-phase advisory desk | Stakes-judged R-NNN recommendations (silent / inline / pause), contradiction floor, one-pitch rule with re-open triggers; accepted R → D-NNN in decision-log (Raise / Decide / Reopen-scan / Status) |
 | `bmad:elicit` | advanced elicitation | Cross-phase quality pass | Deepens ONE weak section of any planning artifact with 16 focused methods; before/after rewrite approved by the user; decisions → D-IDs, unknowns → CQ, unverified claims → `assumed` C-IDs. Method library adapted from bmad-swarm |
@@ -61,7 +62,7 @@ Phase 2: Planning (required)
   BMad / Enterprise: bmad:prd
 
 Phase 3: Solutioning (track-dependent)
-  bmad:architecture, bmad:ux (optional), bmad:devops, bmad:threat-model,
+  bmad:architecture, bmad:ux (optional), bmad:devops, bmad:threat-model, bmad:cybersec,
   bmad:readiness-check
 
 Phase 4: Implementation handoff (required)

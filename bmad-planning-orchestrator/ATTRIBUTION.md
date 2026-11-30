@@ -115,6 +115,51 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+### BMAD-CYBERSEC
+
+Release 0.19.0 adapts planning-relevant ideas from
+[BMAD-CYBERSEC](https://github.com/BlackUnicornSecurity/BMAD-CYBERSEC) by BlackUnicorn
+Security ("BMAD CYBERCOMMAND"). These are used in `bmad:cybersec`:
+- the eight security-control domains and the control-to-threat gap analysis;
+- the cross-component threat pass (transitive trust, data aggregation);
+- design-time attack paths to crown jewels;
+- a zero-trust lens, re-based on the actual NIST SP 800-207 tenets;
+- the recommendation record (options, trade-offs, control type, standards reference) and
+  the "specific, not generic" rule;
+- business-logic abuse cases;
+- compliance gap typing and Risk × Audit priority;
+- vulnerability-SLA and incident-severity rubrics.
+
+All of it was rewritten for planning only, and the standards lists were brought up to date
+(OWASP Top 10 2025, API 2023, LLM 2025, ASVS 5.0, PCI DSS v4.0.1). Its pen-testing,
+scanning, SOC, forensics, OSINT, legal and runtime features were not adopted. Its license:
+
+```text
+MIT License
+
+Copyright (c) 2026 BMAD CYBERCOMMAND
+
+A BlackUnicorn Open Source Project 🦄
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## Concepts adopted from the BMAD Method
 
 The following BMAD shapes and ideas are used by this plugin and are credited to

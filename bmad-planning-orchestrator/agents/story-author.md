@@ -62,6 +62,14 @@ If `config.yaml` has `brownfield.enabled: true`, also read
 Scope goes under `## Legacy Touchpoints` with a decided CQ that names it. No such CQ:
 keep the story `backlog` and report it. Never raise or decide the CQ yourself.
 
+If `<output>/security/` exists (from `bmad:cybersec`):
+- Every `ABU-NN` whose Owning story is this story goes into Acceptance Criteria (its expected
+  safe behavior) and into Testing as a planned security test at the stated level.
+- A critical ABU sets `**Risk:** critical`.
+- `OBL-NN` evidence owned by this story goes into Dev Notes, with
+  `[Source: security/compliance-matrix.md#OBL-NN]`.
+- Note the story's ASVS level when it is above the project level.
+
 If the project root has `pixi.toml` (or `pyproject.toml` with `[tool.pixi]`), plan every
 runtime, package or CLI the story needs as **`pixi add <pkg>` in the project**
 (`pixi add --pypi <pkg>` only when it is not on conda-forge). Tasks, Dev Notes and Testing

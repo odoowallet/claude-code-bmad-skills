@@ -38,6 +38,7 @@ CQ_PROVISIONAL="$(get CQ_PROVISIONAL)"
 CQ_BLOCKED_COUNT="$(get CQ_BLOCKED_COUNT)"
 CQ_BLOCKED_IDS="$(get CQ_BLOCKED_IDS)"
 HAS_THREAT="$(get HAS_THREAT)"
+HAS_CYBERSEC="$(get HAS_CYBERSEC)"
 NIGHT_OPEN="$(get NIGHT_OPEN)"
 MORNING_PENDING="$(get MORNING_PENDING)"
 ADVISORY_PAUSE="$(get ADVISORY_PAUSE)"
@@ -107,6 +108,7 @@ elif [ "$TRACK" = "enterprise" ] && [ "${HAS_THREAT:-0}" != "1" ]; then
 elif [ "$needs_epics" = "1" ] && [ "${HAS_EPICS:-0}" != "1" ]; then
   SKILL="bmad:epics-and-stories"
   WHY="No epics.md. Break the PRD into epics before story compilation."
+  [ "$TRACK" = "enterprise" ] && [ "${HAS_CYBERSEC:-0}" != "1" ] && NOTE="Enterprise: consider bmad:cybersec first (security review, compliance matrix, abuse cases) so its controls and abuse cases land in the stories."
   [ "$TRACK" = "bmad-method" ] && [ "${HAS_THREAT:-0}" != "1" ] && NOTE="If the PRD handles auth, personal data, or payments, run bmad:threat-model first (optional on this track)."
 elif [ "${HAS_STORIES:-0}" != "1" ]; then
   SKILL="bmad:epics-and-stories"

@@ -4,6 +4,42 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.19.0] — 2026-11-30
+
+Tracks upstream **BMAD Method v6.x**.
+
+### Added
+- **`bmad:cybersec`**: security planning after `bmad:threat-model`. It adapts the
+  planning-relevant parts of BMAD-CYBERSEC (MIT) and leaves out all of its execution
+  features. It has three intents:
+  - **Review** → `security/security-review.md`:
+    - an 8-domain control baseline with a project ASVS 5.0 level;
+    - a cross-component pass (transitive trust, data aggregation);
+    - design-time attack paths to crown jewels, each with a named breaker;
+    - lenses: zero trust (NIST SP 800-207 tenets), OWASP API Top 10 2023, OWASP LLM Top 10 2025;
+    - operational readiness: vulnerability SLA built on CVSS + EPSS + KEV × asset tier,
+      incident severity tiers and notification clocks, detectability per feature, cloud baseline;
+    - specific `SREC-NN` recommendations.
+  - **Compliance** → `security/compliance-matrix.md`: `OBL-NN` per framework, gap type, Risk ×
+    Audit → P0–P4, evidence by design with an owning story, non-software obligations
+    listed for the user.
+  - **Abuse** → `security/abuse-cases.md`: `ABU-NN` misuse scenarios. Each carries a testable
+    expected behavior, an OWASP 2025 / API / LLM category, an ASVS chapter, an owner, and a
+    planned test level.
+- Accepted controls are appended to the SWI table in `threat-model.md`, which stays the
+  single list of security work. `cybersec_check.py` (advisory, read-only) flags:
+  - generic control wording;
+  - missing hand-offs, and SWIs the hand-off names that do not exist;
+  - priorities that do not match Risk × Audit;
+  - critical abuse cases with no owner.
+- Wiring:
+  - `story-author` copies ABU into ACs and planned security tests, and OBL evidence into
+    Dev Notes; a critical ABU sets `Risk: critical`.
+  - `bmad:epics-and-stories` lists `threat-model.md` and `security/` as inputs.
+  - `bmad:readiness-check` fails on a P0 SREC/OBL with no SWI or a critical ABU with no story.
+  - `bmad:help` suggests `bmad:cybersec` on Enterprise before stories.
+  - Export mode copies `security/*.md` to `<export_docs_dir>/security/`.
+
 ## [0.18.1] — 2026-11-30
 
 Tracks upstream **BMAD Method v6.x**.

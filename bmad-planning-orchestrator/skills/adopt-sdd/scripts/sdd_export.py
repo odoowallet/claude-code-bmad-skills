@@ -17,6 +17,8 @@ formats. This script does the deterministic parts:
 Docs export (deterministic transform, nothing else in the repo is touched):
   <output>/business-processes/*.md → <export_docs_dir>/business-processes/
   <output>/threat-model.md          → <export_docs_dir>/security/threat-model.md
+  <output>/security/*.md (bmad:cybersec: security-review, compliance-matrix,
+                                       abuse-cases) → <export_docs_dir>/security/
   - "## Claims" sections and inline [C-NNN] markers removed
   - CQ-NNN → «question title» (Status: choice) ; D-NNN → «decision title» ;
     R-NNN / L-NNN → «title» ; [Source: <BMAD-only file>…] citations removed
@@ -220,8 +222,12 @@ def main():
         tm = os.path.join(out_dir, "threat-model.md")
         if os.path.isfile(tm):
             pairs.append((tm, os.path.join(docs, "security", "threat-model.md")))
+        for name in ("security-review.md", "compliance-matrix.md", "abuse-cases.md"):
+            f = os.path.join(out_dir, "security", name)
+            if os.path.isfile(f):
+                pairs.append((f, os.path.join(docs, "security", name)))
         if not pairs:
-            print("Nothing to export (no business-processes/ maps, no threat-model.md).")
+            print("Nothing to export (no business-processes/ maps, no threat-model.md, no security/ files).")
             return 0
         t = titles(out_dir)
         changes = []
