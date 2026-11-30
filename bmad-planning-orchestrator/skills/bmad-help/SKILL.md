@@ -100,7 +100,8 @@ Evaluate in order; recommend the first unmet step for the active track.
 6. No `epics.md` (BMad/Enterprise) → `bmad-epics-and-stories` (epic breakdown).
 7. No story files under `stories/` → `bmad-epics-and-stories` (create ready-for-dev stories).
 8. A story lists an **Open CQ** in `## Clarifications (CQ)` → `bmad-cq` (Decide). It cannot
-   reach `ready-for-dev` until the user decides (Provisional is enough).
+   reach `ready-for-dev` until it is decided — by the user, or Provisionally by the AI
+   when `cq.preflight: auto` (Provisional is enough).
 9. Stories exist but some are still `backlog`/not `ready-for-dev` → `bmad-epics-and-stories`
    (finish compiling story context objects); then `bmad-sprint-planning` to sequence waves.
 10. All required artifacts present and stories are `ready-for-dev` → **handoff

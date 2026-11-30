@@ -4,6 +4,24 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.13.0] — 2026-11-30
+
+Tracks upstream **BMAD Method v6.x**.
+
+### Added
+- **CQ preflight** (`cq.preflight: auto | ask | off`, default `auto`): `bmad-sprint-planning`,
+  `bmad-parallel-plan`, and `bmad-night` (Sleep) first run `bmad-cq` **Auto-decide** — the AI
+  scores each Open CQ's options against the plan, picks the best, and records it
+  **Provisional** (`Decided by: AI (auto-preflight)`, assumption, review trigger, D-ID).
+  Floors keep a CQ Open for the user: the best option contradicts an accepted D-ID or an
+  explicit user statement, or needs facts only the user has. At night, new CQs are
+  auto-decided the same way and listed under APPROVE THESE in the morning report.
+- `cq-count.sh --open` lists Open CQs.
+
+### Changed
+- bmad-cq: the user owns every decision and may delegate the first, Provisional call to
+  the AI; Review / Reverse stay with the user.
+
 ## [0.12.0] — 2026-11-30
 
 Tracks upstream **BMAD Method v6.x**.

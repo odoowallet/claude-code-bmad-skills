@@ -46,6 +46,12 @@ Only stories at status `ready-for-dev` (or later) are eligible for a wave.
 
 ## The four steps
 
+**Step 0 — CQ preflight (automatic).** Before anything else, read `cq.preflight` in
+`config.yaml` (missing = `auto`) and run `bmad-cq` **Auto-decide**: every Open CQ is decided
+Provisionally on the best option (`ask` → decide each with the user; `off` → skip). CQs a
+floor keeps Open (contradicts an accepted D-ID / user statement, or needs facts only the
+user has) are asked now. Show the result table, then continue — stories unblocked by the decisions may now be eligible.
+
 1. **Lean on architecture for semantic safety.** Read `architecture.md`. Architecture is
    what makes parallelism *safe* — clean module boundaries mean two stories touching
    different components won't create a hidden semantic conflict even if the files differ.

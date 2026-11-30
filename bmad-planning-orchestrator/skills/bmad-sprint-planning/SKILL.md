@@ -52,6 +52,12 @@ This skill does **not** write application code, run tests, lint, build, or revie
 
 ## Workflow — Create
 
+**Step 0 — CQ preflight (automatic).** Before anything else, read `cq.preflight` in
+`config.yaml` (missing = `auto`) and run `bmad-cq` **Auto-decide**: every Open CQ is decided
+Provisionally on the best option (`ask` → decide each with the user; `off` → skip). CQs a
+floor keeps Open (contradicts an accepted D-ID / user statement, or needs facts only the
+user has) are asked now. Show the result table, then continue with the decided plan.
+
 1. **Load planning artifacts**
    ```
    Glob: bmad-output/**/*.md, bmad-output/**/*.yaml

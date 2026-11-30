@@ -7,7 +7,7 @@
 # same queue comes out even if the session that ran the night died:
 #   1 ANSWER THESE   Open CQs + parked briefs (night/parked/*.md)
 #   2 PICK ONE       forks (night/forks/<slug>/)
-#   3 APPROVE THESE  proposed D-IDs + stories drafted or changed overnight
+#   3 APPROVE THESE  proposed D-IDs, CQs the AI auto-decided overnight, stories drafted
 #   4 PROPOSALS      open R-records (advisory-log.md)
 #   5 PARKED / TRIPWIRED   charter queue items not done
 #   6 NIGHT LEDGER   files changed overnight + floor denials
@@ -76,6 +76,14 @@ changed_files() {  # planning files modified after the charter was written
     while IFS= read -r l; do echo "- proposed decision $l"; n=$((n+1)); done < <(awk '
       /^### D-[0-9]+/ { h=$0; sub(/^### /, "", h) }
       /\*\*Status:\*\*[ \t]*proposed/ && h != "" { print h; h="" }' "$O/decision-log.md")
+  fi
+  if [ -f "$O/cq-log.md" ]; then
+    while IFS= read -r l; do echo "- CQ auto-decided by AI (Provisional — confirm or reverse): $l"; n=$((n+1)); done < <(awk -v since="$DATE" '
+      /<!--/ { c=1 } /-->/ { c=0; next }
+      !c && /^## CQ-[0-9]+/ { id=$0; sub(/^## /, "", id) }
+      !c && /^- [0-9]{4}-[0-9]{2}-[0-9]{2} — auto-decided/ && id != "" {
+        d = substr($0, 3, 10); if (d >= since) { why=$0; sub(/^.*\(AI\)[ —-]*/, "", why); print id " — " why; id="" }
+      }' "$O/cq-log.md")
   fi
   while IFS= read -r f; do
     case "$f" in *.story.md) echo "- story drafted/updated: \`$f\` ($(grep -m1 -oE '\*\*Status:\*\*[[:space:]]*[a-z-]+' "$ROOT/$f" | sed 's/\*\*Status:\*\*[[:space:]]*//'))"; n=$((n+1)) ;; esac

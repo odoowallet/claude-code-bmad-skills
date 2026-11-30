@@ -23,10 +23,15 @@ paths:
   advisory_log: "{{OUTPUT_FOLDER}}/advisory-log.md"
   lessons_learned: "{{OUTPUT_FOLDER}}/lessons-learned.md"
 
-# Clarification questions (bmad-cq). No Lead/BA: the user decides, often provisionally.
+# Clarification questions (bmad-cq). No Lead/BA: the user decides, often provisionally —
+# or delegates the first (Provisional) call to the AI with preflight: auto.
 cq:
   decider: "user"        # name recorded in "Decided by" / decision-log "Made by"
   gate_mode: "story"     # bmad-cq-gate companion: story (block Open CQs of the active story) | strict (any Open CQ)
+  preflight: "auto"      # before sprint-planning, parallel-plan, and night runs:
+                         #   auto = the AI picks the best option and decides Open CQs Provisionally
+                         #          (asks you only if it would contradict your decisions or needs facts only you have)
+                         #   ask  = run Decide with you for each Open CQ · off = skip
 
 languages:
   communication: "English"

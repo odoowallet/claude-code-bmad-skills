@@ -39,6 +39,30 @@ Provisional + High → warn the user and require an isolation note in the story 
    If the story was `ready-for-dev`, set it back to `backlog` and tell the user.
 8. Ask: "Decide now?" → Decide.
 
+## Auto-decide (preflight) — detailed steps
+
+`config.yaml` → `cq.preflight`: `auto` (default; missing key = auto) · `ask` · `off`.
+
+1. List Open CQs (`cq-count.sh <log> --open`). None → report "CQ preflight: nothing open" and continue.
+2. For each CQ, load its block, every cited source, accepted D-IDs, and NFRs.
+3. **Floor check** (any hit → do not auto-decide): the best option would contradict an
+   accepted D-ID or an explicit user statement; or the question needs facts only the user
+   has (pricing, contracts, legal / compliance commitments, named people, dates). By day,
+   run Decide with the user for these. At night, leave them Open and park them (Rung 3).
+4. Score the options, in this order: fits the PRD goals and NFRs → consistent with the
+   architecture and accepted decisions → lowest reversal cost → least new scope →
+   simplest / industry standard. Pick the best. If two tie, take the more reversible.
+5. Record exactly as Decide steps 4–6, with: Choice = picked option; Assumption = what must
+   hold for it to be right; Status **Provisional**; Decided by `AI (auto-preflight)`;
+   Review trigger (concrete; default "end of the current epic"); History
+   `YYYY-MM-DD — auto-decided Open → Provisional (AI) — <why>`; D-ID with
+   `Made by: AI via bmad-cq auto-preflight` and `Source: bmad-cq (CQ-NNN, auto)`.
+6. Reversal cost High → also the isolation note in story Dev Notes (rule 5), as for any
+   Provisional + High decision.
+7. Decision changes scope or plan → also route to `bmad-correct-course` before continuing.
+8. Report one table: CQ · choice · why (one line) · reversal cost · review trigger, plus any
+   CQ left Open by a floor. The user can Review / Reverse any of them at any time.
+
 ## Decide — detailed steps
 
 1. Show the block. Offer deeper analysis (brainstorm / multiple perspectives: PM, Architect, Dev, QA).

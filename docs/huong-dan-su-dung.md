@@ -266,7 +266,7 @@ Tên file: `{epic}.{story}.{slug}.story.md`, ví dụ `2.1.stripe-integration.st
 
 ## 6. Câu hỏi cần làm rõ (CQ)
 
-Dùng khi yêu cầu mơ hồ, thiếu, mâu thuẫn, hoặc có nhiều phương án khác nhau đáng kể, mà dự án không có Lead hay BA để trả lời. **Chỉ bạn được quyết định.** Claude phân tích và đề xuất.
+Dùng khi yêu cầu mơ hồ, thiếu, mâu thuẫn, hoặc có nhiều phương án khác nhau đáng kể, mà dự án không có Lead hay BA để trả lời. **Quyền quyết định là của bạn.** Claude phân tích và đề xuất; với chế độ tự chốt (mặc định, xem bên dưới), Claude chốt tạm thay bạn và bạn xem lại sau.
 
 ```text
 Open ──chốt──▶ Provisional (chốt tạm) ──review──▶ Confirmed
@@ -286,6 +286,29 @@ Quy tắc cần nhớ:
 
 - Story còn CQ **Open** thì **không** được chuyển sang `ready-for-dev`.
 - **Chốt tạm** là đủ để story đi tiếp. Mỗi quyết định tạm cần một giả định và một **điều kiện xem lại** cụ thể, ví dụ "trước khi release bản 1.0".
+
+**Tự chốt CQ trước khi lập kế hoạch** (`cq.preflight` trong `config.yaml`):
+
+| Giá trị | Trước `bmad-sprint-planning`, `bmad-parallel-plan` và khi mở chạy đêm |
+|---|---|
+| `auto` (mặc định) | AI chọn phương án tốt nhất và **chốt tạm luôn** mọi CQ đang Open, rồi cho bạn xem bảng: CQ · lựa chọn · lý do · chi phí đảo ngược · điều kiện xem lại. Ban đêm, CQ mới phát sinh cũng được chốt tạm ngay, và sáng ra nằm trong mục *APPROVE THESE*. |
+| `ask` | Claude hỏi bạn chốt từng CQ |
+| `off` | Bỏ qua bước này |
+
+AI chọn theo thứ tự ưu tiên:
+1. đúng mục tiêu PRD và NFR;
+2. khớp kiến trúc và các quyết định đã chốt;
+3. chi phí đảo ngược thấp nhất;
+4. ít phạm vi mới nhất;
+5. đơn giản hoặc theo chuẩn ngành.
+
+Mỗi quyết định được ghi `Decided by: AI (auto-preflight)` và có mã D-ID.
+
+AI **không tự chốt** (sẽ hỏi bạn; ban đêm thì gác lại) khi:
+- phương án tốt nhất đi ngược một quyết định bạn đã chốt hoặc điều bạn đã nói rõ;
+- câu hỏi cần thông tin chỉ bạn có: giá, hợp đồng, pháp lý, con người, ngày tháng.
+
+Muốn xem lại các quyết định AI đã chốt: nói *"Review provisional CQs"*. Muốn đổi một quyết định: *"Reverse CQ-007"*.
 
 ---
 

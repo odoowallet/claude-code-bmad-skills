@@ -75,6 +75,10 @@ bmad-planning-orchestrator/
   is delegated to the `readiness-auditor` subagent (`model: opus`, domain `artifact`);
   `bmad-readiness-check` runs as `context: fork` on opus. `story-author` and `epic-scoper`
   are sonnet. Never add a `model:` to a skill that talks with the user mid-flow.
+- **CQ decisions.** The user owns them. With `cq.preflight: auto` (default) the AI makes
+  the first call Provisionally before sprint/parallel planning and night runs, never past
+  a floor (contradicting an accepted D-ID / user statement, or facts only the user has).
+  Confirm / Reverse always stay with the user.
 - **Night mode is still planning.** `bmad-night` + its hooks must never allow code,
   tests, builds, git writes, `ready-for-dev`, or deciding for the user overnight.
 - **SKILL.md ≤ ~5K tokens**, overflow into `REFERENCE.md`. Every `SKILL.md` ends
