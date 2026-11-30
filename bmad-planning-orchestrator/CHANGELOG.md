@@ -4,6 +4,16 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.11.0] — 2026-11-30
+
+Tracks upstream **BMAD Method v6.x**.
+
+### Changed
+- One model for everything: the planning subagents (`story-author`, `epic-scoper`,
+  `readiness-auditor`) now run on **opus** (were sonnet). No per-task model tiering.
+- `handoff-manifest.json` schema **1.1 → 1.2**: optional top-level `modelHint`, filled
+  from the new `delivery.dev_model` in `config.yaml` (default `opus`).
+
 ## [0.10.0] — 2026-11-30
 
 Tracks upstream **BMAD Method v6.x**.

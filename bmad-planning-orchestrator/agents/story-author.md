@@ -13,7 +13,7 @@ description: |
   This agent NEVER writes application code, runs tests, lints, builds, or reviews diffs.
   Its sole output is a planning artifact — the story file. Implementation is handed to
   external dev tools after the orchestrator marks the story ready-for-dev.
-model: sonnet
+model: opus
 tools: Read, Write, Edit, Grep, Glob
 ---
 

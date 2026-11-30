@@ -14,7 +14,7 @@ description: |
   lints, builds, or reviews implementation diffs. Its sole output is an audit report and
   a PASS / CONCERNS / FAIL verdict that the orchestrator uses to decide whether to proceed,
   ask for fixes, or block the workflow.
-model: sonnet
+model: opus
 tools: Read, Write, Grep, Glob
 ---
 

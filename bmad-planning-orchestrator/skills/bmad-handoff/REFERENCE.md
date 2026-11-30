@@ -13,19 +13,21 @@ dependency on any specific runner.
 
 ```json
 {
-  "schemaVersion": "1.1",
+  "schemaVersion": "1.2",
   "generatedAt": "2026-06-19T14:30:00Z",
   "projectName": "my-project",
   "outputFolder": "bmad-output",
+  "modelHint": "opus",
   "stories": [ ... ]
 }
 ```
 
 | Field | Description |
 |---|---|
-| `schemaVersion` | Semver string. Tools should reject or warn on unknown major versions. Current stable: `"1.1"` (1.1 added the optional `risk` and `decisionIds` story fields). |
+| `schemaVersion` | Semver string. Tools should reject or warn on unknown major versions. Current stable: `"1.2"` (1.1 added the optional `risk` and `decisionIds` story fields; 1.2 added the optional top-level `modelHint`). |
 | `generatedAt` | ISO-8601 UTC timestamp of when the manifest was written. |
 | `projectName` | Human-readable project name. Sourced from `project-context.md` or user input. |
+| `modelHint` | Optional (1.2). Model the planner recommends for every story, from `delivery.dev_model` in `config.yaml` (default `opus`). The dev tool decides. |
 | `outputFolder` | The relative path (from project root) where story files live. Useful for tools that need to resolve `storyFilePath`. |
 | `stories` | Array of story objects, sorted by `wave` ascending then `id` ascending. |
 

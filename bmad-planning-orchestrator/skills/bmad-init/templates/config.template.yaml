@@ -57,3 +57,6 @@ night:
 delivery:
   metric: "count-based"
   story_sizing: "one agent session (~2-8h, one dev-day max); split if larger"
+  dev_model: "opus"   # model recommended to the dev tool for every story (handoff modelHint).
+                      # One model for all work: no per-story tiering. The plugin's planning
+                      # subagents (story-author, epic-scoper, readiness-auditor) also run on opus.
