@@ -224,6 +224,18 @@ bmad:init
 
 Giống BMad Method, nhưng `bmad:devops` và `bmad:threat-model` (mô hình mối đe dọa STRIDE/DREAD) là **bắt buộc**, chạy sau `bmad:architecture` và trước khi chia story.
 
+Sau `bmad:threat-model` nên chạy thêm **`bmad:cybersec`**. Skill này có ba việc:
+- **Rà soát bảo mật:**
+  - đối chiếu 8 nhóm control và chọn mức ASVS (L1/L2/L3);
+  - phân tích chéo giữa các thành phần và vẽ đường tấn công tới tài sản quan trọng nhất;
+  - soi theo zero-trust, OWASP API và OWASP LLM nếu sản phẩm có dùng AI;
+  - đặt SLA vá lỗ hổng, các mức sự cố và yêu cầu ghi log, cảnh báo.
+- **Ma trận tuân thủ:** khi PRD nhắc tới một chuẩn hay luật (SOC 2, ISO 27001, PCI DSS, GDPR, luật bảo vệ dữ liệu cá nhân của Việt Nam…). Mỗi nghĩa vụ được chấm P0–P4 và ghi rõ hệ thống phải sinh ra bằng chứng gì, story nào làm.
+- **Abuse case:** các kịch bản lạm dụng như đổi ID xem dữ liệu người khác, dùng chồng mã giảm giá, chèn prompt độc… Mỗi kịch bản thành tiêu chí chấp nhận và bài kiểm thử bảo mật **được lên kế hoạch** trong story. Dev tool sẽ chạy các bài này.
+
+Mọi control được chấp nhận đều đổ về bảng SWI trong `threat-model.md`, nên vẫn chỉ có một danh sách công việc bảo mật. Skill này không pentest, không quét, không chạy công cụ bảo mật nào. Kiểm tra nhanh bằng:
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/cybersec/scripts/cybersec_check.py"`
+
 ---
 
 ## 5. Các bước chính
@@ -239,6 +251,7 @@ Mỗi skill tạo tài liệu thường có ba chế độ: **Create** (tạo m�
 | Kiến trúc | `bmad:architecture` | "Thiết kế kiến trúc" | `architecture.md` kèm ADR |
 | Triển khai | `bmad:devops` | "Lập kế hoạch triển khai" | `devops-plan.md` |
 | Bảo mật | `bmad:threat-model` | "Lập mô hình mối đe dọa" | `threat-model.md` |
+| Rà soát bảo mật, tuân thủ | `bmad:cybersec` | "Rà soát bảo mật", "Lập ma trận tuân thủ", "Viết abuse case" | `security/security-review.md`, `compliance-matrix.md`, `abuse-cases.md` |
 | Story | `bmad:epics-and-stories` | "Chia epic và story" | `epics.md`, `stories/*.story.md` |
 | Cổng kiểm tra | `bmad:readiness-check` | "Đã sẵn sàng để code chưa?" | báo cáo `readiness-report-*.md` |
 | Sắp thứ tự | `bmad:sprint-planning` | "Lập sprint plan" | `sprint-status.yaml` |

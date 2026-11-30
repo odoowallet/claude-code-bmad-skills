@@ -41,6 +41,8 @@ tests or writing implementation is out of scope — plan it and hand it off. If 
 | `bmad-output/project-context.md` | Project constitution — load every run |
 | `bmad-output/prd.md` | Functional requirements, epic intent |
 | `bmad-output/devops-plan.md` (if present) | DevOps work items and artifact catalog (`ART-NN`): story requirements, acceptance criteria, owned paths |
+| `bmad-output/threat-model.md` (if present) | Security work items (`SWI-NN`) → stories or ACs on the owning story |
+| `bmad-output/security/` (if present, `bmad:cybersec`) | Abuse cases (`ABU-NN`) → ACs + planned security tests on the owning story; compliance evidence (`OBL-NN`) → Dev Notes; ASVS level |
 | `bmad-output/architecture.md` | Tech stack, components, module boundaries |
 | `bmad-output/ux-design.md` (if present) | UI acceptance details |
 | `bmad-output/decision-log.md` | Threaded decisions to honor |
