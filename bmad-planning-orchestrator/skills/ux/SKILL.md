@@ -10,7 +10,9 @@ description: |
   "wireframe the flows", "what are the user journeys", "accessibility design",
   "WCAG compliance", "design tokens", "responsive design plan", "mobile-first design",
   or "create DESIGN.md / EXPERIENCE.md". Runs after architecture is drafted and before
-  stories are created. Supports Create / Update / Validate intents.
+  stories are created. Existing UI: "match the current UI", "use our existing design",
+  "inventory the UI", "giao diện hiện tại", "theo giao diện đang có" → Adopt first.
+  Supports Adopt / Create / Update / Validate intents.
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, TodoWrite
 effort: medium
 ---
@@ -26,6 +28,7 @@ Under `bmad-output/` (or the folder in `config.yaml`):
 
 ```
 bmad-output/
+├── current-ui.md     # Adopt: the UI as built today (tokens, components, patterns, drift)
 ├── DESIGN.md         # Visual system: tokens, components, accessibility contract
 └── EXPERIENCE.md     # Journeys, flows, states, error/empty/loading specs
 ```
@@ -33,13 +36,18 @@ bmad-output/
 Both documents are **locked planning artifacts**. The external dev tool may read them
 but must not edit them. All design decisions should be recorded in `decision-log.md`.
 
-## Three intents
+## Intents
 
-- **Create** — generate both documents from scratch (most common).
+- **Adopt** — the project already has a UI. Inventory it first (read-only) into
+  `current-ui.md`; then Create / Update inherit from it. **Always run Adopt before Create
+  when a frontend exists** (`bmad:help` suggests it).
+- **Create** — generate both documents (from scratch, or inheriting `current-ui.md`).
 - **Update** — revise specific sections when requirements change; append a dated entry
   to `decision-log.md` explaining what changed and why.
 - **Validate** — audit existing documents for completeness and WCAG 2.1 AA gaps. Run
-  the WCAG checklist; report findings but do not alter the project's code.
+  the WCAG checklist; report findings but do not alter the project's code. When
+  `current-ui.md` exists, also check that every token and component in the new screens is
+  in it, or backed by a decided CQ, and that each new screen names a reference screen.
 
 ## Pre-flight reads
 
@@ -51,6 +59,42 @@ Before drafting, read (in order):
 4. `bmad-output/architecture.md` (if present) — component boundaries, API contracts.
 
 If any of these are missing, ask the user for the key inputs before proceeding.
+
+## Adopt — match the current UI
+
+1. **Inventory (read-only):**
+   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/ux/scripts/ui_inventory.py" [--app <dir>] --json <output>/ux-inventory.json`
+   For each frontend it reports:
+   - the stack (framework, Tailwind v3 / v4 `@theme`, CSS Modules, UI libraries);
+   - tokens with their `file:line`;
+   - the de-facto scale (most-used utilities);
+   - drift (hard-coded colours);
+   - components with props and usage counts;
+   - patterns (table, form, modal, drawer, pagination, empty / loading / error);
+   - routes and screenshots.
+2. **Look:** read 3–6 representative screenshots it lists (list page, detail, form, modal,
+   empty / error), plus the most-used components' source. Describe layout, density, tone of
+   labels and states. With fewer than 3 screenshots, ask the user for a few: one per
+   archetype. Or plan a small task for the dev tool to capture reference screenshots of
+   those routes with the project's existing Playwright setup. Until then, work from code
+   only and say so in `current-ui.md`.
+3. **Write `current-ui.md`** from [templates/current-ui.template.md](templates/current-ui.template.md):
+   - the canonical tokens (the theme, plus values used so often they act as tokens);
+   - the canonical components (most used) with when-to-use rules;
+   - screen archetypes, each with a reference route or screenshot;
+   - drift as **observations only**.
+
+   Cite every fact (`[Source: fe-admin/src/app/globals.css:12]`, `[Source: inventory]`).
+   Mark guesses `[Inference]`.
+4. **Inherit rules for DESIGN.md / EXPERIENCE.md**:
+   - new screens use only tokens and components from `current-ui.md`, and name the
+     reference screen ("like `/orders`");
+   - a new token or component needs a reason and a CQ (`bmad:cq`); the user decides;
+   - drift is never "fixed" by a feature story. Cleaning legacy UI is a separate decision
+     (brownfield rule).
+5. Stories then cite `current-ui.md` (see story-author): AC "uses `<Drawer>` like
+   `/orders/[id]`", and a **planned** screenshot comparison with the reference screen in
+   Testing. The dev tool runs it.
 
 ## DESIGN.md — Visual System
 
@@ -211,7 +255,9 @@ If `brownfield.enabled` is `true` in `config.yaml`, read and follow
 `${CLAUDE_PLUGIN_ROOT}/resources/brownfield-guide.md` before writing. It overrides this
 skill's file names, layout, and templates for legacy work.
 
-Reuse the existing design system and UI patterns; design only the new surfaces.
+Reuse the existing design system and UI patterns; design only the new surfaces. Run
+**Adopt** first: `current-ui.md` is the existing design system on record, and DESIGN.md
+documents only what the new surfaces add, through CQ-decided additions.
 
 > ---
 > Part of the **BMAD Planning & Orchestrator** plugin — a Claude Code harness for the **BMAD Method** by the **BMAD Code Organization** (https://github.com/bmad-code-org/BMAD-METHOD). Implements the spirit of `bmad-ux-designer`. All methodology credit belongs to the BMAD Code Organization.

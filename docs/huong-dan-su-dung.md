@@ -731,6 +731,59 @@ tickets:
 
 ---
 
+## 7e. Giao diện mới phải giống giao diện đang có (`bmad:ux` Adopt)
+
+Dự án đã có giao diện thì **không thiết kế lại từ đầu**. Chạy Adopt trước, rồi phần UX mới sẽ kế thừa.
+
+### 1. Kiểm kê giao diện hiện tại (chỉ đọc)
+
+Nói *"kiểm kê giao diện hiện tại"* hoặc *"làm UX theo giao diện đang có"*. Claude chạy:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/ux/scripts/ui_inventory.py" --json bmad-output/ux-inventory.json
+```
+
+Script tự tìm các app frontend (thư mục có `package.json` dùng React / Next / Vue / Svelte / Angular), rồi đọc ra:
+
+| Phần | Ví dụ với `fe-admin` của vanger-project |
+|---|---|
+| Công nghệ | Next 16, React 19, Tailwind v4 (theme trong `@theme`), 17 CSS Module |
+| Token | `--color-paper`, `--color-ink`, `--color-gold`… kèm `file:dòng` |
+| Thang dùng thực tế | `text-sm` 693 lần, `gap-2` 307 lần, `rounded` 66 lần… |
+| Lệch | 107 mã màu viết cứng; `#8b8173` dùng 218 lần thay vì token |
+| Component | `<Button>` 952 lần, `<Field>` 280, `<Modal>` 60, `<Drawer>` 43, `<ListFoot>` 16… kèm props |
+| Mẫu giao diện | bảng, form, modal, drawer, phân trang, trạng thái rỗng / đang tải / lỗi, kèm file ví dụ |
+| Trang | 117 route |
+| Ảnh chụp | ảnh Playwright có sẵn, để Claude xem bố cục |
+
+Script bỏ qua test, e2e, script và `node_modules`. Nó không build, không cài gì, không mở trình duyệt.
+
+### 2. Claude xem ảnh và viết `current-ui.md`
+
+- Xem 3–6 ảnh chụp tiêu biểu (danh sách, chi tiết, form, modal, trạng thái rỗng / lỗi) và mã nguồn các component dùng nhiều nhất.
+- Viết `bmad-output/current-ui.md` gồm:
+  - **token chuẩn**;
+  - **component chuẩn** và khi nào dùng;
+  - **kiểu màn hình**, mỗi kiểu có một trang mẫu;
+  - **giọng văn** của nhãn và thông báo;
+  - **chỗ lệch**.
+- Mọi ý đều có nguồn. Chỗ lệch **chỉ ghi nhận**: dọn giao diện cũ là quyết định riêng của bạn (CQ), không gộp vào story tính năng.
+- Có ít hơn 3 ảnh chụp thì Claude hỏi bạn xin ảnh, hoặc lên một việc nhỏ cho công cụ dev chụp các trang mẫu bằng Playwright có sẵn.
+
+### 3. Phần mới kế thừa
+
+- `DESIGN.md` / `EXPERIENCE.md` chỉ dùng token và component đã có. Mỗi màn hình mới ghi rõ "giống trang `/orders`".
+- Cần token hoặc component **mới** thì phải có lý do và một CQ để bạn chốt.
+- Story giao diện:
+  - Dev Notes trích dẫn `current-ui.md`;
+  - có AC kiểu *"dùng `<Drawer>` và `<ListFoot>` như trang `/orders/[id]`"*;
+  - Testing lên kế hoạch so ảnh chụp với trang mẫu (công cụ dev chạy).
+- Validate kiểm tra màn hình mới không dùng gì ngoài danh mục, trừ khi có CQ đã chốt.
+
+`bmad:help` tự nhắc chạy Adopt khi dự án có frontend mà chưa có `current-ui.md`.
+
+---
+
 ## 8. Xử lý tình huống thường gặp
 
 | Tình huống | Skill |

@@ -225,6 +225,12 @@ echo "HAS_PRD=$([ $HAS_PRD -eq 0 ] && echo 1 || echo 0)"
 echo "HAS_SPEC=$([ $HAS_SPEC -eq 0 ] && echo 1 || echo 0)"
 echo "HAS_EPICS=$([ $HAS_EPICS -eq 0 ] && echo 1 || echo 0)"
 echo "HAS_UX=$([ $HAS_UX -eq 0 ] && echo 1 || echo 0)"
+HAS_UI_CODE=0
+for pj in "${CLAUDE_PROJECT_DIR:-$PWD}"/package.json "${CLAUDE_PROJECT_DIR:-$PWD}"/*/package.json; do
+  [ -f "$pj" ] && grep -qE '"(react|next|vue|nuxt|svelte|@sveltejs/kit|@angular/core|astro|solid-js)"[[:space:]]*:' "$pj" 2>/dev/null && { HAS_UI_CODE=1; break; }
+done
+echo "HAS_UI_CODE=${HAS_UI_CODE}"
+echo "HAS_CURRENT_UI=$([ -f "$OUT/current-ui.md" ] && echo 1 || echo 0)"
 echo "HAS_ARCH=$([ $HAS_ARCH -eq 0 ] && echo 1 || echo 0)"
 echo "HAS_DEVOPS=$([ $HAS_DEVOPS -eq 0 ] && echo 1 || echo 0)"
 echo "HAS_THREAT=$([ $HAS_THREAT -eq 0 ] && echo 1 || echo 0)"

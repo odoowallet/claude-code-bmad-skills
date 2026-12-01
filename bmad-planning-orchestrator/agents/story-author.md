@@ -210,6 +210,16 @@ When this story adds a migration for a table that another story of the same unre
 (bmad:consolidate Pre-release).` Do not plan an edit to the other story's migration file;
 it belongs to that story's Owned Scope.
 
+**UI stories in a project with an existing UI** (`current-ui.md` present)
+- **Dev Notes:** name the reference screen, the canonical components and the tokens to
+  use, each cited: `[Source: current-ui.md#3-canonical-components]`. Add "do not copy
+  hard-coded colours; use the nearest token".
+- **Acceptance Criteria:** include one like "uses `<Drawer>` and `<ListFoot>` with the
+  layout of `/orders/[id]`".
+- **Testing:** plan a screenshot comparison of the new screen against the reference screen
+  (desktop and mobile widths). The dev tool runs it.
+- A token or component not in `current-ui.md` needs a decided CQ; cite it.
+
 **Nothing outside mentions BMAD** (`publish.mention_bmad: false`, or `brownfield.publish: export`)
 Add this line at the top of Dev Notes: `Publishing rule: do not mention BMAD, skill names
 (bmad:…), the planning folder or planning ids in code, comments, test / migration names,

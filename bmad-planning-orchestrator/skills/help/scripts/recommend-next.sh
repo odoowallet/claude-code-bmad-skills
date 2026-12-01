@@ -27,6 +27,8 @@ HAS_PRD="$(get HAS_PRD)"
 HAS_SPEC="$(get HAS_SPEC)"
 HAS_EPICS="$(get HAS_EPICS)"
 HAS_UX="$(get HAS_UX)"
+HAS_UI_CODE="$(get HAS_UI_CODE)"
+HAS_CURRENT_UI="$(get HAS_CURRENT_UI)"
 HAS_ARCH="$(get HAS_ARCH)"
 HAS_DEVOPS="$(get HAS_DEVOPS)"
 HAS_STORIES="$(get HAS_STORIES)"
@@ -98,6 +100,10 @@ elif [ "$needs_arch" = "1" ] && [ "${HAS_UX:-0}" != "1" ] && [ "${HAS_ARCH:-0}" 
   SKILL="bmad:ux"
   WHY="No ux-design.md. UX is recommended when the project has a UI."
   NOTE="If the project has NO user interface, skip UX and proceed to architecture."
+  if [ "${HAS_UI_CODE:-0}" = "1" ] && [ "${HAS_CURRENT_UI:-0}" != "1" ]; then
+    WHY="The project already has a frontend but no current-ui.md. Run bmad:ux Adopt first: inventory the UI as built (tokens, components, screens) so new UX inherits it instead of inventing a new look."
+    NOTE="Adopt is read-only: ui_inventory.py reads the code and screenshots; nothing in the app changes."
+  fi
 elif [ "$needs_arch" = "1" ] && [ "${HAS_ARCH:-0}" != "1" ]; then
   SKILL="bmad:architecture"
   WHY="No architecture.md. This track requires solutioning before stories."
@@ -146,6 +152,12 @@ elif [ "${BEYOND_COUNT:-0}" -gt 0 ]; then
 else
   SKILL="(none — handoff complete)"
   WHY="All required planning artifacts exist and every story is ready-for-dev. Hand the stories off to your external dev tool."
+fi
+
+if [ "${HAS_UI_CODE:-0}" = "1" ] && [ "${HAS_CURRENT_UI:-0}" != "1" ] \
+   && { [ "$SKILL" = "bmad:epics-and-stories" ] || [ "$SKILL" = "bmad:architecture" ]; }; then
+  UIN="This project has a frontend but no current-ui.md: run bmad:ux Adopt so UI stories reuse the existing tokens, components and screens."
+  NOTE="${NOTE:+$NOTE }${UIN}"
 fi
 
 echo ""

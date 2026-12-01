@@ -4,6 +4,35 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.24.0] — 2026-12-01
+
+Tracks upstream **BMAD Method v6.x**.
+
+### Added
+- **`bmad:ux` Adopt**: new UX now matches the existing UI instead of inventing a new look.
+  - **`ui_inventory.py`** (read-only) finds every frontend app and reports, with
+    `file:line` sources:
+    - the stack (framework, Tailwind v3 config or v4 `@theme`, CSS Modules, UI libraries);
+    - tokens (CSS custom properties, theme);
+    - the de-facto scale (most-used Tailwind utilities per family);
+    - drift (hard-coded colours, arbitrary classes);
+    - components (props, usage counts);
+    - patterns (table, form, modal, drawer, pagination, tabs, toast, empty / loading / error);
+    - routes (Next app / pages router) and screenshots.
+
+    It skips tests, e2e and scripts, and never builds, installs or opens a browser.
+  - **`current-ui.md`** (new template) holds canonical tokens, canonical components, screen
+    archetypes with reference screens, voice, drift (observations only), and inherit rules.
+  - **Inherit rules:** DESIGN.md / EXPERIENCE.md use only these tokens and components, and
+    name a reference screen. Anything new needs a decided CQ. Drift is never fixed inside a
+    feature story.
+  - **`story-author`:** UI stories cite `current-ui.md`, carry an AC naming the components
+    and reference screen, and plan a screenshot comparison.
+  - **Validate** checks new screens against the inventory.
+  - **`bmad:help`** detects a frontend without `current-ui.md`. It routes UX to Adopt and adds
+    a note on architecture and story steps.
+- Guide: `docs/huong-dan-su-dung.md` §7e.
+
 ## [0.23.0] — 2026-12-01
 
 Tracks upstream **BMAD Method v6.x**.
