@@ -111,6 +111,11 @@ tickets:
   temp_prefix: "TMP"          # **Ticket:** TMP-1.4a until the real key is in jira-map.md
   import_label: "planned"     # label on issues in the Jira CSV import file (tickets.py csv)
 
+# Parallel planning (bmad:parallel-plan, hotspot-check.py)
+parallel:
+  hotspot_min: 3              # a path in this many stories' Owned Scope is a hotspot: decouple it with
+                              #   a small foundation story instead of chaining the stories
+
 # Next-step nudge (bmad:help router). After each Claude turn the user sees one line
 # "BMAD next: /bmad:<skill> — why"; Claude also gets it, so a reply that finishes a planning
 # step ends with the next step.
@@ -141,6 +146,7 @@ night:
 delivery:
   metric: "count-based"
   story_sizing: "one agent session (~2-8h, one dev-day max); split if larger"
+  # see also parallel.hotspot_min: shared files that serialise stories
   story_limits:                  # scripts/story_size_check.py flags a story above any of these
     max_endpoints: 8             #   routes / endpoints / handlers / screens in one story
     max_owned_paths: 10          #   paths in Owned File/Module Scope

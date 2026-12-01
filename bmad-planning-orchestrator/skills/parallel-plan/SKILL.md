@@ -74,6 +74,14 @@ user has) are asked now. Show the result table, then continue — stories unbloc
    waves `< N` AND that are pairwise file-disjoint AND pairwise semantically safe. Cap each
    wave at `maxParallel`; overflow rolls to the next wave (lowest id first).
 
+   **Hotspots first:** before sorting, run `hotspot-check.py` (below). It names files in the
+   Owned Scope of ≥3 stories (`parallel.hotspot_min`) and the "Blocked by" edges whose only
+   reason is a shared file. It also simulates the waves now and after one decoupling
+   **foundation story**. When that saves waves, do not serialise silently. Show the user
+   the before/after ("7 waves → 3") and recommend the foundation story plus dropping the
+   collision edges. The change goes through `bmad:correct-course`, since stories change.
+   The user decides; until then, plan with the current edges and say what it costs.
+
 4. **Emit `parallelization-plan.md`.** For each wave, list the ready-for-dev stories; give
    each an isolated `git-worktree` branch name and its disjoint file scope. Then give the
    **ordered merge sequence**: lowest story id first into an `integration` branch, an
@@ -111,6 +119,10 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/paralle
   --integration-branch integration/epic-2 \
   --own-tests    wave-1,critical \
   --out          "<output>/waves.json"
+
+# 0) Hotspots: shared files and collision-only "Blocked by" edges that serialise stories
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/parallel-plan/scripts/hotspot-check.py" \
+  "<output>/stories" [--epic 2] [--max-parallel 3]
 
 # 3) (Optional) cross-check two scope lists for overlap — shared orchestrator helper
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/scope-conflict-check.sh" \

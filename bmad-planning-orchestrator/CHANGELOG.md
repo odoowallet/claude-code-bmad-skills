@@ -4,6 +4,34 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.25.0] — 2026-12-01
+
+Tracks upstream **BMAD Method v6.x**.
+
+### Added
+- **`hotspot-check.py`** (`bmad:parallel-plan`, read-only) finds what makes "parallel"
+  stories run one by one:
+  - files in the Owned Scope of ≥ `parallel.hotspot_min` (3) stories, each with a
+    decoupling pattern for its kind (append-only list, registration entry point, i18n
+    bundle, barrel index, dependency manifest, shared schema / config);
+  - "Blocked by" edges whose only reason is a shared file (collisions, not dependencies).
+
+  It simulates the waves now and after one small foundation story that removes the
+  hotspots. On a real project: 7 waves → 3, with the four route stories in one wave.
+  `--summary` gives one line for `bmad:help`.
+- `bmad:parallel-plan` runs it before sorting and shows the before/after instead of
+  serialising silently; the fix goes through `bmad:correct-course`. `bmad:epics-and-stories`
+  runs it after the size check. `epic-scoper` now says: decouple shared files with a
+  foundation story, never chain stories for a shared file, and every "Blocked by" names
+  what is produced and read.
+- `bmad:help`:
+  - suggests `bmad:parallel-plan` when ≥3 stories are ready and no
+    `parallelization-plan.md` exists;
+  - notes hotspots and the waves they cost;
+  - notes stories waiting on outside items (`waiting_for` in `sprint-status.yaml`);
+  - the UserPromptSubmit context now also carries these notes to Claude.
+- Guide: `docs/huong-dan-su-dung.md` §7 "Vì sao đã lên kế hoạch song song mà story vẫn chạy từng cái một?".
+
 ## [0.24.0] — 2026-12-01
 
 Tracks upstream **BMAD Method v6.x**.

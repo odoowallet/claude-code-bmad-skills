@@ -102,7 +102,11 @@ vs. completion rate. See [REFERENCE.md](REFERENCE.md) for the split heuristics.
    Resolve any overlapping Owned Scope before marking stories parallel-safe. Then the size
    check: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/story_size_check.py" bmad-output/stories/`.
    A story flagged SPLIT (too many routes, owned paths or ACs for one dev session) is split
-   before it can be `ready-for-dev`.
+   before it can be `ready-for-dev`. Then the hotspot check
+   (`skills/parallel-plan/scripts/hotspot-check.py bmad-output/stories/`). A file in ≥3
+   stories' scope gets a small foundation story that decouples it, rather than a
+   1→2→3→4 "Blocked by" chain. A "Blocked by" link must name what is produced and read,
+   never just "shared file".
 7. **Set status** — `backlog` while drafting; flip to `ready-for-dev` only when every section
    is complete, ACs are testable, scope is declared, the conflict check is clean, and
    `## Clarifications (CQ)` lists **no Open CQ** (Provisional is fine — cite it). Open CQ →

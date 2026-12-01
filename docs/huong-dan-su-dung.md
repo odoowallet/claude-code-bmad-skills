@@ -507,6 +507,30 @@ Khi chạy song song theo `parallelization-plan.md`:
 
 Plugin chỉ **lập kế hoạch** cho các bước này. Nó không tạo worktree và không chạy lệnh `git`.
 
+### Vì sao đã lên kế hoạch song song mà story vẫn chạy từng cái một?
+
+Thường có ba lý do, và `bmad:help` giờ báo cả ba:
+
+1. **File chung ("điểm nghẽn").** Nhiều story cùng sửa một file, ví dụ một file danh sách trong `testdata/`, `main.go`, router, file i18n hoặc `package.json`. Kế hoạch buộc phải xếp chúng nối tiếp.
+2. **Phụ thuộc giả.** Story ghi "Blocked by: 1.4a (shared testdata files)", tức chỉ trùng file chứ không cần gì do story kia tạo ra. Chuỗi 1→2→3→4 kiểu này làm mất song song.
+3. **Story chưa `ready-for-dev`.** Story còn chờ mã Jira, câu trả lời từ production hay người duyệt (`waiting_for` trong `sprint-status.yaml`).
+
+Kiểm tra điểm nghẽn:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/parallel-plan/scripts/hotspot-check.py" bmad-output/stories
+```
+
+Script liệt kê file nằm trong phạm vi của từ 3 story trở lên (`parallel.hotspot_min`), các "Blocked by" chỉ vì trùng file, và mô phỏng số wave **hiện tại** so với **sau khi thêm một story nền**. Ví dụ với vanger-project: **7 wave → 3 wave**, và 1.4a–d chạy cùng lúc.
+
+Cách xử lý được đề xuất:
+- **Một story nền nhỏ, chạy một mình:**
+  - tách file danh sách thành mỗi nhóm một file trong một thư mục, cho bộ đọc đọc cả thư mục;
+  - đăng ký route theo từng file nhóm, hoặc gắn middleware chung một lần.
+- **Bỏ các "Blocked by" chỉ vì trùng file**, qua `bmad:correct-course` (bạn chốt).
+- **Story chờ việc bên ngoài:** chốt tạm (Provisional) qua `bmad:cq`, hoặc dùng mã Jira tạm `TMP-` (mục 7d).
+- **Đủ từ 3 story `ready-for-dev`** mà chưa có `parallelization-plan.md` thì `bmad:help` gợi ý chạy `bmad:parallel-plan`.
+
 ---
 
 ## 7b. Dọn migration và test (`bmad:consolidate`)

@@ -47,6 +47,10 @@ ADVISORY_PAUSE="$(get ADVISORY_PAUSE)"
 RETRO_DUE="$(get RETRO_DUE)"
 CONSOLIDATE_DUE="$(get CONSOLIDATE_DUE)"
 REPORT_DUE="$(get REPORT_DUE)"
+HAS_PARALLEL_PLAN="$(get HAS_PARALLEL_PLAN)"
+WAITING_COUNT="$(get WAITING_COUNT)"
+HOTSPOTS="$(get HOTSPOTS)"
+HOTSPOT_SAVES="$(get HOTSPOT_SAVES)"
 SDD_DRIFT="$(get SDD_DRIFT)"
 
 # Track flags
@@ -142,6 +146,9 @@ elif [ -n "${CONSOLIDATE_DUE:-}" ]; then
   SKILL="bmad:consolidate"
   WHY="Epic(s) ${CONSOLIDATE_DUE} are done and not covered by a consolidation plan. Scan (read-only) for migrations and tests that piled up, and plan their cleanup as a separate batch with a before/after verification contract."
   NOTE="Run it when no feature wave is in flight. Set consolidate.every_epics: 0 in config.yaml to stop this suggestion."
+elif [ "${READY_COUNT:-0}" -ge 3 ] && [ "${HAS_PARALLEL_PLAN:-0}" != "1" ] && [ "${BEYOND_COUNT:-0}" -lt "${READY_COUNT:-0}" ]; then
+  SKILL="bmad:parallel-plan"
+  WHY="${READY_COUNT} stories are ready-for-dev but there is no parallelization-plan.md. Plan conflict-free waves so dev agents run in parallel instead of one by one."
 elif [ -n "${REPORT_DUE:-}" ]; then
   SKILL="bmad:report"
   WHY="Story(ies) ${REPORT_DUE} are done but have no report yet. Write the evidence-based task comment (and the PR description when the batch is complete) so the team has exact detail even without a Jira key."
@@ -154,6 +161,12 @@ else
   WHY="All required planning artifacts exist and every story is ready-for-dev. Hand the stories off to your external dev tool."
 fi
 
+if [ "${HOTSPOT_SAVES:-0}" -gt 0 ] 2>/dev/null && { [ "$SKILL" = "bmad:epics-and-stories" ] || [ "$SKILL" = "bmad:parallel-plan" ] || [ "$SKILL" = "bmad:sprint-planning" ]; }; then
+  NOTE="${NOTE:+$NOTE }${HOTSPOTS} shared file(s) serialise stories; one decoupling foundation story would save ${HOTSPOT_SAVES} wave(s) — see hotspot-check in bmad:parallel-plan."
+fi
+if [ "${WAITING_COUNT:-0}" -gt 0 ] 2>/dev/null && [ "$SKILL" = "bmad:epics-and-stories" ]; then
+  NOTE="${NOTE:+$NOTE }${WAITING_COUNT} stor(ies) wait on outside items (sprint-status waiting_for) — decide them Provisionally with bmad:cq, or use a temporary ticket key, so they can become ready-for-dev."
+fi
 if [ "${HAS_UI_CODE:-0}" = "1" ] && [ "${HAS_CURRENT_UI:-0}" != "1" ] \
    && { [ "$SKILL" = "bmad:epics-and-stories" ] || [ "$SKILL" = "bmad:architecture" ]; }; then
   UIN="This project has a frontend but no current-ui.md: run bmad:ux Adopt so UI stories reuse the existing tokens, components and screens."
