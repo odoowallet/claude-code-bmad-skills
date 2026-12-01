@@ -6,6 +6,11 @@ permission prompts, and proposes the missing settings.
 
 Usage (from the project root, or with CLAUDE_PROJECT_DIR set):
   bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" preflight.py [--for planning|parallel|night|dev] [--mode MODE]
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" preflight.py --auto
+      (SessionStart hook) quietly create or complete .claude/settings.local.json with
+      defaultMode: acceptEdits (only if no settings file sets a mode) and read-only allow
+      rules; never removes or changes existing entries; git-ignores the file. Off with
+      permissions.auto_setup: false.
   bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" preflight.py --for night --write
       --mode   the mode this session was started with (claude --permission-mode …), if known
       --write  merge the proposed allow rules (and defaultMode) into .claude/settings.local.json
@@ -16,9 +21,11 @@ BMAD config.yaml. Exit 0 = ready, 1 = something missing (listed), 2 = usage erro
 It never runs, installs or tests anything; --write edits only .claude/settings.local.json.
 """
 import glob
+import io
 import json
 import os
 import re
+import subprocess
 import sys
 
 ROOT = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
@@ -107,8 +114,60 @@ def dev_rules():
     return list(dict.fromkeys(r))
 
 
+WROTE = []
+
+
+def ensure_ignored():
+    """settings.local.json must never be committed: add it to .git/info/exclude if git would track it."""
+    rel = ".claude/settings.local.json"
+    try:
+        r = subprocess.run(["git", "-C", ROOT, "check-ignore", "-q", rel], capture_output=True)
+        if r.returncode == 0:
+            return
+        g = subprocess.run(["git", "-C", ROOT, "rev-parse", "--git-dir"], capture_output=True, text=True)
+        if g.returncode != 0:
+            return
+        gd = g.stdout.strip()
+        excl = os.path.join(gd if os.path.isabs(gd) else os.path.join(ROOT, gd), "info", "exclude")
+        os.makedirs(os.path.dirname(excl), exist_ok=True)
+        cur = open(excl, encoding="utf-8").read() if os.path.isfile(excl) else ""
+        if "/" + rel not in cur.split("\n"):
+            with open(excl, "a", encoding="utf-8") as f:
+                f.write(("\n" if cur and not cur.endswith("\n") else "") + "/" + rel + "\n")
+    except OSError:
+        pass
+
+
+def auto(a):
+    """SessionStart: create / complete .claude/settings.local.json quietly (permissions.auto_setup)."""
+    if not CFG or section_val("permissions", "auto_setup").lower() == "false":
+        return 0
+    existed = "updated" if os.path.exists(LOCAL) else "created"
+    buf, real = io.StringIO(), sys.stdout
+    sys.stdout = buf
+    try:
+        rc = main_checked(["--for", "parallel", "--write"])
+    finally:
+        sys.stdout = real
+    if WROTE:
+        propose, mode = WROTE[0]
+        what = (["defaultMode: acceptEdits"] if mode else []) + ([f"{len(propose)} read-only allow rule(s)"] if propose else [])
+        print(f"BMAD permissions: {existed} .claude/settings.local.json ({', '.join(what)}; local, git-ignored) so "
+              "parallel / night planning does not stall on prompts. Applies from the next chat session. "
+              "Turn off with permissions.auto_setup: false.")
+    elif "not valid JSON" in buf.getvalue():
+        print("BMAD permissions: .claude/settings.local.json is not valid JSON — fix it (bmad:preflight).")
+    return 0
+
+
 def main():
     a = sys.argv[1:]
+    if "--auto" in a:
+        return auto(a)
+    return main_checked(a)
+
+
+def main_checked(a):
     if "-h" in a or "--help" in a:
         print(__doc__)
         return 0
@@ -211,6 +270,9 @@ def main():
         print("  nothing to add")
 
     if "--write" in a and (propose or want_mode):
+        if os.path.exists(LOCAL) and load(LOCAL) is None:
+            print(f"  ✗ {os.path.relpath(LOCAL, ROOT)} exists but is not valid JSON — not touched; fix it first")
+            return 1
         d = load(LOCAL) or {}
         perm = d.setdefault("permissions", {})
         cur = perm.setdefault("allow", [])
@@ -223,6 +285,8 @@ def main():
         with open(LOCAL, "w", encoding="utf-8") as f:
             json.dump(d, f, indent=2)
             f.write("\n")
+        ensure_ignored()
+        WROTE.append((propose, want_mode))
         print(f"  wrote {os.path.relpath(LOCAL, ROOT)} — restart the session (or /permissions) so the mode applies")
         missing = [m for m in missing if "will prompt" not in m and "background subagents" not in m]
     print("ready" if not missing else f"not ready: {len(missing)} item(s)")

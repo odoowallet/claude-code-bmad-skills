@@ -107,6 +107,10 @@ consolidate:
 # else still prompts; deny / ask rules, the night floor and the publish guard still win.
 permissions:
   auto_allow_planning: true   # false = every action goes through the normal permission prompts
+  auto_setup: true            # at session start, create / complete .claude/settings.local.json
+                              #   (local, git-ignored): defaultMode acceptEdits when no settings
+                              #   file sets a mode, plus read-only allow rules. Never removes or
+                              #   changes existing entries; never bypassPermissions. false = off
 
 # Night mode (bmad:night): unattended PLANNING overnight behind a floor (plan only, inside the
 # output folder; nothing becomes ready-for-dev until the morning). OFF by default.

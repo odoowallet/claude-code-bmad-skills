@@ -4,6 +4,20 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.21.1] — 2026-12-01
+
+### Added
+- **Automatic permission setup** (`permissions.auto_setup: true`, default). At session start
+  in a BMAD project, `preflight.py --auto` creates or completes `.claude/settings.local.json`:
+  - `defaultMode: acceptEdits`, only when no settings file sets a mode;
+  - read-only allow rules.
+
+  It never removes or changes existing entries and leaves an invalid file untouched. It
+  git-ignores the file via `.git/info/exclude`, never sets bypassPermissions, and prints one
+  line only when it changed something. `--write` also refuses an invalid file and git-ignores.
+- Guide §6d: how the automatic setup works, and that `claude --permission-mode …` is a
+  terminal command (in the chat box use the mode picker or Shift+Tab).
+
 ## [0.21.0] — 2026-12-01
 
 Tracks upstream **BMAD Method v6.x**.

@@ -38,6 +38,15 @@ human. Nobody is there, so the run stalls. Check before starting, while the user
 3. **Allow rules** for read-only shell commands and web research, in
    `.claude/settings.local.json`. That file is local to the machine and never committed.
 
+**Automatic setup (`permissions.auto_setup: true`, the default).** At every session start
+in a BMAD project, `preflight.py --auto` creates or completes `.claude/settings.local.json`:
+- `defaultMode: acceptEdits`, only when no settings file sets a mode;
+- the read-only allow rules.
+
+It never removes or changes existing entries, never touches an invalid file, and
+git-ignores the file through `.git/info/exclude`. It prints one line only when it changed
+something. The new mode applies from the next chat session.
+
 Never propose `bypassPermissions` or `--dangerously-skip-permissions` outside a container or VM.
 
 ## Workflow
