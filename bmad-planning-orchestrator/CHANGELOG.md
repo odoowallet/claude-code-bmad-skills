@@ -4,6 +4,44 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.22.0] — 2026-12-01
+
+Tracks upstream **BMAD Method v6.x**.
+
+### Added
+- **Story size limits** (`delivery.story_limits`): at most 8 routes / endpoints / handlers /
+  screens, 10 Owned Scope paths, 7 ACs and ~4,000 words per story. New
+  `scripts/story_size_check.py` flags any story above them as SPLIT. It counts routes named
+  in the story and claims like "30 routes", and skips split parents and done stories.
+  - `bmad:epics-and-stories` runs it next to the scope-conflict check. A flagged story
+    cannot become `ready-for-dev`. Validate checks it.
+  - `story-author`, the sizing guide and REFERENCE carry the new split signals.
+  - Why: one dev agent applying a change to 30 routes ran for 90 minutes and 437k tokens.
+- **Testing › Dev run line** in every story: one command per shell call (no `&&` / `;` / `|`,
+  `git -C`), focused tests with summary output, read only Owned Scope and cited files, and
+  a final report of ≤20 lines. This keeps dev-agent context small and lets allow rules match.
+- **`bmad:preflight --for dev`**:
+  - adds read-only git rules;
+  - warns that `acceptEdits` still prompts on Bash (unattended dev should use allow rules
+    or `--permission-mode auto`) and that allow rules never match chained commands;
+  - gives context-size advice;
+  - no longer proposes `npx` in pixi projects.
+- **Next-step nudge that is actually visible.** The Stop hook used to print to stdout, which
+  neither the user nor Claude sees. It also had its own crude routing: it required a
+  product brief and ignored track, CQs and stories. `suggest-next.sh` now:
+  - asks bmad:help's router (`recommend-next.sh`), the single source of truth;
+  - **Stop:** shows the user one `BMAD next: /bmad:<skill> — why` line as a `systemMessage`;
+  - **UserPromptSubmit (`--context`):** gives Claude the same line, so a reply that finishes
+    a planning step ends with "next step: …" in the user's language.
+  - is configured with `help.nudge: always | on-change | off` and stays silent while a night
+    charter is open.
+- `bmad:help` routing fixes:
+  - UX is suggested only before architecture and stories exist;
+  - `DESIGN.md` / `EXPERIENCE.md` count as UX done;
+  - `help.skip_ux: true` turns UX off;
+  - split, cancelled, dropped or superseded stories no longer count as "not ready".
+- Guide: `docs/huong-dan-su-dung.md` "Cấu trúc một story", §2 (automatic next step) and §6d.
+
 ## [0.21.1] — 2026-12-01
 
 ### Added

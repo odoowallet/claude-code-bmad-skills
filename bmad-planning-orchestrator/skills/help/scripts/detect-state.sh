@@ -67,7 +67,7 @@ echo -e "${BLUE}Planning:${NC}"
 mark "$OUT/prd*.md $OUT/planning/prd*.md"             "prd";        HAS_PRD=$?
 mark "$OUT/tech-spec*.md $OUT/planning/tech-spec*.md" "tech-spec";  HAS_SPEC=$?
 mark "$OUT/epics*.md $OUT/planning/epics*.md"         "epics";      HAS_EPICS=$?
-mark "$OUT/ux-design*.md $OUT/ux/ux-design*.md"       "ux-design";  HAS_UX=$?
+mark "$OUT/ux-design*.md $OUT/ux/ux-design*.md $OUT/DESIGN.md $OUT/EXPERIENCE.md $OUT/ux/DESIGN.md $OUT/ux/EXPERIENCE.md" "ux (DESIGN / EXPERIENCE)";  HAS_UX=$?
 echo ""
 
 echo -e "${BLUE}Solutioning:${NC}"
@@ -100,6 +100,8 @@ if [ -n "$STORY_DIR" ]; then
       tolower($0) ~ /^status:/            { sub(/^[Ss]tatus:[ \t]*/, ""); print; exit }
       tolower($0) ~ /^## *status/         { want = 1 }
     ' "$sf" 2>/dev/null | awk '{ print tolower($1) }' | tr -d '"`*')
+    # a split parent (its children carry the work) or a dropped story is not a story to plan
+    case "$st" in split|cancelled|canceled|dropped|superseded) STORY_COUNT=$((STORY_COUNT-1)); continue ;; esac
     # Open CQs listed in the story's "## Clarifications (CQ)" section block ready-for-dev
     if grep -qE '^[[:space:]]*- \[ \] *CQ-[0-9]+' "$sf" 2>/dev/null; then
       CQ_BLOCKED_COUNT=$((CQ_BLOCKED_COUNT+1))

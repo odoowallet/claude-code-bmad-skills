@@ -194,6 +194,15 @@ Write the Run policy line from `testing:` in `config.yaml` (default: not run per
 tests covering this story's conflict-zone paths run in the wave conflict check; all run
 at the final PR). The story still names the tests to author for each AC.
 
+**Testing → Dev run (keep the context small)**
+Fill the Dev run line from the template with a concrete focused test command for this
+story's packages. Use the project's own task runner: in a pixi project, a `pixi run` task;
+if none exists, name the task the dev tool should add in the story's Tasks. Keep the rules
+in the line: one command per shell call (no `&&` / `;` / `|` chains, `git -C <dir>`
+instead of `cd`), read only Owned Scope and cited files, and a final report of ≤20 lines.
+A long-running dev agent that reads many files and dumps full test logs is what pushes its
+context past a few hundred thousand tokens.
+
 **Migrations in the same batch**
 When this story adds a migration for a table that another story of the same unreleased batch
 (same integration branch, not yet merged to `main`) already changes, add a Dev Note:
@@ -228,7 +237,12 @@ _(empty — to be completed by the external dev tool)_
 
 Before emitting the file, verify:
 
-- Story touches no more than ~3-5 files/modules of genuinely new logic.
+- Story touches no more than ~3-5 files/modules of genuinely new logic, and its Owned
+  File/Module Scope lists no more than `delivery.story_limits.max_owned_paths` (default 10).
+- No more than `max_endpoints` (default 8) HTTP routes / endpoints / handlers / screens in
+  one story. "Apply X to all 30 write routes" is 4–5 stories split by route group or handler
+  package, never one: a dev agent that must read and change 30 handlers runs past a few
+  hundred thousand tokens of context.
 - No more than 7 Acceptance Criteria.
 - Story does not span two independently-shippable layers (e.g. API + UI in one story).
 - Dev Notes fit comfortably in ~8K tokens without hand-waving.

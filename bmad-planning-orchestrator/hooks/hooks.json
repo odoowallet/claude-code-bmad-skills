@@ -21,6 +21,15 @@
             "timeout": 5
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/suggest-next.sh\" --context",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "PreToolUse": [
@@ -72,7 +81,7 @@
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/suggest-next.sh\"",
-            "timeout": 5
+            "timeout": 10
           },
           {
             "type": "command",

@@ -99,7 +99,10 @@ vs. completion rate. See [REFERENCE.md](REFERENCE.md) for the split heuristics.
    - **Dev Agent Record** — leave EMPTY for the external dev tool.
 6. **Scope-conflict check** — run the shared checker over the new/edited stories:
    `bash ${CLAUDE_PLUGIN_ROOT}/scripts/scope-conflict-check.sh bmad-output/stories/`
-   Resolve any overlapping Owned Scope before marking stories parallel-safe.
+   Resolve any overlapping Owned Scope before marking stories parallel-safe. Then the size
+   check: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/story_size_check.py" bmad-output/stories/`.
+   A story flagged SPLIT (too many routes, owned paths or ACs for one dev session) is split
+   before it can be `ready-for-dev`.
 7. **Set status** — `backlog` while drafting; flip to `ready-for-dev` only when every section
    is complete, ACs are testable, scope is declared, the conflict check is clean, and
    `## Clarifications (CQ)` lists **no Open CQ** (Provisional is fine — cite it). Open CQ →
@@ -113,8 +116,8 @@ vs. completion rate. See [REFERENCE.md](REFERENCE.md) for the split heuristics.
   section (AC/Dev Notes/Testing) requires explicit user confirmation and a decision-log entry.
   Re-run the scope-conflict check if Owned Scope changed.
 - **Validate:** for each story confirm all required sections exist, every Task cites an AC,
-  Dev Notes carry source citations, Owned Scope is non-empty and conflict-free, and status is
-  legal. Report a checklist of pass/fail — do not edit unless asked.
+  Dev Notes carry source citations, Owned Scope is non-empty and conflict-free, the size
+  check passes, Testing has a Dev run line, and status is legal. Report a checklist of pass/fail — do not edit unless asked.
 
 ## Status Lifecycle
 

@@ -109,8 +109,8 @@ def dev_rules():
                              ("pyproject.toml", "Bash(pytest *)"), ("composer.json", "Bash(composer *)")):
             if glob.glob(os.path.join(ROOT, marker)) or glob.glob(os.path.join(ROOT, "*", marker)):
                 r.append(rule)
-    if glob.glob(os.path.join(ROOT, "**", "playwright.config.*"), recursive=False) or glob.glob(os.path.join(ROOT, "*", "playwright.config.*")):
-        r.append("Bash(npx playwright *)")
+        if glob.glob(os.path.join(ROOT, "playwright.config.*")) or glob.glob(os.path.join(ROOT, "*", "playwright.config.*")):
+            r.append("Bash(npx playwright *)")
     return list(dict.fromkeys(r))
 
 
@@ -243,9 +243,18 @@ def main_checked(a):
 
     if target == "dev":
         print("  (dev = the session that implements the stories; planning never runs these)")
-        for r in dev_rules():
+        for r in READ_ONLY + dev_rules():
             if not covered(r, allow):
                 propose.append(r)
+        if eff_mode not in ("auto", "bypassPermissions"):
+            warn.append(f"mode {eff_mode}: acceptEdits approves file edits only — every Bash command without a "
+                        "matching allow rule still prompts, and an unattended (night / background) dev agent "
+                        "then waits for hours. Use the allow rules below, or start unattended dev runs with "
+                        "`claude --permission-mode auto` (a classifier approves safe actions instead of asking)")
+        warn.append("allow rules never match past `&&`, `;` or `|`: dev agents must run ONE command per shell "
+                    "call (`git -C dir …`, not `cd dir && …`) — the story's Testing › Dev run line says so")
+        warn.append("keep each dev agent's context small: one story per agent, focused tests with summary output, "
+                    "a ≤20-line final report; start a fresh orchestrator session per wave")
         for r in SAFETY_DENY:
             if r not in deny:
                 warn.append(f"consider a deny rule: {r}")
