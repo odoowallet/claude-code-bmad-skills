@@ -394,13 +394,24 @@ permissions:
   auto_allow_planning: false
 ```
 
-### Lớp 2: chế độ quyền khi mở phiên
+### Lớp 2: chế độ quyền (tự cài sẵn)
 
-```bash
-claude --permission-mode acceptEdits
+**Mặc định plugin tự lo.** Mỗi lần mở một phiên chat trong dự án BMAD, plugin kiểm tra `.claude/settings.local.json`:
+- Chưa có file: tạo mới với `defaultMode: acceptEdits` và các luật cho lệnh chỉ đọc (`git status/log/diff/show`, `ls`, `wc`, `find`, `grep`).
+- Có file nhưng còn thiếu: chỉ thêm phần thiếu. Không xóa và không sửa luật cũ. Nếu bạn đã tự đặt `defaultMode` (kể cả `default`), plugin giữ nguyên.
+- File bị lỗi JSON: không động vào, chỉ báo để bạn sửa.
+- File được thêm vào `.git/info/exclude`, nên không bao giờ bị commit.
+- Plugin không bao giờ bật chế độ bỏ qua kiểm tra quyền (bypass).
+
+Khi có thay đổi, đầu phiên hiện một dòng `BMAD permissions: created/updated …`. Chế độ mới **có hiệu lực từ phiên chat sau**, nên lần đầu bạn mở một cuộc chat mới là xong. Muốn tắt:
+
+```yaml
+# bmad-output/config.yaml
+permissions:
+  auto_setup: false
 ```
 
-Các subagent chạy theo chế độ của phiên chính. Đang trong phiên thì nhấn **Shift+Tab** để chuyển chế độ.
+Muốn đổi chế độ ngay trong phiên đang mở: bấm nút chọn chế độ dưới ô chat, hoặc nhấn **Shift+Tab** (trong VS Code và trong terminal đều được). Lệnh `claude --permission-mode acceptEdits` thì chỉ chạy được trong **terminal**, không gõ vào ô chat. Các subagent chạy theo chế độ của phiên chính.
 
 **Không** dùng `--dangerously-skip-permissions` trên máy thật. Tài liệu Claude Code khuyên chỉ dùng trong container hoặc VM.
 
