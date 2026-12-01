@@ -18,6 +18,7 @@
 **Epic:** {{epic}} — {{Epic Title}}
 **Slug:** {{slug}}
 **Status:** backlog   <!-- lifecycle: backlog -> ready-for-dev -> in-progress -> review -> done -->
+**Ticket:** {{REAL-KEY | TMP-{{epic}}.{{story}} | none}}   <!-- temporary key until a real one exists (jira-map.md); never blocks ready-for-dev; keep keys out of code -->
 **Risk:** {{score 5-15}} ({{standard | elevated | critical}}) — constraint {{1-3}} · blast {{1-3}} · reversibility {{1-3}} · verifiability {{1-3}} · ambiguity {{1-3}}
 <!-- RISK of the RESULT, not effort: sizes how hard the dev tool must VERIFY it, never how big the story is.
      5-7 standard · 8-11 elevated · 12-15 critical (the user approves the plan before dev starts).

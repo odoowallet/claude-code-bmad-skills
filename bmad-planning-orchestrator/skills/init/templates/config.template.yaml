@@ -101,6 +101,16 @@ consolidate:
                                  #   to the final-PR checklist (bmad:consolidate Pre-release)
   legacy: false                  # brownfield protect mode: include the legacy zone (needs a decided CQ)
 
+# Reports (bmad:report): evidence-based, paste-ready task / epic / wave / PR / release text.
+report:
+  format: "markdown"          # markdown (GitHub PR) | jira (Jira wiki markup) | both
+  language: ""                # empty = languages.document_output
+# Tickets: temporary keys let waves run before real Jira keys exist (jira-map.md).
+tickets:
+  system: "jira"              # jira | none (no ticket system: reports use story titles)
+  temp_prefix: "TMP"          # **Ticket:** TMP-1.4a until the real key is in jira-map.md
+  import_label: "planned"     # label on issues in the Jira CSV import file (tickets.py csv)
+
 # Next-step nudge (bmad:help router). After each Claude turn the user sees one line
 # "BMAD next: /bmad:<skill> — why"; Claude also gets it, so a reply that finishes a planning
 # step ends with the next step.

@@ -217,6 +217,16 @@ commit messages, branch names, or PR / issue text. Use plain titles.` Suggested 
 branches, migrations and tests in the story are plain words too (e.g. `feat/order-refund`,
 `add_refund_reason_to_orders`), never `bmad`, a story number or a planning id.
 
+**Ticket line**
+Write `**Ticket:**` under Status:
+- the real key, if `jira-map.md` or the user gives one;
+- else `TMP-<epic>.<story>` (prefix `tickets.temp_prefix`, default `TMP`), adding the row
+  to `jira-map.md`;
+- or `none` when `tickets.system: none`.
+
+A temporary key never blocks `ready-for-dev`. Ticket keys, temporary or real, never go into
+code, comments, test or migration names; the PR carries them.
+
 **Consolidation stories** (from `consolidation/consolidation-plan.md`)
 Copy the verification contract (`skills/consolidate/REFERENCE.md` §4) into LOCKED ACs, cite
 `[Source: consolidation/consolidation-plan.md#CF-NN]` in Dev Notes, list each removed test

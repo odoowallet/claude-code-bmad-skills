@@ -4,6 +4,40 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.23.0] — 2026-12-01
+
+Tracks upstream **BMAD Method v6.x**.
+
+### Added
+- **`bmad:report`** writes evidence-based, paste-ready reports: story / task comment, epic
+  summary, wave / branch note, PR description and release notes.
+  - Facts come only from the story, the dev tool's Dev Agent Record, read-only git (commits,
+    files, out-of-scope changes, migrations) and a test report (JUnit XML or `go test -json`).
+  - Each AC is marked ✅ / ❌ / ⚠️ / ❔ (not verified) with its evidence. The report never
+    says "tests pass" without proof, and states an empty Dev Agent Record plainly.
+  - Output is Markdown or Jira wiki markup (`report.format`), in `report.language`, under
+    `<output>/reports/`. Nothing is posted.
+  - `report_facts.py story|epic|due` gathers the facts.
+- **Temporary ticket keys:**
+  - Stories carry `**Ticket:** TMP-<story>` (or a real key, or `none`). A temporary key never
+    blocks ready-for-dev. `jira-map.md` maps temporary keys to real ones.
+  - `tickets.py`:
+    - `status`;
+    - `csv`: a Jira import file, with Epic Link only for real epic keys;
+    - `resolve`: writes real keys into the stories;
+    - `scan`: finds temporary keys left in commits or added lines of `BASE..HEAD`, or in text.
+  - The publish guard blocks `gh pr create|edit` into main/master (or with no `--base`) whose
+    title or body still holds a temporary key. This works whether or not
+    `publish.mention_bmad` is set.
+- Wiring:
+  - `bmad:help` suggests a report when a story is done without one (`REPORT_DUE`);
+  - `bmad:parallel-plan`'s final-PR checklist adds keys resolved, scan clean, and the PR
+    description from `bmad:report`;
+  - `bmad:night` may draft reports (REFERENCE §3 8a);
+  - `story-author` writes the Ticket line;
+  - config gains `report:` and `tickets:`.
+- Guide: `docs/huong-dan-su-dung.md` §7d.
+
 ## [0.22.0] — 2026-12-01
 
 Tracks upstream **BMAD Method v6.x**.

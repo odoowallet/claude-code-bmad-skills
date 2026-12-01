@@ -17,6 +17,18 @@
 input=$(cat)
 cmd=$(printf '%s' "$input" | json_str command)
 case "$cmd" in *git*|*gh*) ;; *) exit 0 ;; esac
+# temporary ticket keys never reach main (PR into main/master, or no --base = default branch)
+if printf '%s' "$cmd" | grep -qE '(^|[;&|(]|\$\()[[:space:]]*gh[[:space:]]+pr[[:space:]]+(create|edit)([[:space:]]|$)' \
+   && ! printf '%s' "$cmd" | grep -qE -- '(--base|-B)[[:space:]=]+[^[:space:]]' \
+   || printf '%s' "$cmd" | grep -qE -- '(--base|-B)[[:space:]=]+"?(main|master)"?([[:space:]]|$)'; then
+  if printf '%s' "$cmd" | grep -qE '(^|[;&|(]|\$\()[[:space:]]*gh[[:space:]]+pr[[:space:]]+(create|edit)([[:space:]]|$)'; then
+    P0=$(cd "$(dirname "$0")/../.." && pwd)
+    report=$(CLAUDE_PROJECT_DIR="$ROOT" bash "$P0/scripts/py.sh" "$P0/skills/report/scripts/tickets.py" scan --text "$cmd" 2>&1) || {
+      { echo "bmad publish guard: PR into main still holds temporary ticket keys."; printf '%s\n' "$report"
+        echo "Put the real keys in jira-map.md (tickets.py resolve) or use plain words."; } >&2; exit 2; }
+  fi
+fi
+
 no_mention || exit 0
 publish=$(cfg_section_val brownfield publish)
 
