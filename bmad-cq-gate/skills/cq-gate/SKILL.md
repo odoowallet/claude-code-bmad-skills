@@ -25,6 +25,9 @@ allowed-tools: Read, Edit, Write, Grep, Glob, AskUserQuestion
    (If the planning plugin is installed, follow its `bmad:cq` skill.)
 4. Then implement. For code that depends on a Provisional CQ with reversal cost ≥ Medium,
    add a comment `CQ-NNN provisional`; for High, isolate behind config / interface / flag.
+   If `config.yaml` has `publish.mention_bmad: false` (or `brownfield.publish: export`),
+   the comment is plain words instead — `provisional: <the question in a few words>` — and
+   nothing in code, commits, branches or PRs mentions BMAD, a CQ id or the planning folder.
 
 ## New ambiguity found while coding
 Stop, add a new CQ (status Open, this story listed), ask the user to decide, then continue.

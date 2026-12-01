@@ -186,7 +186,22 @@ if [ -n "$STORY_DIR" ]; then
     if [ "$total" -gt 0 ] && [ "$done_n" -eq "$total" ] && [ ! -f "$OUT/retrospectives/epic-${ep}-retro.md" ]; then
       RETRO_DUE="${RETRO_DUE:+$RETRO_DUE,}${ep}"
     fi
+    [ "$total" -gt 0 ] && [ "$done_n" -eq "$total" ] && DONE_EPICS="${DONE_EPICS:+$DONE_EPICS }${ep}"
   done
+fi
+
+# Consolidation due: done epics not yet covered by consolidation/consolidation-plan.md
+# ("**Epics covered:** 1, 2") reach consolidate.every_epics (default 1; 0 = off)
+CONSOLIDATE_DUE=""
+CONS_EVERY=$(awk '/^consolidate:/{c=1;next} c&&/^[^[:space:]#]/{c=0} c&&/^[[:space:]]+every_epics:/{gsub(/[^0-9]/,"",$2);print $2;exit}' "$OUT/config.yaml" 2>/dev/null)
+case "$CONS_EVERY" in ''|*[!0-9]*) CONS_EVERY=1 ;; esac
+if [ "$CONS_EVERY" -gt 0 ] && [ -n "${DONE_EPICS:-}" ]; then
+  COVERED=$(grep -m1 -iE '^\*\*Epics covered:\*\*' "$OUT/consolidation/consolidation-plan.md" 2>/dev/null | sed -E 's/^[^:]*:\*\*//' | tr -c '0-9\n' ' ')
+  n_new=0; list=""
+  for ep in $DONE_EPICS; do
+    case " $COVERED " in *" $ep "*) ;; *) n_new=$((n_new+1)); list="${list:+$list,}${ep}" ;; esac
+  done
+  [ "$n_new" -ge "$CONS_EVERY" ] && CONSOLIDATE_DUE="$list"
 fi
 
 # SDD adoption: map present + status markers that drifted from story status
@@ -216,6 +231,7 @@ echo "NIGHT_OPEN=${NIGHT_OPEN}"
 echo "MORNING_PENDING=${MORNING_PENDING}"
 echo "ADVISORY_PAUSE=${ADVISORY_PAUSE}"
 echo "RETRO_DUE=${RETRO_DUE}"
+echo "CONSOLIDATE_DUE=${CONSOLIDATE_DUE}"
 echo "SDD_ADOPTED=${SDD_ADOPTED}"
 echo "SDD_DRIFT=${SDD_DRIFT}"
 echo "HAS_STORIES=$([ $HAS_STORIES -eq 0 ] && echo 1 || echo 0)"

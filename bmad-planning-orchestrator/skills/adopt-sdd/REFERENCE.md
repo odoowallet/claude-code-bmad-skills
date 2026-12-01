@@ -59,7 +59,8 @@ split and note "done when 2.3–2.5 are done" in the map row's target
 - **Source of truth after export:** exported spec / task / ADR text is the project's
   document — the BMAD artifact keeps a pointer (`sdd-map.md`) and a later Update reads
   changes back from it. CQ decisions and task status flow one way, BMAD → project.
-- **Markers:** `<!-- bmad:k1a2b3c4 -->` … `<!-- /bmad:k1a2b3c4 -->`, key = first 8 hex of
+- **Markers:** `<!-- sync:k1a2b3c4 -->` … `<!-- /sync:k1a2b3c4 -->` (neutral, so nothing exported
+  names BMAD; older `<!-- bmad:k… -->` pairs are found by the same key and rewritten as `sync:`), key = first 8 hex of
   sha1 of the BMAD id (`sdd_export.py key CQ-012`). Re-export replaces only the text
   between a pair; text outside markers belongs to people and is never edited.
 - **Generated docs** (maps, threat model) start with `<!-- generated:k… -->`; Export

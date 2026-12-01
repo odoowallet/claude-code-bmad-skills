@@ -101,7 +101,16 @@ call. A heuristic may suggest a default — **the user always confirms**.
      `project-context.md`.
    - Offer to add this line to the project's `CLAUDE.md` (add it only on a yes, using
      the real output folder): "Before planning or editing code, read and follow
-     'Existing Project Constraints' in bmad-output/project-context.md."
+     'Existing Project Constraints' in bmad-output/project-context.md." With
+     `publish.mention_bmad: false` the line goes into `CLAUDE.local.md` instead.
+
+   **Keep BMAD out of what is shared?** Ask once: should code, commits, branches, PRs
+   and exported docs avoid any mention of BMAD? On a yes, set `publish.mention_bmad: false`
+   in `config.yaml` and run
+   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/mention_check.py" exclude`
+   (adds the output folder and `CLAUDE.local.md` to `.git/info/exclude`, which is local and
+   never committed, and warns if `.gitignore`, `CLAUDE.md` or `README.md` already mention
+   BMAD). Show its warnings; untracking committed files is the user's call.
 
 5. **Open the constitution.** Walk the user through filling the first sections of
    `project-context.md` (project goal, primary users, constraints, non-goals). This

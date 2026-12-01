@@ -105,3 +105,18 @@ is_night_control() {
   esac
   return 1
 }
+
+# cfg_section_val SECTION KEY → value of "KEY:" inside the top-level "SECTION:" block of config.yaml
+cfg_section_val() {
+  [ -n "$CFG" ] || return 0
+  awk -v s="$1" -v k="$2" '/^[^ \t#]/{inside=($0 ~ "^" s ":")} inside && $0 ~ "^[ \t]+" k ":" {v=$0; sub(/^[^:]*:[ \t]*/,"",v); sub(/[ \t]+#.*$/,"",v); gsub(/["\047]/,"",v); print v; exit}' "$CFG"
+}
+
+# no_mention → success when nothing that leaves the machine may mention BMAD:
+#   publish.mention_bmad: false, or brownfield.publish: export (which implies it).
+no_mention() {
+  [ -n "$CFG" ] || return 1
+  [ "$(cfg_section_val publish mention_bmad)" = "false" ] && return 0
+  [ "$(cfg_section_val brownfield publish)" = "export" ] && return 0
+  return 1
+}

@@ -20,12 +20,19 @@ is_planning "$path" && exit 0
 cqs=$(blocking_cqs)
 [ -z "$cqs" ] && exit 0
 
+# publish.mention_bmad: false (or brownfield.publish: export): code carries no planning ids
+sect() { [ -n "$CFG" ] && awk -v s="$1" -v k="$2" '/^[^ \t#]/{inside=($0 ~ "^" s ":")} inside && $0 ~ "^[ \t]+" k ":" {v=$0; sub(/^[^:]*:[ \t]*/,"",v); sub(/[ \t]+#.*$/,"",v); gsub(/["\047]/,"",v); print v; exit}' "$CFG"; }
+mark="\`CQ-NNN provisional\`"
+if [ "$(sect publish mention_bmad)" = "false" ] || [ "$(sect brownfield publish)" = "export" ]; then
+  mark="a plain comment \`provisional: <the question in a few words>\` (no CQ id, no BMAD)"
+fi
+
 {
   echo "bmad-cq-gate: code edit blocked — Open CQs must be decided before coding:"
   printf '%s\n' "$cqs" | awk -F'|' '{ printf "  - %s: %s (stories: %s)\n", $1, $2, $3 }'
   echo "Do this now: for each CQ, show the options + recommendation from the CQ log and ASK the user"
   echo "to decide (AskUserQuestion if available): choice, Provisional or Confirmed, review trigger."
   echo "Never decide for the user. Record it with the bmad:cq workflow (status, decision-log, story"
-  echo "citations), then retry this edit. Mark code that depends on a Provisional CQ with \`CQ-NNN provisional\`."
+  echo "citations), then retry this edit. Mark code that depends on a Provisional CQ with ${mark}."
 } >&2
 exit 2

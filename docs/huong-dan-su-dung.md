@@ -348,7 +348,7 @@ Cho Claude **tiếp tục lập kế hoạch** khi bạn vắng mặt (qua đêm
      enabled: true
      initiative: "queue-only"   # hoặc "planning": hết việc thì tự chọn việc kế hoạch hữu ích
    ```
-2. Mở Claude Code ở chế độ cho phép sửa file (accept edits), rồi nói: *"Chạy đêm đến 7h sáng: viết story epic 3, kiểm tra readiness, làm rõ NFR trong PRD."*
+2. Mở Claude Code ở chế độ cho phép sửa file (accept edits), rồi nói: *"Chạy đêm đến 7h sáng: viết story epic 3, kiểm tra readiness, làm rõ NFR trong PRD."* Có thể thêm *"rà soát consolidation"* để dọn migration và test qua đêm (xem mục 7b).
 3. Claude mở *charter* (`bmad-output/night/charter-<ngày>.md`) và một hook rào chặn được kích hoạt:
    - Chỉ được sửa file trong `bmad-output/`.
    - Không được git commit/push, xóa file, cài gói, build, test, deploy.
@@ -392,12 +392,175 @@ Plugin chỉ **lập kế hoạch** cho các bước này. Nó không tạo work
 
 ---
 
+## 7b. Dọn migration và test (`bmad:consolidate`)
+
+Qua nhiều sprint, migration và test sẽ dồn lên. Có cột được thêm rồi lại xóa, có bảng bị sửa ở cả chục file, có test bị skip lâu ngày, có test trùng nhau, và có test vẫn kiểm tra code đã bị xóa. `bmad:consolidate` tìm những chỗ này, để bạn quyết cái nào bỏ, rồi lập kế hoạch dọn dẹp thành các story có **kiểm tra trước–sau**.
+
+Plugin không tự sửa, gộp hay xóa migration hoặc test. Nó cũng không chạy test hay migrate database. Công cụ dev làm những việc đó, còn bmad chỉ đọc báo cáo để đối chiếu.
+
+### Khi nào chạy
+
+- Sau khi xong một epic hoặc một đợt phát hành. `bmad:help` tự nhắc khi có epic đã `done` mà chưa có kế hoạch dọn (chỉnh bằng `consolidate.every_epics`, đặt `0` để tắt).
+- Khi không có wave tính năng nào đang chạy dở.
+- Trước một mốc quan trọng, ví dụ GA.
+
+### Bốn chế độ
+
+| Chế độ | Nói gì | Kết quả |
+|---|---|---|
+| **Scan** | "Dọn migration và test", "gộp migration", "tìm test dư" | `consolidation/consolidation-plan.md` + `scan.json` |
+| **Pre-release** | "Gộp migration của đợt này trước khi release" | Một story trong wave cuối gộp các migration chưa lên môi trường nào |
+| **Verify** | "Kiểm tra báo cáo trước–sau" | Kết luận PASS / FAIL, ghi vào kế hoạch |
+| **Validate** | "Review kế hoạch dọn dẹp" | Báo cáo của `readiness-auditor` (opus) |
+
+### Các bước
+
+1. **Rà soát (chỉ đọc).** Skill chạy:
+   ```bash
+   bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/consolidate/scripts/consolidate_check.py" scan --json bmad-output/consolidation/scan.json
+   ```
+   Script đọc file migration (SQL, Django, Rails, Alembic, Laravel, Knex) và file test (Python, JS/TS, Ruby, Go, Java…), rồi liệt kê:
+
+   | Mã | Nghĩa |
+   |---|---|
+   | M1 / M2 | Cột hoặc bảng được tạo rồi xóa ở migration sau, gộp lại thì cả hai biến mất |
+   | M3 / M6 | Một bảng hoặc một cột bị sửa ở nhiều migration |
+   | M4 | Migration dữ liệu: phải giữ hoặc chuyển ra script chạy một lần, không được bỏ lặng lẽ |
+   | M5 | Số migration vượt ngưỡng (`consolidate.migration_threshold`) |
+   | T1 | Test bị skip hoặc tắt. Skip có điều kiện (thiếu biến môi trường, thiếu công cụ, chế độ short) là chủ ý nên chỉ được đếm, không liệt kê |
+   | T2 | Trùng tên test trong một file (Python: chỉ hàm cuối chạy) |
+   | T3 | Test import module hoặc file không còn tồn tại |
+   | T4 | Thân test giống hệt nhau |
+   | T5 | Test không có assertion |
+
+2. **Claude đọc lại từng phát hiện** và ghi thành `CF-NN` với mức bằng chứng A/B/C, hành động đề xuất (gộp, xóa, gộp tham số, bật lại, giữ) và **AC bị ảnh hưởng**. Phát hiện sai được bỏ và ghi lý do.
+3. **Bạn chốt** (qua CQ, ghi D-ID):
+   - **Mốc gộp migration:** chỉ gộp những migration mà mọi môi trường giữ dữ liệu (production, staging…) đều đã chạy. Chỉ bạn biết điều này.
+   - **Xóa test là chốt chặn duy nhất của một AC:** chỉ được xóa khi có test thay thế, hoặc khi bạn đồng ý.
+   - **Migration dữ liệu:** giữ hay chuyển ra ngoài.
+   - Mọi test sẽ xóa đều nằm trong bảng **Approved removals** của kế hoạch.
+4. **Lập story dọn dẹp** thành một epic riêng "Consolidation <ngày>", chạy trên nhánh riêng `integration/consolidate-<ngày>`, không trộn với wave tính năng:
+   - Wave 1: story **chụp mốc**. Công cụ dev chạy toàn bộ test một lần và ghi `baseline.json`.
+   - Story **gộp migration** chạy một mình trong một wave, `Risk: high`, giữ lại migration cũ trong archive cho tới khi production ổn định.
+   - Story **dọn test** chia theo khu vực, phạm vi file không chồng nhau.
+5. Chạy tiếp `bmad:epics-and-stories` → `bmad:sprint-planning` → `bmad:parallel-plan` → `bmad:handoff` như bình thường.
+
+### Kiểm tra trước–sau (AC khóa trên mọi story dọn dẹp)
+
+| Kiểm tra | Điều kiện đạt |
+|---|---|
+| Schema | DB trắng dựng từ migration mới có schema **giống hệt** mốc (hash bằng nhau) |
+| Đường nâng cấp | Chạy migration mới trên bản sao production là **no-op** |
+| Test | Mọi test pass ở mốc vẫn pass, hoặc nằm trong Approved removals. Test fail sẵn từ mốc được ghi là "có từ trước", không đổ lỗi cho việc dọn |
+| AC | Không AC nào mất test bảo vệ |
+| Rollback | Migration cũ còn trong archive, bước rollback ghi trong story |
+
+Thời điểm chạy test trong đợt dọn: toàn bộ test lúc chụp mốc → mỗi story chạy test trong phạm vi của nó → PR cuối chạy toàn bộ test và ghi `after.json`.
+
+### Đối chiếu kết quả (Verify)
+
+Công cụ dev ghi `baseline.json` và `after.json` theo mẫu `skills/consolidate/templates/verification-report.template.json`. Sau đó bảo Claude "kiểm tra báo cáo trước–sau", hoặc tự chạy:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/consolidate/scripts/consolidate_check.py" compare \
+  bmad-output/consolidation/baseline.json bmad-output/consolidation/after.json \
+  --plan bmad-output/consolidation/consolidation-plan.md
+```
+
+- **PASS** (exit 0): đợt dọn được mở PR cuối vào `main`.
+- **FAIL** (exit 2): từng dòng FAIL thành CQ (thiếu trong Approved removals) hoặc story sửa qua `bmad:correct-course` (schema lệch, AC mất test).
+
+### Phòng từ đầu
+
+- Khi một story thêm migration cho bảng mà story khác **cùng đợt, chưa phát hành** đã sửa, `story-author` ghi chú vào Dev Notes để chế độ Pre-release gom lại.
+- Với `consolidate.prerelease_squash: true` (mặc định), `bmad:parallel-plan` thêm bước "gộp migration chưa phát hành của đợt này" vào checklist PR cuối.
+
+### Chạy đêm
+
+Scan và Verify chạy được ban đêm (`bmad:night`), vì cả hai chỉ đọc file và chỉ ghi vào `bmad-output/consolidation/`, nên hook rào chặn ban đêm cho phép.
+
+- Thêm vào hàng đợi: *"Chạy đêm đến 7h: rà soát consolidation, kiểm tra báo cáo trước–sau."*
+- Hoặc đặt `night.initiative: "planning"`: hết việc trong hàng đợi, Claude tự chạy Verify nếu có báo cáo chưa được kết luận, rồi chạy Scan nếu `bmad:help` đang nhắc consolidate.
+- Ban đêm Claude chỉ tự quyết việc nhỏ: gộp test giống hệt, xóa test của code đã bị xóa (có ghi nguồn), bật lại test bị skip.
+- Ban đêm Claude **không quyết**: mốc gộp migration, gộp migration đã chạy trên môi trường có dữ liệu, xóa test duy nhất của một AC, xử lý migration dữ liệu. Các việc này được gác lại thành CQ và có bản tóm tắt trong `night/parked/`, sáng ra bạn quyết.
+- Story dọn dẹp luôn ở `backlog`. Verify ra FAIL thì thành mục trong báo cáo buổi sáng (CQ hoặc bản nháp story sửa), Claude không chạy lại gì.
+- Pre-release cần bạn xác nhận môi trường nào đã chạy migration nào, nên để sáng làm, trừ khi CQ đó đã được chốt.
+
+### Cấu hình (`bmad-output/config.yaml`)
+
+```yaml
+consolidate:
+  every_epics: 1               # nhắc sau bao nhiêu epic xong; 0 = tắt
+  migration_dirs: []           # để trống = tự tìm
+  test_dirs: []                # để trống = tự tìm
+  migration_threshold: 50      # vượt số này = nên gộp mốc (M5)
+  table_change_threshold: 4    # một bảng bị sửa ở từng này migration = nên gộp (M3)
+  prerelease_squash: true
+  legacy: false                # dự án có sẵn: chỉ dọn vùng code cũ khi bật và đã chốt CQ
+```
+
+Với dự án có sẵn (protect mode), skill chỉ rà các file do story BMAD tạo ra. Ở chế độ `publish: export`, mã CF/CQ/D không được lọt vào code, tên migration hay commit message.
+
+---
+
+## 7c. Không nhắc tới BMAD ra bên ngoài
+
+Muốn team và repo không thấy dấu hiệu nào cho thấy dự án được lập kế hoạch bằng BMAD thì bật:
+
+```yaml
+# bmad-output/config.yaml
+publish:
+  mention_bmad: false
+```
+
+(`brownfield.publish: export` tự bật chế độ này.) `bmad:init` sẽ hỏi bạn một lần lúc khởi tạo, hoặc bạn tự sửa rồi chạy:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/mention_check.py" exclude
+```
+
+Lệnh này thêm `bmad-output/` và `CLAUDE.local.md` vào `.git/info/exclude`. File này chỉ nằm trên máy bạn, không commit, nên `.gitignore` cũng không phải nhắc tới BMAD. Lệnh còn cảnh báo nếu `.gitignore`, `CLAUDE.md` hay `README.md` đang nhắc tới BMAD.
+
+**Những gì thay đổi khi bật**
+
+| Ở đâu | Cách xử lý |
+|---|---|
+| Thư mục `bmad-output/` | Giữ trên máy, không được `git add` |
+| Story | Dev Notes có thêm dòng quy tắc: code, comment, tên test, tên migration, commit, nhánh, PR không nhắc BMAD, tên skill `bmad:…`, thư mục kế hoạch hay mã kế hoạch. Tên gợi ý trong story cũng là chữ thường, ví dụ `feat/order-refund` |
+| Đầu mỗi phiên Claude Code | Hook nhắc lại quy tắc này, nên phiên code cũng làm theo |
+| Nhánh | Mặc định là `integration/next`. Cấu hình cũ còn `integration/bmad` thì `parallel-plan` tự đổi và báo bạn sửa |
+| Tài liệu export cho team (`docs/`) | Bỏ tên skill và đường dẫn `bmad-output/`. Marker dùng `<!-- sync:k… -->`. File nào vẫn còn chữ BMAD thì không được ghi, và bạn được báo dòng nào cần sửa |
+| Plugin `bmad-cq-gate` | Comment trong code là `provisional: <câu hỏi>`, không phải `CQ-NNN provisional` |
+
+**Hook chặn (khi làm việc trong Claude Code)**
+
+| Lệnh | Bị chặn khi |
+|---|---|
+| `git add` | Thêm `bmad-output/` hoặc `CLAUDE.local.md` |
+| `git commit` | Dòng code mới, tên file, hoặc commit message có chữ "bmad" (kể cả `bmad:…`, `bmad-output/`) |
+| `git checkout -b`, `switch -c`, `branch`, `worktree add -b`, `git push` | Tên nhánh có chữ "bmad". Xóa nhánh cũ thì vẫn được |
+| `gh pr / issue / release create / edit / comment` | Tiêu đề hoặc nội dung có chữ "bmad" |
+
+Kiểm tra tay trước khi commit:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/mention_check.py" commit --all
+```
+
+Lưu ý:
+- Hook chỉ chạy trong Claude Code có cài plugin. Nếu bạn hoặc công cụ khác commit ngoài Claude Code thì không có gì chặn. Hãy chạy lệnh kiểm tra ở trên trước khi push.
+- Chế độ này chỉ lo chữ "BMAD" và thư mục kế hoạch. Muốn bỏ cả mã kế hoạch (`CQ-`, `D-`…) khỏi code thì dùng `brownfield.publish: export` (xem [hướng dẫn dự án có sẵn](huong-dan-du-an-co-san.md)).
+- Tài liệu nội bộ trong `bmad-output/` vẫn ghi BMAD bình thường, vì chỉ bạn thấy.
+
+---
+
 ## 8. Xử lý tình huống thường gặp
 
 | Tình huống | Skill |
 |------------|-------|
 | Yêu cầu hoặc phạm vi thay đổi giữa chừng | `bmad:correct-course` (chỉ lập lại kế hoạch) |
 | Gặp lỗi, chưa rõ nguyên nhân | `bmad:investigate` (ghi bằng chứng, tạo story sửa lỗi, không sửa code) |
+| Migration hoặc test dồn lại, dư thừa sau nhiều sprint | `bmad:consolidate` (xem mục 7b) |
 | Có ghi chú lộn xộn cần cô đọng | `bmad:spec` |
 | Muốn thử thách ý tưởng trước khi làm | `bmad:prfaq` |
 | Muốn tạo skill lập kế hoạch riêng | `bmad:builder` |

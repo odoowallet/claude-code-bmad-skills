@@ -66,7 +66,7 @@
             "null"
           ],
           "examples": [
-            "integration/bmad -> main"
+            "integration/next -> main"
           ]
         },
         "finalPrRequirements": {

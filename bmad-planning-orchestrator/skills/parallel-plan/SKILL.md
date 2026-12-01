@@ -124,21 +124,31 @@ and write it to `<output>/parallelization-plan.md`.
 ## Branch, merge & test conventions
 
 Read `testing:` from `config.yaml` (defaults: `during_epic: conflict`,
-`full_suite: final-pr`, `integration_branch: integration/bmad`) and pass
+`full_suite: final-pr`, `integration_branch: integration/next`) and pass
 `--full-suite` / `--integration-branch` to `plan-parallel-waves.py`.
+With `publish.mention_bmad: false` (or `brownfield.publish: export`), a configured branch
+name that contains `bmad` is replaced by `integration/next` in the plan; tell the user to
+update `testing.integration_branch`. Story branches and merge messages carry no tool name.
 
 **`full_suite: final-pr` (default):**
 - Branch per story: `story/{epic}.{story}-{slug}` (one worktree each), branched from the
   integration branch.
 - Every wave merges, ascending story id, into **one** integration branch
-  (`integration/bmad`). Wave *N+1* branches from it after wave *N* merged.
+  (`integration/next`). Wave *N+1* branches from it after wave *N* merged.
 - **After each wave merge — conflict check only:** merge is clean, then run only the
   tests that cover the wave's `conflict_zone` (paths and shared modules it shares with
   earlier waves) plus contract tests for shared surfaces the wave changes (API, schema,
   events, config). Wave 1 has no earlier wave: merge-clean check only. No full suite.
-- **Final PR** `integration/bmad -> main`, opened once every story is done: the full
+- **Final PR** `integration/next -> main`, opened once every story is done: the full
   test suite plus every item in `testing.final_pr_requirements` (the project's / SDD's
-  own rules, e.g. a constitution that mandates full or e2e tests).
+  own rules, e.g. a constitution that mandates full or e2e tests). With
+  `consolidate.prerelease_squash: true` (default) and two or more stories in the batch adding
+  migrations, the plan's final-PR checklist adds "collapse this batch's unreleased
+  migrations — `bmad:consolidate` Pre-release" before the PR opens.
+- **Consolidation batches** (`integration/consolidate-<date>`, from `bmad:consolidate`) are
+  planned on their own, never mixed with feature waves: baseline story alone in wave 1, the
+  migration squash story alone in its wave, and the batch test policy from the
+  consolidation plan (full suite at baseline and at the final PR, Verify PASS before merge).
 
 **Safeguards (defaults in `testing:`):**
 - **Own tests at merge** (`own_tests_at_merge: [wave-1, critical]`): foundation stories

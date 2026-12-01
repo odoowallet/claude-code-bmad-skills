@@ -68,6 +68,8 @@ lines, architecture decisions into the plan / ADR folder (if one exists), and
 business-process maps and the threat model into `docs/` (`export_docs_dir`). No BMAD id
 (CQ-, D-, R-, L-NNN, story numbers) appears in committed files or code: use SDD ids and
 readable titles. The publish-guard hook enforces the workspace and id rules at commit.
+Export mode also implies `publish.mention_bmad: false`: nothing committed, no branch name
+and no PR text mentions BMAD, a `bmad:` skill or the output folder.
 
 ## Which skills do not apply to legacy-only work
 
@@ -81,6 +83,8 @@ project's own review and tracking process.
   `project-documentation.md`. Design only the new part and the seams between them.
 - Add one ADR that locks the legacy architecture and names the seams.
 - No planned refactor, restructure, stack change, or "cleanup" of legacy code.
+  `bmad:consolidate` follows this: it scans only paths that BMAD stories created, unless
+  `consolidate.legacy: true` and a decided CQ name the legacy migrations or tests in scope.
 - Shared surfaces change old behavior even when old files do not: database schema,
   API contracts, events, configuration, dependency versions. Any change to one needs a CQ.
 

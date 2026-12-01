@@ -38,6 +38,15 @@ PHASE=${PHASE:-unknown}
 
 echo "BMAD context: track=${TRACK}, phase=${PHASE} — artifacts in ${OUTPUT_FOLDER}/"
 
+# publish.mention_bmad: false (or brownfield.publish: export): nothing that leaves the machine names BMAD
+CFG_YAML="${OUTPUT_FOLDER}/config.yaml"
+if [ -f "$CFG_YAML" ]; then
+  sect() { awk -v s="$1" -v k="$2" '/^[^ \t#]/{inside=($0 ~ "^" s ":")} inside && $0 ~ "^[ \t]+" k ":" {v=$0; sub(/^[^:]*:[ \t]*/,"",v); sub(/[ \t]+#.*$/,"",v); gsub(/["\047]/,"",v); print v; exit}' "$CFG_YAML"; }
+  if [ "$(sect publish mention_bmad)" = "false" ] || [ "$(sect brownfield publish)" = "export" ]; then
+    echo "BMAD publish: do not mention BMAD in anything that leaves this machine — code, comments, test and migration names, commit messages, branch names, PR / issue titles and bodies, exported docs. No 'BMAD', no skill names (bmad:…), no ${OUTPUT_FOLDER}/ paths, no planning ids; use plain, readable titles. ${OUTPUT_FOLDER}/ stays local. The publish guard blocks commits, branches and PRs that break this."
+  fi
+fi
+
 
 # One-line CQ summary (silent when there are no Open / Provisional CQs)
 CQ_LOG="${OUTPUT_FOLDER}/cq-log.md"

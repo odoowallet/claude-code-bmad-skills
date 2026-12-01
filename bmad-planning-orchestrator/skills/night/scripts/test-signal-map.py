@@ -2,7 +2,7 @@
 """BMAD Planning & Orchestrator — map nightly-CI failures to waves and stories (READ-ONLY).
 
   python3 -I test-signal-map.py --paths tests/auth/role.test.ts src/auth/role.ts \
-      [--branch integration/bmad] [--waves <output>/waves.json] [--stories <output>/stories]
+      [--branch integration/next] [--waves <output>/waves.json] [--stories <output>/stories]
 
 Give it the files named by failing tests (test files and source files from stack traces,
 as read from `gh run view --log-failed`). For each path it reports:
@@ -54,7 +54,7 @@ def scopes(stories_dir):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--paths", nargs="+", required=True)
-    ap.add_argument("--branch", default="integration/bmad")
+    ap.add_argument("--branch", default="integration/next")
     ap.add_argument("--waves", default=None)
     ap.add_argument("--stories", default=None)
     a = ap.parse_args()

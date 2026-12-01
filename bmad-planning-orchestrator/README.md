@@ -110,7 +110,7 @@ you which skill to run next.
 
 ---
 
-## Skill catalog (30 skills)
+## Skill catalog (31 skills)
 
 **Orchestration spine**
 - `bmad:help` — “what do I run next?” router; skips optional phases
@@ -147,6 +147,7 @@ you which skill to run next.
 - `bmad:cq` — clarification questions with **provisional** decisions (no Lead/BA needed): Raise / Decide / Review / Reverse; Open CQs block `ready-for-dev`
 - `bmad:advisory` — stakes-judged recommendations (R-IDs): silent / inline / pause, never silently overriding an accepted decision; one pitch, re-open only on a stated trigger
 - `bmad:elicit` — deepen one weak section of any planning artifact with 16 elicitation methods (Socratic, Edge Case Mining, Pre-Mortem, Evidence Demand, …)
+- `bmad:consolidate` — read-only scan of redundant migrations and tests → a consolidation plan and cleanup stories with a before/after verification contract (schema equality, no lost test or AC); Verify reads the dev tool's reports (never edits, migrates or runs tests)
 - `bmad:retrospective` — epic retrospective from planning-side evidence → `lessons-learned.md` (L-IDs) fed into the next epic's stories
 - `bmad:night` — **night mode**: keep planning unattended (`/sleep`-style) behind a fail-closed floor — plan only, nothing becomes ready-for-dev — then a ranked **morning report** (off by default)
 - `bmad:bpm` — scan the code (read-only) and redraw the business processes as annotated Mermaid maps: swimlane flowcharts, entity state diagrams, integration sequence diagrams; numbered steps explained in plain language and cited to code, business rules, exceptions, and gaps vs the PRD
