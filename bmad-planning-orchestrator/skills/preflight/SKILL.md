@@ -69,7 +69,12 @@ Never propose `bypassPermissions` or `--dangerously-skip-permissions` outside a 
    On macOS that is `caffeinate -i`.
 
 `dev` profile: the suggestions are a starting point for the dev session (worktrees, merges,
-the project's own task runner — via `pixi run` in pixi projects). The user reviews them;
+the project's own task runner — via `pixi run` in pixi projects). It also warns about three
+things:
+- `acceptEdits` alone still prompts on every Bash command. For unattended dev runs, use the
+  allow rules or `--permission-mode auto`.
+- Allow rules never match chained commands, so dev agents must run one command per call.
+- Each dev agent's context must stay small: one story per agent, focused tests, a short report. The user reviews them;
 this skill does not apply them unless asked, and never runs them.
 
 ## Called by

@@ -1,44 +1,51 @@
-#!/bin/bash
-# BMAD Planning & Orchestrator — Stop Hook (suggest-next)
-# Prints a SINGLE one-line nudge toward the next planning skill.
-# Exits silently (code 0) when not a BMAD project — no noise, no token cost.
+#!/usr/bin/env bash
+# BMAD Planning & Orchestrator — next-step nudge
+#
+#   suggest-next.sh            Stop hook: shows the user ONE line "BMAD next: <skill> — <why>"
+#                              (JSON systemMessage, so it is visible in the terminal and IDE)
+#   suggest-next.sh --context  UserPromptSubmit hook: gives Claude the same line as context,
+#                              so a reply that finishes a planning step ends with the next step
+#
+# The recommendation comes from bmad:help's router (skills/help/scripts/recommend-next.sh),
+# the single source of truth. help.nudge in config.yaml: always (default) | on-change | off.
+# Silent outside a BMAD project and while a night charter is open (night-continue handles it).
 
-OUTPUT_FOLDER="bmad-output"
+. "$(dirname "$0")/lib-night.sh"
+[ -d "$ROOT/$OUT" ] || exit 0
+MODE="$1"
 
-# Optional config override
-if [ -f "bmad-output/project-config.yaml" ]; then
-  _OF=$(grep -m1 "^output_folder:" "bmad-output/project-config.yaml" 2>/dev/null | cut -d: -f2 | tr -d ' "')
-  OUTPUT_FOLDER=${_OF:-bmad-output}
+nudge=$(cfg_section_val help nudge); nudge="${nudge:-always}"
+[ "$nudge" = "off" ] && exit 0
+
+if [ -f "$POINTER" ]; then
+  night_state
+  [ "$NIGHT_ACTIVE" = true ] && exit 0
 fi
 
-# Must have an output folder to be a BMAD project
-if [ ! -d "$OUTPUT_FOLDER" ]; then
+P=$(cd "$(dirname "$0")/../.." && pwd)
+if [ ! -f "$ROOT/$OUT/project-context.md" ]; then
+  SKILL="bmad:init"; WHY="no project-context.md yet — pick a track and scaffold the workspace"
+else
+  R=$(cd "$ROOT" && bash "$P/skills/help/scripts/recommend-next.sh" "$OUT" 2>/dev/null)
+  SKILL=$(printf '%s\n' "$R" | sed -n 's/^NEXT_SKILL=//p' | head -1)
+  WHY=$(printf '%s\n' "$R" | sed -n 's/^Why:[[:space:]]*//p' | head -1)
+fi
+[ -n "$SKILL" ] || exit 0
+case "$SKILL" in "(none"*) LINE="BMAD: ${SKILL#(}"; LINE="${LINE%)}" ;; *) LINE="BMAD next: /${SKILL} — ${WHY}" ;; esac
+LINE=$(printf '%s' "$LINE" | cut -c1-300)
+
+if [ "$MODE" = "--context" ]; then
+  echo "${LINE}"
+  echo "(bmad:help router. When your reply finishes or changes a planning step, end it with one line in the user's language: the next step and why, e.g. \"Bước tiếp theo: /${SKILL} — …\". Skip it for unrelated questions.)"
   exit 0
 fi
 
-# Probe for artifact presence (ordered by BMAD planning sequence)
-# The FIRST missing artifact in the chain is the next step to suggest.
-
-has() { ls "${OUTPUT_FOLDER}/$1" 2>/dev/null | head -1 | grep -q .; }
-
-if ! has "project-context.md"; then
-  echo "BMAD next: run /bmad:init to initialize this project"
-elif ! has "product-brief*.md"; then
-  echo "BMAD next: run /bmad:product-brief to create the product brief"
-elif ! has "prd*.md" && ! has "tech-spec*.md"; then
-  echo "BMAD next: run /bmad:prd to create the PRD or tech spec"
-elif ! has "architecture*.md"; then
-  echo "BMAD next: run /bmad:architecture to design the architecture"
-elif ! has "epics*.md" && ! has "stories/" && ! ls "${OUTPUT_FOLDER}"/*.story.md 2>/dev/null | grep -q .; then
-  echo "BMAD next: run /bmad:epics-and-stories to plan epics and stories"
-else
-  # All major planning artifacts present — check for any story still in backlog/ready state
-  PENDING=$(grep -rlE "^\*\*Status:\*\* *(backlog|ready-for-dev)" "${OUTPUT_FOLDER}" 2>/dev/null | head -1)
-  if [ -n "$PENDING" ]; then
-    STORY=$(basename "$PENDING")
-    echo "BMAD next: run /bmad:sprint-planning to sequence or hand off story ${STORY}"
-  fi
-  # If nothing pending, stay silent — project is fully planned
+# Stop: optionally only when the recommendation changed
+if [ "$nudge" = "on-change" ]; then
+  last="$ROOT/$OUT/.next-step"
+  [ -f "$last" ] && [ "$(cat "$last" 2>/dev/null)" = "$LINE" ] && exit 0
+  printf '%s' "$LINE" > "$last" 2>/dev/null
 fi
-
+esc=$(printf '%s' "$LINE" | sed 's/\\/\\\\/g; s/"/\\"/g')
+printf '{"systemMessage":"%s"}\n' "$esc"
 exit 0

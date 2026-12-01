@@ -82,6 +82,12 @@ so that **{{business value}}**.
 - **Per-AC verification:** AC #1 → {{how it's checked}}; AC #2 → {{...}}; AC #3 → {{...}}
 - **Fixtures / mocks:** {{data, stubs, or doubles the dev tool will need}}
 - **Edge cases to cover:** {{error paths, boundaries}}
+- **Dev run (keep the context small):** one command per shell call, with no `&&`, `;` or
+  `|` chains (they also defeat permission allow rules); use `git -C <dir>` rather than
+  `cd <dir> &&`. Run only this story's tests with summary output:
+  {{focused test command, e.g. `pixi run test-pkg <package>` / the project's task for one package}}.
+  Read only the files in Owned Scope and the ones cited here. Final report to the
+  orchestrator: ≤20 lines (what changed, files, tests passed or failed).
 - **Run policy:** {{per config testing: — default "not run per story; tests covering this story's conflict-zone paths run in the wave conflict check; everything runs at the final PR". Wave-1 or critical-risk story: "its own tests ALSO run when it is merged"}}
 
 ## Dependency Maps

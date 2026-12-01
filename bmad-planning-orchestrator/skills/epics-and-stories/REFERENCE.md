@@ -63,7 +63,11 @@ completion rate = done / total   (a simple ratio, reported as needed)
 
 ### Split heuristics — split a story when ANY of these is true
 
-- It would touch more than ~3-5 files/modules of genuinely new logic.
+- It would touch more than ~3-5 files/modules of genuinely new logic, or its Owned Scope
+  lists more than `max_owned_paths` (default 10) paths.
+- It covers more than `max_endpoints` (default 8) routes / endpoints / handlers / screens.
+  A cross-cutting change ("audit history on every write route") is split by route group
+  or handler package. `scripts/story_size_check.py` flags it.
 - It spans two layers that could ship independently (e.g. API endpoint AND its UI screen).
 - It has more than ~7 acceptance criteria.
 - It bundles a schema migration with feature logic — split the migration out first.

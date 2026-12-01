@@ -65,6 +65,23 @@ Cụm từ kích hoạt trong các skill chủ yếu là tiếng Anh (`bmad:devo
 > **Chỉ cần nhớ một lệnh:** `/bmad:help`.
 > Lệnh này đọc trạng thái dự án và đề xuất **một** bước tiếp theo.
 
+### Tự động gợi ý bước tiếp theo
+
+Bạn không cần gõ `/bmad:help` mỗi lần. Trong dự án BMAD:
+- **Sau mỗi lượt trả lời**, hiện một dòng `BMAD next: /bmad:<skill> — <lý do>`. Đây là đúng bước mà `bmad:help` sẽ đề xuất.
+- **Claude cũng nhận được dòng này.** Khi một câu trả lời vừa xong hoặc vừa làm thay đổi một bước kế hoạch, nó kết thúc bằng *"Bước tiếp theo: /bmad:… — …"*. Với câu hỏi không liên quan thì bỏ qua.
+- Đang chạy đêm thì không hiện (chạy đêm có cơ chế riêng).
+
+Chỉnh trong `bmad-output/config.yaml`:
+
+```yaml
+help:
+  nudge: always      # always = sau mỗi lượt | on-change = chỉ khi gợi ý đổi | off = tắt
+  skip_ux: false     # true = dự án không có giao diện, không bao giờ gợi ý bmad:ux
+```
+
+`bmad:ux` là bước tùy chọn. `bmad:help` chỉ gợi ý nó khi chưa có architecture và chưa có story, và nhận ra cả `DESIGN.md` / `EXPERIENCE.md`. Story cha đã tách (`Status: split`) không bị đếm là "chưa sẵn sàng".
+
 ---
 
 ### Chọn model (tiết kiệm token mà vẫn giữ chất lượng)
@@ -265,6 +282,22 @@ Tên file: `{epic}.{story}.{slug}.story.md`, ví dụ `2.1.stripe-integration.st
 - **Acceptance Criteria, Dev Notes, Testing** bị **khóa**: công cụ dev làm theo, không được sửa.
 - **Owned File/Module Scope** liệt kê những file story được phép đụng tới. Hai story trùng phạm vi sẽ không được xếp cùng một đợt.
 - Mỗi story đủ nhỏ cho một phiên làm việc của agent (khoảng 2–8 giờ). Lớn hơn thì tách. Không dùng story point.
+- **Giới hạn kích thước** (chỉnh trong `delivery.story_limits` của `config.yaml`):
+  - tối đa **8 route / endpoint / handler / màn hình**;
+  - tối đa **10 đường dẫn** trong Owned Scope;
+  - tối đa **7 AC**;
+  - tối đa khoảng **4.000 từ**.
+
+  Story vượt giới hạn bị đánh dấu **SPLIT** và phải tách trước khi chuyển sang `ready-for-dev`. Lý do: một agent dev phải đọc và sửa 30 handler sẽ phình context lên hàng trăm nghìn token, chạy rất lâu và tốn quota. Tự kiểm tra:
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/story_size_check.py" bmad-output/stories/
+  ```
+  Story đã giao cho dev mà quá to thì tách bằng `bmad:correct-course`. Story cha có `Status: split` và story `done` được bỏ qua.
+- Phần **Testing** có dòng **Dev run**, dặn agent dev giữ context gọn:
+  - mỗi lần gọi shell chỉ **một lệnh** (không nối `&&`, `;`, `|`; dùng `git -C <thư mục>` thay cho `cd … &&`);
+  - chỉ chạy test của story, in tóm tắt (ví dụ một task `pixi run`);
+  - chỉ đọc file trong Owned Scope và file được trích dẫn;
+  - báo cáo cuối không quá 20 dòng.
 - Vòng đời: `backlog → ready-for-dev → in-progress → review → done`.
 
 ### Đọc kết quả cổng kiểm tra
@@ -429,6 +462,17 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/preflig
 | `parallel` | Trước khi tách nhiều subagent viết story (`bmad:epics-and-stories` tự gọi) |
 | `night` | Trước khi chạy đêm (`bmad:night` tự gọi lúc chuẩn bị) |
 | `dev` | Gợi ý quyền cho **phiên code** song song (worktree, merge, `pixi run *`…). Bạn xem rồi tự quyết |
+
+**Khi agent code chạy đêm bị treo "Waiting for your permission to run Bash":**
+- `acceptEdits` chỉ tự duyệt việc sửa file. Mọi lệnh Bash không khớp luật allow vẫn bị hỏi, và agent chạy nền đứng chờ cả đêm.
+- Luật allow **không khớp lệnh nối** `&&`, `;`, `|`. Agent dev phải chạy từng lệnh một (dòng Dev run trong story đã dặn).
+- Chạy `--for dev`, áp luật được đề xuất. Hoặc mở phiên code chạy đêm bằng `claude --permission-mode auto`: Claude tự đánh giá lệnh an toàn rồi duyệt, không hỏi.
+- Hook tự duyệt của bmad **không** duyệt lệnh của agent dev, vì bmad chỉ lập kế hoạch.
+
+**Khi context của agent quá lớn (vài trăm nghìn token):**
+- Tách story to, xem giới hạn kích thước ở mục "Cấu trúc một story".
+- Mỗi story một agent mới; test có trọng tâm; báo cáo ngắn.
+- Phiên điều phối chính: xong mỗi wave thì mở phiên mới, vì trạng thái đã nằm trong file.
 
 Kết quả gồm:
 - ✓ những gì đã sẵn sàng;
@@ -700,16 +744,15 @@ Vì lệnh được gọi dạng `bash …/py.sh …`, hook `pixi-env` không ch
 | Claude không tự chọn skill | Gọi đích danh `/bmad:<skill>` |
 | Báo thiếu `project-context.md` | Chạy `bmad:init` |
 | `bmad:init` báo `STOP` | Thư mục đích có file không do BMAD tạo. Chọn thư mục khác. Chỉ dùng `--adopt` khi bạn chắc những file đó được phép dùng làm workspace |
-| `bmad:help` vẫn đề xuất `bmad:ux` | Xem ghi chú bên dưới |
-| Gợi ý cuối lượt đòi tạo product brief | Bước Analysis là tùy chọn, có thể bỏ qua gợi ý này |
+| `bmad:help` vẫn đề xuất `bmad:ux` | Đã sửa từ 0.22.0: chỉ gợi ý trước architecture, nhận ra `DESIGN.md` / `EXPERIENCE.md`. Dự án không có giao diện thì đặt `help.skip_ux: true` |
+| Không thấy dòng `BMAD next:` sau mỗi lượt | Cập nhật lên 0.22.0, kiểm tra `help.nudge` không phải `off` |
+| Dòng `BMAD next:` hiện quá nhiều | Đặt `help.nudge: on-change` |
 | `bmad:handoff` không tạo file | Cần ít nhất một story có `**Status:** ready-for-dev` |
 | Story không được xếp vào đợt nào | Kiểm tra mục Owned File/Module Scope, không được để trống |
 | Sửa code bị `bmad-cq-gate` chặn | Chốt CQ Open liên quan (mục 6) |
 | Lệnh bị `pixi-env` chặn | Viết lại bằng `pixi run` hoặc `pixi add` |
 | Script của `bmad` bị chặn vì gọi `python3` trực tiếp | Cập nhật lên 0.18.1. Từ bản này mọi script chạy qua `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" …` |
 | Báo `bmad: no Python found` | Thêm python vào dự án bằng `pixi add python`, hoặc đặt `BMAD_PYTHON=<đường dẫn python>` |
-
-**Ghi chú về `bmad:ux`:** hiện `bmad:help` chỉ nhận ra UX qua file `ux-design*.md`, trong khi `bmad:ux` tạo `DESIGN.md` và `EXPERIENCE.md`. Vì vậy ở track BMad Method và Enterprise, `bmad:help` có thể đề xuất `bmad:ux` dù bạn đã làm xong, hoặc dự án không có giao diện. Trong trường hợp đó, hãy chạy thẳng bước kế tiếp, thường là `bmad:architecture`.
 
 Cập nhật plugin:
 

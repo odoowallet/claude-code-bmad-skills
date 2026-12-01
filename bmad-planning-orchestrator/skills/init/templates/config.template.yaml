@@ -101,6 +101,13 @@ consolidate:
                                  #   to the final-PR checklist (bmad:consolidate Pre-release)
   legacy: false                  # brownfield protect mode: include the legacy zone (needs a decided CQ)
 
+# Next-step nudge (bmad:help router). After each Claude turn the user sees one line
+# "BMAD next: /bmad:<skill> — why"; Claude also gets it, so a reply that finishes a planning
+# step ends with the next step.
+help:
+  nudge: always               # always | on-change (only when the recommendation changes) | off
+  skip_ux: false              # true = the project has no UI; bmad:help never suggests bmad:ux
+
 # Permission prompts (bmad:preflight). The auto-allow hook approves ONLY the plugin's own
 # safe actions: edits inside the output folder, the plugin's own scripts (single command;
 # not the few that write outside the output folder), and read-only git / gh. Everything
@@ -124,6 +131,11 @@ night:
 delivery:
   metric: "count-based"
   story_sizing: "one agent session (~2-8h, one dev-day max); split if larger"
+  story_limits:                  # scripts/story_size_check.py flags a story above any of these
+    max_endpoints: 8             #   routes / endpoints / handlers / screens in one story
+    max_owned_paths: 10          #   paths in Owned File/Module Scope
+    max_acs: 7                   #   numbered Acceptance Criteria
+    max_words: 4000              #   story length (the story is compiled to ~8K tokens)
   dev_model: "opus"   # model recommended to the dev tool for every story (handoff modelHint).
                       # One model for all dev work: no per-story tiering.
 # Models for the plugin itself (frontmatter, effort: medium everywhere):

@@ -73,6 +73,8 @@ Split a story when ANY of the following is true:
 | Signal | Split action |
 |--------|-------------|
 | Touches more than ~3–5 files of genuinely new logic | Split by file cluster or layer |
+| Owned Scope lists more than 10 paths (`max_owned_paths`) | Split by module |
+| Covers more than 8 routes / endpoints / handlers / screens (`max_endpoints`) | Split by route group or handler package; one dev agent per group keeps its context small |
 | Has more than ~7 Acceptance Criteria | Split by capability or path |
 | Spans two layers that could ship independently (e.g., API endpoint AND its UI screen) | Split by layer (API first, UI second) |
 | Bundles a schema migration with feature logic | Extract the migration as its own prior story |

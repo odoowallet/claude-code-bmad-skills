@@ -90,7 +90,10 @@ elif [ "${HAS_PRD:-0}" != "1" ] && [ "${HAS_SPEC:-0}" != "1" ]; then
       NOTE="Existing code: run bmad:bpm first (optional) to map the business processes as built — the PRD then starts from real rules, states, and integrations."
     fi
   fi
-elif [ "$needs_arch" = "1" ] && [ "${HAS_UX:-0}" != "1" ]; then
+elif [ "$needs_arch" = "1" ] && [ "${HAS_UX:-0}" != "1" ] && [ "${HAS_ARCH:-0}" != "1" ] && [ "${HAS_STORIES:-0}" != "1" ] \
+     && ! grep -qE '^[[:space:]]+skip_ux:[[:space:]]*true' "$OUT/config.yaml" 2>/dev/null; then
+  # UX is optional: suggested only before architecture; once architecture or stories exist
+  # (or config has `skip_ux: true`) the project has moved past it
   SKILL="bmad:ux"
   WHY="No ux-design.md. UX is recommended when the project has a UI."
   NOTE="If the project has NO user interface, skip UX and proceed to architecture."
