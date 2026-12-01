@@ -23,7 +23,7 @@ Output waves.json:
 
 Test policy (--full-suite):
   final-pr (default) : every wave merges into ONE integration branch (--integration-branch,
-                       default integration/bmad); after each wave merge only the
+                       default integration/next); after each wave merge only the
                        conflict_zone is tested; the full suite + project-required checks run
                        once, on the final PR integration branch -> main.
   per-wave           : legacy behaviour, integration/wave-N -> main after every wave.
@@ -59,7 +59,7 @@ def slugify(sid, slug):
     return f"story/{sid}-{slug}" if slug else f"story/{sid}"
 
 
-def plan(graph, full_suite="final-pr", integration_branch="integration/bmad",
+def plan(graph, full_suite="final-pr", integration_branch="integration/next",
          own_tests=("wave-1", "critical")):
     max_parallel = int(graph.get("max_parallel", 3) or 3)
     nodes = {n["id"]: n for n in graph.get("nodes", [])}
@@ -173,7 +173,7 @@ def main(argv=None):
     ap.add_argument("--out", default="waves.json")
     ap.add_argument("--full-suite", choices=["final-pr", "per-wave"], default="final-pr",
                     help="When the full test suite runs (config testing.full_suite).")
-    ap.add_argument("--integration-branch", default="integration/bmad",
+    ap.add_argument("--integration-branch", default="integration/next",
                     help="Single integration branch for final-pr mode (config testing.integration_branch).")
     ap.add_argument("--own-tests", default="wave-1,critical",
                     help="Stories that run their OWN tests at merge: wave-1, critical (risk>=12), none.")

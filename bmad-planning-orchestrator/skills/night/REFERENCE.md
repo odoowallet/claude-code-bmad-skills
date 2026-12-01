@@ -56,6 +56,21 @@ sources, in order, citing the source in `night/progress.md`:
 6. `bmad:advisory` Reopen-scan: list rejected R-records whose trigger may have fired.
 7. `scripts/scope-conflict-check.sh` across backlog stories; fix overlaps in drafts.
 8. `bmad:retrospective` draft for an epic whose stories are all `done`.
+8b. **Consolidation** (`bmad:consolidate`):
+   - **Verify** first: when `consolidation/baseline.json` and `after.json` exist and the
+     plan's Verification table has no verdict for them, run `consolidate_check.py compare`
+     and record the verdict. A FAIL becomes a morning item: a CQ for a test missing from
+     Approved removals, and a `backlog` fix story draft via `bmad:correct-course` for a
+     schema difference or an unprotected AC.
+   - **Scan** when `bmad:help` reports `CONSOLIDATE_DUE`: run the read-only scan, confirm the
+     findings by reading the files, and draft `consolidation-plan.md` and the cleanup
+     stories as `backlog`.
+   - Night Ladder for its decisions: merging identical tests, deleting tests of code whose
+     removal a story or D-ID records, and re-enabling a skipped test are tactical. The
+     migration cut-off, squashing anything a data-keeping environment applied, removing an
+     AC's only test, and dropping or moving a data migration are **Rung 3 — PARK** (Open
+     CQ + brief). Their stories stay `backlog`; the night never fills Approved removals
+     with a strategic row.
 9. **Test-policy upkeep:** re-run `bmad:parallel-plan` Update for batches whose stories
    moved today (fresh conflict zones and per-wave test tables); have `readiness-auditor`
    check every story names tests for each AC and has a Run policy line; build the

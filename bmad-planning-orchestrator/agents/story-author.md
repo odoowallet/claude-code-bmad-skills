@@ -194,6 +194,25 @@ Write the Run policy line from `testing:` in `config.yaml` (default: not run per
 tests covering this story's conflict-zone paths run in the wave conflict check; all run
 at the final PR). The story still names the tests to author for each AC.
 
+**Migrations in the same batch**
+When this story adds a migration for a table that another story of the same unreleased batch
+(same integration branch, not yet merged to `main`) already changes, add a Dev Note:
+`Unreleased migration on <table> also in story X.Y — collapsible before release
+(bmad:consolidate Pre-release).` Do not plan an edit to the other story's migration file;
+it belongs to that story's Owned Scope.
+
+**Nothing outside mentions BMAD** (`publish.mention_bmad: false`, or `brownfield.publish: export`)
+Add this line at the top of Dev Notes: `Publishing rule: do not mention BMAD, skill names
+(bmad:…), the planning folder or planning ids in code, comments, test / migration names,
+commit messages, branch names, or PR / issue text. Use plain titles.` Suggested names for
+branches, migrations and tests in the story are plain words too (e.g. `feat/order-refund`,
+`add_refund_reason_to_orders`), never `bmad`, a story number or a planning id.
+
+**Consolidation stories** (from `consolidation/consolidation-plan.md`)
+Copy the verification contract (`skills/consolidate/REFERENCE.md` §4) into LOCKED ACs, cite
+`[Source: consolidation/consolidation-plan.md#CF-NN]` in Dev Notes, list each removed test
+from Approved removals, and write the batch test policy (§5) as the Run policy line.
+
 **Decision citations**
 When a Dev Note or AC rests on an accepted decision, cite it: `[Source: decision-log.md#D-NNN]`
 in Dev Notes, `(D-NNN)` at the end of an AC.

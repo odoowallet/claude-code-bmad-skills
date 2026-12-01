@@ -1,38 +1,56 @@
 #!/usr/bin/env bash
 # BMAD Planning & Orchestrator — PUBLISH GUARD (PreToolUse on Bash)
 #
-# Active only when config.yaml has brownfield.publish: export (the planning workspace
-# stays on this machine; the team gets exports in the project's own formats).
+# Active when config.yaml has publish.mention_bmad: false, or brownfield.publish: export
+# (which implies it). Nothing that leaves the machine may reveal that BMAD was used:
 #   - `git add` that names the output folder or CLAUDE.local.md (incl. -f/--force) → blocked
-#   - `git commit` → runs sdd_export.py leak-check (staged; all tracked changes with -a):
-#     blocked when planning-workspace files are staged or BMAD ids (CQ-/D-/R-/L-NNN)
-#     appear in added lines.
+#   - `git commit` → mention_check.py commit: staged planning files, added lines, file paths
+#     or the commit message that mention BMAD / the output folder → blocked.
+#     Export mode also runs sdd_export.py leak-check (BMAD ids CQ-/D-/R-/L-NNN).
+#   - new branch names (checkout -b, switch -c, branch, worktree add -b) and `git push`
+#     refspecs that contain "bmad" → blocked
+#   - `gh pr|issue|release create|edit|comment` whose title / body mentions BMAD → blocked
 # Silent and instant otherwise. It only blocks; it never runs git writes itself.
 
 . "$(dirname "$0")/lib-night.sh"
 [ -n "$CFG" ] || exit 0
 input=$(cat)
 cmd=$(printf '%s' "$input" | json_str command)
-case "$cmd" in *git*) ;; *) exit 0 ;; esac
+case "$cmd" in *git*|*gh*) ;; *) exit 0 ;; esac
+no_mention || exit 0
+publish=$(cfg_section_val brownfield publish)
 
-publish=$(awk '/^[^ \t#]/{inside=($0 ~ /^brownfield:/)} inside && /^[ \t]+publish:/{v=$0; sub(/^[^:]*:[ \t]*/,"",v); sub(/[ \t]+#.*$/,"",v); gsub(/["\x27]/,"",v); print v; exit}' "$CFG")
-[ "$publish" = "export" ] || exit 0
-
+P=$(cd "$(dirname "$0")/../.." && pwd)
 S='(^|[;&|(]|\$\()[[:space:]]*'
-if printf '%s' "$cmd" | grep -qE "${S}git([[:space:]]+-[cC][[:space:]]+[^[:space:]]+)*[[:space:]]+add[[:space:]]"; then
+G="${S}git([[:space:]]+-[cC][[:space:]]+[^[:space:]]+)*[[:space:]]+"
+block() { { echo "bmad publish guard: $1"; [ -n "${2:-}" ] && printf '%s\n' "$2"; } >&2; exit 2; }
+
+if printf '%s' "$cmd" | grep -qE "${G}add[[:space:]]"; then
   if printf '%s' "$cmd" | grep -qE "(^|[[:space:]/\"'])(${OUT}(/|[[:space:]\"']|$)|CLAUDE\.local\.md)"; then
-    echo "bmad publish guard: ${OUT}/ and CLAUDE.local.md stay local (brownfield.publish: export). Export what the team needs with bmad:adopt-sdd Export instead." >&2
-    exit 2
+    block "${OUT}/ and CLAUDE.local.md stay local (nothing that leaves this machine may mention BMAD). Export what the team needs with bmad:adopt-sdd Export instead."
   fi
 fi
-if printf '%s' "$cmd" | grep -qE "${S}git([[:space:]]+-[cC][[:space:]]+[^[:space:]]+)*[[:space:]]+commit([[:space:]]|$)"; then
-  P=$(cd "$(dirname "$0")/../.." && pwd)
+
+deleting=0   # removing an old bmad-named branch is always fine
+printf '%s' "$cmd" | grep -qE "${G}(branch[[:space:]]+(-[a-zA-Z]*[dD][a-zA-Z]*|--delete)|push[^;&|]*(--delete|[[:space:]]:[^[:space:]]))" && deleting=1
+if [ "$deleting" = 0 ] && { printf '%s' "$cmd" | grep -qiE "${G}(checkout[[:space:]]+-[bB]|switch[[:space:]]+-[cC]|branch([[:space:]]+-[a-zA-Z]+)*|worktree[[:space:]]+add[^;&|]*-[bB])[[:space:]]+[^[:space:];&|]*bmad" \
+   || printf '%s' "$cmd" | grep -qiE "${G}push[^;&|]*[[:space:]:][^[:space:];&|]*bmad[^[:space:];&|]*"; }; then
+  block "branch names must not mention BMAD — use a plain name (e.g. integration/next, feat/<slug>)."
+fi
+
+if printf '%s' "$cmd" | grep -qE "${G}commit([[:space:]]|$)"; then
   all=""; printf '%s' "$cmd" | grep -qE "commit[^;&|]*[[:space:]]-[a-zA-Z]*a" && all="--all"
-  report=$(CLAUDE_PROJECT_DIR="$ROOT" bash "$P/scripts/py.sh" "$P/skills/adopt-sdd/scripts/sdd_export.py" leak-check $all 2>&1)
-  if [ $? -ne 0 ]; then
-    { echo "bmad publish guard: commit blocked (brownfield.publish: export)."; printf '%s\n' "$report"
-      echo "Unstage planning-workspace files; replace BMAD ids with the SDD id (e.g. T021) or readable text."; } >&2
-    exit 2
+  report=$(CLAUDE_PROJECT_DIR="$ROOT" bash "$P/scripts/py.sh" "$P/scripts/mention_check.py" commit $all --cmd "$cmd" 2>&1) \
+    || block "commit blocked." "$report"
+  if [ "$publish" = "export" ]; then
+    report=$(CLAUDE_PROJECT_DIR="$ROOT" bash "$P/scripts/py.sh" "$P/skills/adopt-sdd/scripts/sdd_export.py" leak-check $all 2>&1) \
+      || block "commit blocked (brownfield.publish: export)." "$report
+Unstage planning-workspace files; replace BMAD ids with the SDD id (e.g. T021) or readable text."
   fi
+fi
+
+if printf '%s' "$cmd" | grep -qE "${S}gh[[:space:]]+(pr|issue|release)[[:space:]]+(create|edit|comment|review)([[:space:]]|$)"; then
+  report=$(CLAUDE_PROJECT_DIR="$ROOT" bash "$P/scripts/py.sh" "$P/scripts/mention_check.py" text --cmd "$cmd" 2>&1) \
+    || block "PR / issue text blocked." "$report"
 fi
 exit 0

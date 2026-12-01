@@ -69,7 +69,8 @@ Use TodoWrite with these steps.
    Ask once only if truly ambiguous.
 3. **Queue.** Agree an ordered list of planning items with the user, e.g. "author stories
    for epic 3", "readiness audit", "elicit PRD NFRs", "research X", "threat model
-   draft", "retrospective draft for epic 2". Initiative: `queue-only` (default) or
+   draft", "retrospective draft for epic 2", "consolidation scan", "verify the
+   consolidation reports". Initiative: `queue-only` (default) or
    `planning` (see REFERENCE.md §Initiative).
 4. **Preflight.** Read `project-brain.md`, `sprint-status.yaml`, `cq-log.md`. Then run the
    **CQ preflight**: `bmad:cq` Auto-decide (`cq.preflight`, missing = `auto`) decides every
@@ -85,7 +86,7 @@ Use TodoWrite with these steps.
    them ends the night, and that the night uses the same subscription quota as day work.
 6. **Run the night.** Work the queue top-down with the normal skills
    (`bmad:epics-and-stories`, `bmad:readiness-check`, `bmad:elicit`, `bmad:research`,
-   `bmad:threat-model`, `bmad:retrospective`, …), fanning out subagents for independent
+   `bmad:threat-model`, `bmad:retrospective`, `bmad:consolidate` Scan / Verify, …), fanning out subagents for independent
    items. The charter is write-protected at night: log each start / finish / fork / park
    as one line in `night/progress.md` (format in REFERENCE.md §6). Apply the **Night
    Ladder** to every decision:

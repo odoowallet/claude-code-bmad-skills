@@ -234,19 +234,19 @@ Plugin **lập kế hoạch** test, còn **dev tool chạy**. Mặc định tron
 testing:
   during_epic: "conflict"            # trong lúc làm: chỉ test vùng xung đột
   full_suite: "final-pr"             # test đầy đủ chỉ ở PR cuối
-  integration_branch: "integration/bmad"
+  integration_branch: "integration/next"
   final_pr_requirements: []          # yêu cầu test của dự án/SDD, Claude tự điền kèm nguồn
 ```
 
 Luồng làm việc:
 
 ```text
-wave 1: story/1.1, story/2.1 ──merge──▶ integration/bmad ── kiểm tra merge sạch
-wave 2: story/1.2, story/2.2 ──merge──▶ integration/bmad ── chỉ test VÙNG XUNG ĐỘT
+wave 1: story/1.1, story/2.1 ──merge──▶ integration/next ── kiểm tra merge sạch
+wave 2: story/1.2, story/2.2 ──merge──▶ integration/next ── chỉ test VÙNG XUNG ĐỘT
 ...                                                           (file/module wave này
                                                                đụng chung với wave trước,
                                                                + API/schema/event bị đổi)
-xong hết ──▶ PR cuối: integration/bmad → main ── TEST ĐẦY ĐỦ + yêu cầu của SDD
+xong hết ──▶ PR cuối: integration/next → main ── TEST ĐẦY ĐỦ + yêu cầu của SDD
 ```
 
 - **Vùng xung đột** do `bmad:parallel-plan` tự tính: các story bị tách ra wave khác nhau vì trùng file hoặc trùng module dùng chung. Kế hoạch `parallelization-plan.md` ghi rõ từng wave cần test những gì.

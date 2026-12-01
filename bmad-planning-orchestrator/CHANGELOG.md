@@ -4,6 +4,72 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.20.0] — 2026-12-01
+
+Tracks upstream **BMAD Method v6.x**.
+
+### Added
+- **`bmad:consolidate`**: plans the cleanup of migrations and tests that pile up over sprints.
+  Four intents:
+  - **Scan** → `consolidation/consolidation-plan.md` + `scan.json`. The read-only
+    `consolidate_check.py scan` reports, with an evidence grade:
+    - migrations: a column or table created then dropped (M1/M2), a table changed in many
+      migrations (M3), data migrations (M4), the count over the threshold (M5), a column
+      altered repeatedly (M6);
+    - tests: skipped (T1), duplicate names (T2), imports of removed code (T3), identical
+      bodies (T4), no assertion (T5).
+    Findings become `CF-NN` with an action and their AC impact. The migration cut-off, any
+    production squash, removing an AC's only test, and data migrations are strategic user
+    decisions. Removals go in an **Approved removals** table.
+  - Cleanup stories run as their own batch (`integration/consolidate-<date>`): a baseline
+    story in wave 1, the migration squash alone in its wave with `Risk: high`, and test
+    cleanup by area. Each carries a LOCKED **before/after verification contract**: schema
+    equality from a fresh DB, upgrade from the production head is a no-op, every
+    baseline-passing test still passes or is an approved removal, no AC loses its test,
+    old migrations archived for rollback.
+  - **Pre-release**: collapse the migrations an integration batch added that no shared
+    environment has applied, before its final PR.
+  - **Verify**: `consolidate_check.py compare baseline.json after.json --plan …` reads the
+    dev tool's reports. Exit 0 = PASS, 2 = FAIL. Tests failing at baseline are reported as
+    pre-existing.
+- `config.yaml` → `consolidate:` (`every_epics`, `migration_dirs`, `test_dirs`,
+  `migration_threshold`, `table_change_threshold`, `prerelease_squash`, `legacy`).
+- `bmad:help` suggests a Scan once `consolidate.every_epics` epics are done and not yet in
+  a consolidation plan (`**Epics covered:**`).
+- `story-author` notes when a migration touches a table another unreleased story of the
+  same batch changes, and copies the verification contract into consolidation stories.
+- `bmad:parallel-plan` adds the Pre-release collapse to the final-PR checklist and plans
+  consolidation batches separately from feature waves.
+- Brownfield: the legacy zone is in scope only with `consolidate.legacy: true` and a decided CQ.
+- Night mode: Scan and Verify are night-safe (read-only, write only
+  `<output>/consolidation/`; the floor allows them and still blocks test runners, `rm`,
+  `git rm` and framework squash commands). They can be queued, or picked by
+  `initiative: planning` (`night/REFERENCE.md` §3 item 8b). The migration cut-off,
+  squashing applied migrations, removing an AC's only test, and data migrations are
+  parked as Open CQs, never decided overnight. A Verify FAIL becomes morning items.
+- Guide: `docs/huong-dan-su-dung.md` §7b (including a "Chạy đêm" subsection) and §6c.
+- **`publish.mention_bmad: false`**: nothing that leaves the machine mentions BMAD.
+  `brownfield.publish: export` implies it.
+  - New `scripts/mention_check.py`:
+    - `commit`: staged files, added lines, paths and the commit message;
+    - `text`: PR / issue / release title and body;
+    - `exclude`: adds the output folder and `CLAUDE.local.md` to `.git/info/exclude`;
+    - `status`.
+  - The publish guard now also runs in this mode. It blocks `git add` of the workspace, a
+    commit that mentions BMAD, new or pushed branch names containing `bmad` (deleting one is
+    fine), and `gh pr|issue|release create|edit|comment` text that mentions it.
+  - `session-start` prints the rule. `story-author` adds a publishing rule line to Dev
+    Notes and suggests plain branch, migration and test names. `bmad:init` asks once and
+    sets it up. `bmad:parallel-plan` replaces a configured branch name containing `bmad`.
+  - Docs export strips `bmad:` skill names and output-folder paths, and refuses to write a
+    file that still mentions BMAD. Export markers are now `<!-- sync:k… -->`; old
+    `<!-- bmad:k… -->` pairs are still read.
+  - Default integration branch renamed from `integration/bmad` to `integration/next`.
+    Existing configs keep their value.
+  - `bmad-cq-gate` 0.2.1: in this mode, provisional code is marked with a plain
+    `provisional: <question>` comment instead of `CQ-NNN provisional`.
+- Guide: `docs/huong-dan-su-dung.md` §7c.
+
 ## [0.19.0] — 2026-11-30
 
 Tracks upstream **BMAD Method v6.x**.

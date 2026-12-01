@@ -41,6 +41,15 @@ languages:
 # Zones are declared here; the conventions of the legacy zone are recorded in
 # project-documentation.md ("Existing Artifact Conventions").
 # Paths are a file or directory, optionally ending in /**.
+# What leaves this machine (code, commits, branch names, PRs, exported docs).
+publish:
+  mention_bmad: true          # false = nothing that leaves the machine may mention BMAD: the output
+                              #   folder stays local (.git/info/exclude), stories tell the dev tool
+                              #   to keep BMAD, the planning folder and skill names out of code,
+                              #   comments, test / migration names, commits, branches and PR text,
+                              #   and the publish guard blocks a commit / branch / PR that does.
+                              #   brownfield.publish: export implies false.
+
 brownfield:
   enabled: false
   legacy_code: []        # e.g. ["src/**"]
@@ -65,7 +74,7 @@ testing:
   full_suite: "final-pr"         # final-pr = full suite + project/SDD-required checks run once, on the
                                  #   final PR (integration branch -> main) when every story is done
                                  # per-wave = legacy: integration/wave-N -> main after every wave
-  integration_branch: "integration/bmad"   # final-pr: every wave merges here; wave N+1 branches from it
+  integration_branch: "integration/next"   # final-pr: every wave merges here; wave N+1 branches from it
                                  #   (final_pr_scope: epic → integration/epic-<N>, one per epic)
   final_pr_scope: "epic"         # epic = one integration branch + final PR per epic (smaller, easier to fix)
                                  # release = per group of epics you name · all = every ready story in one batch
@@ -78,6 +87,19 @@ testing:
   nightly_ci_workflow: "nightly-full-suite"   # CI workflow name bmad:night reads (gh run list/view, read-only)
   final_pr_requirements: []      # what the final PR must pass, copied from the project / SDD with source,
                                  #   e.g. "full test suite (CONTRIBUTING.md)", "e2e smoke (.specify/memory/constitution.md §III)"
+
+# Consolidation (bmad:consolidate): plan the cleanup of migrations and tests that pile up over
+# sprints. Planning only: the dev tool does the cleanup and writes before/after reports.
+consolidate:
+  every_epics: 1                 # bmad:help suggests a Scan after this many epics are done since the
+                                 #   last consolidation plan; 0 = never suggest
+  migration_dirs: []             # empty = auto-detect (migrations/, db/migrate/, alembic/versions/, ...)
+  test_dirs: []                  # empty = auto-detect (tests/, __tests__/, *.test.ts, *_spec.rb, ...)
+  migration_threshold: 50        # more migration files than this = baseline squash candidate (M5)
+  table_change_threshold: 4      # one table changed in this many migrations = squash candidate (M3)
+  prerelease_squash: true        # parallel-plan adds "collapse this batch's unreleased migrations"
+                                 #   to the final-PR checklist (bmad:consolidate Pre-release)
+  legacy: false                  # brownfield protect mode: include the legacy zone (needs a decided CQ)
 
 # Night mode (bmad:night): unattended PLANNING overnight behind a floor (plan only, inside the
 # output folder; nothing becomes ready-for-dev until the morning). OFF by default.

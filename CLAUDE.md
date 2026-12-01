@@ -25,7 +25,7 @@ it off instead. This is the line reviewers must protect (`bmad:builder`'s
 .claude-plugin/marketplace.json          # marketplace "bmad-method-harness", one plugin entry → ./bmad-planning-orchestrator
 bmad-planning-orchestrator/
 ├── .claude-plugin/plugin.json           # manifest: name, version, userConfig, hooks path
-├── skills/<skill>/SKILL.md              # 30 auto-discovered, model-invoked skills (+ REFERENCE.md, scripts/, templates/)
+├── skills/<skill>/SKILL.md              # 31 auto-discovered, model-invoked skills (+ REFERENCE.md, scripts/, templates/)
 ├── agents/*.md                          # planning subagents (story-author, epic-scoper, readiness-auditor)
 ├── hooks/hooks.json + scripts/          # SessionStart context, Stop nudge, PreCompact brain flush,
 │                                        #   bmad:night floor/wake/continue (dormant unless a charter is open)
@@ -82,6 +82,11 @@ bmad-planning-orchestrator/
 - **Export mode keeps BMAD out of the repo.** With `brownfield.publish: export` nothing
   under the output folder is committed, team-facing content is exported in the project's
   own format, and no BMAD id (CQ-/D-/R-/L-NNN) may reach committed files or code.
+- **`publish.mention_bmad: false` keeps the word BMAD out of everything shared.** Code,
+  comments, test / migration names, commits, branch names, PR text and exported docs never
+  name BMAD, a `bmad:` skill or the output folder (export mode implies it). Anything a skill
+  suggests for those places uses plain names; default integration branch is
+  `integration/next`. `scripts/mention_check.py` + the publish guard enforce it.
 - **Test policy is planned, never run.** Default: conflict-zone tests after each wave
   merge, full suite + project/SDD test rules only on the final PR (integration branch →
   main). Skills write this into plans, stories, and the handoff; the dev tool runs tests.

@@ -12,7 +12,7 @@ formats. This script does the deterministic parts:
   python3 -I sdd_export.py leak-check [--all]    # staged changes (or all uncommitted with --all):
                                                  # fail on <output>/ files or BMAD IDs (CQ-/D-/R-/L-NNN)
   python3 -I sdd_export.py key CQ-012            # opaque marker for an exported block:
-                                                 # <!-- bmad:k1a2b3c4 -->
+                                                 # <!-- sync:k1a2b3c4 --> (old <!-- bmad:k… --> still read)
 
 Docs export (deterministic transform, nothing else in the repo is touched):
   <output>/business-processes/*.md → <export_docs_dir>/business-processes/
@@ -127,11 +127,18 @@ def readable(bmad_id, t):
     return s
 
 
+OUT_NAME = [""]  # output folder, set in main()
+
+
 def transform(text, t, src_rel):
     text = re.sub(r"^##\s+Claims\b.*?(?=^##\s|\Z)", "", text, flags=re.S | re.M)
     text = re.sub(r"\s?\[C-\d+\]", "", text)
     text = re.sub(r"\[Source:\s*(?:%s)[^\]]*\]" % BMAD_ONLY, "", text)
     text = ID_RE.sub(lambda m: readable(m.group(0), t), text)
+    # exported docs never reveal the planning tool: skill names and the workspace path go
+    text = re.sub(r"`?/?bmad:[\w-]+`?", "planning", text)
+    if OUT_NAME[0]:
+        text = re.sub(r"(?:\./)?%s/" % re.escape(OUT_NAME[0]), "", text)
     header = "<!-- generated:%s — regenerate from the planning workspace, do not edit by hand -->\n" % key(src_rel)
     return header + text.rstrip() + "\n"
 
@@ -140,13 +147,14 @@ def main():
     a = sys.argv[1:]
     cmd = a[0] if a else ""
     if cmd == "key" and len(a) > 1:
-        print("<!-- bmad:%s -->" % key(a[1]))
+        print("<!-- sync:%s -->" % key(a[1]))
         return 0
     cfg = find_config()
     if not cfg:
         print("No BMAD config.yaml found.", file=sys.stderr)
         return 1
     out = out_rel(cfg)
+    OUT_NAME[0] = out
     out_dir = os.path.join(ROOT, out)
     bf = block(cfg, "brownfield")
     publish = bf.get("publish", "commit").lower()
@@ -240,6 +248,10 @@ def main():
                 print("  ! %s exists and was not generated — not overwritten (rename or remove it first)" % dst_rel)
                 continue
             if old == new:
+                continue
+            left = [i for i, ln in enumerate(new.splitlines(), 1) if re.search(r"bmad", ln, re.I)]
+            if left:
+                print("  ! %s still mentions BMAD on line(s) %s — reword the source; not written" % (dst_rel, ", ".join(map(str, left[:8]))))
                 continue
             changes.append((dst_rel, dst, new, "new" if old is None else "update"))
         print("Docs export — %s → %s/  (%s)" % (out, docs, "APPLY" if apply else "dry run"))

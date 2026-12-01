@@ -139,7 +139,8 @@ formats. Run Export after decisions change and **before handoff**.
    Rules: show the proposed text / diff first and write after the user agrees; write
    **readable text, never BMAD ids** (CQ-/D-/R-/L-NNN, story numbers) — use SDD ids and
    titles; wrap every exported block in an opaque marker from `sdd_export.py key <id>`
-   (`<!-- bmad:k… -->` … `<!-- /bmad:k… -->`) so a later Export updates it in place and
+   (`<!-- sync:k… -->` … `<!-- /sync:k… -->`; an older `<!-- bmad:k… -->` pair is read the
+   same way and rewritten as `sync:` on the next Export) so a later Export updates it in place and
    never touches text people wrote; log each export in `{outputFolder}/export-log.md`.
 3. **Code markers:** story Dev Notes tell the dev tool to mark provisional code with the
    **SDD task id** (`T021 provisional`), never a CQ id.

@@ -7,8 +7,8 @@
   "testPolicy": {
     "duringEpic": "conflict",
     "fullSuite": "final-pr",
-    "integrationBranch": "integration/bmad",
-    "finalPr": "integration/bmad -> main",
+    "integrationBranch": "integration/next",
+    "finalPr": "integration/next -> main",
     "finalPrRequirements": ["full test suite"],
     "conflictZones": [
       { "wave": 1, "paths": [], "modules": [], "sharedSurfaces": [] },

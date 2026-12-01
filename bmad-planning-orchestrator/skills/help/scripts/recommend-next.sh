@@ -43,6 +43,7 @@ NIGHT_OPEN="$(get NIGHT_OPEN)"
 MORNING_PENDING="$(get MORNING_PENDING)"
 ADVISORY_PAUSE="$(get ADVISORY_PAUSE)"
 RETRO_DUE="$(get RETRO_DUE)"
+CONSOLIDATE_DUE="$(get CONSOLIDATE_DUE)"
 SDD_DRIFT="$(get SDD_DRIFT)"
 
 # Track flags
@@ -126,6 +127,11 @@ elif [ "${STORY_COUNT:-0}" -gt 0 ] && [ "${READY_COUNT:-0}" -lt "${STORY_COUNT:-
 elif [ -n "${RETRO_DUE:-}" ]; then
   SKILL="bmad:retrospective"
   WHY="Every story of epic(s) ${RETRO_DUE} is done and no retrospective exists yet. Capture lessons (L-IDs) and feed them into the next epic's stories."
+  [ -n "${CONSOLIDATE_DUE:-}" ] && NOTE="Then bmad:consolidate (Scan): epic(s) ${CONSOLIDATE_DUE} done since the last consolidation plan — plan the cleanup of redundant migrations and tests with a before/after check."
+elif [ -n "${CONSOLIDATE_DUE:-}" ]; then
+  SKILL="bmad:consolidate"
+  WHY="Epic(s) ${CONSOLIDATE_DUE} are done and not covered by a consolidation plan. Scan (read-only) for migrations and tests that piled up, and plan their cleanup as a separate batch with a before/after verification contract."
+  NOTE="Run it when no feature wave is in flight. Set consolidate.every_epics: 0 in config.yaml to stop this suggestion."
 elif [ "${BEYOND_COUNT:-0}" -gt 0 ]; then
   SKILL="(none — implementation underway externally)"
   WHY="Stories have advanced past ready-for-dev (in-progress/review/done). Implementation is running in an external dev tool — outside this plugin's scope."
