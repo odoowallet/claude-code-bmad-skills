@@ -29,6 +29,7 @@ else
   R=$(cd "$ROOT" && bash "$P/skills/help/scripts/recommend-next.sh" "$OUT" 2>/dev/null)
   SKILL=$(printf '%s\n' "$R" | sed -n 's/^NEXT_SKILL=//p' | head -1)
   WHY=$(printf '%s\n' "$R" | sed -n 's/^Why:[[:space:]]*//p' | head -1)
+  NOTE=$(printf '%s\n' "$R" | sed -n 's/^Note:[[:space:]]*//p' | head -1 | cut -c1-700)
 fi
 [ -n "$SKILL" ] || exit 0
 case "$SKILL" in "(none"*) LINE="BMAD: ${SKILL#(}"; LINE="${LINE%)}" ;; *) LINE="BMAD next: /${SKILL} — ${WHY}" ;; esac
@@ -36,6 +37,7 @@ LINE=$(printf '%s' "$LINE" | cut -c1-300)
 
 if [ "$MODE" = "--context" ]; then
   echo "${LINE}"
+  [ -n "$NOTE" ] && echo "Notes: ${NOTE}"
   echo "(bmad:help router. When your reply finishes or changes a planning step, end it with one line in the user's language: the next step and why, e.g. \"Bước tiếp theo: /${SKILL} — …\". Skip it for unrelated questions.)"
   exit 0
 fi

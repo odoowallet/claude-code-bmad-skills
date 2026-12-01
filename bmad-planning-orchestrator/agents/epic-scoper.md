@@ -102,9 +102,25 @@ Rules:
 ### Disjoint ownership is the goal
 
 Stories within this epic whose Owned File/Module Scopes do not intersect can be developed in
-parallel by separate story-author agents and separate dev agents later. Overlapping scopes
-require explicit serialization (Blocked-by links). Minimize overlaps through tight scoping —
-do not manufacture false conflicts with overly broad globs.
+parallel by separate story-author agents and separate dev agents later. Minimize overlaps
+through tight scoping — do not manufacture false conflicts with overly broad globs.
+
+**Shared hotspot files: decouple, do not serialise.** When three or more stories would all
+edit the same file, plan ONE small **foundation story** first, alone in its wave, that
+removes the hotspot. Then every later story owns its own file and they run in parallel.
+Typical hotspots:
+- an append-only list (testdata route lists, allow-lists);
+- a registration entry point (`main.go`, router, DI container);
+- an i18n bundle, a barrel `index.ts`, or a dependency manifest.
+
+Typical fixes:
+- split the list into one file per group, in a folder the reader loads;
+- register routes per group file;
+- wire the shared hook once.
+
+A "Blocked by" link needs a real reason: the story reads something the other produces.
+"Shares a file" is a collision, not a dependency. Fix the collision, and never chain stories
+1→2→3→4 for it.
 
 ## Step 4 — Order stories (dependency graph within the epic)
 

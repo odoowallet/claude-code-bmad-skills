@@ -225,6 +225,12 @@ echo "HAS_PRD=$([ $HAS_PRD -eq 0 ] && echo 1 || echo 0)"
 echo "HAS_SPEC=$([ $HAS_SPEC -eq 0 ] && echo 1 || echo 0)"
 echo "HAS_EPICS=$([ $HAS_EPICS -eq 0 ] && echo 1 || echo 0)"
 echo "HAS_UX=$([ $HAS_UX -eq 0 ] && echo 1 || echo 0)"
+HAS_UI_CODE=0
+for pj in "${CLAUDE_PROJECT_DIR:-$PWD}"/package.json "${CLAUDE_PROJECT_DIR:-$PWD}"/*/package.json; do
+  [ -f "$pj" ] && grep -qE '"(react|next|vue|nuxt|svelte|@sveltejs/kit|@angular/core|astro|solid-js)"[[:space:]]*:' "$pj" 2>/dev/null && { HAS_UI_CODE=1; break; }
+done
+echo "HAS_UI_CODE=${HAS_UI_CODE}"
+echo "HAS_CURRENT_UI=$([ -f "$OUT/current-ui.md" ] && echo 1 || echo 0)"
 echo "HAS_ARCH=$([ $HAS_ARCH -eq 0 ] && echo 1 || echo 0)"
 echo "HAS_DEVOPS=$([ $HAS_DEVOPS -eq 0 ] && echo 1 || echo 0)"
 echo "HAS_THREAT=$([ $HAS_THREAT -eq 0 ] && echo 1 || echo 0)"
@@ -237,6 +243,14 @@ echo "CONSOLIDATE_DUE=${CONSOLIDATE_DUE}"
 REPORT_DUE=$(CLAUDE_PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$PWD}" bash "$(cd "$(dirname "$0")/../../.." && pwd)/scripts/py.sh" "$(cd "$(dirname "$0")/../.." && pwd)/report/scripts/report_facts.py" due 2>/dev/null | tail -1)
 case "$REPORT_DUE" in *[!0-9.,a-z]*) REPORT_DUE="" ;; esac
 echo "REPORT_DUE=${REPORT_DUE}"
+echo "HAS_PARALLEL_PLAN=$(ls "$OUT"/parallelization-plan*.md "$OUT"/waves.json >/dev/null 2>&1 && echo 1 || echo 0)"
+# stories that wait on external items (sprint-status `waiting_for: [...]`, non-empty)
+WAITING_COUNT=$(grep -cE '^[[:space:]]*waiting_for:[[:space:]]*\[[[:space:]]*[^][:space:]]' "$OUT/sprint-status.yaml" 2>/dev/null); WAITING_COUNT=${WAITING_COUNT:-0}
+echo "WAITING_COUNT=${WAITING_COUNT}"
+HOT=""
+[ -n "$STORY_DIR" ] && [ "${STORY_COUNT:-0}" -ge 3 ] && HOT=$(CLAUDE_PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$PWD}" bash "$(cd "$(dirname "$0")/../../.." && pwd)/scripts/py.sh" "$(cd "$(dirname "$0")/../.." && pwd)/parallel-plan/scripts/hotspot-check.py" "$STORY_DIR" --summary 2>/dev/null | tail -1)
+echo "HOTSPOTS=$(printf '%s' "$HOT" | sed -n 's/.*HOTSPOTS=\([0-9]*\).*/\1/p')"
+echo "HOTSPOT_SAVES=$(printf '%s' "$HOT" | sed -n 's/.*SAVES=\([0-9]*\).*/\1/p')"
 echo "SDD_ADOPTED=${SDD_ADOPTED}"
 echo "SDD_DRIFT=${SDD_DRIFT}"
 echo "HAS_STORIES=$([ $HAS_STORIES -eq 0 ] && echo 1 || echo 0)"
