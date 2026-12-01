@@ -168,6 +168,13 @@ Each agent receives the list of file paths for its slice plus the field extracti
 table above. It returns a JSON array of story objects (no wave field yet).
 The coordinator merges, computes waves, sorts, and writes the manifest.
 
+## Dev session permissions
+
+When the stories run in parallel (worktrees), offer `bmad:preflight` with `--for dev`. It
+proposes allow rules for the session that implements the stories, based on the project's
+own tooling. The user reviews and applies them; this skill never runs them. Put the list in
+the summary you give the user, not in the manifest (its schema is unchanged).
+
 ## Key Guidelines
 
 1. Never fabricate field values — if a field is missing from a story file, emit `null`

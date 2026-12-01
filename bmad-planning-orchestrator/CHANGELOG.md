@@ -4,6 +4,28 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.21.0] — 2026-12-01
+
+Tracks upstream **BMAD Method v6.x**.
+
+### Added
+- **Auto-allow hook** (`hooks/scripts/auto-allow.sh`, PreToolUse). Parallel and night
+  planning no longer stalls on permission prompts. It approves only:
+  - edits inside the output folder;
+  - the plugin's own scripts, as a single command (no chaining, pipes, substitution or
+    redirects). `py.sh` may only run a plugin `.py`. Subcommands that write outside the
+    output folder keep the prompt;
+  - read-only `git` and `gh`.
+  Everything else prompts as before. Deny and ask rules, the night floor and the publish
+  guard still win. Turn it off with `permissions.auto_allow_planning: false`.
+- **`bmad:preflight`** (`preflight.py --for planning|parallel|night|dev [--mode] [--write]`):
+  - reads user, project and local settings plus the config;
+  - reports the mode, the hook, missing allow rules, and deny rules that block planning;
+  - proposes a `.claude/settings.local.json` snippet and merges it only on the user's yes.
+  `bmad:night` (preflight), the parallel fan-out in `bmad:epics-and-stories`, and
+  `bmad:handoff` (dev profile) call it. It never proposes bypassPermissions.
+- Guide: `docs/huong-dan-su-dung.md` §6d.
+
 ## [0.20.0] — 2026-12-01
 
 Tracks upstream **BMAD Method v6.x**.

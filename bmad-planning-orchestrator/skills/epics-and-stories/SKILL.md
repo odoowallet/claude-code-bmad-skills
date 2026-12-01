@@ -134,6 +134,9 @@ external dev tools MUST NOT edit them. They are the compiled, cited source of tr
 |-------|------|--------|
 | Agent N | Compile stories for Epic N as full context objects | `bmad-output/stories/N.*.story.md` |
 
+Before fanning out, run `bmad:preflight` with `--for parallel`, so no background
+agent stalls on a permission prompt. Fix any ✗ with the user first.
+
 Coordination: write shared context (PRD/architecture/track/sizing rule) to
 `bmad-output/context/sharding-context.md`; fan out one agent per epic; on return, the main
 context runs the scope-conflict check across ALL stories and resolves overlaps before any

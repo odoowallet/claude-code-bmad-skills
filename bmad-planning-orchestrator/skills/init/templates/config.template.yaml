@@ -101,6 +101,13 @@ consolidate:
                                  #   to the final-PR checklist (bmad:consolidate Pre-release)
   legacy: false                  # brownfield protect mode: include the legacy zone (needs a decided CQ)
 
+# Permission prompts (bmad:preflight). The auto-allow hook approves ONLY the plugin's own
+# safe actions: edits inside the output folder, the plugin's own scripts (single command;
+# not the few that write outside the output folder), and read-only git / gh. Everything
+# else still prompts; deny / ask rules, the night floor and the publish guard still win.
+permissions:
+  auto_allow_planning: true   # false = every action goes through the normal permission prompts
+
 # Night mode (bmad:night): unattended PLANNING overnight behind a floor (plan only, inside the
 # output folder; nothing becomes ready-for-dev until the morning). OFF by default.
 night:
