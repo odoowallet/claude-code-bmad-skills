@@ -110,7 +110,7 @@ you which skill to run next.
 
 ---
 
-## Skill catalog (32 skills)
+## Skill catalog (33 skills)
 
 **Orchestration spine**
 - `bmad:help` — “what do I run next?” router; skips optional phases
@@ -147,6 +147,7 @@ you which skill to run next.
 - `bmad:cq` — clarification questions with **provisional** decisions (no Lead/BA needed): Raise / Decide / Review / Reverse; Open CQs block `ready-for-dev`
 - `bmad:advisory` — stakes-judged recommendations (R-IDs): silent / inline / pause, never silently overriding an accepted decision; one pitch, re-open only on a stated trigger
 - `bmad:elicit` — deepen one weak section of any planning artifact with 16 elicitation methods (Socratic, Edge Case Mining, Pre-Mortem, Evidence Demand, …)
+- `bmad:report` — evidence-based, paste-ready task / epic / wave / PR / release reports (Markdown or Jira wiki), plus temporary ticket keys (TMP-) with a Jira CSV import and a scan that keeps them out of main; never posts anything
 - `bmad:preflight` — permission check before parallel / night runs; an auto-allow hook approves only the plugin's safe planning actions so runs do not stall on prompts
 - `bmad:consolidate` — read-only scan of redundant migrations and tests → a consolidation plan and cleanup stories with a before/after verification contract (schema equality, no lost test or AC); Verify reads the dev tool's reports (never edits, migrates or runs tests)
 - `bmad:retrospective` — epic retrospective from planning-side evidence → `lessons-learned.md` (L-IDs) fed into the next epic's stories

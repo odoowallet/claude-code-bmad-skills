@@ -44,6 +44,7 @@ MORNING_PENDING="$(get MORNING_PENDING)"
 ADVISORY_PAUSE="$(get ADVISORY_PAUSE)"
 RETRO_DUE="$(get RETRO_DUE)"
 CONSOLIDATE_DUE="$(get CONSOLIDATE_DUE)"
+REPORT_DUE="$(get REPORT_DUE)"
 SDD_DRIFT="$(get SDD_DRIFT)"
 
 # Track flags
@@ -135,6 +136,10 @@ elif [ -n "${CONSOLIDATE_DUE:-}" ]; then
   SKILL="bmad:consolidate"
   WHY="Epic(s) ${CONSOLIDATE_DUE} are done and not covered by a consolidation plan. Scan (read-only) for migrations and tests that piled up, and plan their cleanup as a separate batch with a before/after verification contract."
   NOTE="Run it when no feature wave is in flight. Set consolidate.every_epics: 0 in config.yaml to stop this suggestion."
+elif [ -n "${REPORT_DUE:-}" ]; then
+  SKILL="bmad:report"
+  WHY="Story(ies) ${REPORT_DUE} are done but have no report yet. Write the evidence-based task comment (and the PR description when the batch is complete) so the team has exact detail even without a Jira key."
+  NOTE="Reports are saved under reports/ for you to paste; nothing is posted automatically."
 elif [ "${BEYOND_COUNT:-0}" -gt 0 ]; then
   SKILL="(none — implementation underway externally)"
   WHY="Stories have advanced past ready-for-dev (in-progress/review/done). Implementation is running in an external dev tool — outside this plugin's scope."

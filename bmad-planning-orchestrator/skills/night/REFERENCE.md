@@ -56,6 +56,9 @@ sources, in order, citing the source in `night/progress.md`:
 6. `bmad:advisory` Reopen-scan: list rejected R-records whose trigger may have fired.
 7. `scripts/scope-conflict-check.sh` across backlog stories; fix overlaps in drafts.
 8. `bmad:retrospective` draft for an epic whose stories are all `done`.
+8a. **Reports** (`bmad:report`): draft the task comment for stories that are `done` without a
+   report, and the PR description for a batch whose stories are all done. Read-only sources;
+   writes only `reports/`. Nothing is posted; the morning reviews them.
 8b. **Consolidation** (`bmad:consolidate`):
    - **Verify** first: when `consolidation/baseline.json` and `after.json` exist and the
      plan's Verification table has no verdict for them, run `consolidate_check.py compare`

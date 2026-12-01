@@ -42,6 +42,7 @@ This file maps every skill in the BMAD Planning & Orchestrator plugin to its ups
 | `bmad:threat-model` | *(extension — adapts ideas from bmad-swarm's security role)* | Phase 3: Solutioning (required Enterprise) | STRIDE/DREAD `threat-model.md` from the architecture; THR-NNN threats, mitigations mapped to component + NFR, residual-risk register, Security work items (SWI-NN) for story creation; never audits code or scans CVEs |
 | `bmad:advisory` | *(extension — adapts bmad-swarm's advisory layer)* | Cross-phase advisory desk | Stakes-judged R-NNN recommendations (silent / inline / pause), contradiction floor, one-pitch rule with re-open triggers; accepted R → D-NNN in decision-log (Raise / Decide / Reopen-scan / Status) |
 | `bmad:elicit` | advanced elicitation | Cross-phase quality pass | Deepens ONE weak section of any planning artifact with 16 focused methods; before/after rewrite approved by the user; decisions → D-IDs, unknowns → CQ, unverified claims → `assumed` C-IDs. Method library adapted from bmad-swarm |
+| `bmad:report` | *(extension — no direct upstream skill)* | Implementation handoff / reporting | Evidence-based task / epic / wave / PR / release reports from the story, Dev Agent Record, read-only git and test reports; temporary ticket keys with jira-map.md, a Jira CSV import and a scan that keeps them out of main |
 | `bmad:preflight` | *(extension — no direct upstream skill)* | Cross-phase / run preparation | Permission preflight (planning / parallel / night / dev profiles) + the auto-allow hook that approves only safe planning actions, so unattended runs do not stall on prompts |
 | `bmad:consolidate` | *(extension — no direct upstream skill)* | Cross-phase / post-epic hygiene | Read-only scan of redundant migrations and tests → `consolidation/consolidation-plan.md` (CF-NN, user-decided migration cut-off, Approved removals) → cleanup stories in their own batch with a before/after verification contract; Pre-release collapse of a batch's unreleased migrations; Verify compares the dev tool's reports; never edits, migrates or runs tests |
 | `bmad:retrospective` | `bmad-retrospective` | Cross-phase / post-epic (SM) | Epic retrospective from planning-side evidence only; sourced L-NNN lessons in `lessons-learned.md` (observed → promoted → retired); human-gated promotion with a D-ID; feeds L-IDs into next-epic stories. L-ID ledger adapted from bmad-swarm |
@@ -75,7 +76,7 @@ Phase 4: Implementation handoff (required)
 Cross-phase (any point):
   bmad:init, bmad:help, bmad:correct-course,
   bmad:investigate, bmad:cq, bmad:advisory, bmad:elicit,
-  bmad:retrospective, bmad:consolidate, bmad:preflight, bmad:night, bmad:builder
+  bmad:retrospective, bmad:consolidate, bmad:preflight, bmad:report, bmad:night, bmad:builder
 
 Shared conventions (resources/): decision-traceability.md (D-IDs),
   claims-table.md (C-IDs); project-brain.md seeded by bmad:init

@@ -144,7 +144,9 @@ update `testing.integration_branch`. Story branches and merge messages carry no 
   own rules, e.g. a constitution that mandates full or e2e tests). With
   `consolidate.prerelease_squash: true` (default) and two or more stories in the batch adding
   migrations, the plan's final-PR checklist adds "collapse this batch's unreleased
-  migrations — `bmad:consolidate` Pre-release" before the PR opens.
+  migrations — `bmad:consolidate` Pre-release" before the PR opens. Every final-PR checklist
+  also has: real ticket keys resolved, or the stories marked `none` (`tickets.py status` /
+  `resolve`); `tickets.py scan --base main` clean; the PR description written by `bmad:report`.
 - **Consolidation batches** (`integration/consolidate-<date>`, from `bmad:consolidate`) are
   planned on their own, never mixed with feature waves: baseline story alone in wave 1, the
   migration squash story alone in its wave, and the batch test policy from the

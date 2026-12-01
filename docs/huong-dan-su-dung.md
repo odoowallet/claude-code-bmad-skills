@@ -671,6 +671,66 @@ Lưu ý:
 
 ---
 
+## 7d. Báo cáo công việc và mã Jira tạm (`bmad:report`)
+
+Nhiều khi chưa có, hoặc không có, mã Jira thật, nhưng team vẫn cần biết **chính xác** việc đã làm. `bmad:report` viết báo cáo dán được ngay vào task, epic, nhánh hay PR, chỉ dựa trên bằng chứng.
+
+### Nguồn và quy tắc chính xác
+
+- **Nguồn, chỉ đọc:**
+  - file story (AC, Owned Scope);
+  - **Dev Agent Record** do công cụ dev ghi;
+  - `git log` / `git diff` của nhánh;
+  - file kết quả test nếu có (JUnit XML hoặc `go test -json`).
+- **Không có bằng chứng thì ghi "chưa xác minh".** Không bao giờ tự nói "test pass". Dev Agent Record trống thì ghi rõ là trống.
+- Mỗi AC được đánh dấu ✅ xong, ❌ chưa xong, ⚠️ một phần, hoặc ❔ chưa xác minh, kèm bằng chứng.
+- Luôn liệt kê **file sửa ngoài phạm vi** của story và **migration**.
+- Báo cáo được lưu ở `bmad-output/reports/`, bạn copy để dán. Plugin **không tự đăng** lên Jira hay GitHub.
+
+### Các loại báo cáo
+
+| Nói | Kết quả |
+|---|---|
+| *"Viết báo cáo cho story 1.4a"* | Comment cho task: mục tiêu, đã làm gì, bảng AC, migration, file ngoài phạm vi, cách kiểm tra, việc còn lại |
+| *"Báo cáo epic 1"* | Tóm tắt epic: đã giao gì, còn gì, thay đổi phạm vi, quyết định, rủi ro, bảng story |
+| *"Ghi chú wave 2"* | Wave gồm story nào, kết quả merge, vùng xung đột |
+| *"Viết mô tả PR cho epic 1"* | Nội dung PR: tóm tắt, ticket, thay đổi theo story, migration, test, rollback |
+| *"Release note"* | Thay đổi người dùng thấy được: Mới / Đổi / Sửa |
+
+`bmad:help` tự nhắc khi có story `done` mà chưa có báo cáo. Chạy đêm cũng soạn sẵn được, sáng ra bạn duyệt.
+
+### Mã Jira tạm
+
+- Mỗi story có dòng `**Ticket:**`:
+  - mã thật, nếu đã có;
+  - hoặc mã tạm `TMP-1.4a`;
+  - hoặc `none` nếu dự án không dùng Jira.
+- Mã tạm **không chặn** `ready-for-dev`, nên các wave chạy liền một mạch.
+- Bảng `bmad-output/jira-map.md` đối chiếu story → mã tạm → mã thật.
+- Mã ticket (tạm hay thật) **không ghi vào code**, comment, tên test hay tên migration. Chỉ PR mang mã.
+
+Trước PR cuối vào `main`:
+1. *"Xuất file import Jira"*: tạo `reports/jira-import-<ngày>.csv`. Bạn import vào Jira (System → External System Import → CSV).
+2. Điền mã thật vào cột **Real** của `jira-map.md`, rồi nói *"cập nhật mã Jira vào story"*. Lệnh `tickets.py resolve` ghi mã thật vào từng story.
+3. *"Kiểm tra mã tạm còn sót"*: chạy `tickets.py scan --base main`, tìm `TMP-` trong commit và code của nhánh.
+4. Viết mô tả PR bằng `bmad:report`. Tiêu đề và nội dung mang mã thật, nên Jira tự gắn PR vào ticket.
+
+Hook chặn **`gh pr create` vào `main`** nếu tiêu đề hoặc nội dung còn `TMP-`. PR vào nhánh tích hợp thì vẫn được.
+
+### Cấu hình (`bmad-output/config.yaml`)
+
+```yaml
+report:
+  format: "markdown"     # markdown (GitHub) | jira (định dạng wiki của Jira) | both
+  language: ""           # để trống = theo languages.document_output
+tickets:
+  system: "jira"         # jira | none (không dùng Jira: báo cáo dùng tên story)
+  temp_prefix: "TMP"
+  import_label: "planned"
+```
+
+---
+
 ## 8. Xử lý tình huống thường gặp
 
 | Tình huống | Skill |
