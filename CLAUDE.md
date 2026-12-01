@@ -25,10 +25,11 @@ it off instead. This is the line reviewers must protect (`bmad:builder`'s
 .claude-plugin/marketplace.json          # marketplace "bmad-method-harness", one plugin entry → ./bmad-planning-orchestrator
 bmad-planning-orchestrator/
 ├── .claude-plugin/plugin.json           # manifest: name, version, userConfig, hooks path
-├── skills/<skill>/SKILL.md              # 31 auto-discovered, model-invoked skills (+ REFERENCE.md, scripts/, templates/)
+├── skills/<skill>/SKILL.md              # 32 auto-discovered, model-invoked skills (+ REFERENCE.md, scripts/, templates/)
 ├── agents/*.md                          # planning subagents (story-author, epic-scoper, readiness-auditor)
 ├── hooks/hooks.json + scripts/          # SessionStart context, Stop nudge, PreCompact brain flush,
-│                                        #   bmad:night floor/wake/continue (dormant unless a charter is open)
+│                                        #   bmad:night floor/wake/continue (dormant unless a charter is open),
+│                                        #   publish guard, auto-allow (approves only safe planning actions)
 ├── scripts/*                            # SHARED utils referenced by skills via ${CLAUDE_PLUGIN_ROOT}
 └── resources/*.md                       # guides + bmad-method-mapping.md (skill→upstream credit)
 ```

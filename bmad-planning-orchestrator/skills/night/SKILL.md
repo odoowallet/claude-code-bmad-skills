@@ -77,6 +77,10 @@ Use TodoWrite with these steps.
    Open CQ Provisionally on the best option, so the night does not stall on them. CQs a
    floor keeps Open (contradict an accepted D-ID / user statement, or need facts only the
    user has) are asked now while the user is still here; unanswered ones park their items.
+   Then the **permission preflight**, so no prompt stalls the night: run `bmad:preflight`
+   with `--for night` and fix every ✗ with the user (on a yes, `--write`). If the session
+   was not started with `--permission-mode acceptEdits` (or `defaultMode`), ask the user to
+   switch mode now with Shift+Tab, or to restart with it.
 5. **Open the charter:**
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT}/skills/night/scripts/night-charter.sh" open \

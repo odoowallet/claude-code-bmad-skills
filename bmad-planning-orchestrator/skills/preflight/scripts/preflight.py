@@ -1,0 +1,233 @@
+#!/usr/bin/env python3
+"""BMAD Planning & Orchestrator — permission preflight (bmad:preflight).
+
+Checks, BEFORE a parallel or night run, whether the session can run without stalling on
+permission prompts, and proposes the missing settings.
+
+Usage (from the project root, or with CLAUDE_PROJECT_DIR set):
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" preflight.py [--for planning|parallel|night|dev] [--mode MODE]
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" preflight.py --for night --write
+      --mode   the mode this session was started with (claude --permission-mode …), if known
+      --write  merge the proposed allow rules (and defaultMode) into .claude/settings.local.json
+               (local to this machine, never committed). Run it only after the user agreed.
+
+Reads ~/.claude/settings.json, .claude/settings.json, .claude/settings.local.json and the
+BMAD config.yaml. Exit 0 = ready, 1 = something missing (listed), 2 = usage error.
+It never runs, installs or tests anything; --write edits only .claude/settings.local.json.
+"""
+import glob
+import json
+import os
+import re
+import sys
+
+ROOT = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
+HOME = os.path.expanduser("~")
+FILES = [("user", os.path.join(HOME, ".claude", "settings.json")),
+         ("project", os.path.join(ROOT, ".claude", "settings.json")),
+         ("local", os.path.join(ROOT, ".claude", "settings.local.json"))]
+LOCAL = FILES[2][1]
+
+READ_ONLY = ["Bash(git status *)", "Bash(git log *)", "Bash(git diff *)", "Bash(git show *)",
+             "Bash(ls *)", "Bash(wc *)", "Bash(find *)", "Bash(grep *)"]
+SAFETY_DENY = ["Bash(git push --force *)", "Bash(git reset --hard *)", "Bash(rm -rf *)"]
+
+
+def load(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def cfg_text():
+    for c in [os.path.join(ROOT, "bmad-output", "config.yaml")] + sorted(glob.glob(os.path.join(ROOT, "*", "config.yaml"))):
+        try:
+            t = open(c, encoding="utf-8").read()
+            if "output_folder" in t or re.search(r"^bmad_version:", t, re.M):
+                return t
+        except OSError:
+            pass
+    return ""
+
+
+CFG = cfg_text()
+
+
+def section_val(section, key):
+    inside = False
+    for line in CFG.splitlines():
+        if re.match(r"^[^\s#]", line):
+            inside = line.startswith(section + ":")
+            continue
+        if inside:
+            m = re.match(r"^\s+" + re.escape(key) + r":\s*['\"]?([^'\"#\n]*?)['\"]?\s*(#.*)?$", line)
+            if m:
+                return m.group(1).strip()
+    return ""
+
+
+def covered(rule, allow):
+    """Rough check: is `rule` already allowed by an existing rule?"""
+    if rule in allow:
+        return True
+    tool = rule.split("(")[0]
+    if tool in allow:
+        return True
+    m = re.match(r"(\w+)\((.*)\)$", rule)
+    if not m:
+        return False
+    body = m.group(2).replace(":*", " *")
+    for a in allow:
+        n = re.match(r"(\w+)\((.*)\)$", a)
+        if not n or n.group(1) != m.group(1):
+            continue
+        pat = n.group(2).replace(":*", " *")
+        if pat.endswith("*") and body.startswith(pat[:-1].rstrip()):
+            return True
+    return False
+
+
+def dev_rules():
+    """Suggestions for the DEV session that implements the stories (not for planning)."""
+    r = ["Bash(git worktree *)", "Bash(git checkout *)", "Bash(git switch *)", "Bash(git add *)",
+         "Bash(git commit *)", "Bash(git merge *)", "Bash(git branch *)", "Bash(git stash *)"]
+    if os.path.isfile(os.path.join(ROOT, "pixi.toml")) or "[tool.pixi" in (open(os.path.join(ROOT, "pyproject.toml")).read() if os.path.isfile(os.path.join(ROOT, "pyproject.toml")) else ""):
+        r.append("Bash(pixi run *)")
+    else:
+        for marker, rule in (("package.json", "Bash(npm run *)"), ("pnpm-lock.yaml", "Bash(pnpm *)"),
+                             ("yarn.lock", "Bash(yarn *)"), ("go.mod", "Bash(go *)"), ("Cargo.toml", "Bash(cargo *)"),
+                             ("Gemfile", "Bash(bundle exec *)"), ("Makefile", "Bash(make *)"),
+                             ("pyproject.toml", "Bash(pytest *)"), ("composer.json", "Bash(composer *)")):
+            if glob.glob(os.path.join(ROOT, marker)) or glob.glob(os.path.join(ROOT, "*", marker)):
+                r.append(rule)
+    if glob.glob(os.path.join(ROOT, "**", "playwright.config.*"), recursive=False) or glob.glob(os.path.join(ROOT, "*", "playwright.config.*")):
+        r.append("Bash(npx playwright *)")
+    return list(dict.fromkeys(r))
+
+
+def main():
+    a = sys.argv[1:]
+    if "-h" in a or "--help" in a:
+        print(__doc__)
+        return 0
+    target = a[a.index("--for") + 1] if "--for" in a and a.index("--for") + 1 < len(a) else "planning"
+    if target not in ("planning", "parallel", "night", "dev"):
+        print(__doc__)
+        return 2
+    started = a[a.index("--mode") + 1] if "--mode" in a and a.index("--mode") + 1 < len(a) else ""
+
+    allow, deny, ask, mode, src = [], [], [], "", {}
+    for name, p in FILES:
+        d = load(p)
+        if not d:
+            continue
+        perm = d.get("permissions") or {}
+        for r in perm.get("allow") or []:
+            allow.append(r); src.setdefault(r, name)
+        deny += perm.get("deny") or []
+        ask += perm.get("ask") or []
+        if perm.get("defaultMode"):
+            mode = perm["defaultMode"]
+    eff_mode = started or mode or "default"
+    hook_on = section_val("permissions", "auto_allow_planning").lower() != "false"
+    out = re.search(r"^\s*output_folder:\s*['\"]?([^'\"#\s]+)", CFG, re.M)
+    out = out.group(1).rstrip("/") if out and "{{" not in out.group(1) else "bmad-output"
+
+    ok, missing, warn, propose = [], [], [], []
+    print(f"bmad preflight — for: {target}")
+    print(f"  permission mode: {eff_mode}" + (" (from --mode)" if started else f" (settings defaultMode: {mode or 'unset'})"))
+    print(f"  auto-allow hook: {'on' if hook_on else 'OFF'} (permissions.auto_allow_planning)")
+
+    if eff_mode == "bypassPermissions":
+        warn.append("bypassPermissions skips every prompt incl. writes to .git and .claude — use only in a container / VM")
+    if eff_mode == "plan":
+        missing.append("plan mode cannot write files — start with --permission-mode acceptEdits")
+
+    if target in ("planning", "parallel", "night"):
+        if hook_on:
+            ok.append(f"edits inside {out}/, the plugin's own scripts and read-only git / gh are approved by the auto-allow hook")
+        elif eff_mode not in ("acceptEdits", "auto", "bypassPermissions"):
+            missing.append(f"edits in {out}/ will prompt: turn the hook on, or use acceptEdits")
+            propose.append(f"Edit(/{out}/**)")
+            propose.append(f"Write(/{out}/**)")
+        for r in READ_ONLY:
+            if not covered(r, allow):
+                propose.append(r)
+        for r in deny:
+            if re.search(re.escape(out) + r"|Edit\)|Write\)|^Edit$|^Write$", r):
+                missing.append(f"deny rule {r} blocks planning writes — the hook cannot override a deny; "
+                               "remove or narrow it with /permissions (the user's call)")
+        for r in ask:
+            if re.search(r"^(Edit|Write|Bash)$|" + re.escape(out), r):
+                warn.append(f"ask rule {r} will still prompt — the hook cannot override an ask")
+
+    if target in ("parallel", "night"):
+        if eff_mode not in ("acceptEdits", "auto", "bypassPermissions"):
+            missing.append("background subagents surface prompts in the main session and wait — start with "
+                           "`claude --permission-mode acceptEdits` (or set defaultMode)")
+        if "Agent" in deny or any(r.startswith("Agent(") for r in deny):
+            warn.append("an Agent deny rule may block parallel subagents")
+
+    if target == "night":
+        if section_val("night", "enabled").lower() != "true":
+            missing.append("night.enabled is not true in config.yaml")
+        for r in ("WebSearch",):
+            if not covered(r, allow):
+                propose.append(r)
+        if section_val("testing", "nightly_ci").lower() == "true":
+            for r in ("Bash(gh run list *)", "Bash(gh run view *)"):
+                if not covered(r, allow) and not hook_on:
+                    propose.append(r)
+        warn.append("keep the terminal open and the machine awake (e.g. `caffeinate -i` on macOS)")
+
+    if target == "dev":
+        print("  (dev = the session that implements the stories; planning never runs these)")
+        for r in dev_rules():
+            if not covered(r, allow):
+                propose.append(r)
+        for r in SAFETY_DENY:
+            if r not in deny:
+                warn.append(f"consider a deny rule: {r}")
+
+    propose = list(dict.fromkeys(propose))
+    for x in ok:
+        print(f"  ✓ {x}")
+    for x in missing:
+        print(f"  ✗ {x}")
+    for x in warn:
+        print(f"  ! {x}")
+    want_mode = target in ("parallel", "night") and eff_mode not in ("acceptEdits", "auto", "bypassPermissions") and not mode
+    if propose or want_mode:
+        snippet = {"permissions": {}}
+        if want_mode:
+            snippet["permissions"]["defaultMode"] = "acceptEdits"
+        if propose:
+            snippet["permissions"]["allow"] = propose
+        print("  proposed for .claude/settings.local.json (local, not committed):")
+        print("    " + json.dumps(snippet, indent=2).replace("\n", "\n    "))
+    else:
+        print("  nothing to add")
+
+    if "--write" in a and (propose or want_mode):
+        d = load(LOCAL) or {}
+        perm = d.setdefault("permissions", {})
+        cur = perm.setdefault("allow", [])
+        for r in propose:
+            if r not in cur:
+                cur.append(r)
+        if want_mode:
+            perm.setdefault("defaultMode", "acceptEdits")
+        os.makedirs(os.path.dirname(LOCAL), exist_ok=True)
+        with open(LOCAL, "w", encoding="utf-8") as f:
+            json.dump(d, f, indent=2)
+            f.write("\n")
+        print(f"  wrote {os.path.relpath(LOCAL, ROOT)} — restart the session (or /permissions) so the mode applies")
+        missing = [m for m in missing if "will prompt" not in m and "background subagents" not in m]
+    print("ready" if not missing else f"not ready: {len(missing)} item(s)")
+    return 0 if not missing else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

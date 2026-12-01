@@ -370,6 +370,68 @@ Lưu ý:
 - Chạy đêm dùng chung hạn mức sử dụng với ban ngày.
 - Hook rào chặn là lớp bảo vệ chống vượt rào trực tiếp, không phải sandbox tuyệt đối.
 
+## 6d. Chạy thông suốt, không bị hỏi quyền hoài (`bmad:preflight`)
+
+Khi chạy song song (nhiều subagent viết story cùng lúc) hoặc chạy đêm, mỗi hộp hỏi quyền sẽ đứng chờ người bấm. Không ai bấm thì cả lượt chạy dừng lại. Có ba lớp giúp chạy thông suốt mà **không cần tắt hết kiểm tra quyền**.
+
+### Lớp 1: hook tự duyệt (có sẵn, bật mặc định)
+
+Plugin tự duyệt **đúng** những việc an toàn của chính nó:
+
+| Tự duyệt | Vẫn hỏi như thường |
+|---|---|
+| Sửa hoặc ghi file **bên trong `bmad-output/`** | Sửa code, sửa file ngoài `bmad-output/`, `.claude/`, `.git/` |
+| Chạy script của chính plugin, là **một lệnh đơn**, không nối `;`, `&&`, `\|`, `>` | Script lạ, `py.sh` chạy file ngoài plugin hoặc `-c` |
+| `git status`, `git log`, `git diff`, `git show`… (chỉ đọc) | `git push`, `commit`, `merge`… |
+| `gh run list/view`, `gh pr view/checks/list` (chỉ đọc) | `gh pr create`… |
+| | Ba lệnh ghi ra ngoài `bmad-output/`: export docs `--apply`, `sdd_sync --apply`, `mention_check exclude` |
+
+Luật deny và ask bạn đặt trong settings vẫn thắng. Hook rào chặn ban đêm và hook chặn khi publish vẫn chặn được. Muốn tắt hook tự duyệt:
+
+```yaml
+# bmad-output/config.yaml
+permissions:
+  auto_allow_planning: false
+```
+
+### Lớp 2: chế độ quyền khi mở phiên
+
+```bash
+claude --permission-mode acceptEdits
+```
+
+Các subagent chạy theo chế độ của phiên chính. Đang trong phiên thì nhấn **Shift+Tab** để chuyển chế độ.
+
+**Không** dùng `--dangerously-skip-permissions` trên máy thật. Tài liệu Claude Code khuyên chỉ dùng trong container hoặc VM.
+
+### Lớp 3: kiểm tra quyền trước khi chạy
+
+Nói *"kiểm tra quyền trước khi chạy đêm"*, hoặc chạy:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/preflight/scripts/preflight.py" --for night
+```
+
+| `--for` | Dùng khi |
+|---|---|
+| `planning` | Lập kế hoạch bình thường |
+| `parallel` | Trước khi tách nhiều subagent viết story (`bmad:epics-and-stories` tự gọi) |
+| `night` | Trước khi chạy đêm (`bmad:night` tự gọi lúc chuẩn bị) |
+| `dev` | Gợi ý quyền cho **phiên code** song song (worktree, merge, `pixi run *`…). Bạn xem rồi tự quyết |
+
+Kết quả gồm:
+- ✓ những gì đã sẵn sàng;
+- ✗ những gì sẽ làm kẹt lượt chạy, ví dụ chưa bật `acceptEdits`, hoặc có luật deny chặn ghi vào `bmad-output/`;
+- ! cảnh báo, ví dụ để máy thức bằng `caffeinate -i` trên macOS;
+- một đoạn JSON đề xuất.
+
+Bạn đồng ý thì Claude chạy lại với `--write`. Lệnh này gộp đề xuất vào `.claude/settings.local.json` (chỉ trên máy bạn, không commit) và không xóa luật cũ. `defaultMode` mới có hiệu lực từ phiên sau.
+
+Mẹo thêm:
+- Gõ `/permissions` để xem và xóa luật.
+- Gõ `/fewer-permission-prompts` để Claude đề xuất danh sách cho phép từ lịch sử các lần bị hỏi.
+- Khi bị hỏi một lệnh an toàn, chọn "Yes, and don't ask again".
+
 ## 7. Bàn giao và bắt đầu code
 
 `bmad:handoff` gom mọi story `ready-for-dev` vào `handoff-manifest.json`. File này gồm đường dẫn story, phạm vi file, đợt chạy (wave) và các phụ thuộc. Đây là sản phẩm cuối của plugin lập kế hoạch.
