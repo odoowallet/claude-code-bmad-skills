@@ -4,6 +4,29 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.26.0] — 2026-12-02
+
+Tracks upstream **BMAD Method v6.x**.
+
+### Changed
+- **Dev-side model policy:** implement = **sonnet · medium**; every review, including the
+  re-review of a fix = **opus · medium**. One policy for every story, with no tiering by
+  risk.
+  - `delivery.dev_model` default changed from `opus` to `sonnet`. New keys: `dev_effort`,
+    `review_model`, `review_effort`.
+  - Handoff manifest **1.4** adds the optional `modelPolicy` (`implement` / `review` →
+    `{model, effort}`). `modelHint` now defaults to `sonnet`.
+  - Handoff tells the user that a fork inherits the main session's model, so implementation
+    should use a named dev agent whose frontmatter sets `model` and `effort`.
+- **`bmad:preflight --for dev`** (read-only) reports:
+  - dev / review agents in `.claude/agents/` whose `model` / `effort` differ from the policy;
+  - commands or skills that pick models per story by risk, or override `model:` on the
+    agent call;
+  - a config still on the old `dev_model: opus` default.
+
+  It never edits project files.
+- Guide: `docs/huong-dan-su-dung.md` "Chọn model".
+
 ## [0.25.0] — 2026-12-01
 
 Tracks upstream **BMAD Method v6.x**.

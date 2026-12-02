@@ -17,18 +17,20 @@ dependency on any specific runner.
   "generatedAt": "2026-06-19T14:30:00Z",
   "projectName": "my-project",
   "outputFolder": "bmad-output",
-  "modelHint": "opus",
+  "modelHint": "sonnet",
+  "modelPolicy": { "implement": { "model": "sonnet", "effort": "medium" }, "review": { "model": "opus", "effort": "medium" } },
   "stories": [ ... ]
 }
 ```
 
 | Field | Description |
 |---|---|
-| `schemaVersion` | Semver string. Tools should reject or warn on unknown major versions. Current stable: `"1.2"` (1.1 added the optional `risk` and `decisionIds` story fields; 1.2 added the optional top-level `modelHint`; 1.3 added the optional top-level `testPolicy`). |
+| `schemaVersion` | Semver string. Tools should reject or warn on unknown major versions. Current stable: `"1.4"` (1.1 added the optional `risk` and `decisionIds` story fields; 1.2 added the optional top-level `modelHint`; 1.3 added the optional top-level `testPolicy`; 1.4 added the optional top-level `modelPolicy`). |
 | `generatedAt` | ISO-8601 UTC timestamp of when the manifest was written. |
 | `projectName` | Human-readable project name. Sourced from `project-context.md` or user input. |
 | `testPolicy` | Optional (1.3). `duringEpic: conflict` → after each wave merge, run only tests covering `conflictZones[wave]` (+ contract tests of `sharedSurfaces`); `fullSuite: final-pr` → the full suite and `finalPrRequirements` run once, on `finalPr`. |
-| `modelHint` | Optional (1.2). Model the planner recommends for every story, from `delivery.dev_model` in `config.yaml` (default `opus`). The dev tool decides. |
+| `modelHint` | Optional (1.2). Implementation model for every story, from `delivery.dev_model` (default `sonnet`). The dev tool decides. |
+| `modelPolicy` | Optional (1.4). `implement` and `review`, each `{model, effort}`, from `delivery.dev_model/dev_effort` and `delivery.review_model/review_effort` (defaults sonnet·medium and opus·medium). Every review, including the re-review of a fix, uses `review`. No per-story tiering by risk. A fork inherits the main session's model, so implement with a named dev agent. |
 | `outputFolder` | The relative path (from project root) where story files live. Useful for tools that need to resolve `storyFilePath`. |
 | `stories` | Array of story objects, sorted by `wave` ascending then `id` ascending. |
 

@@ -1,9 +1,13 @@
 {
-  "schemaVersion": "1.3",
+  "schemaVersion": "1.4",
   "generatedAt": "2026-06-19T14:30:00Z",
   "projectName": "acme-commerce",
   "outputFolder": "bmad-output",
-  "modelHint": "opus",
+  "modelHint": "sonnet",
+  "modelPolicy": {
+    "implement": { "model": "sonnet", "effort": "medium" },
+    "review": { "model": "opus", "effort": "medium" }
+  },
   "testPolicy": {
     "duringEpic": "conflict",
     "fullSuite": "final-pr",

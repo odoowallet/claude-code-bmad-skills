@@ -95,9 +95,12 @@ Write to `{outputFolder}/handoff-manifest.json`.
 
 Use the schema from
 `${CLAUDE_PLUGIN_ROOT}/skills/handoff/templates/handoff-manifest.schema.json`
-as the structural contract. Populate `schemaVersion: "1.3"`, `testPolicy` (from `testing:` in `config.yaml` and each wave's `conflict_zone` in `waves.json`; `finalPrRequirements` = `testing.final_pr_requirements` plus "full test suite";
+as the structural contract. Populate `schemaVersion: "1.4"`, `testPolicy` (from `testing:` in `config.yaml` and each wave's `conflict_zone` in `waves.json`; `finalPrRequirements` = `testing.final_pr_requirements` plus "full test suite";
 per wave `ownTests` (stories marked `run_own_tests_at_merge`) and `beforeWave`;
-`finalPrScope`, `nightlyCi`), and `modelHint` from `delivery.dev_model` in `config.yaml` (default `"opus"`).
+`finalPrScope`, `nightlyCi`), `modelHint` from `delivery.dev_model` (default `"sonnet"`), and
+`modelPolicy` (1.4): `implement` = `delivery.dev_model` / `dev_effort` (default sonnet /
+medium), `review` = `delivery.review_model` / `review_effort` (default opus / medium). It is
+one policy for every story, never tiered by risk.
 
 Sort stories by `wave` ascending, then by `id` ascending within each wave.
 
@@ -107,9 +110,9 @@ Print a compact summary:
 
 ```
 Handoff manifest written → bmad-output/handoff-manifest.json
-  schemaVersion : 1.3
+  schemaVersion : 1.4
   test policy   : conflict checks per wave; full suite on <integration branch> -> main
-  modelHint     : <delivery.dev_model, default opus>
+  models        : implement <dev_model>/<dev_effort> (default sonnet/medium) · review <review_model>/<review_effort> (default opus/medium)
   critical risk : <K> stories (score 12-15 — the user approves their plan before dev starts)
   stories       : <N> ready-for-dev
   waves         : <W>  (wave 1 has <X> stories, can start immediately)
@@ -125,9 +128,10 @@ See REFERENCE.md for the full schema narrative and adapter notes.
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `schemaVersion` | string | yes | Semver string; current = `"1.3"` |
+| `schemaVersion` | string | yes | Semver string; current = `"1.4"` |
 | `testPolicy` | object | no | During-epic conflict checks, final-PR full run and its requirements, conflict zones per wave (1.3) |
-| `modelHint` | string | no | Recommended dev model for all stories (1.2); default `"opus"` |
+| `modelHint` | string | no | Implementation model for all stories (1.2); default `"sonnet"` |
+| `modelPolicy` | object | no | `implement` / `review` → `{model, effort}` (1.4); default sonnet·medium / opus·medium |
 | `generatedAt` | string | yes | ISO-8601 UTC timestamp |
 | `projectName` | string | yes | From project-context.md or user input |
 | `outputFolder` | string | yes | Relative path used to find stories |
@@ -167,6 +171,19 @@ For large backlogs (16+ stories), fan out story extraction in parallel:
 Each agent receives the list of file paths for its slice plus the field extraction
 table above. It returns a JSON array of story objects (no wave field yet).
 The coordinator merges, computes waves, sorts, and writes the manifest.
+
+## Model policy for the dev side
+
+The manifest carries `modelPolicy`. Tell the user what it means for their dev tool:
+- implementation agents run on sonnet at medium effort;
+- every review, including the re-review of a fix, runs on opus at medium effort;
+- the policy is the same for every story — a risky story gets a stricter review checklist,
+  not a bigger dev model;
+- a **fork** always inherits the main session's model, so implementation should use a named
+  dev agent whose frontmatter sets `model` and `effort`, or the main session must itself run
+  on sonnet at medium effort.
+
+`bmad:preflight --for dev` checks the project's agent files and commands against this.
 
 ## Dev session permissions
 
