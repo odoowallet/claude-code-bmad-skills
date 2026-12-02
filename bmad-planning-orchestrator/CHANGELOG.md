@@ -4,6 +4,26 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.28.0] — 2026-12-02
+
+Tracks upstream **BMAD Method v6.x**.
+
+### Added
+- **`/bmad:next`**: one command for "what now?".
+  - It shows the next step from the bmad:help router with its reason and notes, asks one
+    question (run it / show the map / not now), and on yes runs that skill.
+  - `/bmad:next map` shows the whole workflow.
+  - It never runs a step without the user's yes.
+- **Reviewed ticks in the workflow map** (`help.require_review: true`, default). A reviewable
+  document is ✓ only when its latest review PASSed and nothing changed since.
+  - The review can be a Validate report in `audit/`, or the readiness gate for prd,
+    tech-spec, architecture, epics, devops, threat-model and cybersec.
+  - New mark ◐: made but not reviewed, or changed since the review.
+  - CONCERNS or FAIL → ⚠, with the report named.
+  - Unreviewed documents become a "Validate (…)" next action.
+- Guide: "Chỉ cần nhớ hai lệnh", the meaning of the marks, and that a bare `/bmad` is not a
+  command.
+
 ## [0.27.0] — 2026-12-02
 
 Tracks upstream **BMAD Method v6.x**.

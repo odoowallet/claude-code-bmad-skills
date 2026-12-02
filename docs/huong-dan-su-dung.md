@@ -62,8 +62,11 @@ Có hai cách:
 
 Cụm từ kích hoạt trong các skill chủ yếu là tiếng Anh (`bmad:devops` và `bmad:cq` có thêm một số cụm tiếng Việt). Nếu câu tiếng Việt không kích hoạt đúng skill, hãy gọi đích danh.
 
-> **Chỉ cần nhớ một lệnh:** `/bmad:help`.
-> Lệnh này đọc trạng thái dự án và đề xuất **một** bước tiếp theo.
+> **Chỉ cần nhớ hai lệnh:**
+> - `/bmad:help`: đọc trạng thái dự án và đề xuất **một** bước tiếp theo.
+> - `/bmad:next`: xem bước tiếp theo, hỏi bạn một câu, rồi **chạy luôn** bước đó. `/bmad:next map` in cả bản đồ quy trình.
+>
+> Gõ `/bmad` trống hoặc `/bmad làm tiếp` thì **không** chạy được (không có lệnh đó). Hãy gõ `/bmad:next`, hoặc nói tự nhiên *"làm tiếp"*, *"liệt kê quy trình"*.
 
 ### Bản đồ quy trình (cả quy trình, không chỉ bước tiếp theo)
 
@@ -94,11 +97,14 @@ Next actions (most blocking first):
 ```
 
 Ký hiệu:
-- ✓ xong;
+- ✓ xong: tài liệu đã được tạo **và đã qua review đạt** (Validate của `readiness-auditor` hoặc cổng readiness ra PASS), không sửa gì sau đó;
+- ◐ đã làm nhưng **chưa review**, hoặc đã sửa sau lần review cuối;
 - → bước hiện tại;
 - ⚠ cần chú ý;
 - ○ chưa tới;
 - – bỏ qua (tùy chọn, hoặc không thuộc track này).
+
+Review kết luận CONCERNS hay FAIL thì bước đó là ⚠. Bước không cần review (init, stories, sprint-planning…) được ✓ khi đã có kết quả. Muốn quay về cách cũ (có file là ✓) thì đặt `help.require_review: false`.
 
 Thêm `--write` (hoặc nói *"lưu bản đồ quy trình"*) để ghi ra `bmad-output/workflow-status.md` gửi team. Khi bật `publish.mention_bmad: false`, file này không có tên lệnh BMAD.
 

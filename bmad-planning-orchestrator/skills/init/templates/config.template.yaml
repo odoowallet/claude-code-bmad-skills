@@ -122,6 +122,9 @@ parallel:
 help:
   nudge: always               # always | on-change (only when the recommendation changes) | off
   skip_ux: false              # true = the project has no UI; bmad:help never suggests bmad:ux
+  require_review: true        # workflow map: a document is ✓ only after a review PASSed (Validate by
+                              #   readiness-auditor, or the readiness gate) and nothing changed since;
+                              #   ◐ = made, not reviewed. false = ✓ as soon as the file exists
 
 # Permission prompts (bmad:preflight). The auto-allow hook approves ONLY the plugin's own
 # safe actions: edits inside the output folder, the plugin's own scripts (single command;
