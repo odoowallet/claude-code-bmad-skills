@@ -4,6 +4,23 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.30.0] — 2026-12-02
+
+### Added
+- **E2E test policy (`testing.e2e`).** End-to-end tests are planned on their own:
+  - `scope`: `affected` (default, only what stories list) / `epic` (plus their folders) / `full`;
+  - `when`: `end-of-epic` (default, once after the last wave merged, before the final PR) /
+    `per-wave` / `final-pr`;
+  - `full_on`: where the whole E2E suite runs — `final-pr` (default) / `nightly` / `never`.
+- Story Testing gains the line `**E2E affected:**` (specs / `route:/path` / `none`); story-author
+  fills it from the project's existing E2E specs.
+- `build-dependency-graph.py` reads it; `plan-parallel-waves.py` takes `--e2e-scope`,
+  `--e2e-when`, `--e2e-full-on` and writes `test_policy.e2e` (targets, stories with none) and
+  `waves[].e2e` for per-wave runs. The parallelization plan gets an **E2E run** section.
+- Handoff manifest **schemaVersion 1.6**: `testPolicy.e2e` and `conflictZones[].e2e`.
+  `dev-run-prompt.md` states which E2E tests run and when, and reports their result.
+- Vietnamese guide: "Chạy E2E: chạy cái nào, lúc nào".
+
 ## [0.29.1] — 2026-12-02
 
 ### Fixed

@@ -100,9 +100,10 @@ Write to `{outputFolder}/handoff-manifest.json`.
 
 Use the schema from
 `${CLAUDE_PLUGIN_ROOT}/skills/handoff/templates/handoff-manifest.schema.json`
-as the structural contract. Populate `schemaVersion: "1.5"`, `testPolicy` (from `testing:` in `config.yaml` and each wave's `conflict_zone` in `waves.json`; `finalPrRequirements` = `testing.final_pr_requirements` plus "full test suite";
+as the structural contract. Populate `schemaVersion: "1.6"`, `testPolicy` (from `testing:` in `config.yaml` and each wave's `conflict_zone` in `waves.json`; `finalPrRequirements` = `testing.final_pr_requirements` plus "full test suite";
 per wave `ownTests` (stories marked `run_own_tests_at_merge`) and `beforeWave`;
-`finalPrScope`, `nightlyCi`), `modelHint` from `delivery.dev_model` (default `"sonnet"`), and
+`finalPrScope`, `nightlyCi`; `e2e` (1.6) from `waves.json` `test_policy.e2e`: `scope`, `when`,
+`fullOn`, `targets`, `noE2eStories`, and per wave `conflictZones[].e2e` when `when` is `per-wave`), `modelHint` from `delivery.dev_model` (default `"sonnet"`), and
 `modelPolicy` (1.4): `implement` = `delivery.dev_model` / `dev_effort` (default sonnet /
 medium), `review` = `delivery.review_model` / `review_effort` (default opus / medium). It is
 one policy for every story, never tiered by risk. And `runPolicy` (1.5) from `parallel.run`
@@ -122,6 +123,9 @@ and write `{outputFolder}/dev-run-prompt.md`:
   branch; `integration_branch`, `max_parallel`, models and efforts from `runPolicy` and
   `modelPolicy`;
 - `runPolicy.mode: merge-gate` → swap in the merge-gate lines from the template comment;
+- `e2e_step`: one plain sentence from `testPolicy.e2e` (scope, when, targets, fullOn), e.g.
+  "When every story of the epic is merged, run once only these end-to-end tests: …; the whole
+  end-to-end suite runs only with the final PR." Stories in `noE2eStories` add no E2E run;
 - keep it plain: no planning-tool name, no CQ- / D- ids (it is pasted into another tool);
 - when the user asks "continue the run" and the file exists, regenerate it only if the
   manifest changed, and point to it.

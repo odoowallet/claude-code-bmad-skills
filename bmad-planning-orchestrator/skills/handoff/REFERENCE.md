@@ -26,11 +26,11 @@ dependency on any specific runner.
 
 | Field | Description |
 |---|---|
-| `schemaVersion` | Semver string. Tools should reject or warn on unknown major versions. Current stable: `"1.5"` (1.1 added the optional `risk` and `decisionIds` story fields; 1.2 added the optional top-level `modelHint`; 1.3 added the optional top-level `testPolicy`; 1.4 added the optional top-level `modelPolicy`; 1.5 added the optional top-level `runPolicy`). |
+| `schemaVersion` | Semver string. Tools should reject or warn on unknown major versions. Current stable: `"1.6"` (1.1 added the optional `risk` and `decisionIds` story fields; 1.2 added the optional top-level `modelHint`; 1.3 added the optional top-level `testPolicy`; 1.4 added the optional top-level `modelPolicy`; 1.5 added the optional top-level `runPolicy`; 1.6 added the optional `testPolicy.e2e` and `conflictZones[].e2e`). |
 | `runPolicy` | Optional (1.5). From `parallel.run` and `userConfig.maxParallel`. `roll` (default): approve once; the dev tool merges each story whose review passed into `integrationBranch` itself (local, `push: false`) and starts every story whose dependencies are merged there as soon as a slot frees; a story needing a human decision is parked (`onAskFirst: park-and-continue`); the human merges only the final PR. `merge-gate`: stop after each wave until a human merges it. See §3.3. |
 | `generatedAt` | ISO-8601 UTC timestamp of when the manifest was written. |
 | `projectName` | Human-readable project name. Sourced from `project-context.md` or user input. |
-| `testPolicy` | Optional (1.3). `duringEpic: conflict` → after each wave merge, run only tests covering `conflictZones[wave]` (+ contract tests of `sharedSurfaces`); `fullSuite: final-pr` → the full suite and `finalPrRequirements` run once, on `finalPr`. |
+| `testPolicy` | Optional (1.3). `duringEpic: conflict` → after each wave merge, run only tests covering `conflictZones[wave]` (+ contract tests of `sharedSurfaces`); `fullSuite: final-pr` → the full suite and `finalPrRequirements` run once, on `finalPr`. `e2e` (1.6): `scope` affected (only `targets`) / epic (targets plus their folders) / full; `when` end-of-epic (once, after the last wave merged, before the final PR) / per-wave (`conflictZones[].e2e`) / final-pr; `fullOn` final-pr / nightly / never — where the whole E2E suite runs. |
 | `modelHint` | Optional (1.2). Implementation model for every story, from `delivery.dev_model` (default `sonnet`). The dev tool decides. |
 | `modelPolicy` | Optional (1.4). `implement` and `review`, each `{model, effort}`, from `delivery.dev_model/dev_effort` and `delivery.review_model/review_effort` (defaults sonnet·medium and opus·medium). Every review, including the re-review of a fix, uses `review`. No per-story tiering by risk. A fork inherits the main session's model, so implement with a named dev agent. |
 | `outputFolder` | The relative path (from project root) where story files live. Useful for tools that need to resolve `storyFilePath`. |
@@ -260,7 +260,8 @@ into a branch only a human merges (the epic branch, `main`) runs wave 1, then wa
 4. After each merge, every story whose `dependencies` are all merged into
    `integrationBranch` is READY: start it in the next free slot. Do not wait for the
    rest of its wave.
-5. Run `testPolicy` conflict checks after each merge; the full suite once at the end.
+5. Run `testPolicy` conflict checks after each merge; E2E per `testPolicy.e2e` (default: the
+   `targets` once, after the last wave merged); the full suite once at the end.
 6. `onAskFirst: park-and-continue`: migrations, money, contracts, env / prod or a decision
    only the user can take park that story with a short brief; independent stories go on.
 7. `push: false`: no push, PR or merge outside `integrationBranch` during the run. The

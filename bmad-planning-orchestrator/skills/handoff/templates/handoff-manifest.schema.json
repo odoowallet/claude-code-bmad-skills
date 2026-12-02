@@ -15,7 +15,7 @@
   "properties": {
     "schemaVersion": {
       "type": "string",
-      "description": "Semantic version of this manifest schema. Current stable: '1.5'. Consumers should reject manifests with a higher major version than they support.",
+      "description": "Semantic version of this manifest schema. Current stable: '1.6'. Consumers should reject manifests with a higher major version than they support.",
       "pattern": "^\\d+\\.\\d+(\\.\\d+)?$",
       "examples": [
         "1.0"
@@ -119,6 +119,13 @@
                   "null"
                 ],
                 "description": "e.g. merge main into the integration branch (keep merge commits)."
+              },
+              "e2e": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Added in 1.6. With e2e.when = per-wave: the E2E targets to run after this wave's merge."
               }
             }
           }
@@ -137,6 +144,51 @@
             "null"
           ],
           "description": "Nightly CI workflow name (warning only), or null."
+        },
+        "e2e": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Optional (added in 1.6). Which E2E tests run and when, from testing.e2e in config.yaml. scope affected = only targets (specs / routes listed by stories); epic = targets plus their folders; full = the whole E2E suite. when end-of-epic = once after the batch's last wave merged, before the final PR; per-wave = each wave's list after its merge (conflictZones[].e2e); final-pr = only inside the final PR run. fullOn = where the whole E2E suite runs.",
+          "properties": {
+            "scope": {
+              "type": "string",
+              "enum": [
+                "affected",
+                "epic",
+                "full"
+              ]
+            },
+            "when": {
+              "type": "string",
+              "enum": [
+                "end-of-epic",
+                "per-wave",
+                "final-pr"
+              ]
+            },
+            "fullOn": {
+              "type": "string",
+              "enum": [
+                "final-pr",
+                "nightly",
+                "never"
+              ]
+            },
+            "targets": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "E2E spec paths, folders, or route:/path entries; empty when scope is full."
+            },
+            "noE2eStories": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Story ids whose Testing lists no E2E target."
+            }
+          }
         }
       }
     },

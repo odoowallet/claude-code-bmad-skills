@@ -40,6 +40,7 @@ not paste it.
 5. Review passed: merge the story into `{{integration_branch}}` with `--no-ff`. On a merge
    conflict, abort, park the story, and go on.
 6. After each merge, run only the conflict-zone tests that testPolicy lists for that wave.
+   End-to-end tests: {{e2e_step}}
    The full test suite runs once, at the end, on `{{integration_branch}}`.
 7. A story that needs my decision (a migration, money, a public contract, env / prod, an open
    question) is parked with a brief of 10 lines at most. Continue with the other stories; do
@@ -53,6 +54,7 @@ At the end, give me:
 - a table: story, branch, commit, tests, review verdict, parked or failed reason;
 - the merge order for the real PRs;
 - the parked questions;
+- the end-to-end result (which tests ran, failures with the story they point to);
 - the full-suite result.
 
 Then I open the final PR `{{integration_branch}}` → `{{main_branch}}`.

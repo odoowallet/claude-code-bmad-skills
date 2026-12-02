@@ -115,6 +115,20 @@ def parse_risk(path):
     return None
 
 
+E2E_RE = re.compile(r"^\s*[-*]\s*\*\*E2E affected:\*\*\s*(.*)$", re.I)
+
+
+def parse_e2e(path):
+    """E2E specs / routes from the Testing line `- **E2E affected:** `e2e/x.spec.ts`, `route:/x``.
+    Backticked tokens only; `none` or no line -> []."""
+    for line in path.read_text(encoding="utf-8").splitlines():
+        m = E2E_RE.match(line)
+        if m:
+            return [t.strip() for t in re.findall(r"`([^`]+)`", m.group(1))
+                    if t.strip() and t.strip().lower() != "none"]
+    return []
+
+
 def shared_from_architecture(arch_path):
     """Backticked paths listed under an architecture heading that mentions
     'Shared Surfaces' (or 'cross-cutting'); these feed semantic conflicts and conflict zones."""
@@ -220,7 +234,8 @@ def build(stories_dir, status_map, shared, epics=None):
             continue
 
         nodes.append({"id": sid, "slug": slug, "epic": epic,
-                      "status": status, "scope": scope, "risk": parse_risk(f)})
+                      "status": status, "scope": scope, "risk": parse_risk(f),
+                      "e2e": parse_e2e(f)})
         scope_by_id[sid] = scope
         deps_by_id[sid] = deps
         epic_members.setdefault(epic, []).append((story, sid))

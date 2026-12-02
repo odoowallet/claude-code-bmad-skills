@@ -58,7 +58,20 @@ prerequisite landed in an earlier wave.
    Shared surfaces changed in this wave (API / schema / events / config): {{surfaces | none}} → their contract tests.
    Own tests at merge: {{stories marked run_own_tests_at_merge — foundation (wave 1) / critical risk — or none}}.
    Wave 1: no earlier wave — merge-clean check only.
+   E2E after this wave: {{wave_e2e — only with testing.e2e.when = per-wave: this wave's targets; otherwise "none (E2E runs at the end of the epic)"}}
 5. Wave {{N_plus_1}} branches off `{{integration_branch}}`.
+
+---
+
+## E2E run
+
+Scope **{{e2e_scope}}**, when **{{e2e_when}}**. Default (end-of-epic): after the last wave is merged into
+`{{integration_branch}}` and before the final PR opens, run only:
+
+{{e2e_targets_bullets}}  <!-- test_policy.e2e.targets; "the whole E2E suite" when scope = full -->
+
+Stories with no E2E target: {{no_e2e_stories | none}}.
+The whole E2E suite runs: **{{e2e_full_on}}** (final PR / nightly CI / never).
 
 ---
 

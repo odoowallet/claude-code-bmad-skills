@@ -27,6 +27,15 @@ Test policy (--full-suite):
                        conflict_zone is tested; the full suite + project-required checks run
                        once, on the final PR integration branch -> main.
   per-wave           : legacy behaviour, integration/wave-N -> main after every wave.
+E2E policy (--e2e-scope / --e2e-when / --e2e-full-on, config testing.e2e):
+  scope   affected (default) : only the specs / routes stories list under Testing > E2E affected
+          epic               : those plus every spec in the same folders (the whole feature flow)
+          full               : the project's whole E2E suite
+  when    end-of-epic (default): once, after the batch's last wave merged, before the final PR
+          per-wave           : after each wave merge, that wave's list only
+          final-pr           : only inside the final PR run
+  full_on final-pr (default) | nightly | never : where the whole E2E suite runs
+waves[].e2e and test_policy.e2e carry the lists; the dev tool runs them.
 conflict_zone of wave N = what wave N shares with stories merged in EARLIER waves:
   paths   : overlapping Owned-Scope paths (file conflicts that forced separate waves)
   modules : shared / cross-cutting modules both touch (semantic conflicts)
@@ -59,8 +68,18 @@ def slugify(sid, slug):
     return f"story/{sid}-{slug}" if slug else f"story/{sid}"
 
 
+def e2e_list(items, scope):
+    """Deduplicated E2E targets for `scope`: affected = as listed; epic = plus their folders."""
+    out = list(dict.fromkeys(items))
+    if scope == "epic":
+        dirs = [t.rsplit("/", 1)[0] + "/" for t in out if "/" in t and not t.startswith("route:")]
+        out = list(dict.fromkeys(out + dirs))
+    return out
+
+
 def plan(graph, full_suite="final-pr", integration_branch="integration/next",
-         own_tests=("wave-1", "critical")):
+         own_tests=("wave-1", "critical"), e2e=None):
+    e2e = dict({"scope": "affected", "when": "end-of-epic", "full_on": "final-pr"}, **(e2e or {}))
     max_parallel = int(graph.get("max_parallel", 3) or 3)
     nodes = {n["id"]: n for n in graph.get("nodes", [])}
 
@@ -119,6 +138,7 @@ def plan(graph, full_suite="final-pr", integration_branch="integration/next",
                 "branch": slugify(sid, n.get("slug", "")),
                 "scope": n.get("scope", []),
                 "risk": r,
+                "e2e": n.get("e2e", []),
                 "run_own_tests_at_merge": bool(reasons),
                 "own_tests_reason": ", ".join(reasons),
                 "merge_message": f"merge story {sid} (wave {wave_index})",
@@ -144,6 +164,9 @@ def plan(graph, full_suite="final-pr", integration_branch="integration/next",
             "integration_branch": integration_branch if full_suite == "final-pr" else f"integration/wave-{wave_index}",
             "merge_order": sorted(wave, key=id_key),
             "conflict_zone": {"paths": sorted(paths), "modules": sorted(modules), "pairs": pairs},
+            "e2e": (e2e_list([t for m_ in members for t in m_["e2e"]], e2e["scope"])
+                    if e2e["when"] == "per-wave" and e2e["scope"] != "full" else
+                    ("full suite" if e2e["when"] == "per-wave" else None)),
             "before_wave": ("merge main into " + integration_branch + " (keep merge commits, no squash)")
                            if full_suite == "final-pr" and wave_index > 1 else None,
         })
@@ -152,16 +175,23 @@ def plan(graph, full_suite="final-pr", integration_branch="integration/next",
         remaining -= set(wave)
 
     deferred = list(graph.get("blocked", []))
+    all_e2e = [t for w in waves for m_ in w["stories"] for t in m_["e2e"]]
+    e2e_policy = {
+        "scope": e2e["scope"], "when": e2e["when"], "full_on": e2e["full_on"],
+        "targets": "full suite" if e2e["scope"] == "full" else e2e_list(all_e2e, e2e["scope"]),
+        "no_e2e_stories": [m_["id"] for w in waves for m_ in w["stories"] if not m_["e2e"]],
+    }
     if full_suite == "final-pr":
         policy = {"during_epic": "conflict", "full_suite": "final-pr",
                   "integration_branch": integration_branch,
                   "final_pr": f"{integration_branch} -> main",
                   "own_tests_at_merge": list(own_tests),
                   "shared": graph.get("shared", []),
+                  "e2e": e2e_policy,
                   "epics": graph.get("epics")}
     else:
         policy = {"during_epic": "conflict", "full_suite": "per-wave",
-                  "integration_branch": "integration/wave-N", "final_pr": None}
+                  "integration_branch": "integration/wave-N", "final_pr": None, "e2e": e2e_policy}
     return {"max_parallel": max_parallel, "test_policy": policy, "waves": waves, "deferred": deferred}
 
 
@@ -177,6 +207,12 @@ def main(argv=None):
                     help="Single integration branch for final-pr mode (config testing.integration_branch).")
     ap.add_argument("--own-tests", default="wave-1,critical",
                     help="Stories that run their OWN tests at merge: wave-1, critical (risk>=12), none.")
+    ap.add_argument("--e2e-scope", choices=["affected", "epic", "full"], default="affected",
+                    help="Which E2E specs run (config testing.e2e.scope).")
+    ap.add_argument("--e2e-when", choices=["end-of-epic", "per-wave", "final-pr"], default="end-of-epic",
+                    help="When they run (config testing.e2e.when).")
+    ap.add_argument("--e2e-full-on", choices=["final-pr", "nightly", "never"], default="final-pr",
+                    help="Where the whole E2E suite runs (config testing.e2e.full_on).")
     args = ap.parse_args(argv)
 
     gpath = Path(args.graph)
@@ -189,7 +225,8 @@ def main(argv=None):
         graph["max_parallel"] = args.max_parallel
 
     own = tuple(x.strip() for x in args.own_tests.split(",") if x.strip() and x.strip() != "none")
-    result = plan(graph, args.full_suite, args.integration_branch, own)
+    result = plan(graph, args.full_suite, args.integration_branch, own,
+                  {"scope": args.e2e_scope, "when": args.e2e_when, "full_on": args.e2e_full_on})
     text = json.dumps(result, indent=2)
     Path(args.out).write_text(text + "\n", encoding="utf-8")
     print(text)

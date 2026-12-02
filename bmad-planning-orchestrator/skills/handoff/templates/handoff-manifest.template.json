@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "1.5",
+  "schemaVersion": "1.6",
   "generatedAt": "2026-06-19T14:30:00Z",
   "projectName": "acme-commerce",
   "outputFolder": "bmad-output",
@@ -24,6 +24,13 @@
     "integrationBranch": "integration/next",
     "finalPr": "integration/next -> main",
     "finalPrRequirements": ["full test suite"],
+    "e2e": {
+      "scope": "affected",
+      "when": "end-of-epic",
+      "fullOn": "final-pr",
+      "targets": ["e2e/users/signup.spec.ts", "route:/settings/profile"],
+      "noE2eStories": ["1.1"]
+    },
     "conflictZones": [
       { "wave": 1, "paths": [], "modules": [], "sharedSurfaces": [] },
       { "wave": 2, "paths": ["src/db/migrations/"], "modules": [], "sharedSurfaces": ["users table schema"] }
