@@ -27,8 +27,11 @@ One command for "what now?": see the next step, confirm it, run it.
    `bash "${CLAUDE_PLUGIN_ROOT}/skills/help/scripts/recommend-next.sh" <output-folder>`
    Read `Run:`, `Why:`, `Note:` and `NEXT_SKILL=`.
 4. **Nothing to plan.** When the result is "(none — …)", say what it means: implementation is
-   running in the dev tool, or the handoff is complete. Offer the map (`/bmad:next map`)
-   and stop.
+   running in the dev tool, or the handoff is complete. If `<output-folder>/dev-run-prompt.md`
+   exists, tell the user exactly what to do: open a new dev session (`claude
+   --permission-mode auto`) and paste that file, or say "continue the run" in the running
+   one. Offer to show the prompt text, and the map (`/bmad:next map`). Then stop. Never paste
+   it into a session or start the run yourself.
 5. **Confirm once.** In the user's language, show the step, the reason in one or two
    sentences, and the notes as short bullets. Then ask ONE question, with
    AskUserQuestion when available:

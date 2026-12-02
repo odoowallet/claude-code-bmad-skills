@@ -29,7 +29,7 @@ SKIP_STATUS = {"split", "done", "cancelled", "canceled", "dropped", "superseded"
 PATTERNS = [
     (r"(testdata|fixtures?)/.*\.(txt|csv|json|ya?ml)$|_list\.(txt|json)$|routes?\.(txt|json)$",
      "append-only list",
-     "split it into one file per story / route group in a folder (e.g. testdata/write_routes/<group>.txt) and "
+     "split it into one file per story / route group in a folder (e.g. fixtures/<list>/<group>.txt) and "
      "make the reader load the whole folder; each story then owns its own file"),
     (r"(^|/)(main|app|server|index|bootstrap|routes?|router|urls|wire|module|container|providers?)\.(go|ts|tsx|js|py|rb|java|kt|cs|php)$",
      "registration / wiring entry point",

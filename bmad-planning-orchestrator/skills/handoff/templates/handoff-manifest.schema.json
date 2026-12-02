@@ -15,7 +15,7 @@
   "properties": {
     "schemaVersion": {
       "type": "string",
-      "description": "Semantic version of this manifest schema. Current stable: '1.4'. Consumers should reject manifests with a higher major version than they support.",
+      "description": "Semantic version of this manifest schema. Current stable: '1.5'. Consumers should reject manifests with a higher major version than they support.",
       "pattern": "^\\d+\\.\\d+(\\.\\d+)?$",
       "examples": [
         "1.0"
@@ -210,6 +210,64 @@
               "description": "Reasoning effort."
             }
           }
+        }
+      }
+    },
+    "runPolicy": {
+      "type": "object",
+      "description": "Optional (added in 1.5). How the dev tool runs the waves, from parallel.* in config.yaml. mode=roll (default): the dev tool merges each finished story, after its review passed, into the integration branch ITSELF (locally, never pushed) and starts every story whose dependencies are merged there, as soon as a slot is free; no human merge between waves. The human approves the whole plan once and merges only the final PR. mode=merge-gate: the dev tool stops after each wave until a human merges it. A recommendation: the dev tool decides.",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "roll",
+            "merge-gate"
+          ]
+        },
+        "approval": {
+          "type": "string",
+          "enum": [
+            "once",
+            "per-wave"
+          ],
+          "description": "once = the user approves the whole plan, all waves, before the first story starts."
+        },
+        "startWhen": {
+          "type": "string",
+          "enum": [
+            "deps-merged-into-integration",
+            "wave-complete"
+          ],
+          "description": "deps-merged-into-integration = rolling queue: a story starts as soon as all its dependencies are merged into the integration branch and a slot is free."
+        },
+        "mergeBy": {
+          "type": "string",
+          "enum": [
+            "dev-tool",
+            "human"
+          ],
+          "description": "Who merges a reviewed story into the integration branch during the run."
+        },
+        "integrationBranch": {
+          "type": "string",
+          "description": "Same as testPolicy.integrationBranch; local during the run, never pushed by the dev tool."
+        },
+        "maxParallel": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "onAskFirst": {
+          "type": "string",
+          "enum": [
+            "park-and-continue",
+            "stop"
+          ],
+          "description": "park-and-continue = a story that needs a human decision (migration, money, contract, env/prod, an open CQ past the floor) is parked with a short brief; independent stories keep running."
+        },
+        "push": {
+          "type": "boolean",
+          "description": "false: the dev tool never pushes, opens PRs or merges outside the integration branch during the run."
         }
       }
     }

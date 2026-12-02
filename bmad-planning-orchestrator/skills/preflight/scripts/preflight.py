@@ -99,7 +99,8 @@ def covered(rule, allow):
 def dev_rules():
     """Suggestions for the DEV session that implements the stories (not for planning)."""
     r = ["Bash(git worktree *)", "Bash(git checkout *)", "Bash(git switch *)", "Bash(git add *)",
-         "Bash(git commit *)", "Bash(git merge *)", "Bash(git branch *)", "Bash(git stash *)"]
+         "Bash(git commit *)", "Bash(git merge *)", "Bash(git branch *)", "Bash(git stash *)",
+         "Bash(git rev-parse *)", "Bash(git merge-base *)", "Bash(git rev-list *)"]
     if os.path.isfile(os.path.join(ROOT, "pixi.toml")) or "[tool.pixi" in (open(os.path.join(ROOT, "pyproject.toml")).read() if os.path.isfile(os.path.join(ROOT, "pyproject.toml")) else ""):
         r.append("Bash(pixi run *)")
     else:
@@ -136,12 +137,20 @@ def frontmatter(path):
 
 def model_policy_check(warn, missing):
     """Compare the project's agent files and commands with delivery.* (read-only)."""
-    pol = {"implement": (section_val("delivery", "dev_model") or "sonnet", section_val("delivery", "dev_effort") or "medium"),
+    dev_m = section_val("delivery", "dev_model") or "sonnet"
+    legacy = dev_m.lower().startswith("opus") and not section_val("delivery", "review_model")
+    if legacy:
+        # delivery.dev_model: opus without review_model is the pre-0.26.0 default, not a choice:
+        # compare against the current policy instead of telling the user to move agents to opus.
+        dev_m = "sonnet"
+    pol = {"implement": (dev_m, section_val("delivery", "dev_effort") or "medium"),
            "review": (section_val("delivery", "review_model") or "opus", section_val("delivery", "review_effort") or "medium")}
-    print(f"  model policy: implement {pol['implement'][0]}/{pol['implement'][1]} · review {pol['review'][0]}/{pol['review'][1]} (delivery.*)")
-    if pol["implement"][0].lower().startswith("opus") and not section_val("delivery", "review_model"):
-        warn.append("config.yaml still has delivery.dev_model: opus — the default before 0.26.0. The current default is "
-                    "implement sonnet/medium, review opus/medium: update delivery.* with bmad:init (Update) if you follow it")
+    print(f"  model policy: implement {pol['implement'][0]}/{pol['implement'][1]} · review {pol['review'][0]}/{pol['review'][1]} "
+          + ("(plugin default — config.yaml still has the old dev_model: opus)" if legacy else "(delivery.*)"))
+    if legacy:
+        warn.append("config.yaml still has delivery.dev_model: opus — the default before 0.26.0, checked here as the "
+                    "current policy (implement sonnet/medium, review opus/medium). Update delivery.* with bmad:init "
+                    "(Update), or add delivery.review_model to keep opus for dev on purpose")
     agents = sorted(glob.glob(os.path.join(ROOT, ".claude", "agents", "*.md")))
     for a in agents:
         fm = frontmatter(a)
@@ -167,6 +176,56 @@ def model_policy_check(warn, missing):
                     "(the project owner edits them; planning never does)")
     warn.append("a fork always runs on the main session's model and effort: implement with a named dev agent, or run "
                 "the main session on the implement model")
+
+
+GATE_RX = re.compile(
+    r"merged\s+(in)?to\s+the\s+(epic|main|develop|base|release)\s+branch"
+    r"|after\s+the\s+(human|user)\s+merges"
+    r"|wait\w*\s+(for|until)\s+(a\s+|the\s+)?(human|user)\s+(to\s+)?merge"
+    r"|human\s+merge\s+(between|after)\s+(each\s+)?wave", re.I)
+LOCAL_INT_RX = re.compile(r"integration\s+branch|--roll\b|rolling\s+queue|merge-local|night/<", re.I)
+SHORT_ALT_RX = re.compile(r"(?<![\w\\])\(?((rm|mv|cp|ln)\|(rm|mv|cp|ln)(\|\w+)*)\)?(?![\w\\])")
+
+
+def runner_check(warn):
+    """Read-only: does the project's dev runner follow runPolicy, and can a hook stall it?"""
+    run = (section_val("parallel", "run") or "roll").lower()
+    print(f"  run policy: {run} (parallel.run) — "
+          + ("approve once; reviewed stories merge into the integration branch locally; waves never wait for a human"
+             if run == "roll" else "stop after each wave until a human merges it"))
+    if run == "roll":
+        for c in sorted(glob.glob(os.path.join(ROOT, ".claude", "commands", "**", "*.md"), recursive=True)) + \
+                sorted(glob.glob(os.path.join(ROOT, ".claude", "skills", "*", "SKILL.md"))):
+            t = open(c, encoding="utf-8", errors="replace").read()
+            if not re.search(r"\bwaves?\b", t, re.I):
+                continue
+            m = GATE_RX.search(t)
+            if not m:
+                continue
+            ln = t.count("\n", 0, m.start()) + 1
+            extra = (" It has a local-integration mode (e.g. its night / sleep mode): only that mode rolls; "
+                     "day runs stop after wave 1." if LOCAL_INT_RX.search(t) else "")
+            warn.append(f"{os.path.relpath(c, ROOT)}:{ln} makes the next wave wait for a human merge "
+                        f"(\"{m.group(0)}\"), so the run stops after each wave.{extra} runPolicy roll: merge each "
+                        "reviewed story into the integration branch locally and start every story whose "
+                        "dependencies are merged there (handoff REFERENCE §3.3; the project owner edits the runner)")
+    for h in sorted(glob.glob(os.path.join(ROOT, ".claude", "hooks", "**", "*"), recursive=True)):
+        if not os.path.isfile(h) or not h.endswith((".sh", ".py", ".bash")):
+            continue
+        for i, line in enumerate(open(h, encoding="utf-8", errors="replace"), 1):
+            m = SHORT_ALT_RX.search(line)
+            if m and not re.search(r"\\b|\[\[:<:\]\]|\(\^\|\[|\[\^\w|\\s", line):
+                warn.append(f"{os.path.relpath(h, ROOT)}:{i} matches `{m.group(1)}` without word boundaries: it also "
+                            f"hits words like \"permissions\" or \"perm\" and blocks agents by mistake — anchor it "
+                            "(e.g. `(^|[;&| ])(rm|mv) `), the project owner's call")
+                break
+
+
+def stale_rules(allow, warn):
+    old = [r for r in allow if "/scratchpad/" in r or re.search(r"/plugins/cache/[^)]*/\d+\.\d+\.\d+/", r)]
+    if old:
+        warn.append(f"{len(old)} allow rule(s) name a fixed scratchpad or plugin-version path and will not match "
+                    "again (e.g. " + old[0][:90] + ") — safe to remove with /permissions")
 
 
 def ensure_ignored():
@@ -311,6 +370,8 @@ def main_checked(a):
             if r not in deny:
                 warn.append(f"consider a deny rule: {r}")
         model_policy_check(warn, missing)
+        runner_check(warn)
+        stale_rules(allow, warn)
 
     propose = list(dict.fromkeys(propose))
     for x in ok:

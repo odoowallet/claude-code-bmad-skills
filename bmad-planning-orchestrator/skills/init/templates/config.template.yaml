@@ -108,13 +108,18 @@ report:
 # Tickets: temporary keys let waves run before real Jira keys exist (jira-map.md).
 tickets:
   system: "jira"              # jira | none (no ticket system: reports use story titles)
-  temp_prefix: "TMP"          # **Ticket:** TMP-1.4a until the real key is in jira-map.md
+  temp_prefix: "TMP"          # **Ticket:** TMP-2.1 until the real key is in jira-map.md
   import_label: "planned"     # label on issues in the Jira CSV import file (tickets.py csv)
 
 # Parallel planning (bmad:parallel-plan, hotspot-check.py)
 parallel:
   hotspot_min: 3              # a path in this many stories' Owned Scope is a hotspot: decouple it with
                               #   a small foundation story instead of chaining the stories
+  run: roll                   # roll = approve the plan once; the dev tool merges each reviewed story into
+                              #   the integration branch itself (local, no push) and starts every story
+                              #   whose dependencies are merged there — waves never wait for a human merge.
+                              #   merge-gate = stop after each wave until a human merges it (handoff runPolicy)
+                              #   live agents at once = the plugin setting maxParallel (default 3)
 
 # Next-step nudge (bmad:help router). After each Claude turn the user sees one line
 # "BMAD next: /bmad:<skill> — why"; Claude also gets it, so a reply that finishes a planning

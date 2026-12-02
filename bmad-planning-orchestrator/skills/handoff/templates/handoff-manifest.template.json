@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "1.4",
+  "schemaVersion": "1.5",
   "generatedAt": "2026-06-19T14:30:00Z",
   "projectName": "acme-commerce",
   "outputFolder": "bmad-output",
@@ -7,6 +7,16 @@
   "modelPolicy": {
     "implement": { "model": "sonnet", "effort": "medium" },
     "review": { "model": "opus", "effort": "medium" }
+  },
+  "runPolicy": {
+    "mode": "roll",
+    "approval": "once",
+    "startWhen": "deps-merged-into-integration",
+    "mergeBy": "dev-tool",
+    "integrationBranch": "integration/next",
+    "maxParallel": 3,
+    "onAskFirst": "park-and-continue",
+    "push": false
   },
   "testPolicy": {
     "duringEpic": "conflict",

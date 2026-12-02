@@ -244,7 +244,9 @@ echo "CONSOLIDATE_DUE=${CONSOLIDATE_DUE}"
 REPORT_DUE=$(CLAUDE_PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$PWD}" bash "$(cd "$(dirname "$0")/../../.." && pwd)/scripts/py.sh" "$(cd "$(dirname "$0")/../.." && pwd)/report/scripts/report_facts.py" due 2>/dev/null | tail -1)
 case "$REPORT_DUE" in *[!0-9.,a-z]*) REPORT_DUE="" ;; esac
 echo "REPORT_DUE=${REPORT_DUE}"
-echo "HAS_PARALLEL_PLAN=$(ls "$OUT"/parallelization-plan*.md "$OUT"/waves.json >/dev/null 2>&1 && echo 1 || echo 0)"
+# either file is enough (ls fails when ANY listed path is missing, so test the output instead)
+echo "HAS_PARALLEL_PLAN=$(ls "$OUT"/parallelization-plan*.md "$OUT"/waves.json 2>/dev/null | grep -q . && echo 1 || echo 0)"
+echo "HAS_RUN_PROMPT=$([ -f "$OUT/dev-run-prompt.md" ] && [ -f "$OUT/handoff-manifest.json" ] && echo 1 || echo 0)"
 # stories that wait on external items (sprint-status `waiting_for: [...]`, non-empty)
 # (only stories whose story file is not finished — sprint-status may lag behind the dev tool)
 WAITING_COUNT=0

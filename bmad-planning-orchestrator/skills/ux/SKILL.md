@@ -84,16 +84,16 @@ If any of these are missing, ask the user for the key inputs before proceeding.
    - screen archetypes, each with a reference route or screenshot;
    - drift as **observations only**.
 
-   Cite every fact (`[Source: fe-admin/src/app/globals.css:12]`, `[Source: inventory]`).
+   Cite every fact (`[Source: <app>/src/styles/globals.css:12]`, `[Source: inventory]`).
    Mark guesses `[Inference]`.
 4. **Inherit rules for DESIGN.md / EXPERIENCE.md**:
    - new screens use only tokens and components from `current-ui.md`, and name the
-     reference screen ("like `/orders`");
+     reference screen ("like the `<list route>` screen");
    - a new token or component needs a reason and a CQ (`bmad:cq`); the user decides;
    - drift is never "fixed" by a feature story. Cleaning legacy UI is a separate decision
      (brownfield rule).
-5. Stories then cite `current-ui.md` (see story-author): AC "uses `<Drawer>` like
-   `/orders/[id]`", and a **planned** screenshot comparison with the reference screen in
+5. Stories then cite `current-ui.md` (see story-author): AC "uses the side panel
+   component like the `<detail route>` screen", and a **planned** screenshot comparison with the reference screen in
    Testing. The dev tool runs it.
 
 ## DESIGN.md — Visual System

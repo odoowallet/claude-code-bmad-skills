@@ -69,13 +69,22 @@ Never propose `bypassPermissions` or `--dangerously-skip-permissions` outside a 
    On macOS that is `caffeinate -i`.
 
 `dev` profile: the suggestions are a starting point for the dev session (worktrees, merges,
-the project's own task runner — via `pixi run` in pixi projects). It also warns about three
-things:
+the project's own task runner — via `pixi run` in pixi projects). It also warns about:
 - `acceptEdits` alone still prompts on every Bash command. For unattended dev runs, use the
   allow rules or `--permission-mode auto`.
 - Allow rules never match chained commands, so dev agents must run one command per call.
-- Each dev agent's context must stay small: one story per agent, focused tests, a short report. The user reviews them;
-this skill does not apply them unless asked, and never runs them.
+- Each dev agent's context must stay small: one story per agent, focused tests, a short report.
+- Agent files and commands that break the model policy (implement sonnet/medium, review
+  opus/medium). An old `delivery.dev_model: opus` without `review_model` is checked as the
+  current default.
+- `parallel.run: roll` (default): a runner command whose next wave waits for a human merge
+  into the epic / main branch stops after each wave (`runPolicy`, handoff REFERENCE §3.3).
+- Hook scripts matching short commands such as `rm|mv` without word boundaries: they also
+  hit words like "permissions" and block agents by mistake.
+- Allow rules pinned to a scratchpad or an old plugin-version path, which never match again.
+
+The user reviews them; the project owner edits the runner, hooks and settings. This skill
+does not apply anything unless asked, and never runs dev commands.
 
 ## Called by
 

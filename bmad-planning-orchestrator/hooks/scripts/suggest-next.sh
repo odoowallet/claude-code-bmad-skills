@@ -32,7 +32,10 @@ else
   NOTE=$(printf '%s\n' "$R" | sed -n 's/^Note:[[:space:]]*//p' | head -1 | cut -c1-700)
 fi
 [ -n "$SKILL" ] || exit 0
-case "$SKILL" in "(none"*) LINE="BMAD: ${SKILL#(}"; LINE="${LINE%)}" ;; *) LINE="BMAD next: /${SKILL} — ${WHY}" ;; esac
+case "$SKILL" in "(none"*) LINE="BMAD: ${SKILL#(}"; LINE="${LINE%)}"
+  # when a run prompt exists, the useful part is the "what to do" in Why: show it
+  case "$WHY" in *dev-run-prompt.md*) LINE="${LINE} — ${WHY#*. }" ;; esac ;;
+  *) LINE="BMAD next: /${SKILL} — ${WHY}" ;; esac
 LINE=$(printf '%s' "$LINE" | cut -c1-300)
 
 if [ "$MODE" = "--context" ]; then

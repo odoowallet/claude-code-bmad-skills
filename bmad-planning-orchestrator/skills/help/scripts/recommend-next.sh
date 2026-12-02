@@ -48,6 +48,8 @@ RETRO_DUE="$(get RETRO_DUE)"
 CONSOLIDATE_DUE="$(get CONSOLIDATE_DUE)"
 REPORT_DUE="$(get REPORT_DUE)"
 HAS_PARALLEL_PLAN="$(get HAS_PARALLEL_PLAN)"
+HAS_RUN_PROMPT="$(get HAS_RUN_PROMPT)"
+TODO_COUNT=$(( ${READY_COUNT:-0} - ${BEYOND_COUNT:-0} ))
 WAITING_COUNT="$(get WAITING_COUNT)"
 HOTSPOTS="$(get HOTSPOTS)"
 HOTSPOT_SAVES="$(get HOTSPOT_SAVES)"
@@ -149,16 +151,23 @@ elif [ -n "${CONSOLIDATE_DUE:-}" ]; then
 elif [ "${READY_COUNT:-0}" -ge 3 ] && [ "${HAS_PARALLEL_PLAN:-0}" != "1" ] && [ "${BEYOND_COUNT:-0}" -lt "${READY_COUNT:-0}" ]; then
   SKILL="bmad:parallel-plan"
   WHY="${READY_COUNT} stories are ready-for-dev but there is no parallelization-plan.md. Plan conflict-free waves so dev agents run in parallel instead of one by one."
+elif [ "$TODO_COUNT" -gt 0 ] && [ "${HAS_RUN_PROMPT:-0}" != "1" ]; then
+  SKILL="bmad:handoff"
+  WHY="${TODO_COUNT} stor(ies) are ready-for-dev but there is no run prompt yet. Handoff writes handoff-manifest.json and dev-run-prompt.md: the exact text to paste into a new dev session so it runs every wave back to back."
+  NOTE="You do not need to know what to say to the dev tool: open a new dev session and paste ${OUT}/dev-run-prompt.md."
 elif [ -n "${REPORT_DUE:-}" ]; then
   SKILL="bmad:report"
   WHY="Story(ies) ${REPORT_DUE} are done but have no report yet. Write the evidence-based task comment (and the PR description when the batch is complete) so the team has exact detail even without a Jira key."
   NOTE="Reports are saved under reports/ for you to paste; nothing is posted automatically."
+elif [ "${BEYOND_COUNT:-0}" -gt 0 ] && [ "$TODO_COUNT" -gt 0 ] && [ "${HAS_RUN_PROMPT:-0}" = "1" ]; then
+  SKILL="(none — dev run in progress)"
+  WHY="${BEYOND_COUNT} stor(ies) started or done, ${TODO_COUNT} still ready-for-dev. To run the rest, say \"continue the run\" in the dev session, or open a new one and paste ${OUT}/dev-run-prompt.md again — stories already merged into the integration branch are skipped."
 elif [ "${BEYOND_COUNT:-0}" -gt 0 ]; then
   SKILL="(none — implementation underway externally)"
   WHY="Stories have advanced past ready-for-dev (in-progress/review/done). Implementation is running in an external dev tool — outside this plugin's scope."
 else
   SKILL="(none — handoff complete)"
-  WHY="All required planning artifacts exist and every story is ready-for-dev. Hand the stories off to your external dev tool."
+  WHY="All required planning artifacts exist and every story is ready-for-dev. Open a new dev session (claude --permission-mode auto) and paste ${OUT}/dev-run-prompt.md: it runs every wave back to back."
 fi
 
 if [ "${HOTSPOT_SAVES:-0}" -gt 0 ] 2>/dev/null && { [ "$SKILL" = "bmad:epics-and-stories" ] || [ "$SKILL" = "bmad:parallel-plan" ] || [ "$SKILL" = "bmad:sprint-planning" ]; }; then

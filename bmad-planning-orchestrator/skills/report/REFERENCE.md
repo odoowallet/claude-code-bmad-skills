@@ -8,7 +8,7 @@ true to say, except **Evidence** and **Not verified**, which are always present.
 
 ### Markdown
 ```markdown
-**{Story title}** — {Ticket: KEY | TMP-1.4a (temporary) | No ticket} · Status: {status}
+**{Story title}** — {Ticket: KEY | TMP-2.1 (temporary) | No ticket} · Status: {status}
 
 **Goal:** {one sentence from the story}
 
@@ -114,7 +114,7 @@ ids, and one line per item in the users' language.
 
 ## 7. Temporary keys: lifecycle
 1. Story created → `**Ticket:** TMP-<story>` (or the real key if the user gives one, or `none`).
-2. Waves run, and reports carry "TMP-1.4a (temporary)".
+2. Waves run, and reports carry "TMP-2.1 (temporary)".
 3. Before the final PR, run `tickets.py csv`. The user imports the file into Jira, writes the
    real keys into `jira-map.md`, and runs `tickets.py resolve`. The stories now show the real
    keys and new reports use them.

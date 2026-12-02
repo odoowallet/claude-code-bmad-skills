@@ -228,7 +228,10 @@ def build(out, s):
     else:
         add(G4, "parallel-plan", "⚠" if hot else "○", f"none yet · {s.get('HOTSPOTS')} shared file(s), decoupling saves {hot} wave(s)" if hot else "none yet")
     add(G4, "handoff", "✓" if has(out, "handoff-manifest.json") else "–" if all_done else "○",
-        "" if has(out, "handoff-manifest.json") else "not needed now — every story is done" if all_done else "")
+        ("run: paste dev-run-prompt.md into a new dev session" if has(out, "dev-run-prompt.md") and not all_done
+         else "no dev-run-prompt.md yet — re-run handoff" if not all_done
+         else "") if has(out, "handoff-manifest.json")
+        else "not needed now — every story is done" if all_done else "")
     rep_due = [x for x in (s.get("REPORT_DUE") or "").split(",") if x]
     add(G5, "report", "⚠" if rep_due else "✓" if has(out, "reports/*.md") else "○",
         f"{len(rep_due)} done stor(ies) without a report" if rep_due else "")
