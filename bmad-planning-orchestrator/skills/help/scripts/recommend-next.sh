@@ -167,7 +167,7 @@ elif [ "${BEYOND_COUNT:-0}" -gt 0 ]; then
   WHY="Stories have advanced past ready-for-dev (in-progress/review/done). Implementation is running in an external dev tool — outside this plugin's scope."
 else
   SKILL="(none — handoff complete)"
-  WHY="All required planning artifacts exist and every story is ready-for-dev. Open a new dev session (claude --permission-mode auto) and paste ${OUT}/dev-run-prompt.md: it runs every wave back to back."
+  WHY="All required planning artifacts exist and every story is ready-for-dev. Open a new dev session in Auto mode (terminal: claude --permission-mode auto; VS Code: pick Auto under the prompt box) and paste ${OUT}/dev-run-prompt.md: it runs every wave back to back."
 fi
 
 if [ "${HOTSPOT_SAVES:-0}" -gt 0 ] 2>/dev/null && { [ "$SKILL" = "bmad:epics-and-stories" ] || [ "$SKILL" = "bmad:parallel-plan" ] || [ "$SKILL" = "bmad:sprint-planning" ]; }; then

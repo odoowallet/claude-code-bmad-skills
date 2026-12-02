@@ -104,6 +104,10 @@ bmad-planning-orchestrator/
   commands run as `pixi run …`. Never pip, uv, npm -g, brew, apt or a separate install.
 - **Night mode is still planning.** `bmad:night` + its hooks must never allow code,
   tests, builds, git writes, `ready-for-dev`, or deciding for the user overnight.
+- **Two surfaces: CLI and the VS Code extension.** Any user-facing "how to start / switch /
+  open" instruction gives both: `claude --permission-mode auto` / Shift+Tab (CLI) and the mode
+  indicator under the prompt box (VS Code; it ignores the project's `defaultMode` and CLI
+  flags). Scripts detect the extension with `CLAUDE_CODE_ENTRYPOINT=claude-vscode`.
 - **SKILL.md ≤ ~5K tokens**, overflow into `REFERENCE.md`. Every `SKILL.md` ends
   with the BMAD attribution footer.
 

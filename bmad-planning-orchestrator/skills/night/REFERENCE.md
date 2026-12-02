@@ -113,8 +113,9 @@ The morning report's section 5 is reconciled against it at dawn.
 
 ## 7. Limits
 
-- The session must stay open (a terminal left running). Night mode does not schedule
-  itself; it keeps an open session working.
+- The session must stay open: a terminal left running (CLI), or the VS Code window with
+  that Claude tab left open (extension). Night mode does not schedule itself; it keeps an
+  open session working.
 - Use accept-edits (or an allow-list) so writes inside the output folder don't wait on
   permission prompts all night.
 - The night draws the same usage quota as day work.

@@ -4,6 +4,26 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.29.1] — 2026-12-02
+
+### Fixed
+- **VS Code extension sessions kept prompting.** The extension ignores the project's
+  `defaultMode` (and CLI flags), so the auto-setup `acceptEdits` never applied there.
+  `preflight.py` now detects the extension (`CLAUDE_CODE_ENTRYPOINT=claude-vscode`), reports
+  the mode from user settings only, and words its advice as "pick Auto / Edit automatically in
+  the mode indicator under the prompt box" (or `claudeCode.initialPermissionMode`).
+- `dev-run-prompt.md`, the router hint, `bmad:next`, `bmad:night`, `bmad:preflight` and the
+  Vietnamese guide now give both ways to start in Auto mode: terminal flag and VS Code picker.
+  The guide no longer claims Shift+Tab works in VS Code.
+
+### Added
+- **CLI and VS Code extension parity.** The SessionStart hook adds a `BMAD surface:` line in
+  extension sessions so every skill words its instructions for the extension UI (mode
+  indicator, Open in New Tab, `/plugins`, Customize › Permissions) instead of CLI flags.
+  Preflight words `/permissions` and "keep the session open" per surface. The Vietnamese guide
+  gains a "CLI hay extension VS Code" table (install, mode, new session, permissions, night
+  runs, `--plugin-dir` is CLI only) and VS Code steps for install / update / troubleshooting.
+
 ## [0.29.0] — 2026-12-02
 
 Tracks upstream **BMAD Method v6.x**.

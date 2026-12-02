@@ -28,8 +28,9 @@ One command for "what now?": see the next step, confirm it, run it.
    Read `Run:`, `Why:`, `Note:` and `NEXT_SKILL=`.
 4. **Nothing to plan.** When the result is "(none — …)", say what it means: implementation is
    running in the dev tool, or the handoff is complete. If `<output-folder>/dev-run-prompt.md`
-   exists, tell the user exactly what to do: open a new dev session (`claude
-   --permission-mode auto`) and paste that file, or say "continue the run" in the running
+   exists, tell the user exactly what to do: open a new dev session in Auto mode
+   (terminal: `claude --permission-mode auto`; VS Code extension: a new conversation with
+   **Auto** picked under the prompt box) and paste that file, or say "continue the run" in the running
    one. Offer to show the prompt text, and the map (`/bmad:next map`). Then stop. Never paste
    it into a session or start the run yourself.
 5. **Confirm once.** In the user's language, show the step, the reason in one or two
