@@ -38,7 +38,7 @@ LINE=$(printf '%s' "$LINE" | cut -c1-300)
 if [ "$MODE" = "--context" ]; then
   echo "${LINE}"
   [ -n "$NOTE" ] && echo "Notes: ${NOTE}"
-  echo "(bmad:help router. When your reply finishes or changes a planning step, end it with one line in the user's language: the next step and why, e.g. \"Bước tiếp theo: /${SKILL} — …\". Skip it for unrelated questions.)"
+  echo "(bmad:help router. When your reply finishes or changes a planning step, end it with one line in the user's language: the next step and why, e.g. \"Bước tiếp theo: /${SKILL} — …\" (or type /bmad:next to run it). Skip it for unrelated questions.)"
   exit 0
 fi
 

@@ -9,7 +9,9 @@ Usage (from the project root, or with CLAUDE_PROJECT_DIR set):
       --write  also save <output>/workflow-status.md (plain step names, no plugin
                command names when publish.mention_bmad is false)
 
-Status marks:  ✓ done   → current   ⚠ needs attention   ○ to do   – skipped / not for this track
+Status marks:  ✓ done (and, for reviewable documents, a review PASSed and nothing changed since)
+               ◐ made but not reviewed / changed since   → current   ⚠ needs attention
+               ○ to do   – skipped / not for this track     (help.require_review: false = old ✓)
 Sources: detect-state.sh + recommend-next.sh (the bmad:help router), story size and hotspot
 checks, and the files in the output folder. It reads files only.
 """
@@ -85,6 +87,58 @@ def oversized(out):
     o = run(["bash", os.path.join(PLUGIN, "scripts", "py.sh"), os.path.join(PLUGIN, "scripts", "story_size_check.py"), d])
     m = re.search(r"^(\d+) stor(?:y|ies) too big", o, re.M)
     return int(m.group(1)) if m else 0
+
+
+REVIEW_KEYS = {
+    "product-brief": (["product-brief*.md", "analysis/product-brief*.md"], r"product-brief|brief"),
+    "prd": (["prd*.md", "planning/prd*.md"], r"prd|requirements"),
+    "tech-spec": (["tech-spec*.md", "planning/tech-spec*.md"], r"tech-spec"),
+    "ux": (["DESIGN.md", "EXPERIENCE.md", "ux-design*.md", "ux/*.md"], r"ux|design|experience"),
+    "architecture": (["architecture*.md", "solutioning/architecture*.md"], r"architecture"),
+    "devops": (["devops-plan*.md"], r"devops"),
+    "threat-model": (["threat-model*.md"], r"threat"),
+    "cybersec": (["security/*.md"], r"security|cybersec|compliance|abuse"),
+    "epics": (["epics*.md"], r"epics?"),
+}
+GATE_COVERS = {"prd", "tech-spec", "architecture", "epics", "devops", "threat-model", "cybersec"}
+VERDICT = re.compile(r"verdict\W{0,12}(?:[^\n]{0,40}?)\b(PASS|CONCERNS|FAIL)\b|^\*\*(PASS|CONCERNS|FAIL)\*\*", re.I | re.M)
+
+
+def verdict_of(path):
+    try:
+        t = open(path, encoding="utf-8", errors="replace").read(20000)
+    except OSError:
+        return ""
+    m = VERDICT.search(t)
+    return (m.group(1) or m.group(2)).upper() if m else ""
+
+
+def reviewed(out, step):
+    """✓ reviewed PASS · ◐ made but not reviewed / changed since · ⚠ review CONCERNS or FAIL."""
+    globs, rx = REVIEW_KEYS[step]
+    arts = [p for g in globs for p in glob.glob(os.path.join(ROOT, out, g))]
+    if not arts:
+        return None
+    reps = [p for p in glob.glob(os.path.join(ROOT, out, "audit", "*.md"))
+            if re.search(r"(validate|readiness-audit)-[^/]*(" + rx + r")", os.path.basename(p), re.I)]
+    gate = False
+    if not reps and step in GATE_COVERS:
+        # the readiness gate (opus) reviews these documents together
+        reps = glob.glob(os.path.join(ROOT, out, "readiness-report*.md")) + glob.glob(os.path.join(ROOT, out, "audit", "readiness*.md"))
+        gate = bool(reps)
+    if not reps:
+        return "◐", "made, not reviewed yet"
+    latest = max(reps, key=os.path.getmtime)
+    v = verdict_of(latest)
+    day = os.path.basename(latest)
+    if max(os.path.getmtime(a) for a in arts) > os.path.getmtime(latest) + 2:
+        return "◐", f"changed since the last review ({v or '?'})"
+    src = "readiness gate" if gate else "review"
+    if v == "PASS":
+        return "✓", f"{src}: PASS"
+    if v in ("CONCERNS", "FAIL"):
+        return "⚠", f"{src}: {v} — fix, then re-validate ({day})"
+    return "◐", "review has no verdict"
 
 
 def finished(out):
@@ -182,6 +236,19 @@ def build(out, s):
     add(G5, "retrospective", "⚠" if retro else "✓" if has(out, "retrospectives/*.md") else "○", f"due for epic {retro}" if retro else "when an epic is done")
     cons = s.get("CONSOLIDATE_DUE") or ""
     add(G5, "consolidate", "⚠" if cons else "✓" if has(out, "consolidation/consolidation-plan.md") else "○", f"due after epic {cons}" if cons else "after an epic")
+    # a made artifact is ✓ only once a review passed; otherwise ◐ (made, not reviewed) or ⚠
+    if cfg(out, "help", "require_review").lower() != "false":
+        for k, (g, n, m, d) in enumerate(steps):
+            if m == "✓" and n in REVIEW_KEYS:
+                r = reviewed(out, n)
+                if r:
+                    steps[k] = (g, n, r[0], (d + " · " if d else "") + r[1])
+        for k, (g, n, m, d) in enumerate(steps):
+            if n == "readiness-check" and m == "✓":
+                reps = glob.glob(os.path.join(ROOT, out, "readiness-report*.md")) + glob.glob(os.path.join(ROOT, out, "audit", "readiness*.md"))
+                v = verdict_of(max(reps, key=os.path.getmtime)) if reps else ""
+                steps[k] = (g, n, "✓" if v == "PASS" else "⚠" if v in ("CONCERNS", "FAIL") else "◐",
+                            f"latest gate: {v or 'no verdict'}")
     # mark the router's step as current when it is not done
     nxt = (s.get("NEXT_SKILL") or "").replace("bmad:", "")
     steps = [(g, n, "→" if n == nxt and m in ("○", "⚠") else m, d) for g, n, m, d in steps]
@@ -191,6 +258,9 @@ def build(out, s):
                 steps[k] = (g, n, "→", d)
                 break
     return T, steps, big
+
+
+UNREVIEWED = []
 
 
 def actions(s, big):
@@ -211,6 +281,8 @@ def actions(s, big):
         acts.append(("bmad:ux (Adopt)", "inventory the current UI so new screens match it"))
     if s.get("REPORT_DUE"):
         acts.append(("bmad:report", f"report done stor(ies) {s.get('REPORT_DUE')}"))
+    if UNREVIEWED:
+        acts.append((f"Validate ({', '.join(UNREVIEWED[:4])})", "made but not reviewed (or changed since): the review runs on opus via readiness-auditor"))
     seen, outl = set(), []
     for a in acts:
         k = a[0].split()[0]
@@ -235,10 +307,11 @@ def render(T, phase, steps, acts, plain=False):
     lines += ["", "Next actions (most blocking first):"]
     for k, (cmd, why) in enumerate(acts, 1):
         why = why if len(why) <= 150 else why[:147].rsplit(" ", 1)[0] + "…"
-        lines.append(f"  {k}. {name(cmd) if plain else '/' + cmd:<22} — {why}")
+        label = name(cmd) if plain else ("/" + cmd if cmd.startswith("bmad:") else cmd)
+        lines.append(f"  {k}. {label:<22} — {why}")
     if not acts:
         lines.append("  nothing to plan — hand the ready stories to the dev tool")
-    lines += ["", "Marks: ✓ done · → current · ⚠ needs attention · ○ to do · – skipped / optional"]
+    lines += ["", "Marks: ✓ done (reviewed when a review applies) · ◐ made, not reviewed · → current · ⚠ needs attention · ○ to do · – skipped / optional"]
     return "\n".join(lines)
 
 
@@ -255,6 +328,7 @@ def main():
         return 2
     s = state(out)
     T, steps, big = build(out, s)
+    UNREVIEWED.extend(n for _, n, m, _ in steps if m == "◐" and n in REVIEW_KEYS)
     acts = actions(s, big)
     print(render(T, s.get("PHASE", "?"), steps, acts))
     if write:

@@ -1,0 +1,56 @@
+---
+name: next
+description: |
+  The shortest way through the BMAD workflow: shows the ONE next step from the bmad:help
+  router with its reason, asks the user one yes / no question, and on yes runs that skill.
+  `/bmad:next map` (or "all", "quy trình") shows the whole workflow map instead.
+  Use when the user types "/bmad:next", or says "next", "do the next step", "continue with
+  the next step", "go on", "làm tiếp", "bước tiếp", "chạy bước tiếp theo", "tiếp tục đi".
+  ROUTES only — it never writes planning documents itself, never codes, and never runs a
+  step without the user's yes.
+allowed-tools: Read, Bash, Skill, AskUserQuestion
+effort: medium
+---
+
+# BMAD Next
+
+One command for "what now?": see the next step, confirm it, run it.
+
+## Workflow
+
+1. **Night first.** If a night charter is open or a morning report waits, the next step is
+   `bmad:night` (Wake / Report). Say so and stop.
+2. **Arguments.** If the user passed `map`, `all`, `workflow`, `quy trình` or `bản đồ`, run
+   the workflow map and show it, then stop:
+   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/help/scripts/workflow_map.py"`
+3. **Ask the router:**
+   `bash "${CLAUDE_PLUGIN_ROOT}/skills/help/scripts/recommend-next.sh" <output-folder>`
+   Read `Run:`, `Why:`, `Note:` and `NEXT_SKILL=`.
+4. **Nothing to plan.** When the result is "(none — …)", say what it means: implementation is
+   running in the dev tool, or the handoff is complete. Offer the map (`/bmad:next map`)
+   and stop.
+5. **Confirm once.** In the user's language, show the step, the reason in one or two
+   sentences, and the notes as short bullets. Then ask ONE question, with
+   AskUserQuestion when available:
+   - **Run it now** (Recommended);
+   - **Show the whole map**;
+   - **Not now**.
+
+   If a note names a more blocking item (open CQs, oversized stories, a missing
+   `current-ui.md`), offer it as a second option to run instead.
+6. **On yes**, invoke that skill with the Skill tool (`bmad:<skill>`), passing any words the
+   user added after `/bmad:next`, and follow it. On "map", run step 2. On "not now", stop.
+7. **After the step finishes**, end with one line: the next step from the router (the nudge
+   hook shows it too), so `/bmad:next` can be typed again.
+
+## Rules
+
+- Never run a step without the user's yes in this turn. Approval for one step does not
+  carry over to the next one.
+- Never skip the router's choice silently. If the user wants another step, run that one
+  and say which step the router suggested.
+- Strategic decisions inside the step still go through the step's own rules (`bmad:cq`, D-IDs).
+- This skill plans and routes only. Coding, tests and builds belong to the dev tool.
+
+> ---
+> Part of the **BMAD Planning & Orchestrator** plugin — a Claude Code harness for the **BMAD Method** by the **BMAD Code Organization** (https://github.com/bmad-code-org/BMAD-METHOD). An extension of this plugin that drives the `bmad-help` router one confirmed step at a time. All methodology credit belongs to the BMAD Code Organization.
