@@ -1,7 +1,14 @@
 # Dev run — {{project_name}}
 
-**How to use:** start a NEW dev session (`claude --permission-mode auto`, or `acceptEdits`
-plus the allow rules from `preflight --for dev`), then paste everything below the line.
+**How to use:** start a NEW dev session in **Auto** mode, then paste everything below the line.
+- Terminal: `claude --permission-mode auto`.
+- VS Code extension: open a new conversation and pick **Auto** in the mode indicator under the
+  prompt box *before* pasting. Command-line flags and the project's `defaultMode` do not apply
+  there. To make it the default, set `claudeCode.initialPermissionMode` in your VS Code user
+  settings.
+- No Auto mode available: use **Edit automatically** (`acceptEdits`) plus the allow rules from
+  `preflight --for dev`.
+
 To resume later, say "continue the run" in that session or paste it again.
 
 <!-- Written by the handoff skill from handoff-manifest.json (runPolicy, modelPolicy,

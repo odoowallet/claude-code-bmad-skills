@@ -34,7 +34,10 @@ human. Nobody is there, so the run stalls. Check before starting, while the user
    `permissions.auto_allow_planning: false` in `config.yaml`.
 2. **Permission mode.** Start parallel and night sessions with
    `claude --permission-mode acceptEdits`, or set `defaultMode: acceptEdits`. Subagents
-   inherit it.
+   inherit it. **VS Code extension:** flags and the project's `defaultMode` do not apply.
+   The mode is the one picked in the indicator under the prompt box ("Edit automatically",
+   "Auto"), or `claudeCode.initialPermissionMode` in the VS Code user settings. The script
+   detects the extension and words its advice that way.
 3. **Allow rules** for read-only shell commands and web research, in
    `.claude/settings.local.json`. That file is local to the machine and never committed.
 
@@ -62,16 +65,18 @@ Never propose `bypassPermissions` or `--dangerously-skip-permissions` outside a 
 4. **On the user's yes**, re-run with `--write`. It merges the snippet into
    `.claude/settings.local.json` and never removes existing rules. A new `defaultMode`
    applies from the next session; until then, tell the user to restart with
-   `claude --permission-mode acceptEdits` or switch mode with Shift+Tab.
+   `claude --permission-mode acceptEdits` or switch mode with Shift+Tab. In VS Code, tell them
+   to pick the mode under the prompt box instead.
 5. Deny and ask rules that block planning are only reported. Changing them is the user's
    call (`/permissions`).
-6. For a night run, also remind the user to keep the terminal open and the machine awake.
-   On macOS that is `caffeinate -i`.
+6. For a night run, also remind the user to keep the session open (the terminal, or the VS
+   Code window with that Claude tab) and the machine awake. On macOS that is `caffeinate -i`.
+   In VS Code, `/permissions` is the menu item Customize › Permissions.
 
 `dev` profile: the suggestions are a starting point for the dev session (worktrees, merges,
 the project's own task runner — via `pixi run` in pixi projects). It also warns about:
 - `acceptEdits` alone still prompts on every Bash command. For unattended dev runs, use the
-  allow rules or `--permission-mode auto`.
+  allow rules or Auto mode (`--permission-mode auto`; in VS Code, "Auto" under the prompt box).
 - Allow rules never match chained commands, so dev agents must run one command per call.
 - Each dev agent's context must stay small: one story per agent, focused tests, a short report.
 - Agent files and commands that break the model policy (implement sonnet/medium, review

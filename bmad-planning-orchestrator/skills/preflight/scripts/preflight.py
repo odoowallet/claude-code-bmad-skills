@@ -34,6 +34,24 @@ FILES = [("user", os.path.join(HOME, ".claude", "settings.json")),
          ("project", os.path.join(ROOT, ".claude", "settings.json")),
          ("local", os.path.join(ROOT, ".claude", "settings.local.json"))]
 LOCAL = FILES[2][1]
+# The VS Code extension never takes its starting mode from the project's .claude/settings*.json:
+# it uses the last mode picked in the mode indicator, then claudeCode.initialPermissionMode /
+# the user (~/.claude) defaultMode. Command-line flags do not apply there.
+VSCODE = os.environ.get("CLAUDE_CODE_ENTRYPOINT", "") == "claude-vscode"
+
+
+def how_to(mode):
+    """How the user starts a session in `mode`, for the surface they are on."""
+    label = {"auto": "Auto", "acceptEdits": "Edit automatically"}.get(mode, mode)
+    if VSCODE:
+        return (f"in VS Code: pick '{label}' in the mode indicator under the prompt box before you "
+                f"start (the extension ignores the project's defaultMode and CLI flags)")
+    return f"start with `claude --permission-mode {mode}`"
+
+
+# /permissions is a typed command in the CLI; in VS Code it is a menu item.
+PERM_UI = "Customize > Permissions in the / menu" if VSCODE else "/permissions"
+KEEP_OPEN = "the VS Code window (and its Claude tab)" if VSCODE else "the terminal"
 
 READ_ONLY = ["Bash(git status *)", "Bash(git log *)", "Bash(git diff *)", "Bash(git show *)",
              "Bash(ls *)", "Bash(wc *)", "Bash(find *)", "Bash(grep *)"]
@@ -225,7 +243,7 @@ def stale_rules(allow, warn):
     old = [r for r in allow if "/scratchpad/" in r or re.search(r"/plugins/cache/[^)]*/\d+\.\d+\.\d+/", r)]
     if old:
         warn.append(f"{len(old)} allow rule(s) name a fixed scratchpad or plugin-version path and will not match "
-                    "again (e.g. " + old[0][:90] + ") — safe to remove with /permissions")
+                    "again (e.g. " + old[0][:90] + ") — safe to remove with " + PERM_UI)
 
 
 def ensure_ignored():
@@ -264,8 +282,10 @@ def auto(a):
         propose, mode = WROTE[0]
         what = (["defaultMode: acceptEdits"] if mode else []) + ([f"{len(propose)} read-only allow rule(s)"] if propose else [])
         print(f"BMAD permissions: {existed} .claude/settings.local.json ({', '.join(what)}; local, git-ignored) so "
-              "parallel / night planning does not stall on prompts. Applies from the next chat session. "
-              "Turn off with permissions.auto_setup: false.")
+              "parallel / night planning does not stall on prompts. Applies from the next chat session"
+              + (" (VS Code: the mode itself comes from the picker under the prompt box — choose "
+                 "Edit automatically or Auto there)" if VSCODE and mode else "")
+              + ". Turn off with permissions.auto_setup: false.")
     elif "not valid JSON" in buf.getvalue():
         print("BMAD permissions: .claude/settings.local.json is not valid JSON — fix it (bmad:preflight).")
     return 0
@@ -298,7 +318,7 @@ def main_checked(a):
             allow.append(r); src.setdefault(r, name)
         deny += perm.get("deny") or []
         ask += perm.get("ask") or []
-        if perm.get("defaultMode"):
+        if perm.get("defaultMode") and (name == "user" or not VSCODE):
             mode = perm["defaultMode"]
     eff_mode = started or mode or "default"
     hook_on = section_val("permissions", "auto_allow_planning").lower() != "false"
@@ -309,11 +329,14 @@ def main_checked(a):
     print(f"bmad preflight — for: {target}")
     print(f"  permission mode: {eff_mode}" + (" (from --mode)" if started else f" (settings defaultMode: {mode or 'unset'})"))
     print(f"  auto-allow hook: {'on' if hook_on else 'OFF'} (permissions.auto_allow_planning)")
+    if VSCODE:
+        print("  surface: VS Code extension — the starting mode is the one picked under the prompt box "
+              "(or claudeCode.initialPermissionMode); project defaultMode is ignored. Pass --mode if you know it.")
 
     if eff_mode == "bypassPermissions":
         warn.append("bypassPermissions skips every prompt incl. writes to .git and .claude — use only in a container / VM")
     if eff_mode == "plan":
-        missing.append("plan mode cannot write files — start with --permission-mode acceptEdits")
+        missing.append("plan mode cannot write files — " + how_to("acceptEdits"))
 
     if target in ("planning", "parallel", "night"):
         if hook_on:
@@ -328,15 +351,15 @@ def main_checked(a):
         for r in deny:
             if re.search(re.escape(out) + r"|Edit\)|Write\)|^Edit$|^Write$", r):
                 missing.append(f"deny rule {r} blocks planning writes — the hook cannot override a deny; "
-                               "remove or narrow it with /permissions (the user's call)")
+                               "remove or narrow it with " + PERM_UI + " (the user's call)")
         for r in ask:
             if re.search(r"^(Edit|Write|Bash)$|" + re.escape(out), r):
                 warn.append(f"ask rule {r} will still prompt — the hook cannot override an ask")
 
     if target in ("parallel", "night"):
         if eff_mode not in ("acceptEdits", "auto", "bypassPermissions"):
-            missing.append("background subagents surface prompts in the main session and wait — start with "
-                           "`claude --permission-mode acceptEdits` (or set defaultMode)")
+            missing.append("background subagents surface prompts in the main session and wait — "
+                           + how_to("acceptEdits") + ("" if VSCODE else " (or set defaultMode)"))
         if "Agent" in deny or any(r.startswith("Agent(") for r in deny):
             warn.append("an Agent deny rule may block parallel subagents")
 
@@ -350,7 +373,7 @@ def main_checked(a):
             for r in ("Bash(gh run list *)", "Bash(gh run view *)"):
                 if not covered(r, allow) and not hook_on:
                     propose.append(r)
-        warn.append("keep the terminal open and the machine awake (e.g. `caffeinate -i` on macOS)")
+        warn.append(f"keep {KEEP_OPEN} open and the machine awake (e.g. `caffeinate -i` on macOS)")
 
     if target == "dev":
         print("  (dev = the session that implements the stories; planning never runs these)")
@@ -360,8 +383,8 @@ def main_checked(a):
         if eff_mode not in ("auto", "bypassPermissions"):
             warn.append(f"mode {eff_mode}: acceptEdits approves file edits only — every Bash command without a "
                         "matching allow rule still prompts, and an unattended (night / background) dev agent "
-                        "then waits for hours. Use the allow rules below, or start unattended dev runs with "
-                        "`claude --permission-mode auto` (a classifier approves safe actions instead of asking)")
+                        "then waits for hours. Use the allow rules below, or for unattended dev runs "
+                        + how_to("auto") + " (a classifier approves safe actions instead of asking)")
         warn.append("allow rules never match past `&&`, `;` or `|`: dev agents must run ONE command per shell "
                     "call (`git -C dir …`, not `cd dir && …`) — the story's Testing › Dev run line says so")
         warn.append("keep each dev agent's context small: one story per agent, focused tests with summary output, "
@@ -410,7 +433,7 @@ def main_checked(a):
             f.write("\n")
         ensure_ignored()
         WROTE.append((propose, want_mode))
-        print(f"  wrote {os.path.relpath(LOCAL, ROOT)} — restart the session (or /permissions) so the mode applies")
+        print(f"  wrote {os.path.relpath(LOCAL, ROOT)} — " + ("pick the mode under the prompt box (VS Code ignores the project defaultMode)" if VSCODE else "restart the session (or /permissions) so the mode applies"))
         missing = [m for m in missing if "will prompt" not in m and "background subagents" not in m]
     print("ready" if not missing else f"not ready: {len(missing)} item(s)")
     return 0 if not missing else 1

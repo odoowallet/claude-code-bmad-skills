@@ -23,7 +23,7 @@ Phần cài đặt và cách dùng chung xem ở [Hướng dẫn sử dụng](hu
    ```text
    /plugin marketplace update bmad-method-harness
    ```
-   Nếu `/plugin` vẫn báo bản cũ, gỡ ra rồi cài lại `bmad@bmad-method-harness`.
+   Nếu `/plugin` vẫn báo bản cũ, gỡ ra rồi cài lại `bmad@bmad-method-harness`. Trên VS Code, làm việc này trong màn hình `/plugins`.
 2. **Commit toàn bộ dự án** để còn khôi phục được.
 3. Mở Claude Code ở thư mục gốc dự án.
 
@@ -323,7 +323,7 @@ Mỗi story giờ có **điểm rủi ro 5–15**:
 4. Sáng ra, gõ bất kỳ tin nhắn nào. Claude đóng phiên đêm và trình bày `bmad-output/night/morning-report-<ngày>.md`: việc cần trả lời, phương án cần chọn, việc cần duyệt.
 5. Sau khi bạn quyết xong, nói **"đồng bộ trạng thái về SDD"** nếu có story đổi trạng thái.
 
-Terminal phải để mở. Chạy đêm dùng chung hạn mức sử dụng với ban ngày.
+Phiên phải để mở (terminal, hoặc cửa sổ VS Code cùng tab Claude đó). Chạy đêm dùng chung hạn mức sử dụng với ban ngày.
 
 ## 8. Câu hỏi thường gặp
 

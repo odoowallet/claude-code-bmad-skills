@@ -37,11 +37,30 @@ Hai plugin đi kèm, chỉ cài nếu cần:
 /reload-plugins
 ```
 
-Chạy thử từ mã nguồn mà không cài (đứng ở thư mục gốc của repo):
+**Dùng extension Claude Code trên VS Code:** gõ `/plugins` (có chữ **s**) để mở màn hình *Manage plugins*. Ở tab *Marketplaces*, thêm `odoowallet/claude-code-bmad-skills`. Ở tab *Plugins*, cài `bmad` (chọn *Install for you* hoặc *Install for this project*). Extension chạy cùng các lệnh như CLI nên kết quả giống nhau.
+
+Chạy thử từ mã nguồn mà không cài (đứng ở thư mục gốc của repo; **chỉ dùng được với CLI**):
 
 ```bash
 claude --plugin-dir ./bmad-planning-orchestrator
 ```
+
+### CLI hay extension VS Code: những chỗ khác nhau
+
+Skill, agent, hook và mọi lệnh `/bmad:…` đều chạy giống nhau ở cả hai nơi. Chỉ cách thao tác là khác:
+
+| Việc | CLI (terminal) | Extension VS Code |
+|---|---|---|
+| Cài, cập nhật plugin | `/plugin …` | `/plugins` → màn hình *Manage plugins* |
+| Chọn chế độ quyền | `claude --permission-mode auto` hoặc **Shift+Tab** | Nút chế độ **dưới ô chat** (*Manual*, *Edit automatically*, *Plan*, *Auto*) |
+| Chế độ mặc định | `defaultMode` trong `.claude/settings*.json` | `claudeCode.initialPermissionMode` trong user settings của VS Code. Extension **bỏ qua** `defaultMode` của dự án |
+| Mở phiên mới (ví dụ phiên dev) | Mở terminal mới, chạy `claude` | Command Palette → *Open in New Tab*. Mỗi tab là một phiên riêng, chạy song song được |
+| Bắt đầu lại cho gọn context | `/clear` | Mở tab mới (hoặc `/clear` nếu bản của bạn có) |
+| Xem, xóa luật quyền | `/permissions` | Menu `/` → *Customize* → *Permissions* |
+| Chạy đêm, chạy dài | Để terminal mở | Để cửa sổ VS Code và tab Claude đó mở. Chấm xanh trên biểu tượng tab nghĩa là đang chờ bạn cấp quyền |
+| Chạy thử từ mã nguồn | `claude --plugin-dir …` | Không có, dùng CLI |
+
+`bmad:preflight` tự nhận ra đang chạy trong VS Code hay CLI và đưa lời khuyên theo đúng nơi đó.
 
 Khi bật plugin, bạn có thể đặt ba tùy chọn:
 
@@ -173,7 +192,7 @@ help:
   - **Fork luôn chạy bằng model và effort của phiên chính.** Muốn code chạy sonnet · medium thì dùng agent dev có tên, với `model: sonnet` và `effort: medium` trong file agent, hoặc chạy phiên chính bằng sonnet · medium.
   - `bmad:preflight --for dev` đọc `.claude/agents/*.md` và các file lệnh của dự án, rồi báo agent nào lệch chính sách hoặc chỗ nào chọn model theo rủi ro. Plugin chỉ báo, không sửa file của dự án.
   - Dự án tạo trước bản 0.26.0 có `delivery.dev_model: "opus"` (mặc định cũ). Đổi bằng `bmad:init` (Update) nếu bạn theo chính sách mới.
-- Sau mỗi phase lớn, gõ `/clear`. Phiên mới đọc `project-brain.md` thay vì kéo theo cả hội thoại dài.
+- Sau mỗi phase lớn, gõ `/clear` (VS Code: mở tab Claude mới). Phiên mới đọc `project-brain.md` thay vì kéo theo cả hội thoại dài.
 
 ## 3. Bắt đầu một dự án
 
@@ -483,7 +502,7 @@ Cho Claude **tiếp tục lập kế hoạch** khi bạn vắng mặt (qua đêm
    6. Nhật ký đêm, gồm cả các lệnh đã bị chặn
 
 Lưu ý:
-- Terminal phải để mở thì phiên mới chạy được.
+- Phiên phải để mở thì mới chạy được: terminal (CLI), hoặc cửa sổ VS Code cùng tab Claude đó (extension).
 - Chạy đêm dùng chung hạn mức sử dụng với ban ngày.
 - Hook rào chặn là lớp bảo vệ chống vượt rào trực tiếp, không phải sandbox tuyệt đối.
 
@@ -528,7 +547,13 @@ permissions:
   auto_setup: false
 ```
 
-Muốn đổi chế độ ngay trong phiên đang mở: bấm nút chọn chế độ dưới ô chat, hoặc nhấn **Shift+Tab** (trong VS Code và trong terminal đều được). Lệnh `claude --permission-mode acceptEdits` thì chỉ chạy được trong **terminal**, không gõ vào ô chat. Các subagent chạy theo chế độ của phiên chính.
+Muốn đổi chế độ ngay trong phiên đang mở: trong terminal nhấn **Shift+Tab**. Lệnh `claude --permission-mode acceptEdits` chỉ dùng được khi mở Claude trong **terminal**, không gõ vào ô chat. Các subagent chạy theo chế độ của phiên chính.
+
+**Dùng extension Claude Code trên VS Code:**
+- Extension **không đọc** `defaultMode` trong `.claude/settings.local.json` của dự án, và cũng không nhận cờ `--permission-mode`. Vì vậy dù plugin đã ghi `defaultMode: acceptEdits`, phiên VS Code vẫn mở ở chế độ hỏi quyền (Manual).
+- Chọn chế độ bằng **nút chế độ dưới ô chat**: *Edit automatically* (= `acceptEdits`) hoặc *Auto*. Chọn **trước** khi dán prompt hay bắt đầu chạy.
+- Muốn mặc định luôn: mở Settings của VS Code, đặt `claudeCode.initialPermissionMode` (trong user settings, không phải workspace). Nếu không đặt, extension dùng chế độ bạn chọn lần trước.
+- `bmad:preflight` tự nhận ra đang chạy trong VS Code và ghi lời khuyên theo cách chọn chế độ của extension.
 
 **Không** dùng `--dangerously-skip-permissions` trên máy thật. Tài liệu Claude Code khuyên chỉ dùng trong container hoặc VM.
 
@@ -550,7 +575,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/preflig
 **Khi agent code chạy đêm bị treo "Waiting for your permission to run Bash":**
 - `acceptEdits` chỉ tự duyệt việc sửa file. Mọi lệnh Bash không khớp luật allow vẫn bị hỏi, và agent chạy nền đứng chờ cả đêm.
 - Luật allow **không khớp lệnh nối** `&&`, `;`, `|`. Agent dev phải chạy từng lệnh một (dòng Dev run trong story đã dặn).
-- Chạy `--for dev`, áp luật được đề xuất. Hoặc mở phiên code chạy đêm bằng `claude --permission-mode auto`: Claude tự đánh giá lệnh an toàn rồi duyệt, không hỏi.
+- Chạy `--for dev`, áp luật được đề xuất. Hoặc mở phiên code chạy đêm ở chế độ **Auto** (terminal: `claude --permission-mode auto`; VS Code: chọn *Auto* dưới ô chat): Claude tự đánh giá lệnh an toàn rồi duyệt, không hỏi.
 - Hook tự duyệt của bmad **không** duyệt lệnh của agent dev, vì bmad chỉ lập kế hoạch.
 
 **Khi context của agent quá lớn (vài trăm nghìn token):**
@@ -567,7 +592,7 @@ Kết quả gồm:
 Bạn đồng ý thì Claude chạy lại với `--write`. Lệnh này gộp đề xuất vào `.claude/settings.local.json` (chỉ trên máy bạn, không commit) và không xóa luật cũ. `defaultMode` mới có hiệu lực từ phiên sau.
 
 Mẹo thêm:
-- Gõ `/permissions` để xem và xóa luật.
+- Gõ `/permissions` để xem và xóa luật (VS Code: menu `/` → *Customize* → *Permissions*).
 - Gõ `/fewer-permission-prompts` để Claude đề xuất danh sách cho phép từ lịch sử các lần bị hỏi.
 - Khi bị hỏi một lệnh an toàn, chọn "Yes, and don't ask again".
 
@@ -596,7 +621,9 @@ Không cần nhớ câu lệnh. Trong phiên lập kế hoạch, gõ `/bmad:next
 
 1. Chưa có kế hoạch wave: Claude chạy `bmad:parallel-plan`.
 2. Đã có kế hoạch: `bmad:handoff` viết **`bmad-output/dev-run-prompt.md`**. Đây là đoạn văn soạn sẵn đủ luật chạy: duyệt một lần, merge tạm vào nhánh tích hợp, model, test, gác lại việc cần bạn quyết, không push.
-3. Bạn mở **một phiên dev mới** (`claude --permission-mode auto`) và **dán nội dung file đó**. Xong.
+3. Bạn mở **một phiên dev mới** ở chế độ **Auto** rồi **dán nội dung file đó**. Xong.
+   - Terminal: `claude --permission-mode auto`.
+   - VS Code: mở cuộc trò chuyện mới, chọn *Auto* ở nút chế độ dưới ô chat **trước khi dán**. Nếu không chọn, mỗi lệnh Bash sẽ bị hỏi quyền.
 4. Đang chạy dở, hoặc phiên dev bị tắt: nói *"continue the run"* trong phiên dev, hoặc mở phiên mới rồi dán lại file. Story đã merge vào nhánh tích hợp sẽ được bỏ qua.
 
 Cuối mỗi lượt, dòng nhắc `BMAD: …` cũng ghi đúng việc cần làm, ví dụ *"Open a new dev session … and paste bmad-output/dev-run-prompt.md"*. Bản đồ quy trình ghi ở bước handoff: *"run: paste dev-run-prompt.md into a new dev session"*.
@@ -994,7 +1021,8 @@ Vì lệnh được gọi dạng `bash …/py.sh …`, hook `pixi-env` không ch
 
 | Hiện tượng | Cách xử lý |
 |------------|------------|
-| Cài xong không thấy skill | `/reload-plugins`, nếu chưa được thì khởi động lại Claude Code |
+| Cài xong không thấy skill | `/reload-plugins`, nếu chưa được thì khởi động lại Claude Code (VS Code: mở tab Claude mới, hoặc *Developer: Reload Window*) |
+| Dùng VS Code mà lệnh Bash nào cũng bị hỏi quyền | Extension bỏ qua `defaultMode` của dự án. Chọn *Auto* hoặc *Edit automatically* ở nút chế độ dưới ô chat (mục 1, "CLI hay extension VS Code") |
 | Claude không tự chọn skill | Gọi đích danh `/bmad:<skill>` |
 | Báo thiếu `project-context.md` | Chạy `bmad:init` |
 | `bmad:init` báo `STOP` | Thư mục đích có file không do BMAD tạo. Chọn thư mục khác. Chỉ dùng `--adopt` khi bạn chắc những file đó được phép dùng làm workspace |
@@ -1015,6 +1043,8 @@ Cập nhật plugin:
 /plugin update bmad@bmad-method-harness
 /reload-plugins
 ```
+
+Trên VS Code: gõ `/plugins`, ở tab *Marketplaces* cập nhật `bmad-method-harness`, rồi ở tab *Plugins* cập nhật `bmad`. Sau đó mở tab Claude mới để dùng bản mới.
 
 **Chuyển từ bản cũ (trước 0.18.0):** plugin đã đổi tên từ `bmad-planning-orchestrator` thành `bmad`, nên lệnh giờ ngắn hơn, ví dụ `/bmad:prd`, `/bmad:help`, `/bmad:cq`, thay cho `/bmad-planning-orchestrator:bmad-prd`. Lệnh `update` không tự chuyển được, cần gỡ bản cũ rồi cài lại:
 

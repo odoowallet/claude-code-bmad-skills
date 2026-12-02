@@ -38,6 +38,12 @@ PHASE=${PHASE:-unknown}
 
 echo "BMAD context: track=${TRACK}, phase=${PHASE} — artifacts in ${OUTPUT_FOLDER}/"
 
+# Surface: the VS Code extension takes no CLI flags and ignores the project's defaultMode.
+# Tell Claude to word every "how to start / switch / open" instruction for that surface.
+if [ "${CLAUDE_CODE_ENTRYPOINT:-}" = "claude-vscode" ]; then
+  echo "BMAD surface: VS Code extension. When telling the user how to do something, use the extension's UI, not CLI flags: permission mode = the mode indicator under the prompt box (Manual / Edit automatically / Plan / Auto; the project defaultMode is ignored, claudeCode.initialPermissionMode sets the default); a new session = Command Palette › Open in New Tab; plugins = /plugins; permissions = / menu › Customize › Permissions; a long or night run = keep the VS Code window and that Claude tab open. Never tell them to run \`claude --…\` unless they use a terminal."
+fi
+
 # publish.mention_bmad: false (or brownfield.publish: export): nothing that leaves the machine names BMAD
 CFG_YAML="${OUTPUT_FOLDER}/config.yaml"
 if [ -f "$CFG_YAML" ]; then
