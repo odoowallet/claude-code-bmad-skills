@@ -103,3 +103,41 @@ Progress is measured by **stories remaining vs. stories ready-for-dev** — a si
 and completion rate. There are NO story points, velocity, burndown, or Fibonacci sizing
 anywhere in this plugin. Story sizing is qualitative: "small enough for one agent
 session" (~2–8h, one dev-day max); larger stories are split by `bmad:epics-and-stories`.
+
+## Entry points
+
+Every project follows the same workflow; only the way in differs. Pick the entry point from
+what the user has, then hand over to the normal flow (`bmad:help` routes each step).
+
+| The user has | Start with | Produces |
+|--------------|------------|----------|
+| Only an idea | `bmad:init` → optional `bmad:brainstorm`, `bmad:research`, `bmad:product-brief` or `bmad:prfaq` | a clear product framing: problem, users, goals |
+| Messy material (notes, transcripts, emails, chat) | `bmad:spec` | `SPEC.md`: Problem, Capabilities, Constraints, Non-Goals, Success Metrics |
+| An existing PRD / BRD | `bmad:prd` (Update / Validate) | a normalised PRD with FR / NFR ids; gaps become CQs |
+| A BA's documents (BRD, use cases, user stories, process descriptions) | `bmad:spec` or `bmad:prd` from them, then `bmad:bpm` | a PRD citing the BA's documents, plus process maps for the BA to confirm |
+| Spec-kit / SDD specs, plans, tasks | `bmad:adopt-sdd` | the existing specs brought into one plan, read-only |
+| Running code | `bmad:document-project` → `bmad:bpm` → `bmad:ux` Adopt (UI) | the system, processes and UI as built |
+
+Then the flow is:
+1. requirements (`bmad:prd` or `bmad:tech-spec`);
+2. `bmad:ux`;
+3. `bmad:architecture`, plus `bmad:devops`, `bmad:threat-model` and `bmad:cybersec` on Enterprise;
+4. `bmad:epics-and-stories`;
+5. `bmad:readiness-check`;
+6. `bmad:sprint-planning` → `bmad:parallel-plan` → `bmad:handoff`;
+7. after the dev tool codes: `bmad:report` → `bmad:retrospective` → `bmad:consolidate`.
+
+Throughout: `bmad:cq` for anything unclear, `bmad:elicit` for a thin section, and
+`bmad:correct-course` for change.
+
+**With a BA**:
+- The BA decides the business CQs. Without a BA, the user decides them Provisionally and
+  the BA confirms later.
+- The BA confirms the `bmad:bpm` maps before stories are cut.
+- Stories cite the BA's documents (`[Source: BRD#…]`).
+- The BA receives `bmad:report` output: each AC done, not done, or not verified.
+
+**Track:**
+- Quick Flow: a small feature, 1–15 stories, tech-spec and no PRD.
+- BMad Method: a product or a large feature.
+- Enterprise: adds DevOps, threat model and security.

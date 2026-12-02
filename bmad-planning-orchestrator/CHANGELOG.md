@@ -4,6 +4,38 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.27.0] — 2026-12-02
+
+Tracks upstream **BMAD Method v6.x**.
+
+### Added
+- **Workflow map in `bmad:help`** (`workflow_map.py [--write]`, read-only). It shows the
+  whole workflow for the project's track, not just one next step:
+  - **Steps:**
+    - start: init, document-project, bpm and adopt-sdd when they apply, product brief;
+    - requirements and design: prd or tech-spec, ux, architecture, and on Enterprise also
+      devops, threat-model and cybersec;
+    - breakdown: epics, stories, CQs;
+    - handoff: readiness, sprint and parallel planning, handoff;
+    - after dev: report, retrospective, consolidate.
+  - **Marks** with their facts: ✓ done / → current / ⚠ attention / ○ to do / – skipped.
+    The facts include stories ready or done, oversized stories, outside waits, hotspots,
+    missing `current-ui.md` and reports due.
+  - **Next actions:** up to 3, ordered by how much they block.
+  - **`--write`** saves `workflow-status.md`, with plain step names when
+    `publish.mention_bmad: false`.
+  - Triggers: "list the workflow", "liệt kê quy trình", "đang ở bước nào", "bản đồ quy trình".
+- **Entry points** (help REFERENCE and guide): from an idea, messy documents, an existing
+  PRD / BRD, a BA's documents, SDD, or running code into the same workflow. Also covers the
+  BA's role (decides business CQs, confirms process maps, receives reports).
+
+### Fixed
+- `bmad:help`:
+  - a split parent no longer keeps an epic "not done", so retrospective and consolidation
+    become due;
+  - `waiting_for` counts only stories whose story file is not finished; sprint-status may
+    lag behind the dev tool.
+
 ## [0.26.0] — 2026-12-02
 
 Tracks upstream **BMAD Method v6.x**.

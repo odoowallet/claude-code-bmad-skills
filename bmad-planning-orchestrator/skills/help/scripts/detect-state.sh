@@ -183,7 +183,8 @@ if [ -n "$STORY_DIR" ]; then
     for sf in "$STORY_DIR/$ep".*.story.md; do
       [ -f "$sf" ] || continue
       total=$((total+1))
-      grep -qiE '^\*\*Status:\*\*[[:space:]]*done' "$sf" && done_n=$((done_n+1))
+      # done, or a split parent / dropped story (its work lives elsewhere) counts as finished
+      grep -qiE '^\*\*Status:\*\*[[:space:]]*(done|split|cancelled|canceled|dropped|superseded)' "$sf" && done_n=$((done_n+1))
     done
     if [ "$total" -gt 0 ] && [ "$done_n" -eq "$total" ] && [ ! -f "$OUT/retrospectives/epic-${ep}-retro.md" ]; then
       RETRO_DUE="${RETRO_DUE:+$RETRO_DUE,}${ep}"
@@ -245,7 +246,16 @@ case "$REPORT_DUE" in *[!0-9.,a-z]*) REPORT_DUE="" ;; esac
 echo "REPORT_DUE=${REPORT_DUE}"
 echo "HAS_PARALLEL_PLAN=$(ls "$OUT"/parallelization-plan*.md "$OUT"/waves.json >/dev/null 2>&1 && echo 1 || echo 0)"
 # stories that wait on external items (sprint-status `waiting_for: [...]`, non-empty)
-WAITING_COUNT=$(grep -cE '^[[:space:]]*waiting_for:[[:space:]]*\[[[:space:]]*[^][:space:]]' "$OUT/sprint-status.yaml" 2>/dev/null); WAITING_COUNT=${WAITING_COUNT:-0}
+# (only stories whose story file is not finished — sprint-status may lag behind the dev tool)
+WAITING_COUNT=0
+for wid in $(awk '/^[[:space:]]*-[[:space:]]*id:/{v=$0; sub(/.*id:[[:space:]]*/,"",v); gsub(/["\047 ]/,"",v); id=v}
+                  /^[[:space:]]*waiting_for:[[:space:]]*\[[[:space:]]*[^][:space:]]/{print id}' "$OUT/sprint-status.yaml" 2>/dev/null); do
+  sid=$(printf '%s' "$wid" | grep -oE '^[0-9]+\.[0-9]+[a-z]?')
+  [ -n "$sid" ] && [ -n "$STORY_DIR" ] || continue
+  sfile=$(ls "$STORY_DIR/$sid".*.story.md 2>/dev/null | head -1)
+  [ -n "$sfile" ] && grep -qiE '^\*\*Status:\*\*[[:space:]]*(done|split|cancelled|canceled|dropped|review|in-progress)' "$sfile" && continue
+  WAITING_COUNT=$((WAITING_COUNT+1))
+done
 echo "WAITING_COUNT=${WAITING_COUNT}"
 HOT=""
 [ -n "$STORY_DIR" ] && [ "${STORY_COUNT:-0}" -ge 3 ] && HOT=$(CLAUDE_PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$PWD}" bash "$(cd "$(dirname "$0")/../../.." && pwd)/scripts/py.sh" "$(cd "$(dirname "$0")/../.." && pwd)/parallel-plan/scripts/hotspot-check.py" "$STORY_DIR" --summary 2>/dev/null | tail -1)
