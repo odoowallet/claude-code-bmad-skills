@@ -89,6 +89,17 @@ help:
 - **Chạy phiên bằng sonnet, effort medium** (`/model` → Sonnet). Các skill không khai báo model riêng nên dùng luôn model của phiên. Không đổi model giữa chừng nên không mất cache.
 - **Review / Validate chạy bằng opus**: khi bạn nói "kiểm tra PRD", "validate story 2.3"…, skill giao việc cho subagent `readiness-auditor` (opus, context riêng), rồi trả về PASS / CONCERNS / FAIL. `bmad:readiness-check` cũng chạy bằng opus.
 - Viết story dùng subagent `story-author` (sonnet); chia epic dùng `epic-scoper` (sonnet).
+- **Code và review của công cụ dev** (ghi trong `delivery.*` của `config.yaml` và trong `handoff-manifest.json`):
+
+  | Việc | Model · effort | Config |
+  |---|---|---|
+  | Code (agent dev) | **sonnet · medium** | `dev_model`, `dev_effort` |
+  | Mọi review, kể cả review lại bản sửa | **opus · medium** | `review_model`, `review_effort` |
+
+  - Một chính sách cho mọi story, **không** đổi model theo điểm rủi ro. Story rủi ro cao được review kỹ hơn, chứ không code bằng model lớn hơn.
+  - **Fork luôn chạy bằng model và effort của phiên chính.** Muốn code chạy sonnet · medium thì dùng agent dev có tên, với `model: sonnet` và `effort: medium` trong file agent, hoặc chạy phiên chính bằng sonnet · medium.
+  - `bmad:preflight --for dev` đọc `.claude/agents/*.md` và các file lệnh của dự án, rồi báo agent nào lệch chính sách hoặc chỗ nào chọn model theo rủi ro. Plugin chỉ báo, không sửa file của dự án.
+  - Dự án tạo trước bản 0.26.0 có `delivery.dev_model: "opus"` (mặc định cũ). Đổi bằng `bmad:init` (Update) nếu bạn theo chính sách mới.
 - Sau mỗi phase lớn, gõ `/clear`. Phiên mới đọc `project-brain.md` thay vì kéo theo cả hội thoại dài.
 
 ## 3. Bắt đầu một dự án

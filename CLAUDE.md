@@ -76,6 +76,10 @@ bmad-planning-orchestrator/
   is delegated to the `readiness-auditor` subagent (`model: opus`, domain `artifact`);
   `bmad:readiness-check` runs as `context: fork` on opus. `story-author` and `epic-scoper`
   are sonnet. Never add a `model:` to a skill that talks with the user mid-flow.
+  The DEV side gets the same split through `delivery.*` and the handoff `modelPolicy`:
+  implement = sonnet / medium, every review = opus / medium, one policy for every story (no
+  risk-tiered models). A fork inherits the main session's model, so implement with a named
+  agent. `bmad:preflight --for dev` reports mismatches; it never edits project files.
 - **CQ decisions.** The user owns them. With `cq.preflight: auto` (default) the AI makes
   the first call Provisionally before sprint/parallel planning and night runs, never past
   a floor (contradicting an accepted D-ID / user statement, or facts only the user has).

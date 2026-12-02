@@ -15,7 +15,7 @@
   "properties": {
     "schemaVersion": {
       "type": "string",
-      "description": "Semantic version of this manifest schema. Current stable: '1.3'. Consumers should reject manifests with a higher major version than they support.",
+      "description": "Semantic version of this manifest schema. Current stable: '1.4'. Consumers should reject manifests with a higher major version than they support.",
       "pattern": "^\\d+\\.\\d+(\\.\\d+)?$",
       "examples": [
         "1.0"
@@ -33,10 +33,10 @@
     },
     "modelHint": {
       "type": "string",
-      "description": "Optional (added in 1.2). The model the planner recommends the dev tool use for every story in this manifest, from delivery.dev_model in config.yaml (default 'opus'). A recommendation only: the dev tool decides.",
+      "description": "Optional (added in 1.2). The model for every implementation agent, from delivery.dev_model in config.yaml (default 'sonnet'). Kept for 1.2/1.3 consumers; 1.4 consumers read modelPolicy.",
       "minLength": 1,
       "examples": [
-        "opus"
+        "sonnet"
       ]
     },
     "testPolicy": {
@@ -154,6 +154,63 @@
       "description": "One entry per story with status ready-for-dev. Sorted by wave ascending, then id ascending within each wave.",
       "items": {
         "$ref": "#/$defs/story"
+      }
+    },
+    "modelPolicy": {
+      "type": "object",
+      "description": "Optional (added in 1.4). One model policy for all stories, from delivery.* in config.yaml: implement = dev_model/dev_effort (default sonnet/medium), review = review_model/review_effort (default opus/medium) for every review of implemented work, including the re-review of a fix. No per-story tiering by risk. A fork inherits the main session's model, so implementation should use a named dev agent whose frontmatter sets model and effort. A recommendation: the dev tool decides.",
+      "additionalProperties": false,
+      "properties": {
+        "implement": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "model"
+          ],
+          "properties": {
+            "model": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Model alias or id, e.g. sonnet / opus."
+            },
+            "effort": {
+              "type": "string",
+              "enum": [
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ],
+              "description": "Reasoning effort."
+            }
+          }
+        },
+        "review": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "model"
+          ],
+          "properties": {
+            "model": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Model alias or id, e.g. sonnet / opus."
+            },
+            "effort": {
+              "type": "string",
+              "enum": [
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ],
+              "description": "Reasoning effort."
+            }
+          }
+        }
       }
     }
   },

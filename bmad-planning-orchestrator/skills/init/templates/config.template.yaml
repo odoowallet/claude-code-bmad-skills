@@ -152,8 +152,14 @@ delivery:
     max_owned_paths: 10          #   paths in Owned File/Module Scope
     max_acs: 7                   #   numbered Acceptance Criteria
     max_words: 4000              #   story length (the story is compiled to ~8K tokens)
-  dev_model: "opus"   # model recommended to the dev tool for every story (handoff modelHint).
-                      # One model for all dev work: no per-story tiering.
+  dev_model: "sonnet"     # model for every IMPLEMENTATION agent (handoff modelHint)
+  dev_effort: "medium"    # its reasoning effort (handoff modelPolicy.implement.effort)
+  review_model: "opus"    # model for EVERY review of implemented work, incl. the re-review of a fix
+  review_effort: "medium"
+                      # One policy for all stories: no per-story tiering by risk. A risky story
+                      # gets a stricter review checklist, never a bigger dev model.
+                      # A fork always runs on the main session's model: implement with a named
+                      # dev agent (its frontmatter sets model + effort), not a fork.
 # Models for the plugin itself (frontmatter, effort: medium everywhere):
 #   - Run the session on sonnet. Skills declare no model, so they inherit it and the prompt
 #     cache is never broken by a model switch.

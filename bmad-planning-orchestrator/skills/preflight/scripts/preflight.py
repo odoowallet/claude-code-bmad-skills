@@ -116,6 +116,58 @@ def dev_rules():
 
 WROTE = []
 
+DEV_RX = re.compile(r"dev|develop|implement|coder|engineer|builder|fixer", re.I)
+REV_RX = re.compile(r"review|auditor|qa\b|checker|verifier", re.I)
+
+
+def frontmatter(path):
+    try:
+        t = open(path, encoding="utf-8", errors="replace").read()
+    except OSError:
+        return {}
+    m = re.match(r"^---\n(.*?)\n---", t, re.S)
+    out = {}
+    for ln in (m.group(1).splitlines() if m else []):
+        k = re.match(r"^(name|model|effort):\s*['\"]?([^'\"#\n]+?)['\"]?\s*$", ln)
+        if k:
+            out[k.group(1)] = k.group(2).strip()
+    return out
+
+
+def model_policy_check(warn, missing):
+    """Compare the project's agent files and commands with delivery.* (read-only)."""
+    pol = {"implement": (section_val("delivery", "dev_model") or "sonnet", section_val("delivery", "dev_effort") or "medium"),
+           "review": (section_val("delivery", "review_model") or "opus", section_val("delivery", "review_effort") or "medium")}
+    print(f"  model policy: implement {pol['implement'][0]}/{pol['implement'][1]} · review {pol['review'][0]}/{pol['review'][1]} (delivery.*)")
+    if pol["implement"][0].lower().startswith("opus") and not section_val("delivery", "review_model"):
+        warn.append("config.yaml still has delivery.dev_model: opus — the default before 0.26.0. The current default is "
+                    "implement sonnet/medium, review opus/medium: update delivery.* with bmad:init (Update) if you follow it")
+    agents = sorted(glob.glob(os.path.join(ROOT, ".claude", "agents", "*.md")))
+    for a in agents:
+        fm = frontmatter(a)
+        name = fm.get("name") or os.path.splitext(os.path.basename(a))[0]
+        role = "review" if REV_RX.search(name) else "implement" if DEV_RX.search(name) else None
+        if not role:
+            continue
+        want_m, want_e = pol[role]
+        got_m, got_e = fm.get("model", "(inherits session)"), fm.get("effort", "(inherits session)")
+        if not got_m.lower().startswith(want_m.lower()) or got_e.lower() != want_e.lower():
+            warn.append(f"agent `{name}` ({role}): model {got_m}, effort {got_e} — policy is {want_m}/{want_e}; "
+                        f"set `model: {want_m}` and `effort: {want_e}` in {os.path.relpath(a, ROOT)}")
+    hits = []
+    for c in sorted(glob.glob(os.path.join(ROOT, ".claude", "commands", "**", "*.md"), recursive=True)) + \
+            sorted(glob.glob(os.path.join(ROOT, ".claude", "skills", "*", "SKILL.md"))):
+        t = open(c, encoding="utf-8", errors="replace").read()
+        if re.search(r"(developer|dev agent|implement|reviewer)[^\n]{0,80}\b(opus|sonnet|haiku|fable)\b", t, re.I) \
+                and re.search(r"\b(score|tier|risk|T[0-3])\b[^\n]{0,80}\b(opus|sonnet|fable)\b|model:\s*\"?(opus|sonnet|fable)", t, re.I):
+            hits.append(os.path.relpath(c, ROOT))
+    if hits:
+        warn.append("these files pick dev / review models per story (risk tiers or a `model:` override on the agent "
+                    "call), which overrides the agent files: " + ", ".join(hits[:6]) + " — align them with the policy "
+                    "(the project owner edits them; planning never does)")
+    warn.append("a fork always runs on the main session's model and effort: implement with a named dev agent, or run "
+                "the main session on the implement model")
+
 
 def ensure_ignored():
     """settings.local.json must never be committed: add it to .git/info/exclude if git would track it."""
@@ -258,6 +310,7 @@ def main_checked(a):
         for r in SAFETY_DENY:
             if r not in deny:
                 warn.append(f"consider a deny rule: {r}")
+        model_policy_check(warn, missing)
 
     propose = list(dict.fromkeys(propose))
     for x in ok:
