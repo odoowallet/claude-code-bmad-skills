@@ -1,7 +1,7 @@
 ---
 name: help
 description: |
-  Orchestration spine and "what do I do next?" router for the BMAD Planning & Orchestrator plugin. Detects current planning state by scanning the output folder for which artifacts exist (project-context.md, decision-log.md, product-brief, prd/tech-spec, architecture, ux, epics, stories), infers the current phase and track, then recommends the next BMAD skill to run — skipping optional phases (Analysis is always optional; UX only when there is a UI). Use when the user asks "what's next", "what do I do next", "where am I", "what's my status", "continue", "resume planning", "which skill should I run", "what BMAD step is next", or types "/bmad:help" / "/status". Auto-invoke at the start of any BMAD planning session to orient. This skill ROUTES only — it never writes planning documents itself.
+  Orchestration spine and "what do I do next?" router for the BMAD Planning & Orchestrator plugin. Detects current planning state by scanning the output folder for which artifacts exist (project-context.md, decision-log.md, product-brief, prd/tech-spec, architecture, ux, epics, stories), infers the current phase and track, then recommends the next BMAD skill to run — skipping optional phases (Analysis is always optional; UX only when there is a UI). Use when the user asks "what's next", "what do I do next", "where am I", "what's my status", "continue", "resume planning", "which skill should I run", "what BMAD step is next", or types "/bmad:help" / "/status". Also the WORKFLOW MAP: "list the workflow", "show the process", "workflow map", "roadmap", "liệt kê quy trình", "đang ở bước nào", "bản đồ quy trình", "quy trình làm phần mềm", "từ ý tưởng / tài liệu / BA thì làm sao". Auto-invoke at the start of any BMAD planning session to orient. This skill ROUTES only — it never writes planning documents itself.
 allowed-tools: Read, Bash, Glob, Grep, TodoWrite
 effort: medium
 ---
@@ -57,6 +57,35 @@ A heuristic may suggest a track from story count; **the user confirms**.
 
 Per-track required vs optional steps in detail: see
 [REFERENCE.md](${CLAUDE_PLUGIN_ROOT}/skills/help/REFERENCE.md).
+
+## Workflow map (the whole process, not just the next step)
+
+When the user asks "list the workflow", "show the process", "where are we in the process",
+"workflow map", "roadmap", "liệt kê quy trình", "đang ở bước nào", "bản đồ quy trình", or
+"quy trình làm phần mềm", run:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/help/scripts/workflow_map.py" [output-folder] [--write]
+```
+
+It prints every step for the project's track with a status:
+- the steps run from init, through brownfield and SDD steps when they apply, requirements,
+  UX, architecture, and the DevOps and security steps on Enterprise;
+- then epics, stories, CQs, readiness, sprint and parallel planning, and handoff;
+- then the after-dev loop: report, retrospective, consolidate;
+- marks: ✓ done · → current · ⚠ needs attention · ○ to do · – skipped / not for this track;
+- the facts behind each mark: stories ready or done, oversized stories, outside waits,
+  shared-file hotspots, missing `current-ui.md`, reports due.
+
+It then lists up to 3 next actions, ordered by how much they block.
+
+Present it in the user's language and keep the marks. `--write` also saves
+`<output>/workflow-status.md` for the team; with `publish.mention_bmad: false` it uses plain
+step names.
+
+For the user who asks how to go from an idea, a document or a BA's requirements to
+software, explain the entry points in [REFERENCE.md](REFERENCE.md) §Entry points, then show
+the map.
 
 ## How it works
 

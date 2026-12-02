@@ -65,6 +65,73 @@ Cụm từ kích hoạt trong các skill chủ yếu là tiếng Anh (`bmad:devo
 > **Chỉ cần nhớ một lệnh:** `/bmad:help`.
 > Lệnh này đọc trạng thái dự án và đề xuất **một** bước tiếp theo.
 
+### Bản đồ quy trình (cả quy trình, không chỉ bước tiếp theo)
+
+Nói *"liệt kê quy trình"*, *"đang ở bước nào"* hoặc *"bản đồ quy trình"*. `bmad:help` in toàn bộ quy trình **theo track** của dự án, mỗi bước có trạng thái và dữ kiện đi kèm, rồi tới tối đa 3 việc nên làm, việc chặn nhiều nhất lên trước. Ví dụ thật với vanger-project:
+
+```text
+Workflow — track Enterprise · phase: implementation-external
+  ── Start ──
+  ✓  1  init             track Enterprise
+  ✓  2  document-project existing code documented
+  ✓  3  adopt-sdd        SDD adopted
+  ── Requirements & design ──
+  ✓  4  prd
+  ⚠  5  ux               frontend exists but no current-ui.md → run Adopt
+  ✓  6  architecture … ✓ 9 cybersec
+  ── Breakdown ──
+  ✓ 10  epics
+  ✓ 11  stories          14/14 done
+  ── Handoff ──
+  ✓ 13  readiness-check  ✓ 14 sprint-planning
+  ── After dev (dev tool codes) ──
+  ⚠ 15  report           14 done stories without a report
+  → 16  retrospective    due for epic 1
+  ⚠ 17  consolidate      due after epic 1
+
+Next actions (most blocking first):
+  1. /bmad:retrospective  2. /bmad:ux (Adopt)  3. /bmad:report
+```
+
+Ký hiệu:
+- ✓ xong;
+- → bước hiện tại;
+- ⚠ cần chú ý;
+- ○ chưa tới;
+- – bỏ qua (tùy chọn, hoặc không thuộc track này).
+
+Thêm `--write` (hoặc nói *"lưu bản đồ quy trình"*) để ghi ra `bmad-output/workflow-status.md` gửi team. Khi bật `publish.mention_bmad: false`, file này không có tên lệnh BMAD.
+
+### Từ ý tưởng, tài liệu hay BA đến phần mềm
+
+Mọi dự án đi cùng một quy trình; chỉ **điểm vào** là khác nhau:
+
+| Bạn đang có | Bắt đầu bằng | Kết quả |
+|---|---|---|
+| Chỉ có ý tưởng | `bmad:init` → (tùy chọn) `bmad:brainstorm`, `bmad:research`, `bmad:product-brief`, `bmad:prfaq` | Mô tả sản phẩm: vấn đề, người dùng, mục tiêu |
+| Tài liệu lộn xộn (ghi chú, biên bản, email, chat) | `bmad:spec` | `SPEC.md` 5 mục: Vấn đề, Năng lực, Ràng buộc, Không làm, Thước đo |
+| PRD hoặc BRD có sẵn | `bmad:prd` (Update / Validate) | PRD chuẩn hóa: FR / NFR có mã; chỗ thiếu thành CQ |
+| Tài liệu của BA (BRD, use case, user story, quy trình) | `bmad:spec` hoặc `bmad:prd` từ tài liệu BA, rồi `bmad:bpm` | PRD dẫn nguồn về tài liệu BA, kèm sơ đồ quy trình để BA duyệt |
+| Spec-kit / SDD có sẵn | `bmad:adopt-sdd` | Đưa spec cũ vào kế hoạch chung (không sửa file gốc) |
+| Code đang chạy | `bmad:document-project` → `bmad:bpm` → `bmad:ux` Adopt | Hệ thống, quy trình và giao diện đúng như đang chạy |
+
+Sau điểm vào, quy trình đi tiếp như sau:
+1. Yêu cầu: `bmad:prd` (hoặc `bmad:tech-spec`).
+2. Giao diện: `bmad:ux`.
+3. Kiến trúc: `bmad:architecture`; track Enterprise thêm `bmad:devops`, `bmad:threat-model`, `bmad:cybersec`.
+4. Chia việc: `bmad:epics-and-stories`.
+5. Cổng kiểm tra: `bmad:readiness-check`.
+6. Xếp lịch và bàn giao: `bmad:sprint-planning` → `bmad:parallel-plan` → `bmad:handoff`.
+7. Sau khi công cụ dev code xong: `bmad:report` → `bmad:retrospective` → `bmad:consolidate`.
+
+Dùng xuyên suốt: `bmad:cq` cho chỗ chưa rõ, `bmad:elicit` để đào sâu phần còn mỏng, `bmad:correct-course` khi yêu cầu thay đổi.
+
+**Khi có BA:**
+- BA chốt các CQ nghiệp vụ. Không có BA thì bạn chốt tạm, BA xác nhận sau.
+- BA duyệt sơ đồ của `bmad:bpm` trước khi chia story.
+- Story trích dẫn tài liệu BA (`[Source: BRD#…]`).
+- BA nhận báo cáo `bmad:report`: từng AC xong, chưa xong hay chưa xác minh.
+
 ### Tự động gợi ý bước tiếp theo
 
 Bạn không cần gõ `/bmad:help` mỗi lần. Trong dự án BMAD:
