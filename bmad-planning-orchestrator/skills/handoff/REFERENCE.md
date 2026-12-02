@@ -13,19 +13,21 @@ dependency on any specific runner.
 
 ```json
 {
-  "schemaVersion": "1.3",
+  "schemaVersion": "1.5",
   "generatedAt": "2026-06-19T14:30:00Z",
   "projectName": "my-project",
   "outputFolder": "bmad-output",
   "modelHint": "sonnet",
   "modelPolicy": { "implement": { "model": "sonnet", "effort": "medium" }, "review": { "model": "opus", "effort": "medium" } },
+  "runPolicy": { "mode": "roll", "approval": "once", "startWhen": "deps-merged-into-integration", "mergeBy": "dev-tool", "integrationBranch": "integration/next", "maxParallel": 3, "onAskFirst": "park-and-continue", "push": false },
   "stories": [ ... ]
 }
 ```
 
 | Field | Description |
 |---|---|
-| `schemaVersion` | Semver string. Tools should reject or warn on unknown major versions. Current stable: `"1.4"` (1.1 added the optional `risk` and `decisionIds` story fields; 1.2 added the optional top-level `modelHint`; 1.3 added the optional top-level `testPolicy`; 1.4 added the optional top-level `modelPolicy`). |
+| `schemaVersion` | Semver string. Tools should reject or warn on unknown major versions. Current stable: `"1.5"` (1.1 added the optional `risk` and `decisionIds` story fields; 1.2 added the optional top-level `modelHint`; 1.3 added the optional top-level `testPolicy`; 1.4 added the optional top-level `modelPolicy`; 1.5 added the optional top-level `runPolicy`). |
+| `runPolicy` | Optional (1.5). From `parallel.run` and `userConfig.maxParallel`. `roll` (default): approve once; the dev tool merges each story whose review passed into `integrationBranch` itself (local, `push: false`) and starts every story whose dependencies are merged there as soon as a slot frees; a story needing a human decision is parked (`onAskFirst: park-and-continue`); the human merges only the final PR. `merge-gate`: stop after each wave until a human merges it. See §3.3. |
 | `generatedAt` | ISO-8601 UTC timestamp of when the manifest was written. |
 | `projectName` | Human-readable project name. Sourced from `project-context.md` or user input. |
 | `testPolicy` | Optional (1.3). `duringEpic: conflict` → after each wave merge, run only tests covering `conflictZones[wave]` (+ contract tests of `sharedSurfaces`); `fullSuite: final-pr` → the full suite and `finalPrRequirements` run once, on `finalPr`. |
@@ -242,6 +244,31 @@ fixed waves. This allows maximum parallelism and handles partial failures gracef
 **Re-entrancy:** The orchestrator may re-read the manifest at any time. The
 `schemaVersion` and `generatedAt` fields allow it to detect a refresh and
 re-plan remaining work without disturbing already-completed stories.
+
+---
+
+### 3.3 Rolling runner (`runPolicy.mode: roll`)
+
+Why waves "stop": a runner that marks a story ready only when its dependencies are merged
+into a branch only a human merges (the epic branch, `main`) runs wave 1, then waits.
+`roll` removes that wait without pushing anything:
+
+1. Show the whole plan (all waves, PARKED, BLOCKED-BY) and get ONE approval.
+2. Cut `integrationBranch` locally from the base branch. Each story branches from it.
+3. Keep at most `maxParallel` agents live. When a story's review passes, merge it into
+   `integrationBranch` (`--no-ff`, abort on conflict and park the story — never resolve).
+4. After each merge, every story whose `dependencies` are all merged into
+   `integrationBranch` is READY: start it in the next free slot. Do not wait for the
+   rest of its wave.
+5. Run `testPolicy` conflict checks after each merge; the full suite once at the end.
+6. `onAskFirst: park-and-continue`: migrations, money, contracts, env / prod or a decision
+   only the user can take park that story with a short brief; independent stories go on.
+7. `push: false`: no push, PR or merge outside `integrationBranch` during the run. The
+   report lists the merge order of the real story PRs; the human merges the final PR.
+
+Models come from `modelPolicy` for every story; risk changes the review checklist, never
+the model. Agents run one command per shell call so allow rules match
+(`bmad:preflight --for dev`).
 
 ---
 

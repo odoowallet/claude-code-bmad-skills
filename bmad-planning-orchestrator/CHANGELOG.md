@@ -4,6 +4,52 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.29.0] — 2026-12-02
+
+Tracks upstream **BMAD Method v6.x**.
+
+### Added
+- **Run policy for the dev side** (`parallel.run: roll`, default), so the waves no longer stop
+  after wave 1.
+  - The user approves the whole plan once.
+  - The dev tool merges each story whose review passed into the integration branch itself
+    (locally, no push) and starts every story whose dependencies are merged there as soon as
+    a slot frees.
+  - A story needing a human decision is parked, the others continue. The human merges only
+    the final PR.
+  - `merge-gate` keeps the old stop-after-each-wave behaviour.
+- **Handoff manifest schema 1.5:** optional top-level `runPolicy` (mode, approval,
+  startWhen, mergeBy, integrationBranch, maxParallel, onAskFirst, push). Handoff REFERENCE
+  §3.3 "Rolling runner".
+- The parallelization plan header shows the run mode and the model policy.
+- **`bmad:preflight --for dev` checks more** (read-only):
+  - a runner command whose next wave waits for a human merge into the epic / main branch;
+  - hook scripts that match `rm|mv` without word boundaries and block words like
+    "permissions";
+  - allow rules pinned to a scratchpad or an old plugin-version path;
+  - `git rev-parse / merge-base / rev-list` added to the proposed dev rules.
+- **`dev-run-prompt.md`** (from `bmad:handoff`): the exact text to paste into a new dev
+  session so it runs every wave back to back, filled from `runPolicy`, `modelPolicy` and
+  `testPolicy`. Plain language, no planning-tool name. The user no longer has to know what to
+  say to the dev tool.
+  - `bmad:handoff` triggers on "run the waves", "continue the run", "chạy nhiều wave",
+    "chạy song song", "bắt đầu code thế nào", "nói gì để chạy dev".
+  - The router suggests `bmad:handoff` when stories are ready but no run prompt exists. With
+    the prompt it says "open a new dev session and paste …", and during a run "say
+    'continue the run' or paste it again".
+  - The next-step line, `/bmad:next` and the workflow map show the same instruction.
+
+### Fixed
+- `detect-state.sh` reported no parallel plan when `parallelization-plan.md` existed without
+  `waves.json` (`ls` fails if any listed path is missing), so the router kept suggesting
+  `bmad:parallel-plan`.
+- `preflight --for dev` with an old `delivery.dev_model: opus` (no `review_model`) told the
+  user to move dev agents to opus. It now checks against the current policy (implement
+  sonnet/medium, review opus/medium) and says the config is outdated.
+- Removed examples taken from one specific project (app names, colours, counts, routes,
+  story ids) from the `current-ui` template, `bmad:ux`, `story-author`, `hotspot-check.py`,
+  the report reference and the guide. Examples are generic now.
+
 ## [0.28.0] — 2026-12-02
 
 Tracks upstream **BMAD Method v6.x**.
@@ -92,7 +138,7 @@ Tracks upstream **BMAD Method v6.x**.
   - "Blocked by" edges whose only reason is a shared file (collisions, not dependencies).
 
   It simulates the waves now and after one small foundation story that removes the
-  hotspots. On a real project: 7 waves → 3, with the four route stories in one wave.
+  hotspots (for example 7 waves → 3).
   `--summary` gives one line for `bmad:help`.
 - `bmad:parallel-plan` runs it before sorting and shows the before/after instead of
   serialising silently; the fix goes through `bmad:correct-course`. `bmad:epics-and-stories`

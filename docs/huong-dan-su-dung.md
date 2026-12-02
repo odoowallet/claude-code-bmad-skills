@@ -70,7 +70,7 @@ Cụm từ kích hoạt trong các skill chủ yếu là tiếng Anh (`bmad:devo
 
 ### Bản đồ quy trình (cả quy trình, không chỉ bước tiếp theo)
 
-Nói *"liệt kê quy trình"*, *"đang ở bước nào"* hoặc *"bản đồ quy trình"*. `bmad:help` in toàn bộ quy trình **theo track** của dự án, mỗi bước có trạng thái và dữ kiện đi kèm, rồi tới tối đa 3 việc nên làm, việc chặn nhiều nhất lên trước. Ví dụ thật với vanger-project:
+Nói *"liệt kê quy trình"*, *"đang ở bước nào"* hoặc *"bản đồ quy trình"*. `bmad:help` in toàn bộ quy trình **theo track** của dự án, mỗi bước có trạng thái và dữ kiện đi kèm, rồi tới tối đa 3 việc nên làm, việc chặn nhiều nhất lên trước. Ví dụ với một dự án Enterprise có sẵn code:
 
 ```text
 Workflow — track Enterprise · phase: implementation-external
@@ -84,11 +84,11 @@ Workflow — track Enterprise · phase: implementation-external
   ✓  6  architecture … ✓ 9 cybersec
   ── Breakdown ──
   ✓ 10  epics
-  ✓ 11  stories          14/14 done
+  ✓ 11  stories          12/12 done
   ── Handoff ──
   ✓ 13  readiness-check  ✓ 14 sprint-planning
   ── After dev (dev tool codes) ──
-  ⚠ 15  report           14 done stories without a report
+  ⚠ 15  report           12 done stories without a report
   → 16  retrospective    due for epic 1
   ⚠ 17  consolidate      due after epic 1
 
@@ -584,19 +584,52 @@ Không sửa Acceptance Criteria, Dev Notes, Testing.
 
 Khi chạy song song theo `parallelization-plan.md`:
 
-1. Mỗi story dùng một git worktree, nhánh `story/{epic}.{story}-{slug}`.
-2. Merge lần lượt theo ID tăng dần vào `integration/wave-{N}`.
-3. Kiểm tra tích hợp, rồi mở một PR vào `main`.
-4. Đợt tiếp theo tách nhánh từ `main` đã merge.
+1. Mỗi story dùng một git worktree, nhánh `story/{epic}.{story}-{slug}`, tách từ nhánh tích hợp `integration/next`.
+2. Story nào review xong không còn lỗi chặn thì merge vào `integration/next`, rồi chỉ chạy test vùng xung đột.
+3. Khi mọi story xong: chạy full test một lần, rồi mở **một** PR `integration/next → main`.
 
 Plugin chỉ **lập kế hoạch** cho các bước này. Nó không tạo worktree và không chạy lệnh `git`.
+
+### Không biết nói gì để chạy nhiều wave?
+
+Không cần nhớ câu lệnh. Trong phiên lập kế hoạch, gõ `/bmad:next` hoặc nói *"chạy nhiều wave"*, *"chạy song song"*, *"bắt đầu code thế nào"*.
+
+1. Chưa có kế hoạch wave: Claude chạy `bmad:parallel-plan`.
+2. Đã có kế hoạch: `bmad:handoff` viết **`bmad-output/dev-run-prompt.md`**. Đây là đoạn văn soạn sẵn đủ luật chạy: duyệt một lần, merge tạm vào nhánh tích hợp, model, test, gác lại việc cần bạn quyết, không push.
+3. Bạn mở **một phiên dev mới** (`claude --permission-mode auto`) và **dán nội dung file đó**. Xong.
+4. Đang chạy dở, hoặc phiên dev bị tắt: nói *"continue the run"* trong phiên dev, hoặc mở phiên mới rồi dán lại file. Story đã merge vào nhánh tích hợp sẽ được bỏ qua.
+
+Cuối mỗi lượt, dòng nhắc `BMAD: …` cũng ghi đúng việc cần làm, ví dụ *"Open a new dev session … and paste bmad-output/dev-run-prompt.md"*. Bản đồ quy trình ghi ở bước handoff: *"run: paste dev-run-prompt.md into a new dev session"*.
+
+Plugin không tự dán và không tự chạy. Nó chỉ soạn sẵn câu lệnh cho bạn.
+
+### Chạy hết wave này sang wave kia (`parallel.run: roll`, mặc định)
+
+Handoff ghi `runPolicy` để công cụ dev biết cách chạy:
+
+- Bạn duyệt **cả kế hoạch một lần**, không duyệt từng wave.
+- Công cụ dev **tự merge** story đã review xong vào `integration/next` (chỉ trên máy, không push).
+- Story nào có đủ phụ thuộc đã merge là chạy ngay khi trống chỗ (tối đa `maxParallel` agent). Không chờ cả wave xong.
+- Story cần bạn quyết (migration, tiền, contract, env/prod) thì được gác lại kèm brief ngắn, các story khác vẫn chạy.
+- Bạn chỉ merge PR cuối.
+- Model: mọi story dev **sonnet / medium**, mọi review **opus / medium**. Story rủi ro chỉ có checklist review kỹ hơn, không đổi model.
+
+Muốn dừng sau mỗi wave để tự merge thì đặt `parallel.run: merge-gate`.
+
+Nếu wave vẫn dừng hay agent vẫn hỏi quyền hoài, chạy `bmad:preflight --for dev` trong dự án. Nó chỉ báo, không sửa gì:
+- lệnh runner nào bắt wave sau chờ người merge vào epic branch (vd. chỉ chế độ đêm mới merge tạm);
+- agent nào hay lệnh nào chọn model khác chính sách;
+- hook nào chặn nhầm vì bắt `rm|mv` cả khi nằm trong chữ khác (vd. "pe**rm**issions");
+- lệnh dev nào chưa có trong danh sách cho phép, và các quy tắc cũ ghi đường dẫn cố định không còn dùng.
+
+Người sở hữu dự án tự sửa runner, hook và settings theo báo cáo đó.
 
 ### Vì sao đã lên kế hoạch song song mà story vẫn chạy từng cái một?
 
 Thường có ba lý do, và `bmad:help` giờ báo cả ba:
 
 1. **File chung ("điểm nghẽn").** Nhiều story cùng sửa một file, ví dụ một file danh sách trong `testdata/`, `main.go`, router, file i18n hoặc `package.json`. Kế hoạch buộc phải xếp chúng nối tiếp.
-2. **Phụ thuộc giả.** Story ghi "Blocked by: 1.4a (shared testdata files)", tức chỉ trùng file chứ không cần gì do story kia tạo ra. Chuỗi 1→2→3→4 kiểu này làm mất song song.
+2. **Phụ thuộc giả.** Story ghi "Blocked by: 2.1 (shared testdata files)", tức chỉ trùng file chứ không cần gì do story kia tạo ra. Chuỗi 1→2→3→4 kiểu này làm mất song song.
 3. **Story chưa `ready-for-dev`.** Story còn chờ mã Jira, câu trả lời từ production hay người duyệt (`waiting_for` trong `sprint-status.yaml`).
 
 Kiểm tra điểm nghẽn:
@@ -605,7 +638,7 @@ Kiểm tra điểm nghẽn:
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/parallel-plan/scripts/hotspot-check.py" bmad-output/stories
 ```
 
-Script liệt kê file nằm trong phạm vi của từ 3 story trở lên (`parallel.hotspot_min`), các "Blocked by" chỉ vì trùng file, và mô phỏng số wave **hiện tại** so với **sau khi thêm một story nền**. Ví dụ với vanger-project: **7 wave → 3 wave**, và 1.4a–d chạy cùng lúc.
+Script liệt kê file nằm trong phạm vi của từ 3 story trở lên (`parallel.hotspot_min`), các "Blocked by" chỉ vì trùng file, và mô phỏng số wave **hiện tại** so với **sau khi thêm một story nền**. Ví dụ: bốn story cùng sửa một file danh sách route đang bị xếp **7 wave**; thêm một story nền tách file đó ra thì còn **3 wave**, và bốn story chạy cùng lúc.
 
 Cách xử lý được đề xuất:
 - **Một story nền nhỏ, chạy một mình:**
@@ -799,7 +832,7 @@ Nhiều khi chưa có, hoặc không có, mã Jira thật, nhưng team vẫn c�
 
 | Nói | Kết quả |
 |---|---|
-| *"Viết báo cáo cho story 1.4a"* | Comment cho task: mục tiêu, đã làm gì, bảng AC, migration, file ngoài phạm vi, cách kiểm tra, việc còn lại |
+| *"Viết báo cáo cho story 2.1"* | Comment cho task: mục tiêu, đã làm gì, bảng AC, migration, file ngoài phạm vi, cách kiểm tra, việc còn lại |
 | *"Báo cáo epic 1"* | Tóm tắt epic: đã giao gì, còn gì, thay đổi phạm vi, quyết định, rủi ro, bảng story |
 | *"Ghi chú wave 2"* | Wave gồm story nào, kết quả merge, vùng xung đột |
 | *"Viết mô tả PR cho epic 1"* | Nội dung PR: tóm tắt, ticket, thay đổi theo story, migration, test, rollback |
@@ -811,7 +844,7 @@ Nhiều khi chưa có, hoặc không có, mã Jira thật, nhưng team vẫn c�
 
 - Mỗi story có dòng `**Ticket:**`:
   - mã thật, nếu đã có;
-  - hoặc mã tạm `TMP-1.4a`;
+  - hoặc mã tạm `TMP-2.1`;
   - hoặc `none` nếu dự án không dùng Jira.
 - Mã tạm **không chặn** `ready-for-dev`, nên các wave chạy liền một mạch.
 - Bảng `bmad-output/jira-map.md` đối chiếu story → mã tạm → mã thật.
@@ -853,15 +886,15 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/ux/scri
 
 Script tự tìm các app frontend (thư mục có `package.json` dùng React / Next / Vue / Svelte / Angular), rồi đọc ra:
 
-| Phần | Ví dụ với `fe-admin` của vanger-project |
+| Phần | Nội dung |
 |---|---|
-| Công nghệ | Next 16, React 19, Tailwind v4 (theme trong `@theme`), 17 CSS Module |
-| Token | `--color-paper`, `--color-ink`, `--color-gold`… kèm `file:dòng` |
-| Thang dùng thực tế | `text-sm` 693 lần, `gap-2` 307 lần, `rounded` 66 lần… |
-| Lệch | 107 mã màu viết cứng; `#8b8173` dùng 218 lần thay vì token |
-| Component | `<Button>` 952 lần, `<Field>` 280, `<Modal>` 60, `<Drawer>` 43, `<ListFoot>` 16… kèm props |
+| Công nghệ | framework và phiên bản, Tailwind (file config hoặc `@theme`), CSS Module, thư viện UI |
+| Token | các biến màu, font, bo góc… kèm `file:dòng` |
+| Thang dùng thực tế | cỡ chữ, khoảng cách, bo góc dùng nhiều nhất, kèm số lần |
+| Lệch | mã màu viết cứng thay vì token, kèm số lần dùng |
+| Component | component dùng nhiều nhất, số lần dùng, kèm props |
 | Mẫu giao diện | bảng, form, modal, drawer, phân trang, trạng thái rỗng / đang tải / lỗi, kèm file ví dụ |
-| Trang | 117 route |
+| Trang | danh sách route |
 | Ảnh chụp | ảnh Playwright có sẵn, để Claude xem bố cục |
 
 Script bỏ qua test, e2e, script và `node_modules`. Nó không build, không cài gì, không mở trình duyệt.
@@ -880,11 +913,11 @@ Script bỏ qua test, e2e, script và `node_modules`. Nó không build, không c
 
 ### 3. Phần mới kế thừa
 
-- `DESIGN.md` / `EXPERIENCE.md` chỉ dùng token và component đã có. Mỗi màn hình mới ghi rõ "giống trang `/orders`".
+- `DESIGN.md` / `EXPERIENCE.md` chỉ dùng token và component đã có. Mỗi màn hình mới ghi rõ nó giống trang mẫu nào.
 - Cần token hoặc component **mới** thì phải có lý do và một CQ để bạn chốt.
 - Story giao diện:
   - Dev Notes trích dẫn `current-ui.md`;
-  - có AC kiểu *"dùng `<Drawer>` và `<ListFoot>` như trang `/orders/[id]`"*;
+  - có AC kiểu *"dùng component panel bên và phân trang chuẩn, bố cục như trang chi tiết mẫu"*;
   - Testing lên kế hoạch so ảnh chụp với trang mẫu (công cụ dev chạy).
 - Validate kiểm tra màn hình mới không dùng gì ngoài danh mục, trừ khi có CQ đã chốt.
 

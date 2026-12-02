@@ -214,8 +214,8 @@ it belongs to that story's Owned Scope.
 - **Dev Notes:** name the reference screen, the canonical components and the tokens to
   use, each cited: `[Source: current-ui.md#3-canonical-components]`. Add "do not copy
   hard-coded colours; use the nearest token".
-- **Acceptance Criteria:** include one like "uses `<Drawer>` and `<ListFoot>` with the
-  layout of `/orders/[id]`".
+- **Acceptance Criteria:** include one like "uses the canonical side panel and pagination
+  components with the layout of the reference detail screen (route from `current-ui.md`)".
 - **Testing:** plan a screenshot comparison of the new screen against the reference screen
   (desktop and mobile widths). The dev tool runs it.
 - A token or component not in `current-ui.md` needs a decided CQ; cite it.

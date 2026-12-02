@@ -8,11 +8,16 @@ description: |
   for dev", "hand off to dev tool", "produce handoff manifest", "ready to hand off",
   "prepare handoff for external tool", "export ready-for-dev stories", or "create the
   handoff package". Also trigger when the user asks "what stories are ready for dev?" and
-  wants an exportable artifact rather than a status report.
+  wants an exportable artifact rather than a status report, or asks how to START or
+  CONTINUE the dev run: "run the waves", "run all waves", "run the stories in parallel",
+  "how do I start dev", "what do I tell the dev tool", "continue the run", "chạy nhiều wave",
+  "chạy hết các wave", "chạy song song", "bắt đầu code thế nào", "nói gì để chạy dev",
+  "chạy tiếp các wave".
 
   Produces: handoff-manifest.json listing all ready-for-dev stories with id, story file
   path, status, owned file/module scope, wave/parallel_set, dependencies,
-  acceptance-criteria summary, locked-sections note, and a schemaVersion field.
+  acceptance-criteria summary, locked-sections note, and a schemaVersion field; plus
+  dev-run-prompt.md, the exact text the user pastes into the dev session to run every wave.
   See REFERENCE.md (bundled) for the full manifest schema and adapter notes for
   git-worktree parallel development and autonomous dependency-graph orchestrators.
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, TodoWrite
@@ -95,14 +100,34 @@ Write to `{outputFolder}/handoff-manifest.json`.
 
 Use the schema from
 `${CLAUDE_PLUGIN_ROOT}/skills/handoff/templates/handoff-manifest.schema.json`
-as the structural contract. Populate `schemaVersion: "1.4"`, `testPolicy` (from `testing:` in `config.yaml` and each wave's `conflict_zone` in `waves.json`; `finalPrRequirements` = `testing.final_pr_requirements` plus "full test suite";
+as the structural contract. Populate `schemaVersion: "1.5"`, `testPolicy` (from `testing:` in `config.yaml` and each wave's `conflict_zone` in `waves.json`; `finalPrRequirements` = `testing.final_pr_requirements` plus "full test suite";
 per wave `ownTests` (stories marked `run_own_tests_at_merge`) and `beforeWave`;
 `finalPrScope`, `nightlyCi`), `modelHint` from `delivery.dev_model` (default `"sonnet"`), and
 `modelPolicy` (1.4): `implement` = `delivery.dev_model` / `dev_effort` (default sonnet /
 medium), `review` = `delivery.review_model` / `review_effort` (default opus / medium). It is
-one policy for every story, never tiered by risk.
+one policy for every story, never tiered by risk. And `runPolicy` (1.5) from `parallel.run`
+(default `roll`): `mode: roll`, `approval: once`, `startWhen: deps-merged-into-integration`,
+`mergeBy: dev-tool`, `integrationBranch` (= `testPolicy.integrationBranch`), `maxParallel`
+(`userConfig.maxParallel`, default 3), `onAskFirst: park-and-continue`, `push: false`.
+`parallel.run: merge-gate` gives `approval: per-wave`, `startWhen: wave-complete`, `mergeBy: human`.
 
 Sort stories by `wave` ascending, then by `id` ascending within each wave.
+
+### 6b. Write the run prompt
+
+The user should never have to work out what to say to the dev tool. Fill
+`${CLAUDE_PLUGIN_ROOT}/skills/handoff/templates/dev-run-prompt.template.md` from the manifest
+and write `{outputFolder}/dev-run-prompt.md`:
+- `scope`: the epic(s) or "the backlog"; `base_branch` / `main_branch`: the project's main
+  branch; `integration_branch`, `max_parallel`, models and efforts from `runPolicy` and
+  `modelPolicy`;
+- `runPolicy.mode: merge-gate` → swap in the merge-gate lines from the template comment;
+- keep it plain: no planning-tool name, no CQ- / D- ids (it is pasted into another tool);
+- when the user asks "continue the run" and the file exists, regenerate it only if the
+  manifest changed, and point to it.
+
+Then show the user the "How to use" lines and the path. Do not paste the prompt into a dev
+session yourself and never start the run.
 
 ### 7. Report to the user
 
@@ -110,9 +135,11 @@ Print a compact summary:
 
 ```
 Handoff manifest written → bmad-output/handoff-manifest.json
-  schemaVersion : 1.4
+  schemaVersion : 1.5
   test policy   : conflict checks per wave; full suite on <integration branch> -> main
   models        : implement <dev_model>/<dev_effort> (default sonnet/medium) · review <review_model>/<review_effort> (default opus/medium)
+  run           : roll — approve once; the dev tool merges reviewed stories into <integration branch> locally and keeps going; you merge only the final PR
+  run prompt    : bmad-output/dev-run-prompt.md — open a new dev session and paste it
   critical risk : <K> stories (score 12-15 — the user approves their plan before dev starts)
   stories       : <N> ready-for-dev
   waves         : <W>  (wave 1 has <X> stories, can start immediately)
@@ -128,7 +155,8 @@ See REFERENCE.md for the full schema narrative and adapter notes.
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `schemaVersion` | string | yes | Semver string; current = `"1.4"` |
+| `schemaVersion` | string | yes | Semver string; current = `"1.5"` |
+| `runPolicy` | object | no | How the waves run (1.5): `roll` (default) = no human merge between waves, or `merge-gate` |
 | `testPolicy` | object | no | During-epic conflict checks, final-PR full run and its requirements, conflict zones per wave (1.3) |
 | `modelHint` | string | no | Implementation model for all stories (1.2); default `"sonnet"` |
 | `modelPolicy` | object | no | `implement` / `review` → `{model, effort}` (1.4); default sonnet·medium / opus·medium |
@@ -184,6 +212,20 @@ The manifest carries `modelPolicy`. Tell the user what it means for their dev to
   on sonnet at medium effort.
 
 `bmad:preflight --for dev` checks the project's agent files and commands against this.
+
+## Run policy for the dev side
+
+The manifest carries `runPolicy`. With `roll` (default), tell the user what the dev tool
+should do so the waves do not stop:
+- the user approves the whole plan once, not every wave;
+- a story whose review passed is merged by the dev tool into the integration branch
+  (locally, never pushed), and every story whose dependencies are now merged there starts
+  as soon as a slot frees — a rolling queue, not "wait for the whole wave";
+- a story that needs a human decision is parked with a short brief; the others go on;
+- the human merges only the final PR (integration branch → main).
+
+A runner that waits for a human merge into the epic branch between waves stops after wave 1.
+`bmad:preflight --for dev` reports that, and hooks or allow rules that would stall agents.
 
 ## Dev session permissions
 

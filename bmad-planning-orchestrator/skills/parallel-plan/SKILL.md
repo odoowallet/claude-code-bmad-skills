@@ -147,6 +147,13 @@ update `testing.integration_branch`. Story branches and merge messages carry no 
   integration branch.
 - Every wave merges, ascending story id, into **one** integration branch
   (`integration/next`). Wave *N+1* branches from it after wave *N* merged.
+- **Who merges (`parallel.run`):** `roll` (default) — the dev tool merges each story whose
+  review passed into the integration branch itself (locally, no push) and starts every
+  story whose dependencies are merged there as soon as a slot frees, so the waves run back
+  to back after ONE plan approval; the human merges only the final PR. `merge-gate` — the
+  run stops after each wave until a human merges it. Write the mode in the plan's header
+  ("Run: roll — approve once, no human merge between waves") so the dev tool and the user
+  read the same thing; the handoff carries it as `runPolicy`.
 - **After each wave merge — conflict check only:** merge is clean, then run only the
   tests that cover the wave's `conflict_zone` (paths and shared modules it shares with
   earlier waves) plus contract tests for shared surfaces the wave changes (API, schema,
