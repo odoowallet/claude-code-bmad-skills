@@ -153,6 +153,11 @@ Write the LOCKED comment verbatim:
 Strategy only. What to verify, which test types (unit / integration / e2e) are appropriate,
 which scenarios prove each AC, what fixtures or mocks the dev tool will need, and which edge
 cases to cover. Do NOT run any test, do NOT quote coverage, do NOT write test code.
+Always write the line `- **E2E affected:**` with backticked targets: existing E2E specs that
+cover the screens / flows this story changes (find them with Grep / Glob under the project's
+E2E folders), new specs the story owns, and `route:/path` for routes with no spec yet; or
+`none` when no UI or user flow is touched. The wave planner builds the epic's E2E run from
+these lines, so a missing line means the story's flow is never E2E-tested before the final PR.
 
 Write the LOCKED comment verbatim:
 ```

@@ -611,7 +611,7 @@ Khi chạy song song theo `parallelization-plan.md`:
 
 1. Mỗi story dùng một git worktree, nhánh `story/{epic}.{story}-{slug}`, tách từ nhánh tích hợp `integration/next`.
 2. Story nào review xong không còn lỗi chặn thì merge vào `integration/next`, rồi chỉ chạy test vùng xung đột.
-3. Khi mọi story xong: chạy full test một lần, rồi mở **một** PR `integration/next → main`.
+3. Khi mọi story xong: chạy một lần các E2E bị ảnh hưởng (mục "Chạy E2E" bên dưới), chạy full test một lần, rồi mở **một** PR `integration/next → main`.
 
 Plugin chỉ **lập kế hoạch** cho các bước này. Nó không tạo worktree và không chạy lệnh `git`.
 
@@ -642,6 +642,38 @@ Handoff ghi `runPolicy` để công cụ dev biết cách chạy:
 - Model: mọi story dev **sonnet / medium**, mọi review **opus / medium**. Story rủi ro chỉ có checklist review kỹ hơn, không đổi model.
 
 Muốn dừng sau mỗi wave để tự merge thì đặt `parallel.run: merge-gate`.
+
+### Chạy E2E: chạy cái nào, lúc nào (`testing.e2e`)
+
+E2E chậm và dễ chập chờn nên được lên kế hoạch riêng. Mặc định là **chỉ E2E bị ảnh hưởng, chạy một lần khi hết epic**:
+
+```yaml
+# bmad-output/config.yaml
+testing:
+  e2e:
+    scope: affected      # affected | epic | full
+    when: end-of-epic    # end-of-epic | per-wave | final-pr
+    full_on: final-pr    # final-pr | nightly | never
+```
+
+| Tùy chọn | Giá trị | Nghĩa |
+|---|---|---|
+| `scope` | `affected` (mặc định) | Chỉ các spec hoặc route mà story ghi ở dòng **E2E affected** |
+| | `epic` | Các spec đó cộng toàn bộ spec cùng thư mục (cả luồng tính năng) |
+| | `full` | Toàn bộ bộ E2E của dự án |
+| `when` | `end-of-epic` (mặc định) | Chạy **một lần** sau khi wave cuối của epic đã merge, trước PR cuối. Giữa các wave không chạy E2E |
+| | `per-wave` | Sau mỗi wave, chỉ E2E của wave đó. Bắt lỗi sớm hơn nhưng tốn thời gian hơn |
+| | `final-pr` | Chỉ chạy trong PR cuối |
+| `full_on` | `final-pr` (mặc định) | Toàn bộ E2E chạy ở PR cuối lên `main` |
+| | `nightly` | Toàn bộ E2E chạy ban đêm qua CI (cần `nightly_ci: true`) |
+| | `never` | Không chạy toàn bộ E2E |
+
+Cách plugin lập danh sách E2E:
+1. Mỗi story có dòng `**E2E affected:**` trong mục Testing, ví dụ `` `e2e/orders/list.spec.ts`, `route:/orders` ``, hoặc `none` nếu không đụng giao diện hay luồng người dùng. `story-author` tự tìm các spec đang có cho màn hình mà story sửa.
+2. `bmad:parallel-plan` gom các dòng đó thành danh sách cho cả epic và ghi vào `parallelization-plan.md` (mục **E2E run**). Story giao diện mà thiếu dòng này sẽ được báo để bổ sung.
+3. `bmad:handoff` đưa danh sách vào `testPolicy.e2e` của manifest và vào `dev-run-prompt.md`. Công cụ dev chỉ chạy đúng danh sách đó, đúng thời điểm.
+
+Story nền (wave 1) và story rủi ro cao vẫn chạy test của chính nó, kể cả E2E, ngay khi merge (`own_tests_at_merge`). Nếu dự án hoặc SDD bắt buộc E2E ở chỗ khác (`final_pr_requirements`) thì quy định đó được ưu tiên.
 
 Nếu wave vẫn dừng hay agent vẫn hỏi quyền hoài, chạy `bmad:preflight --for dev` trong dự án. Nó chỉ báo, không sửa gì:
 - lệnh runner nào bắt wave sau chờ người merge vào epic branch (vd. chỉ chế độ đêm mới merge tạm);

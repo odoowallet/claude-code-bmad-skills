@@ -118,6 +118,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/paralle
   --full-suite   final-pr \
   --integration-branch integration/epic-2 \
   --own-tests    wave-1,critical \
+  --e2e-scope    affected --e2e-when end-of-epic --e2e-full-on final-pr \
   --out          "<output>/waves.json"
 
 # 0) Hotspots: shared files and collision-only "Blocked by" edges that serialise stories
@@ -137,7 +138,8 @@ and write it to `<output>/parallelization-plan.md`.
 
 Read `testing:` from `config.yaml` (defaults: `during_epic: conflict`,
 `full_suite: final-pr`, `integration_branch: integration/next`) and pass
-`--full-suite` / `--integration-branch` to `plan-parallel-waves.py`.
+`--full-suite` / `--integration-branch` to `plan-parallel-waves.py`, and `testing.e2e` as
+`--e2e-scope` / `--e2e-when` / `--e2e-full-on` (defaults affected / end-of-epic / final-pr).
 With `publish.mention_bmad: false` (or `brownfield.publish: export`), a configured branch
 name that contains `bmad` is replaced by `integration/next` in the plan; tell the user to
 update `testing.integration_branch`. Story branches and merge messages carry no tool name.
@@ -170,6 +172,19 @@ update `testing.integration_branch`. Story branches and merge messages carry no 
   planned on their own, never mixed with feature waves: baseline story alone in wave 1, the
   migration squash story alone in its wave, and the batch test policy from the
   consolidation plan (full suite at baseline and at the final PR, Verify PASS before merge).
+
+**E2E tests (`testing.e2e`).** Each story's Testing › `E2E affected` line lists its E2E
+specs / routes; the planner collects them (`waves.json` → `test_policy.e2e.targets`).
+- `scope`: `affected` (default) only those targets; `epic` adds their folders (the whole
+  feature flow); `full` the project's whole E2E suite.
+- `when`: `end-of-epic` (default) once, after the batch's last wave merged and before the
+  final PR — no E2E between waves, where unfinished features make them fail for nothing;
+  `per-wave` each wave's list after its merge (`waves[].e2e`, slower); `final-pr` only in
+  the final PR run.
+- `full_on`: where the whole E2E suite runs — `final-pr` (default), `nightly` (needs
+  `nightly_ci`), or `never`. A project / SDD rule in `final_pr_requirements` wins.
+- Write the E2E line into each batch's plan and list `no_e2e_stories`. A UI story in that
+  list is a gap: ask story-author to fill its line before handoff.
 
 **Safeguards (defaults in `testing:`):**
 - **Own tests at merge** (`own_tests_at_merge: [wave-1, critical]`): foundation stories

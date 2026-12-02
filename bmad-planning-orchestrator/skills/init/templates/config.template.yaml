@@ -85,6 +85,15 @@ testing:
   nightly_ci: false              # true = CI runs the full suite on the integration branch every night
                                  #   (warning only, never blocks); bmad:night triages failures each morning
   nightly_ci_workflow: "nightly-full-suite"   # CI workflow name bmad:night reads (gh run list/view, read-only)
+  e2e:                           # end-to-end tests: slow and flaky, so planned separately
+    scope: "affected"            # affected = only the specs / routes stories list (Testing › E2E affected)
+                                 # epic     = those plus every spec in the same folders (whole feature flow)
+                                 # full     = the project's whole E2E suite
+    when: "end-of-epic"          # end-of-epic = once, after the batch's last wave merged, before the final PR
+                                 # per-wave    = after each wave merge, that wave's list only (slower)
+                                 # final-pr    = only inside the final PR run
+    full_on: "final-pr"          # where the WHOLE E2E suite runs: final-pr | nightly (with nightly_ci) | never
+                                 #   a project / SDD rule that mandates E2E elsewhere wins (final_pr_requirements)
   final_pr_requirements: []      # what the final PR must pass, copied from the project / SDD with source,
                                  #   e.g. "full test suite (CONTRIBUTING.md)", "e2e smoke (.specify/memory/constitution.md §III)"
 
