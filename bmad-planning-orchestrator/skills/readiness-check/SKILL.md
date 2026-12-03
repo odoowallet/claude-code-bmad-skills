@@ -143,6 +143,8 @@ without an isolation note in the story Dev Notes, as concerns.
   carries → FAIL. Enterprise whose PRD names a regulation but has no `compliance-matrix.md`
   → CONCERNS. Run `cybersec_check.py` (via `scripts/py.sh`) and attach its output.
 - **Risk**: stories scored critical (12–15) without a logged user approval → CONCERNS.
+- **UI evidence**: a story whose scope or ACs touch a screen but has no `UI affected` line,
+  or writes `none` → CONCERNS ("no screenshot evidence will be captured for it").
 - **Security** (every track): a story with no `**Security:**` line → CONCERNS. A story marked
   `sensitive` without a security AC or without a `Security tests` line → FAIL. A story that
   touches auth / money / personal data / external input / upload / admin / public API (from

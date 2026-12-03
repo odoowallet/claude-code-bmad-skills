@@ -41,6 +41,11 @@ plugin (handoff-manifest.json, schema >= 1.5) and keeps the run state in
                                  turn allow_all on / off for this project (config.yaml dev_runner:) or,
                                  with --machine, for every project (~/.claude/dev-runner.yaml); a
                                  project's own setting wins over the machine-wide one
+  runner.py evidence detect|plan|index|set APP KEY VALUE
+                                 UI evidence: detect how each front-end app runs (start, URL, login,
+                                 viewports); list the before / after screenshots of every merged
+                                 story's UI affected screens and prepare the base worktree; build
+                                 <output>/evidence/index.md from the images that exist
   runner.py secrets ID|final     scan the added lines of a story branch (or main...integration)
                                  for secrets; exit 4 on a high-confidence hit (merge runs it too)
   runner.py deps                 dependency check for the batch: the project's audit tool
@@ -113,6 +118,20 @@ def git(*args, cwd=None, check=False):
     if check and r.returncode:
         raise SystemExit(f"git {' '.join(args)} failed: {r.stderr.strip()}")
     return r
+
+
+def exclude_any(pattern):
+    """An unanchored .git/info/exclude pattern (matches in every folder and worktree)."""
+    r = git("rev-parse", "--git-common-dir")
+    if r.returncode:
+        return
+    gd = r.stdout.strip()
+    path = os.path.join(gd if os.path.isabs(gd) else os.path.join(ROOT, gd), "info", "exclude")
+    cur = open(path, encoding="utf-8").read() if os.path.isfile(path) else ""
+    if pattern not in cur.split("\n"):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(("\n" if cur and not cur.endswith("\n") else "") + pattern + "\n")
 
 
 def exclude(rel):
@@ -202,6 +221,7 @@ def cmd_init(_args):
             "note": prev.get("note", ""), "rounds": prev.get("rounds", 0),
             "resolves": prev.get("resolves", 0),
             "security": story_security(s),
+            "ui": story_ui(s),
         }
         if st["status"] != "merged" and is_merged(st["branch"], integ):
             st["status"] = "merged"
@@ -261,6 +281,23 @@ def story_security(s):
     return "unknown"
 
 
+def story_ui(s):
+    """Screens from the manifest (1.8 uiAffected) or the story file's UI affected line."""
+    if s.get("uiAffected") is not None:
+        return [{"app": u.get("app", ""), "route": u["route"], "states": u.get("states") or ["default"],
+                 "ref": u.get("ref", "")} for u in s["uiAffected"] if u.get("route")]
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import evidence
+    return evidence.parse_ui(read_text(os.path.join(ROOT, s.get("storyFilePath", ""))))
+
+
+def read_text(p):
+    try:
+        return open(p, encoding="utf-8").read()
+    except OSError:
+        return ""
+
+
 def sensitive(st, s):
     return st.get("security", {}).get("level") == "strict" or s.get("security") == "sensitive"
 
@@ -300,6 +337,18 @@ def cmd_plan(_args):
             row.append(f"{s['short']}[{s['status']}]" + (f"(needs {deps})" if deps else "") + (" !" + s["risk"] if s["risk"] in ("critical", "high") else ""))
         print(f"  Wave {w}: " + "  ".join(row))
     print(f"Models: implement {im.get('model')}/{im.get('effort')} · review {rv.get('model')}/{rv.get('effort')}")
+    ui_st = [s for s in ss.values() if s.get("ui")]
+    if ui_st and cfg("evidence", "ui", "auto").lower() != "off":
+        apps = detected_apps(st)
+        n = sum(len(s["ui"]) for s in ui_st)
+        print(f"UI evidence: {n} screen(s) in {len(ui_st)} stor(ies), before/after screenshots at the end. Apps "
+              "(detected — confirm with the plan, or fix with `runner.py evidence set APP KEY VALUE`):")
+        for a in apps or []:
+            print(f"  {a['app'] or '.'}: start `{a['start'] or '?'}` · {a['url'] or 'URL ?'} · {a['tool'] or 'no Playwright/Cypress'}"
+                  f" · login {a['login'] or a['auth_setup'] or 'none found'} · {', '.join(v['name'] for v in a['viewports'])}"
+                  f"  [{'; '.join(a['sources']) or 'nothing detected'}]")
+        if not apps:
+            print("  no front-end app detected — ask the user how to start it, then `runner.py evidence set . start '<cmd>'`")
     sec = st.get("security", {})
     sens = [s["short"] for s in ss.values() if sensitive(st, s)]
     unk = [s["short"] for s in ss.values() if s.get("security") == "unknown"]
@@ -611,6 +660,9 @@ def cmd_report(_args):
                               + (", ".join(st['security']['deps'].get('tools') or []) or "none — reviewed by hand, not scanned for CVEs")
                               if st.get("security", {}).get("deps") else "_fill in from the final check_"),
         "- security review of the batch: _fill in from the bug hunt's security pass_", "",
+        "## UI evidence", "",
+        (f"- {st['evidence'].get('shots', 0) - st['evidence'].get('missing', 0)} of {st['evidence'].get('shots', 0)} screenshot(s): "
+         f"`{OUT_REL}/evidence/index.md`" if st.get("evidence", {}).get("shots") else "- none captured (no UI affected screens, or evidence.ui off)"), "",
         "## Needs you", "", *(parked or ["- nothing"]),
         *[f"- **{ss[x]['short']}** was added after the approval and is waiting for your OK (`/dev-runner:continue`)"
           for x in st.get("pending") or []],
@@ -1237,6 +1289,119 @@ def cmd_allow_all(args):
     return 0
 
 
+# ---------------------------------------------------------------- UI evidence
+EV_ENV = os.path.join(STATE_DIR, "evidence-env.json")
+
+
+def ev_mod():
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import evidence
+    return evidence
+
+
+def detected_apps(st=None):
+    over = {}
+    try:
+        over = json.load(open(EV_ENV, encoding="utf-8"))
+    except (OSError, ValueError):
+        pass
+    single = {k: cfg("evidence", k) for k in ("start", "url", "login") if cfg("evidence", k)}
+    if single:
+        over.setdefault("*", {}).update(single)
+    return ev_mod().detect_apps(ROOT, over)
+
+
+def port_busy(url):
+    import socket
+    from urllib.parse import urlparse
+    u = urlparse(url)
+    if u.hostname not in ("localhost", "127.0.0.1", "0.0.0.0") or not u.port:
+        return False
+    try:
+        with socket.create_connection(("127.0.0.1", u.port), timeout=0.3):
+            return True
+    except OSError:
+        return False
+
+
+def cmd_evidence(args):
+    sub = args[0] if args else "plan"
+    if sub == "set":
+        if len(args) < 4 or args[2] not in ("start", "url", "login"):
+            print("usage: runner.py evidence set APP start|url|login VALUE   (APP = folder, or . for the root app)")
+            return 1
+        os.makedirs(STATE_DIR, exist_ok=True)
+        try:
+            over = json.load(open(EV_ENV, encoding="utf-8"))
+        except (OSError, ValueError):
+            over = {}
+        over.setdefault(args[1], {})[args[2]] = args[3]
+        json.dump(over, open(EV_ENV, "w", encoding="utf-8"), indent=2)
+        print(f"saved: {args[1]} {args[2]} = {args[3]} (this machine only)")
+        return 0
+    st = load()
+    ev = ev_mod()
+    apps = detected_apps(st)
+    stories = [(s["short"], s["title"], s.get("ui") or []) for s in
+               sorted(st["stories"].values(), key=lambda v: ((v["wave"] or 0), v["short"]))
+               if s.get("ui") and (s["status"] == "merged" or sub == "detect")]
+    if sub == "detect":
+        for a in apps:
+            busy = a["url"] and port_busy(a["url"])
+            print(json.dumps({**a, "port_busy": bool(busy)}, ensure_ascii=False))
+        if not apps:
+            print("no front-end app detected")
+        return 0
+    ev_dir = os.path.join(OUT, "evidence")
+    exclude(os.path.join(OUT_REL, "evidence"))
+    exclude_any(".dev-runner-evidence/")
+    before = cfg("evidence", "before", "auto").lower() != "off"
+    shot_list, problems = ev.shots(stories, apps, before)
+    if sub == "index":
+        text, _ = ev.index_md(ev_dir, shot_list, stories)
+        missing = sum(1 for x in shot_list if not os.path.isfile(os.path.join(ev_dir, x["file"])))
+        os.makedirs(ev_dir, exist_ok=True)
+        open(os.path.join(ev_dir, "index.md"), "w", encoding="utf-8").write(text)
+        st.setdefault("evidence", {}).update({"shots": len(shot_list), "missing": missing, "at": now()})
+        save(st)
+        print(f"{os.path.relpath(os.path.join(ev_dir, 'index.md'), ROOT)} — {len(shot_list) - missing} of {len(shot_list)} image(s)"
+              + (f"; {missing} missing" if missing else ""))
+        return 0
+    if cfg("evidence", "ui", "auto").lower() == "off":
+        print("UI evidence is off (evidence.ui)")
+        return 0
+    if not shot_list:
+        print("no merged story lists a UI affected screen — nothing to capture")
+        return 0
+    base_dir = ""
+    if before:
+        ref = main_ref(st)
+        base_dir = os.path.join(ROOT, ".worktrees", "base-" + re.sub(r"[^A-Za-z0-9._-]+", "-", st["main"]))
+        if not os.path.isdir(base_dir):
+            git("worktree", "add", "--detach", base_dir, ref, check=True)
+        else:
+            git("checkout", "--detach", "--quiet", ref, cwd=base_dir)
+    after_dir = ensure_worktree(st)
+    plan = {"evidence_dir": ev_dir, "apps": apps, "shots": shot_list, "problems": problems,
+            "worktrees": {"after": after_dir, "before": base_dir}}
+    os.makedirs(STATE_DIR, exist_ok=True)
+    json.dump(plan, open(os.path.join(STATE_DIR, "evidence-plan.json"), "w", encoding="utf-8"), indent=2, ensure_ascii=False)
+    print(f"Evidence plan: {len(shot_list)} screenshot(s) → {os.path.relpath(ev_dir, ROOT)}/ "
+          f"(full list: {os.path.relpath(os.path.join(STATE_DIR, 'evidence-plan.json'), ROOT)})")
+    for a in apps:
+        n = sum(1 for x in shot_list if x["app"] == a["app"])
+        if not n:
+            continue
+        print(f"  app {a['app'] or '.'}: {n} shot(s) · start `{a['start'] or '?'}` · {a['url'] or 'URL ?'} · tool {a['tool'] or 'none'}"
+              f" · login {a['login'] or a['auth_setup'] or 'none'}" + (" · ! port busy now (an app is already running)" if a["url"] and port_busy(a["url"]) else ""))
+        print(f"    after:  run it in {os.path.relpath(os.path.join(after_dir, a['dir']), ROOT)}"
+              + (f"\n    before: run it in {os.path.relpath(os.path.join(base_dir, a['dir']), ROOT)}" if base_dir else ""))
+    for pr_ in problems:
+        print("  ! " + pr_)
+    print("Next: spawn the evidence agent with this plan; then `runner.py evidence index`.")
+    return 0
+
+
 def cmd_hint(_args):
     """SessionStart: one line when a run is unfinished or allow_all is on; silent otherwise."""
     if talk_lang():
@@ -1272,7 +1437,8 @@ def main(argv):
             "report": cmd_report, "hint": cmd_hint, "resolve": cmd_resolve, "sync": cmd_sync,
             "fix": cmd_fix, "merge-fix": cmd_merge_fix, "fix-set": cmd_fix_set, "bugs": cmd_bugs,
             "cleanup": cmd_cleanup, "secrets": cmd_secrets, "deps": cmd_deps, "pr": cmd_pr,
-            "pr-set": cmd_pr_set, "pr-replies": cmd_pr_replies, "allow-all": cmd_allow_all}
+            "pr-set": cmd_pr_set, "pr-replies": cmd_pr_replies, "allow-all": cmd_allow_all,
+            "evidence": cmd_evidence}
     if argv[0] not in cmds:
         print(__doc__)
         return 1

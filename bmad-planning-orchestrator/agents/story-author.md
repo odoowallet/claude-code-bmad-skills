@@ -162,6 +162,17 @@ refused; input is validated; nothing secret or personal leaks into responses or 
 matching `- **Security tests:**` line in Testing, and its threat-model / cybersec items cited
 when those files exist. Never mark a story standard to keep it small; split it instead.
 
+**UI affected.** Always write `- **UI affected:**`. List every screen the story changes:
+- find the routes from the Owned Scope (the route a page / component file belongs to; use
+  the routes in `ux-inventory.json` or `current-ui.md` when present) and from the ACs;
+- per screen, give the states the ACs or EXPERIENCE.md name: default, empty, loading, error,
+  editing, success…;
+- give the reference screen (`ref`) from current-ui.md;
+- in a repo with several front-end apps, prefix the app: `fe-admin:/orders`.
+
+Write `none` only when no screen changes. This line is what dev-runner screenshots as
+evidence, so a missing screen means no proof for it.
+
 Always write the line `- **E2E affected:**` with backticked targets: existing E2E specs that
 cover the screens / flows this story changes (find them with Grep / Glob under the project's
 E2E folders), new specs the story owns, and `route:/path` for routes with no spec yet; or

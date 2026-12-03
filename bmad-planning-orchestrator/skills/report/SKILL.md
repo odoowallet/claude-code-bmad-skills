@@ -67,9 +67,13 @@ Section layouts for both formats are in [REFERENCE.md](REFERENCE.md).
 3. Write the report in `report.format` (`markdown`, `jira` or `both`) and `report.language`
    (empty means `languages.document_output`). Keep it tight: a task comment fits one
    screen, and a PR description has a summary of five lines or fewer at the top.
-4. Show it to the user, then save it under `<output>/reports/`. Mention what is "not
+4. **UI evidence.** When `<output>/evidence/index.md` exists (written by the dev side), add a
+   "Screens" part to story comments and the PR description. For each screen and state, give
+   the before / after image paths and the AC they prove. Say that the images are attached by
+   hand: nothing is uploaded. A UI story listed there without images is "not verified".
+5. Show it to the user, then save it under `<output>/reports/`. Mention what is "not
    verified" so the user can chase the evidence.
-5. Ticket line: the real key from `jira-map.md` / the story, else the temporary key with the
+6. Ticket line: the real key from `jira-map.md` / the story, else the temporary key with the
    label "(temporary)", else "No ticket". The report must stand on its own without a key.
 
 ## Temporary ticket keys (no real Jira key yet)

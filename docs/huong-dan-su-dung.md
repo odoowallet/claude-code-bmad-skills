@@ -678,6 +678,19 @@ Khi mở phiên mới, nếu còn lượt chạy dở, Claude sẽ nhắc.
 - **Hết epic:** quét secret toàn epic, kiểm tra thư viện mới thêm bằng công cụ của dự án (`dep_check: auto` tự chọn `npm audit`, `govulncheck`, `pip-audit`…). Thiếu công cụ thì không tự cài, chỉ liệt kê thư viện mới để reviewer duyệt và ghi "chưa quét CVE". Thêm một lượt soi bug riêng cho bảo mật.
 - Cấu hình: `security.level: standard | strict` và `security.dep_check: auto | "<lệnh>" | osv-online | off`. `osv-online` gửi tên thư viện lên dịch vụ OSV công khai, nên chỉ bật khi bạn đồng ý.
 
+**Bằng chứng giao diện (ảnh chụp trước/sau):**
+- **Lúc chia story:** mỗi story có dòng `**UI affected:**`, ví dụ `` `fe-admin:/orders` [default, empty, error] ref `/customers` ``. Dòng này ghi màn hình nào bị đổi, ở trạng thái nào, và màn hình mẫu để so. `story-author` tự suy ra từ phạm vi file và AC. Repo có nhiều app thì ghi kèm tên app.
+- **Lúc chạy dev:** `dev-runner` **tự dò** cách chạy từng app:
+  - lệnh chạy lấy từ `webServer` của Playwright, task pixi hoặc script `dev`;
+  - URL và port lấy từ `baseURL`, `--port`, config Vite, `PORT` trong `.env` hoặc port mặc định của framework;
+  - đăng nhập lấy từ `storageState` hoặc file `.auth`;
+  - kích thước màn hình lấy từ `devices` trong config Playwright.
+
+  Kết quả hiện trong kế hoạch để bạn xác nhận. Dò sai thì sửa một lần, chỉ lưu trên máy bạn.
+- **Hết epic:** agent `evidence` chụp mọi màn hình theo từng trạng thái và kích thước, ở bản **trước** (nhánh gốc) và **sau** (nhánh tích hợp), bằng Playwright của dự án. Nó dựng trạng thái rỗng hoặc lỗi bằng cách giả lập API trong script chụp, không sửa code. Ảnh và `index.md` nằm ở `bmad-output/evidence/`, không commit.
+- `bmad:report` đưa ảnh vào mô tả PR và comment task. Bạn kéo thả ảnh khi đăng; plugin không tự upload.
+- Tắt bằng `evidence.ui: off`. Bỏ bản "trước" bằng `evidence.before: off`.
+
 **Làm thêm task giữa chừng.** Lập kế hoạch ở phiên `bmad`, rồi để `dev-runner` chạy tiếp. Không bảo agent dev tự làm thêm ngoài kế hoạch.
 
 | Việc bổ sung | Ở phiên lập kế hoạch |

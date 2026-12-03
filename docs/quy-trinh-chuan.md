@@ -76,7 +76,7 @@ Không nhớ bước nào thì gõ **`/bmad:next`**. Nó chỉ đúng bước k�
 |---|---|---|---|
 | 1 | Yêu cầu | `bmad:prd` (Quick Flow: `bmad:tech-spec`); có giao diện thì thêm `bmad:ux` | PO / lead chốt |
 | 2 | Kiến trúc | `bmad:architecture` (Enterprise: thêm `bmad:devops`, `bmad:threat-model`) | lead chốt |
-| 3 | Chia story | `bmad:epics-and-stories`. Mỗi story gồm phạm vi file, AC, cách test, dòng E2E và dòng **Security**. Story nhạy cảm có thêm AC bảo mật và test bảo mật | lead duyệt |
+| 3 | Chia story | `bmad:epics-and-stories`. Mỗi story gồm phạm vi file, AC, cách test, dòng E2E, dòng **UI affected** (màn hình nào, trạng thái nào, màn hình mẫu) và dòng **Security**. Story nhạy cảm có thêm AC bảo mật và test bảo mật | lead duyệt |
 | 4 | Cổng kiểm tra | `bmad:readiness-check` phải **PASS** mới được code. Story nhạy cảm thiếu AC bảo mật thì **FAIL** | — |
 | 5 | Xếp wave + bàn giao | `bmad:sprint-planning` → `bmad:parallel-plan` → `bmad:handoff` | — |
 
@@ -94,6 +94,7 @@ Sau khi bạn trả lời "ok", `dev-runner` tự làm đến hết:
 - trước mỗi merge: **quét secret** trên diff; thấy khóa hoặc token thật thì gác story lại. Story nhạy cảm được reviewer soát thêm phần bảo mật (phân quyền, input, lộ dữ liệu), lỗi bảo mật là lỗi chặn;
 - **merge bị xung đột** thì tự gỡ; **test đỏ** thì tự tìm nguyên nhân và sửa;
 - việc cần người quyết thì **gác lại**, các story khác vẫn chạy;
+- **chụp bằng chứng giao diện**: mọi màn hình trong dòng `UI affected` được chụp trước/sau, theo từng trạng thái và kích thước, bằng Playwright của dự án. Cách chạy app (lệnh, port, đăng nhập) được **tự dò** và hiện trong kế hoạch để bạn xác nhận. Ảnh và `index.md` nằm ở `bmad-output/evidence/`;
 - cuối cùng: đồng bộ `main`, chạy E2E và full test một lần, quét secret toàn epic, **kiểm tra thư viện mới thêm**, soi bug (một lượt chung, một lượt riêng bảo mật), rồi in **báo cáo**.
 
 ### Kết thúc epic (người làm)
@@ -128,6 +129,7 @@ Sau khi bạn trả lời "ok", `dev-runner` tự làm đến hết:
 | Yêu cầu thay đổi | `bmad:correct-course`, rồi như dòng trên |
 | Có bug | Đang chạy: `/dev-runner:fix <mô tả>`. Chưa rõ nguyên nhân: `bmad:investigate` |
 | Story bị gác vì "possible secret" | Xóa secret khỏi nhánh, đổi khóa nếu là khóa thật. Nếu báo nhầm, xác nhận rồi bảo agent merge với `--skip-secrets` |
+| Ảnh chụp sai port hay sai cách chạy app | Sửa một lần: nhờ Claude *"app fe-admin chạy ở port 3005"*. Lệnh tương ứng là `runner.py evidence set fe-admin url http://localhost:3005`, chỉ lưu trên máy bạn |
 | Máy không có công cụ kiểm tra thư viện | Không sao: báo cáo liệt kê thư viện mới để duyệt tay, kèm một dòng gợi ý cài (`pixi add …`). Plugin không tự cài |
 | PR cuối báo conflict | `/dev-runner:sync`; PR vào nhánh khác thì `/dev-runner:sync develop` (hoặc tên nhánh đó) |
 | Có comment review trên PR | `/dev-runner:pr-fix <số PR>`. Comment đòi đổi AC hay quyết định đã chốt thì quay về tab kế hoạch (`bmad:correct-course`) |
@@ -142,6 +144,7 @@ Sau khi bạn trả lời "ok", `dev-runner` tự làm đến hết:
 - [ ] E2E bị ảnh hưởng và full test trên nhánh tích hợp đều xanh.
 - [ ] Đã chạy `/dev-runner:sync`: nhánh tích hợp chứa `main` mới nhất, không conflict.
 - [ ] Đã soi bug (`/dev-runner:bugs`); bug critical/high đã sửa hoặc đã có quyết định.
+- [ ] **Giao diện:** `bmad-output/evidence/index.md` không còn ảnh *missing* (hoặc đã ghi lý do); QA đã xem ảnh trước/sau; ảnh đã đính kèm vào PR hay task.
 - [ ] **Bảo mật:** quét secret sạch; mọi story nhạy cảm qua lượt soát bảo mật; kiểm tra thư viện không còn lỗ hổng high/critical (thiếu công cụ thì danh sách thư viện mới đã được duyệt).
 - [ ] Mô tả PR viết bằng `bmad:report`, có đủ mã task thật.
 - [ ] Code, commit, tên nhánh không nhắc tới công cụ lập kế hoạch hay mã nội bộ (CQ-/D-…).

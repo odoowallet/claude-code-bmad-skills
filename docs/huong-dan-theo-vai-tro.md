@@ -60,6 +60,8 @@ Nhóm nhỏ thì một người có thể kiêm nhiều vai, nhưng mỗi phần
 | Đã có giao diện: kiểm kê trước | `bmad:ux` chế độ Adopt | `current-ui.md` |
 | Thiết kế phần mới | `bmad:ux` Create | `DESIGN.md`, `EXPERIENCE.md` |
 
+**Bằng chứng:** mỗi story giao diện có dòng `UI affected` (route, trạng thái, màn hình mẫu). Sau lượt chạy dev, so ảnh *sau* với màn hình mẫu trong `bmad-output/evidence/index.md`.
+
 **Quy tắc:** màn hình mới chỉ dùng token và component trong `current-ui.md`, và mỗi màn hình nêu màn hình mẫu. Thêm token hay component mới phải qua CQ. Story giao diện có dòng E2E và kế hoạch so ảnh chụp với màn hình mẫu.
 
 ## Dev
@@ -91,7 +93,8 @@ QA vào cuộc **từ lúc lập kế hoạch**, không phải đợi code xong 
 | Tìm và sửa bug | Soi bug toàn epic; báo bug cụ thể để sửa; bug chưa rõ nguyên nhân thì điều tra | `/dev-runner:bugs`, `/dev-runner:fix`, `bmad:investigate` |
 | Comment trên PR | Để comment review thẳng trên PR; dev xử lý bằng `/dev-runner:pr-fix`, rồi QA kiểm lại câu trả lời | GitHub PR |
 | Nợ test | Test trùng, test không có assert, test bị skip, test của code đã xóa | `bmad:consolidate` |
-| Nghiệm thu | Mỗi AC có bằng chứng hoặc ghi rõ "chưa kiểm" | `bmad:report` (mô tả PR, comment task) |
+| Bằng chứng giao diện | Duyệt dòng `UI affected` (đủ màn hình, đủ trạng thái); sau khi chạy dev thì xem ảnh trước/sau trong `bmad-output/evidence/index.md` và đối chiếu màn hình mẫu | file story, `evidence/index.md` |
+| Nghiệm thu | Mỗi AC có bằng chứng hoặc ghi rõ "chưa kiểm" | `bmad:report` (mô tả PR, comment task, kèm ảnh) |
 
 **Quyết định của QA:** chính sách E2E, test bắt buộc ở PR cuối, ký phần test trước khi merge.
 **Checklist trước PR:** E2E bị ảnh hưởng và full test xanh; không test nào bị sửa cho xanh hoặc bị skip (fixer và reviewer đã kiểm); mọi AC có bằng chứng.

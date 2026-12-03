@@ -45,7 +45,10 @@ Write every `R …` out in full, as its own shell call (for example `bash "${CLA
 ## 1. One approval
 
 Show the plan `R init` printed: waves, stories with their dependencies, models
-(implement / review), the test policy, and the test commands. If a test command shows `?`,
+(implement / review), the test policy, the test commands, and the detected app settings for
+UI evidence (start command, URL, login, viewports, and where each was found). A `?` or a
+wrong value: ask in the same message and record the answer with
+`R evidence set <app> start|url|login "<value>"`. If a test command shows `?`,
 read the project's own task runner (pixi.toml tasks, package.json scripts, Makefile,
 CLAUDE.md) and propose `focused`, `e2e`, `full` commands in the same message. Ask for ONE
 OK. On the OK: `R approve --focused "<cmd>" --e2e "<cmd>" --full "<cmd>"`. From here on do
@@ -140,14 +143,21 @@ When nothing is running and `R next` is empty:
      the report.
    - The bug hunt below runs its security pass too.
    - A high or critical vulnerability, or a likely secret → **Fix**, or park it for the user.
-3. **Bug hunt**: follow `${CLAUDE_PLUGIN_ROOT}/skills/bugs/SKILL.md`. Fix the
+3. **UI evidence**, when stories list `UI affected` screens and `evidence.ui` is not `off`:
+   - `R evidence plan` writes the shot list and prepares the base worktree for the "before"
+     side;
+   - spawn `subagent_type: "dev-runner:evidence"` (implement model, in the background) with
+     the plan's path;
+   - then `R evidence index` writes `<output>/evidence/index.md`;
+   - shots it reports missing go into the report with their reason. They never block the run.
+4. **Bug hunt**: follow `${CLAUDE_PLUGIN_ROOT}/skills/bugs/SKILL.md`. Fix the
    critical / high findings without asking only when `dev_runner.auto_fix_bugs: true`.
    Otherwise list them in the report for the user to pick (`/dev-runner:bugs`).
    `R cleanup` afterwards removes merged resolve / fix worktrees.
-4. `R report` writes the report, with its Security section. Fill in its Tests section with the E2E and full-suite
+5. `R report` writes the report, with its Security and UI evidence sections. Fill in its Tests section with the E2E and full-suite
    results, then show it: the story table, the merge order, parked stories with their
    questions, test results.
-5. End with: "Review `<integration>`, push it and open the PR `<integration> → <main>`
+6. End with: "Review `<integration>`, push it and open the PR `<integration> → <main>`
    yourself. Parked stories: answer the questions, then `/dev-runner:continue`."
 
 ## Never
