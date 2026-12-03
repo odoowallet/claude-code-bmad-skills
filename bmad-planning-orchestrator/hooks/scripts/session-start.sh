@@ -48,6 +48,10 @@ fi
 CFG_YAML="${OUTPUT_FOLDER}/config.yaml"
 if [ -f "$CFG_YAML" ]; then
   sect() { awk -v s="$1" -v k="$2" '/^[^ \t#]/{inside=($0 ~ "^" s ":")} inside && $0 ~ "^[ \t]+" k ":" {v=$0; sub(/^[^:]*:[ \t]*/,"",v); sub(/[ \t]+#.*$/,"",v); gsub(/["\047]/,"",v); print v; exit}' "$CFG_YAML"; }
+  LANG_TALK=$(sect languages communication); LANG_DOC=$(sect languages document_output)
+  if [ -n "$LANG_TALK" ] && [ "$(printf '%s' "$LANG_TALK" | tr '[:upper:]' '[:lower:]')" != "english" ]; then
+    echo "BMAD language: talk to the user in ${LANG_TALK} (languages.communication), in every reply, summary and question, including dev runs and agent reports you relay; write planning documents in ${LANG_DOC:-$LANG_TALK}. Keep commands, file names, code, branch names and commit messages as they are. Script and hook output is English: translate it when you relay it."
+  fi
   if [ "$(sect publish mention_bmad)" = "false" ] || [ "$(sect brownfield publish)" = "export" ]; then
     echo "BMAD publish: do not mention BMAD in anything that leaves this machine — code, comments, test and migration names, commit messages, branch names, PR / issue titles and bodies, exported docs. No 'BMAD', no skill names (bmad:…), no ${OUTPUT_FOLDER}/ paths, no planning ids; use plain, readable titles. ${OUTPUT_FOLDER}/ stays local. The publish guard blocks commits, branches and PRs that break this."
   fi

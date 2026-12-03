@@ -36,6 +36,20 @@ case "$SKILL" in "(none"*) LINE="BMAD: ${SKILL#(}"; LINE="${LINE%)}"
   # when a run prompt exists, the useful part is the "what to do" in Why: show it
   case "$WHY" in *dev-run-prompt.md*) LINE="${LINE} — ${WHY#*. }" ;; esac ;;
   *) LINE="BMAD next: /${SKILL} — ${WHY}" ;; esac
+# The Stop line goes straight to the user, so it follows languages.communication.
+LANG_TALK=$(cfg_section_val languages communication | tr '[:upper:]' '[:lower:]')
+case "$LANG_TALK" in
+  vietnamese|"tiếng việt"|"tieng viet"|vi|vi-vn)
+    case "$SKILL" in
+      *"dev run in progress"*) LINE="BMAD: đang chạy dev — chạy tiếp bằng /dev-runner:continue (hoặc dán lại ${OUT}/dev-run-prompt.md); story đã merge sẽ được bỏ qua." ;;
+      *"handoff complete"*) LINE="BMAD: đã bàn giao xong — mở tab mới, chọn Auto, gõ /dev-runner:run (hoặc dán ${OUT}/dev-run-prompt.md)." ;;
+      *"underway externally"*) LINE="BMAD: đang triển khai ở công cụ dev — không còn bước lập kế hoạch nào." ;;
+      "(none"*) LINE="BMAD: không có bước lập kế hoạch nào cần làm lúc này." ;;
+      *) LINE="BMAD — bước tiếp theo: /${SKILL}. Gõ /bmad:next để xem lý do và chạy." ;;
+    esac ;;
+  ""|english|en) ;;
+  *) case "$SKILL" in "(none"*) ;; *) LINE="BMAD next: /${SKILL} (/bmad:next)" ;; esac ;;
+esac
 LINE=$(printf '%s' "$LINE" | cut -c1-300)
 
 if [ "$MODE" = "--context" ]; then

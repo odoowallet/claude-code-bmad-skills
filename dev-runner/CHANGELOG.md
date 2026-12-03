@@ -1,5 +1,14 @@
 # Changelog — dev-runner
 
+## [0.4.2] — 2026-12-03
+
+### Fixed
+- **Dev runs talked English to Vietnamese teams.** Every skill now speaks
+  `languages.communication` from the project's config.yaml. That covers progress lines,
+  questions, summaries and reports. Runner output and agent replies are translated when
+  relayed; commands, paths and commits are unchanged.
+- `runner.py init` (the plan) and the session hint print the language to use.
+
 ## [0.4.1] — 2026-12-03
 
 ### Added

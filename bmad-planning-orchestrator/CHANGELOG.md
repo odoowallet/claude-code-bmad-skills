@@ -4,6 +4,18 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.32.2] — 2026-12-03
+
+### Fixed
+- **Sessions answered in English although `languages.communication` was Vietnamese.** The
+  setting was read only inside planning skills.
+  - The SessionStart hook now adds a `BMAD language:` line: talk to the user in that language
+    in every reply, including dev runs and relayed agent reports, and write documents in
+    `document_output`.
+  - The Stop line follows the language. Vietnamese gets its own wording for the next step,
+    "handoff complete" and "dev run in progress". Other languages get the short form
+    `BMAD next: /<skill> (/bmad:next)` instead of English reasons.
+
 ## [0.32.1] — 2026-12-03
 
 ### Changed
