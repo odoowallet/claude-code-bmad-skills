@@ -10,6 +10,9 @@
 #     mention_check exclude, builder scaffold)
 #   - read-only git (status, log, diff, show, rev-parse, ls-files, blame, branch --show-current)
 #   - read-only gh for CI signals (run list / view, pr view / checks / list)
+#   - read-only inspection, also chained (; | && || for-loops, 2>/dev/null): approved only
+#     when every part only reads (git show / ls-tree / log …, sort, head, grep, wc …);
+#     see readonly_cmd.py. Anything that writes, deletes or runs another command still prompts.
 # Everything else is left to the normal permission flow (it may still prompt).
 #
 # Deny / ask rules in settings still win, and the night floor and publish guard (exit 2)
@@ -40,8 +43,17 @@ case "$tool" in
   Bash)
     cmd=$(printf '%s' "$input" | json_str command)
     [ -n "$cmd" ] || exit 0
-    # one plain command only: no chaining, pipes, substitution or redirects
-    case "$cmd" in *';'*|*'&'*|*'|'*|*'`'*|*'$('*|*'<'*|*'>'*|*$'\n'*) exit 0 ;; esac
+    # read-only inspection, also as a chain: git show … | sort | tail; for b in …; do git ls-tree …; done
+    # Allow rules never match chains, so without this every such look-around prompts.
+    # Approved only when EVERY part only reads (readonly_cmd.py); anything else falls through.
+    readonly_cmd() {
+      printf '%s' "$cmd" | bash "$PLUGIN_ROOT/scripts/py.sh" "$PLUGIN_ROOT/hooks/scripts/readonly_cmd.py" >/dev/null 2>&1
+    }
+    # one plain command only past this point: no chaining, pipes, substitution or redirects
+    case "$cmd" in *';'*|*'&'*|*'|'*|*'`'*|*'$('*|*'<'*|*'>'*|*$'\n'*)
+      readonly_cmd && allow "read-only inspection (every part of the chain only reads)"
+      exit 0 ;;
+    esac
     c=$(printf '%s' "$cmd" | sed -E 's/^[[:space:]]+//')
 
     # this plugin's own scripts
@@ -69,6 +81,12 @@ case "$tool" in
       printf '%s' "$c" | grep -qE -- '--web|-w([[:space:]]|$)' && exit 0
       allow "read-only gh"
     fi
+
+    # other read-only single commands (git ls-tree / cat-file / merge-base …, sort, grep, find …)
+    case "${c%% *}" in
+      git|find|sort|head|tail|grep|egrep|fgrep|wc|cut|tr|uniq|nl|comm|column|cat|ls|jq|diff|echo|printf)
+        readonly_cmd && allow "read-only inspection" ;;
+    esac
     exit 0
     ;;
 esac

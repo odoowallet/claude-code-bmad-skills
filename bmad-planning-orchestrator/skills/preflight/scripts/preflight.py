@@ -385,7 +385,7 @@ def main_checked(a):
                         "matching allow rule still prompts, and an unattended (night / background) dev agent "
                         "then waits for hours. Use the allow rules below, or for unattended dev runs "
                         + how_to("auto") + " (a classifier approves safe actions instead of asking)")
-        warn.append("allow rules never match past `&&`, `;` or `|`: dev agents must run ONE command per shell "
+        warn.append("allow rules never match past `&&`, `;` or `|` (the plugin hook approves only chains whose every part only reads): dev agents must run ONE command per shell "
                     "call (`git -C dir …`, not `cd dir && …`) — the story's Testing › Dev run line says so")
         warn.append("keep each dev agent's context small: one story per agent, focused tests with summary output, "
                     "a ≤20-line final report; start a fresh orchestrator session per wave")

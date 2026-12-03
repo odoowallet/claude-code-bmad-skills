@@ -4,6 +4,25 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.30.1] — 2026-12-03
+
+### Fixed
+- **Dev runs kept prompting on read-only look-arounds** such as
+  `git show …; git ls-tree … | sort | tail; for b in …; do git ls-tree $b … 2>/dev/null | grep …; done`.
+  Allow rules never match chains, and the auto-allow hook approved only single commands.
+  New `hooks/scripts/readonly_cmd.py` checks the text (never runs it). The hook now approves
+  a chain only when every part only reads:
+  - git read subcommands, plus listing-only `branch` / `worktree` / `stash` / `remote`;
+  - text filters such as sort, head, tail, grep and wc;
+  - `find` without -exec / -delete;
+  - `for` loops, and redirects to /dev/null.
+
+  Substitution, background jobs, subshells, assignments, other redirects, `git -c`,
+  `--output`, `sort -o`, `xargs`, `sed` and anything that writes still go through the normal
+  prompt.
+- `dev-run-prompt.md` rule 8 applies one command per call to the orchestrator too; only pure
+  look-arounds may be chained. Preflight and the guide say what the hook approves.
+
 ## [0.30.0] — 2026-12-02
 
 ### Added

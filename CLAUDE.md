@@ -29,7 +29,8 @@ bmad-planning-orchestrator/
 ├── agents/*.md                          # planning subagents (story-author, epic-scoper, readiness-auditor)
 ├── hooks/hooks.json + scripts/          # SessionStart context, Stop nudge, PreCompact brain flush,
 │                                        #   bmad:night floor/wake/continue (dormant unless a charter is open),
-│                                        #   publish guard, auto-allow (approves only safe planning actions)
+│                                        #   publish guard, auto-allow (approves only safe planning actions +
+│                                        #   read-only inspection chains, readonly_cmd.py)
 ├── scripts/*                            # SHARED utils referenced by skills via ${CLAUDE_PLUGIN_ROOT}
 └── resources/*.md                       # guides + bmad-method-mapping.md (skill→upstream credit)
 ```

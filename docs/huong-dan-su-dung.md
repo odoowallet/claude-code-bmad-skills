@@ -576,7 +576,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/preflig
 - `acceptEdits` chỉ tự duyệt việc sửa file. Mọi lệnh Bash không khớp luật allow vẫn bị hỏi, và agent chạy nền đứng chờ cả đêm.
 - Luật allow **không khớp lệnh nối** `&&`, `;`, `|`. Agent dev phải chạy từng lệnh một (dòng Dev run trong story đã dặn).
 - Chạy `--for dev`, áp luật được đề xuất. Hoặc mở phiên code chạy đêm ở chế độ **Auto** (terminal: `claude --permission-mode auto`; VS Code: chọn *Auto* dưới ô chat): Claude tự đánh giá lệnh an toàn rồi duyệt, không hỏi.
-- Hook tự duyệt của bmad **không** duyệt lệnh của agent dev, vì bmad chỉ lập kế hoạch.
+- Hook tự duyệt của bmad **không** duyệt lệnh làm việc của agent dev (sửa code, merge, chạy test), vì bmad chỉ lập kế hoạch. Nó chỉ duyệt lệnh **chỉ đọc**, kể cả khi nối chuỗi, ví dụ `git show … ; git ls-tree … | sort | tail` hay vòng `for … do git ls-tree …; done`, với điều kiện **mọi** đoạn đều chỉ đọc. Chỉ cần một đoạn ghi, xóa hay gọi lệnh khác (`$(…)`, `xargs`, `sed`, ghi ra file) thì vẫn hỏi.
 
 **Khi context của agent quá lớn (vài trăm nghìn token):**
 - Tách story to, xem giới hạn kích thước ở mục "Cấu trúc một story".
