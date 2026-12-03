@@ -4,6 +4,26 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.31.0] — 2026-12-03
+
+### Added
+- **New companion plugin `dev-runner` (0.1.0)** in the marketplace runs the handoff:
+  - `/dev-runner:run`: one approval, then a rolling queue of developer agents (sonnet /
+    medium, one worktree per story) and opus / medium reviewers, with local `--no-ff` merges
+    into the integration branch;
+  - tests: conflict-zone tests after each merge, E2E per `testPolicy.e2e` and the full suite
+    once at the end;
+  - stories that need a decision, conflict on merge, or fail review twice are parked;
+  - an end-of-run report; it never pushes;
+  - `/dev-runner:continue` resumes; `/dev-runner:status` shows the table;
+  - opt-in `dev_runner.allow_all` permission hook: approves everything except a safety floor
+    (push, reset --hard, deploy, sudo, rm -r outside the project, edits outside it) and logs
+    every decision to `<output>/.local/dev-run/permission-log.jsonl`.
+- `bmad` points to it: the router hint, `/bmad:next`, the handoff summary and the
+  `dev-run-prompt.md` header say "type `/dev-runner:run`" (pasting the prompt still works).
+  Config template gains the `dev_runner:` section. The Vietnamese guide gains "Chạy dev bằng
+  plugin dev-runner".
+
 ## [0.30.1] — 2026-12-03
 
 ### Fixed

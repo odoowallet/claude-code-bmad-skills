@@ -11,6 +11,9 @@
 
 To resume later, say "continue the run" in that session or paste it again.
 
+Have the **dev-runner** plugin? Skip the paste: type `/dev-runner:run` in the new session
+(`/dev-runner:continue` to resume). It follows the same rules from the handoff manifest.
+
 <!-- Written by the handoff skill from handoff-manifest.json (runPolicy, modelPolicy,
      testPolicy). Plain language on purpose: it names no planning tool. For
      runPolicy.mode = merge-gate, replace steps 1, 3 and 5 with the merge-gate lines at the end. -->

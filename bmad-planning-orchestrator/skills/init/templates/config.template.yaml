@@ -151,6 +151,16 @@ permissions:
                               #   file sets a mode, plus read-only allow rules. Never removes or
                               #   changes existing entries; never bypassPermissions. false = off
 
+# Dev side — read by the dev-runner companion plugin (/dev-runner:run), never by planning.
+dev_runner:
+  allow_all: false            # true = approve every tool call in this project without a prompt,
+                              #   except the safety floor (git push, reset --hard, deploy, sudo,
+                              #   rm -r outside the project, edits outside it / in .git/). Your call.
+  log: true                   # log every allow_all decision to <output>/.local/dev-run/permission-log.jsonl
+  test_focused: ""            # e.g. "pixi run test {paths}" — empty: asked once when the run is approved
+  test_e2e: ""                # e.g. "pixi run e2e"
+  test_full: ""               # e.g. "pixi run test"
+
 # Night mode (bmad:night): unattended PLANNING overnight behind a floor (plan only, inside the
 # output folder; nothing becomes ready-for-dev until the morning). OFF by default.
 night:

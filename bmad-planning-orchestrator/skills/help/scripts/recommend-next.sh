@@ -154,20 +154,20 @@ elif [ "${READY_COUNT:-0}" -ge 3 ] && [ "${HAS_PARALLEL_PLAN:-0}" != "1" ] && [ 
 elif [ "$TODO_COUNT" -gt 0 ] && [ "${HAS_RUN_PROMPT:-0}" != "1" ]; then
   SKILL="bmad:handoff"
   WHY="${TODO_COUNT} stor(ies) are ready-for-dev but there is no run prompt yet. Handoff writes handoff-manifest.json and dev-run-prompt.md: the exact text to paste into a new dev session so it runs every wave back to back."
-  NOTE="You do not need to know what to say to the dev tool: open a new dev session and paste ${OUT}/dev-run-prompt.md."
+  NOTE="You do not need to know what to say to the dev tool: with the dev-runner plugin, open a new session and type /dev-runner:run; otherwise paste ${OUT}/dev-run-prompt.md into a new dev session."
 elif [ -n "${REPORT_DUE:-}" ]; then
   SKILL="bmad:report"
   WHY="Story(ies) ${REPORT_DUE} are done but have no report yet. Write the evidence-based task comment (and the PR description when the batch is complete) so the team has exact detail even without a Jira key."
   NOTE="Reports are saved under reports/ for you to paste; nothing is posted automatically."
 elif [ "${BEYOND_COUNT:-0}" -gt 0 ] && [ "$TODO_COUNT" -gt 0 ] && [ "${HAS_RUN_PROMPT:-0}" = "1" ]; then
   SKILL="(none — dev run in progress)"
-  WHY="${BEYOND_COUNT} stor(ies) started or done, ${TODO_COUNT} still ready-for-dev. To run the rest, say \"continue the run\" in the dev session, or open a new one and paste ${OUT}/dev-run-prompt.md again — stories already merged into the integration branch are skipped."
+  WHY="${BEYOND_COUNT} stor(ies) started or done, ${TODO_COUNT} still ready-for-dev. To run the rest: with dev-runner, type /dev-runner:continue in a new session; otherwise say \"continue the run\" in the dev session, or paste ${OUT}/dev-run-prompt.md into a new one — stories already merged into the integration branch are skipped."
 elif [ "${BEYOND_COUNT:-0}" -gt 0 ]; then
   SKILL="(none — implementation underway externally)"
   WHY="Stories have advanced past ready-for-dev (in-progress/review/done). Implementation is running in an external dev tool — outside this plugin's scope."
 else
   SKILL="(none — handoff complete)"
-  WHY="All required planning artifacts exist and every story is ready-for-dev. Open a new dev session in Auto mode (terminal: claude --permission-mode auto; VS Code: pick Auto under the prompt box) and paste ${OUT}/dev-run-prompt.md: it runs every wave back to back."
+  WHY="All required planning artifacts exist and every story is ready-for-dev. Open a new dev session in Auto mode (terminal: claude --permission-mode auto; VS Code: pick Auto under the prompt box) and type /dev-runner:run (dev-runner plugin), or paste ${OUT}/dev-run-prompt.md: either runs every wave back to back."
 fi
 
 if [ "${HOTSPOT_SAVES:-0}" -gt 0 ] 2>/dev/null && { [ "$SKILL" = "bmad:epics-and-stories" ] || [ "$SKILL" = "bmad:parallel-plan" ] || [ "$SKILL" = "bmad:sprint-planning" ]; }; then
