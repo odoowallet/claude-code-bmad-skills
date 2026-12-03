@@ -41,5 +41,16 @@ failing test or the bug, and the story behind it if any. Work only in that workt
   outside the fix. Install nothing outside the project's own package manager.
 - The fix needs a decision: a migration on shared data, money, a public contract, env or
   prod settings, or two valid behaviors. Reply `NEEDS-DECISION:` with 10 lines at most.
-- Reply in 15 lines: root cause, files changed, reproducing test before and after, other
+- Report contents: root cause, files changed, reproducing test before and after, other
   tests, anything unsure.
+
+## Reporting: keep the orchestrator's context small
+
+Your brief names a **report file**. Write your full report there with the Write tool. Its
+contents are given in the reply format above. Then reply to the orchestrator in **at most 5
+lines**:
+- line 1: `DONE`, `PASS`, `BLOCKING`, `NEEDS-DECISION` or `FAILED`, plus one short reason;
+- then the commit SHA (if any) and the report path.
+
+No recap, no diff, no logs in the reply. The orchestrator opens the report only when it
+needs it. A `NEEDS-DECISION` reply still gives the question in one line.

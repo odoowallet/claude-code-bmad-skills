@@ -189,6 +189,8 @@ dev_runner:
   auto_fix_bugs: false        # true = /dev-runner:bugs fixes critical / high findings without asking
   sync_main: true             # merge main into the integration branch at the start and before the final tests
   sync_from: ""               # branch to sync from instead of the final PR's target, e.g. "develop"
+  context_warn: 150000        # tokens of conversation after which a dev-run tab suggests a fresh tab
+                              #   + /dev-runner:continue (0 = never)
   post_pr_replies: false      # /dev-runner:pr-fix drafts replies; true = it may post them after your OK
                               #   (every post still asks for permission)
 

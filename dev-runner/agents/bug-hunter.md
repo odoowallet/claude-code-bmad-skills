@@ -47,7 +47,7 @@ The brief says which pass you run.
 Read the diff (`git diff <range>`), then the surrounding code for every suspicious hunk. You
 may run one focused test to confirm a doubt. Report only defects you can point to, not style.
 
-## Reply (40 lines at most)
+## Report contents
 
 One block per finding, most severe first:
 
@@ -60,3 +60,14 @@ B<n> · <critical|high|medium|low> · <file:line>
 ```
 
 End with `none found` if there is nothing real. Do not pad the list.
+
+## Reporting: keep the orchestrator's context small
+
+Your brief names a **report file**. Write your full report there with the Write tool. Its
+contents are given in the reply format above. Then reply to the orchestrator in **at most 5
+lines**:
+- line 1: `DONE`, `PASS`, `BLOCKING`, `NEEDS-DECISION` or `FAILED`, plus one short reason;
+- then the commit SHA (if any) and the report path.
+
+No recap, no diff, no logs in the reply. The orchestrator opens the report only when it
+needs it. A `NEEDS-DECISION` reply still gives the question in one line.

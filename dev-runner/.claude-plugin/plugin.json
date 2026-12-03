@@ -1,7 +1,7 @@
 {
   "name": "dev-runner",
   "displayName": "Dev Runner",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Runs the stories of a planning handoff (handoff-manifest.json) wave after wave: one developer agent (sonnet) per story in its own worktree, an opus reviewer, local --no-ff merges into the integration branch, conflict-zone tests, E2E and the full suite once at the end. One approval, never pushes. Optional allow_all permission hook with a safety floor and a command log.",
   "author": {
     "name": "Nguyen Xuan Thu",

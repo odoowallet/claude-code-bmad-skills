@@ -1,13 +1,38 @@
 {
-  "description": "dev-runner — unfinished-run notice at session start; permission hook (own scripts always; allow_all with a safety floor and a log when turned on in config.yaml).",
+  "description": "dev-runner \u2014 unfinished-run notice at session start; permission hook (own scripts always; allow_all with a safety floor and a log when turned on in config.yaml); Stop: suggests a fresh tab when a dev-run session's context gets large.",
   "hooks": {
     "SessionStart": [
-      { "hooks": [ { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/py.sh\" \"${CLAUDE_PLUGIN_ROOT}/scripts/runner.py\" hint", "timeout": 10 } ] }
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/py.sh\" \"${CLAUDE_PLUGIN_ROOT}/scripts/runner.py\" hint",
+            "timeout": 10
+          }
+        ]
+      }
     ],
     "PreToolUse": [
       {
         "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit",
-        "hooks": [ { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/allow_all.py\"", "timeout": 10 } ]
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/allow_all.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/context_watch.py\"",
+            "timeout": 10
+          }
+        ]
       }
     ]
   }

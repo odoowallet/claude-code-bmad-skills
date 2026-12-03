@@ -4,6 +4,12 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.33.1] — 2026-12-03
+
+### Changed
+- Config template `dev_runner.context_warn` (dev-runner 0.5.1 context watch). The guides
+  explain how dev runs keep context small.
+
 ## [0.33.0] — 2026-12-03
 
 ### Added

@@ -20,6 +20,15 @@ session hint print it, for example Vietnamese): every progress line, question, s
 write for the user. Runner output and agent replies are English; translate them when you relay
 them. Commands, paths, branch names and commit messages stay as they are.
 
+**Keep this session's context small.** It runs for hours.
+- Between events, write ONE progress line: the status line `R` prints. Do not recap what an
+  agent did and do not paste diffs or logs.
+- Agents reply in at most 5 lines; their full reports are files. Open a report only when you
+  must decide something from it, and read only the part you need.
+- Give a full summary only at the end (the report), or when the user asks.
+- Spawn every agent with the `agent prompt:` line `R` printed: `Read your brief at <file>`.
+  Never paste a brief's text into the prompt.
+
 `R` below means
 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/runner.py"`.
 Run each `R …` as ONE shell call. Keep your own messages short.
@@ -65,7 +74,7 @@ Repeat until `R next` prints `[]` and no agent is running:
    to the free slots. For each: `R start <id>`, `R brief <id>`, then spawn ONE agent per
    story, all in one message: `subagent_type: "dev-runner:developer"`, `model` and `effort`
    from the brief's last line (implement policy, default sonnet / medium),
-   `run_in_background: true`, prompt = the brief text. Never pick a bigger model because a
+   `run_in_background: true`, prompt = the `agent prompt:` line (the brief stays in its file). Never pick a bigger model because a
    story looks risky.
 2. **Wait** for task notifications. Do not poll and do not sleep.
 3. **Developer finished:**
@@ -76,11 +85,10 @@ Repeat until `R next` prints `[]` and no agent is running:
      - run `R set <id> review --sha <sha>`, `R scope <id>` and `R secrets <id>`;
      - exit 4 from `R secrets` (a likely secret): send it back to the developer once to remove
        it, then re-scan;
+     - `R brief <id> --role reviewer` writes the reviewer's brief: story file, branch,
+       files outside scope, secret lines to confirm, and the security pass when sensitive;
      - spawn `subagent_type: "dev-runner:reviewer"` with the review policy model / effort
-       (default opus / medium) and `run_in_background: true`. The prompt holds the story file
-       path, the branch, the integration branch, the `outside_scope` list, the secret scan's
-       `check` lines, and "sensitive: run the security pass" when the brief had the SECURITY
-       block.
+       (default opus / medium), `run_in_background: true`, prompt = its `agent prompt:` line.
 4. **Reviewer finished:**
    - `PASS` → `R merge <id>`. It merges `--no-ff` into the integration branch in its own
      worktree and prints the tests to run. Run them: `cd` into the integration worktree,
@@ -100,18 +108,19 @@ Repeat until `R next` prints `[]` and no agent is running:
 ### Resolve (merge conflict)
 
 `R resolve <id>` prepares `.worktrees/resolve-<id>` (branch `resolve/<id>`, with the
-integration branch merged in and the conflicts left) and prints the resolver brief. Spawn
-`subagent_type: "dev-runner:resolver"` (implement model / effort, background) with that
-brief. When it is done, spawn the reviewer with "conflict resolution" focus on `resolve/<id>`
-vs the integration branch. On PASS, run `R merge <id>`: it is clean now and merges the
+integration branch merged in and the conflicts left) and prints the resolver brief file. Spawn
+`subagent_type: "dev-runner:resolver"` (implement model / effort, background) with its
+`agent prompt:` line. When it is done, run `R brief <id> --role reviewer` (it now points at
+`resolve/<id>`, conflict focus) and spawn the reviewer with that prompt line. On PASS, run `R merge <id>`: it is clean now and merges the
 resolve branch. On BLOCKING or `NEEDS-DECISION`, run `R set <id> parked --note "…"`.
 
 ### Fix (failing test)
 
 `R set <id> test-failed --note "<test>"`, then
 `R fix test-<id> --story <id> --test "<test>"`. It prepares `.worktrees/fix-test-<id>` and
-prints the fixer brief. Spawn `subagent_type: "dev-runner:fixer"` (implement model / effort,
-background). When it is done, spawn the reviewer with "fix" focus on `fix/test-<id>`. On
+writes the fixer brief. Spawn `subagent_type: "dev-runner:fixer"` (implement model / effort,
+background) with its prompt line. When it is done, run `R fix-review test-<id>` and spawn the
+reviewer with that prompt line. On
 PASS, run `R merge-fix test-<id>`: the story becomes merged again and its dependents start.
 Re-run the failing test in the integration worktree. Still failing, or BLOCKING twice:
 `R fix-set test-<id> parked --note "…"` and go on. A test that fails at the end (E2E / full)
@@ -147,7 +156,7 @@ When nothing is running and `R next` is empty:
    - `R evidence plan` writes the shot list and prepares the base worktree for the "before"
      side;
    - spawn `subagent_type: "dev-runner:evidence"` (implement model, in the background) with
-     the plan's path;
+     the `agent prompt:` line it printed;
    - then `R evidence index` writes `<output>/evidence/index.md`;
    - shots it reports missing go into the report with their reason. They never block the run.
 4. **Bug hunt**: follow `${CLAUDE_PLUGIN_ROOT}/skills/bugs/SKILL.md`. Fix the
