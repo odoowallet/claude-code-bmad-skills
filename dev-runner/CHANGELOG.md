@@ -1,5 +1,20 @@
 # Changelog — dev-runner
 
+## [0.5.2] — 2026-12-03
+
+### Fixed
+- **Planning sessions kept asking for permission** although allow_all was on for the machine. The
+  project config from `bmad:init` said `allow_all: false`, which wins. The session-start hint now
+  says so when the project's `false` overrides a machine-wide `true`, and suggests blanking it or
+  running `runner.py allow-all on`.
+- An empty `allow_all:` with only a comment is read as unset, not as the comment text.
+  `runner.py allow-all on|off` now writes `key: value   # comment` (it used to write `true# …`).
+
+### Added
+- allow_all also covers WebFetch / WebSearch (research) and Read / Glob / Grep outside the project.
+  Reads inside the project never prompt and are not logged. Credential folders (`~/.ssh`, `~/.aws`,
+  `~/.gnupg`, `~/.kube`, `~/.docker`, `~/.config/gh`, `.netrc`, Keychains) still ask.
+
 ## [0.5.1] — 2026-12-03
 
 ### Changed: a much smaller orchestrator context

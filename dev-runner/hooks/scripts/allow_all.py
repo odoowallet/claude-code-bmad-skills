@@ -14,6 +14,8 @@ nothing and the machine-wide file ~/.claude/dev-runner.yaml says `allow_all: tru
   - with `log: true` (default) appends every decision to <output>/.local/dev-run/permission-log.jsonl
     (local, git-ignored), or, in a project without the planning plugin, to
     ~/.claude/dev-runner/logs/<project>-<hash>/permission-log.jsonl.
+  - also approves WebFetch / WebSearch (research) and Read / Glob / Grep outside the project
+    (reads inside it never prompt anyway), except credential folders (~/.ssh, ~/.aws, …);
 Floor (always asks):
   git push / force / reset --hard / clean -f / branch -D / filter-branch / update-ref -d,
   rm -r outside the project (absolute, ~, ..), sudo, curl|wget piped to a shell, dd / mkfs,
@@ -55,6 +57,9 @@ FLOOR_BASH = [
 ]
 
 
+SECRET_READ = re.compile(r"(^|/)(\.ssh|\.aws|\.gnupg|\.kube|\.docker|\.config/gh|\.netrc|Keychains)(/|$)")
+
+
 def gh_api_write(cmd):
     """gh api that writes: an explicit non-GET method, or fields / input (which make it a POST),
     except a GraphQL query that is not a mutation."""
@@ -90,7 +95,7 @@ def cfg(text, section, key):
             continue
         m = re.match(r"^\s+" + re.escape(key) + r":\s*(.*)$", line)
         if inside and m:
-            return re.sub(r"\s+#.*$", "", m.group(1)).strip().strip("\"'").lower()
+            return re.sub(r"(^|\s+)#.*$", "", m.group(1)).strip().strip("\"'").lower()
     return ""
 
 
@@ -139,7 +144,7 @@ def user_val(key):
         for line in open(USER_CFG, encoding="utf-8"):
             m = re.match(r"^\s*" + re.escape(key) + r":\s*(.*)$", line)
             if m:
-                return re.sub(r"\s+#.*$", "", m.group(1)).strip().strip("\"'").lower()
+                return re.sub(r"(^|\s+)#.*$", "", m.group(1)).strip().strip("\"'").lower()
     except OSError:
         pass
     return ""
@@ -240,6 +245,14 @@ def main():
     elif tool in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
         subject = ti.get("file_path") or ti.get("notebook_path") or ""
         hit = edit_floor(subject) if subject else ""
+    elif tool in ("WebFetch", "WebSearch"):
+        subject = ti.get("url") or ti.get("query") or ""
+        hit = ""
+    elif tool in ("Read", "Glob", "Grep"):
+        subject = ti.get("file_path") or ti.get("path") or ""
+        if not subject or inside(os.path.realpath(os.path.expanduser(subject)), ROOT):
+            return 0  # reads inside the project never prompt; no need to log them
+        hit = "reading a credentials folder" if SECRET_READ.search(subject) else ""
     else:
         return 0
 

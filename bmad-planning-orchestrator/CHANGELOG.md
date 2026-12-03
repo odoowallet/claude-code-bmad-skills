@@ -4,6 +4,15 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.33.2] — 2026-12-03
+
+### Fixed
+- Config template: `dev_runner.allow_all` is now empty by default, so it follows the machine-wide
+  setting (`~/.claude/dev-runner.yaml`). Before, `bmad:init` wrote `false`, and that explicit value
+  overrode a machine-wide `true`. Every planning tool call (analysis, PRD, stories) then asked for
+  permission. Older configs keep `false` until it is blanked; dev-runner 0.5.2 points it out at
+  session start.
+
 ## [0.33.1] — 2026-12-03
 
 ### Changed

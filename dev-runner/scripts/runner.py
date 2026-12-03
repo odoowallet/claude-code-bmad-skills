@@ -96,7 +96,7 @@ def cfg(section, key, default=""):
             continue
         m = re.match(r"^\s+" + re.escape(key) + r":\s*(.*)$", line)
         if inside and m:
-            v = re.sub(r"\s+#.*$", "", m.group(1)).strip().strip("\"'")
+            v = re.sub(r"(^|\s+)#.*$", "", m.group(1)).strip().strip("\"'")
             return v if v and "{{" not in v else default
     return default
 
@@ -1315,7 +1315,8 @@ def set_key_in_section(text, section, key, value, comment=""):
             j = i + 1
             while j < len(lines) and (lines[j].startswith((" ", "\t")) or not lines[j].strip()):
                 if re.match(r"^\s+" + re.escape(key) + r":", lines[j]):
-                    lines[j] = re.sub(r"(:\s*)[^#\n]*?(\s*(#.*)?)$", r"\g<1>" + value + r"\2", lines[j], count=1)
+                    m = re.match(r"^(\s+" + re.escape(key) + r":)\s*([^#\n]*?)\s*(#.*)?$", lines[j])
+                    lines[j] = m.group(1) + " " + value + (("   " + m.group(3)) if m.group(3) else "")
                     return "\n".join(lines)
                 j += 1
             lines.insert(i + 1, f"  {key}: {value}" + (f"   # {comment}" if comment else ""))
@@ -1480,7 +1481,12 @@ def cmd_hint(_args):
     if talk_lang():
         print(f"dev-runner: talk to the user in {talk_lang()} (languages.communication in config.yaml) during dev runs too; "
               "relay runner output and agent reports in that language.")
-    on, src, _, _ = allow_all_state()
+    on, src, proj, mach = allow_all_state()
+    if not on and proj == "false" and mach == "true":
+        print("dev-runner: allow_all is ON for this machine but OFF here, because this project's config.yaml says "
+              "`dev_runner.allow_all: false` (older bmad:init configs wrote that by default), so every tool call "
+              "asks. To follow the machine, offer the user to blank that value or run `runner.py allow-all on`; "
+              "keep it if they chose false on purpose.")
     if on:
         print(f"dev-runner: allow_all is ON ({src}) — tool calls are approved without prompts except the "
               "safety floor (push, reset --hard, deploy, sudo, GitHub writes, edits outside the project); "
