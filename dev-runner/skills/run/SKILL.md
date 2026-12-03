@@ -61,7 +61,11 @@ wrong value: ask in the same message and record the answer with
 `R evidence set <app> start|url|login "<value>"`. If a test command shows `?`,
 read the project's own task runner (pixi.toml tasks, package.json scripts, Makefile,
 CLAUDE.md) and propose `focused`, `e2e`, `full` commands in the same message. Ask for ONE
-OK. On the OK: `R approve --focused "<cmd>" --e2e "<cmd>" --full "<cmd>"`. From here on do
+OK. The plan's `PR:` line shows where the PR goes for this epic: the branch and target come
+from the handoff, and a remote branch with the same name in another case is reused. When the
+user wants something else for this run only, add `--pr-base <branch>`, `--pr-branch <name>` or
+`--finish report|pr|merged` to the approval. The next epic's handoff starts fresh. On the OK:
+`R approve --focused "<cmd>" --e2e "<cmd>" --full "<cmd>"`. From here on do
 not ask the user anything until the end.
 
 Then, when `dev_runner.sync_main` is not `false`, sync once before the first story:

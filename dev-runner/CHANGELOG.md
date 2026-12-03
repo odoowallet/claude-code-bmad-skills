@@ -1,5 +1,19 @@
 # Changelog — dev-runner
 
+## [0.6.1] — 2026-12-03
+
+### Changed: the PR's branch and target follow each epic
+- `pr_base` and `pr_branch` no longer need to be set per epic. By default they come from the
+  handoff: the integration branch and the final-PR target.
+- When the remote already has the branch in another case (local `epic-abc-1`, remote
+  `epic-ABC-1`), the remote's spelling is used. This avoids a second branch on the remote.
+- Per-run settings:
+  - `approve --pr-base B --pr-branch NAME --finish report|pr|merged`;
+  - `runner.py pr-config` with the same flags, or with no flags to show them and where each
+    comes from.
+  - Precedence: this run, then config.yaml, then the handoff. The next epic starts fresh.
+- The plan shows the `PR:` line.
+
 ## [0.6.0] — 2026-12-03
 
 ### Added: from the report to the PR, and on to the merge

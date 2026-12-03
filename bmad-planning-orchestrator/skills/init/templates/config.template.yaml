@@ -197,8 +197,10 @@ dev_runner:
   finish: pr                  # how far a run goes after its report: report = stop there (you push);
                               #   pr = one OK, then push the integration branch and open the PR;
                               #   merged = also fix CI / review comments / conflicts until the PR is merged
-  pr_base: ""                 # PR target; empty = the handoff's final-PR target (e.g. main or develop)
-  pr_branch: ""               # remote branch name for the integration branch; empty = same name
+  pr_base: ""                 # leave empty: each epic's handoff names its PR target (e.g. develop);
+                              #   set only to force one target for every epic
+  pr_branch: ""               # leave empty: the handoff's integration branch, spelled like an existing
+                              #   remote branch (epic-abc-1 → epic-ABC-1); one run: approve --pr-branch
   pr_draft: false             # open the PR as a draft
   auto_merge: false           # with finish: merged — merge the PR when it is approved (or needs no
                               #   review), every check is green and no thread is open

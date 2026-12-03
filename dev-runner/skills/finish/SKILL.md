@@ -66,12 +66,16 @@ implement = developer or fixer (sonnet), every review = reviewer (opus).
 ## Rules
 
 - **Push only through `R publish`.** It pushes the run's integration branch to its configured
-  name (`dev_runner.pr_branch`) and is never forced. It refuses:
+  name and is never forced. By default that name comes from the handoff of this epic (see
+  `R pr-config`). It refuses:
   - when the remote branch moved: `R sync --from <that branch>`, then publish again;
   - when there is a likely secret, or the branch name, commit messages or PR text hold a
     planning id or tool name in plain mode, or a temporary ticket key in a PR into main.
   Reword the text and never bypass the check.
 - Never run `git push`, `gh pr create`, `gh pr merge` or `gh pr edit` yourself.
+- When the user wants another target, remote branch name or finish level for this run, use
+  `R pr-config --pr-base B --pr-branch NAME --finish pr|merged|report`. An empty value goes back
+  to config.yaml, then the handoff. Never edit config.yaml for a single epic.
 - Merge the PR only through `R land`. It works only with `finish: merged` and
   `auto_merge: true`, when the PR is approved (or needs no review), every check is green, no
   thread is open, and the head is what was pushed.
