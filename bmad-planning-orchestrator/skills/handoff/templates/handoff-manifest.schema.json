@@ -15,7 +15,7 @@
   "properties": {
     "schemaVersion": {
       "type": "string",
-      "description": "Semantic version of this manifest schema. Current stable: '1.6'. Consumers should reject manifests with a higher major version than they support.",
+      "description": "Semantic version of this manifest schema. Current stable: '1.7'. Consumers should reject manifests with a higher major version than they support.",
       "pattern": "^\\d+\\.\\d+(\\.\\d+)?$",
       "examples": [
         "1.0"
@@ -189,6 +189,24 @@
               "description": "Story ids whose Testing lists no E2E target."
             }
           }
+        }
+      }
+    },
+    "securityPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Optional (added in 1.7). From security: in config.yaml. level standard = stories with security 'sensitive' get a security-focused review and their planned security tests; strict = every story is treated as sensitive. depCheck = the dependency vulnerability check at the end of the batch (auto | a command | osv-online | off). Every story's diff also gets a secret scan before merge.",
+      "properties": {
+        "level": {
+          "type": "string",
+          "enum": [
+            "standard",
+            "strict"
+          ]
+        },
+        "depCheck": {
+          "type": "string",
+          "description": "auto, off, osv-online, or the exact command to run"
         }
       }
     },
@@ -500,6 +518,30 @@
                   "maximum": 3
                 }
               }
+            }
+          }
+        },
+        "security": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "description": "Optional (added in 1.7). From the story's **Security:** line. sensitive stories carry security ACs and planned security tests; the dev side reviews them with a security focus.",
+          "required": [
+            "class"
+          ],
+          "properties": {
+            "class": {
+              "type": "string",
+              "enum": [
+                "sensitive",
+                "standard"
+              ]
+            },
+            "trigger": {
+              "type": "string",
+              "description": "auth / permissions, money, personal data, external input, file upload, admin, public API, secrets / crypto"
             }
           }
         },

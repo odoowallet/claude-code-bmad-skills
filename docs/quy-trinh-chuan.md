@@ -51,6 +51,9 @@ Kiểm tra: mở tab mới, gõ `/bmad:` và `/dev-runner:`. Phải thấy danh 
      e2e:
        scope: affected            # chỉ E2E bị ảnh hưởng
        when: end-of-epic          # chạy một lần khi hết epic
+   security:
+     level: standard              # strict = mọi story đều soát bảo mật kỹ (fintech, y tế…)
+     dep_check: auto              # tự chọn công cụ kiểm tra thư viện của dự án; thiếu thì chỉ liệt kê, không tự cài
    dev_runner:
      allow_all: true              # chạy không hỏi quyền, trừ "sàn an toàn"; mọi lệnh được ghi log
      log: true
@@ -72,8 +75,8 @@ Không nhớ bước nào thì gõ **`/bmad:next`**. Nó chỉ đúng bước k�
 |---|---|---|---|
 | 1 | Yêu cầu | `bmad:prd` (Quick Flow: `bmad:tech-spec`); có giao diện thì thêm `bmad:ux` | PO / lead chốt |
 | 2 | Kiến trúc | `bmad:architecture` (Enterprise: thêm `bmad:devops`, `bmad:threat-model`) | lead chốt |
-| 3 | Chia story | `bmad:epics-and-stories`. Mỗi story gồm phạm vi file, AC, cách test và dòng E2E | lead duyệt |
-| 4 | Cổng kiểm tra | `bmad:readiness-check` phải **PASS** mới được code | — |
+| 3 | Chia story | `bmad:epics-and-stories`. Mỗi story gồm phạm vi file, AC, cách test, dòng E2E và dòng **Security**. Story nhạy cảm có thêm AC bảo mật và test bảo mật | lead duyệt |
+| 4 | Cổng kiểm tra | `bmad:readiness-check` phải **PASS** mới được code. Story nhạy cảm thiếu AC bảo mật thì **FAIL** | — |
 | 5 | Xếp wave + bàn giao | `bmad:sprint-planning` → `bmad:parallel-plan` → `bmad:handoff` | — |
 
 Câu hỏi chưa rõ thì **không đoán**. Dùng `bmad:cq` để nêu câu hỏi kèm phương án, rồi người có quyền chốt (tạm hoặc chính thức).
@@ -87,9 +90,10 @@ Câu hỏi chưa rõ thì **không đoán**. Dùng `bmad:cq` để nêu câu h�
 Sau khi bạn trả lời "ok", `dev-runner` tự làm đến hết:
 - mỗi story một worktree, một **developer (sonnet)**; xong thì một **reviewer (opus)** kiểm tra;
 - review đạt thì merge vào **nhánh tích hợp** trên máy, rồi chạy test vùng xung đột;
+- trước mỗi merge: **quét secret** trên diff; thấy khóa hoặc token thật thì gác story lại. Story nhạy cảm được reviewer soát thêm phần bảo mật (phân quyền, input, lộ dữ liệu), lỗi bảo mật là lỗi chặn;
 - **merge bị xung đột** thì tự gỡ; **test đỏ** thì tự tìm nguyên nhân và sửa;
 - việc cần người quyết thì **gác lại**, các story khác vẫn chạy;
-- cuối cùng: đồng bộ `main`, chạy E2E và full test một lần, soi bug toàn epic, rồi in **báo cáo**.
+- cuối cùng: đồng bộ `main`, chạy E2E và full test một lần, quét secret toàn epic, **kiểm tra thư viện mới thêm**, soi bug (một lượt chung, một lượt riêng bảo mật), rồi in **báo cáo**.
 
 ### Kết thúc epic (người làm)
 
@@ -100,7 +104,7 @@ Sau khi bạn trả lời "ok", `dev-runner` tự làm đến hết:
 
 ---
 
-## 4. Mười quy tắc chung
+## 4. Mười một quy tắc chung
 
 1. **Kế hoạch trước, code sau.** Chưa có story `ready-for-dev` thì không code.
 2. **Không sửa phần đã khóa của story**: Acceptance Criteria, Dev Notes, Testing. Muốn đổi thì quay lại tab lập kế hoạch.
@@ -110,8 +114,9 @@ Sau khi bạn trả lời "ok", `dev-runner` tự làm đến hết:
 6. **Model cố định:** code dùng sonnet, mọi review dùng opus. Không đổi model vì story "khó".
 7. **Test theo kế hoạch:** sau mỗi merge chỉ chạy test vùng xung đột; E2E bị ảnh hưởng chạy khi hết epic; full test chạy ở PR cuối.
 8. **Sửa lỗi phải đúng gốc.** Không sửa test cho xanh, không bỏ qua test.
-9. **`allow_all` có sàn an toàn.** Push, `reset --hard`, deploy, `sudo`, sửa file ngoài dự án luôn bị hỏi lại. Mọi lệnh được ghi log.
-10. **Tab gọn.** Hết một phase lớn thì mở tab mới. Trạng thái đã nằm trong file nên không mất gì.
+9. **Bảo mật nằm trong kế hoạch, không để cuối mới sửa.** Story đụng đăng nhập, phân quyền, tiền, dữ liệu cá nhân, input từ ngoài, upload, admin, API công khai thì đánh dấu `Security: sensitive`, kèm AC và test bảo mật. Không commit secret.
+10. **`allow_all` có sàn an toàn.** Push, `reset --hard`, deploy, `sudo`, sửa file ngoài dự án luôn bị hỏi lại. Mọi lệnh được ghi log.
+11. **Tab gọn.** Hết một phase lớn thì mở tab mới. Trạng thái đã nằm trong file nên không mất gì.
 
 ## 5. Tình huống thường gặp
 
@@ -120,6 +125,8 @@ Sau khi bạn trả lời "ok", `dev-runner` tự làm đến hết:
 | Thêm task giữa chừng | Tab kế hoạch: *"thêm story cho epic N: …"* → `bmad:parallel-plan` → `bmad:handoff`. Tab dev: `/dev-runner:continue`, rồi trả lời "ok" cho riêng story mới |
 | Yêu cầu thay đổi | `bmad:correct-course`, rồi như dòng trên |
 | Có bug | Đang chạy: `/dev-runner:fix <mô tả>`. Chưa rõ nguyên nhân: `bmad:investigate` |
+| Story bị gác vì "possible secret" | Xóa secret khỏi nhánh, đổi khóa nếu là khóa thật. Nếu báo nhầm, xác nhận rồi bảo agent merge với `--skip-secrets` |
+| Máy không có công cụ kiểm tra thư viện | Không sao: báo cáo liệt kê thư viện mới để duyệt tay, kèm một dòng gợi ý cài (`pixi add …`). Plugin không tự cài |
 | PR cuối báo conflict | `/dev-runner:sync` |
 | Bị ngắt (đóng tab, máy ngủ, hết quota) | Mở tab mới, gõ `/dev-runner:continue`. Story đã merge được bỏ qua |
 | Agent hỏi quyền hoài | Kiểm tra chế độ **Auto** dưới ô chat và `dev_runner.allow_all: true` trong config. Vẫn hỏi thì chạy `bmad:preflight --for dev` |
@@ -132,6 +139,7 @@ Sau khi bạn trả lời "ok", `dev-runner` tự làm đến hết:
 - [ ] E2E bị ảnh hưởng và full test trên nhánh tích hợp đều xanh.
 - [ ] Đã chạy `/dev-runner:sync`: nhánh tích hợp chứa `main` mới nhất, không conflict.
 - [ ] Đã soi bug (`/dev-runner:bugs`); bug critical/high đã sửa hoặc đã có quyết định.
+- [ ] **Bảo mật:** quét secret sạch; mọi story nhạy cảm qua lượt soát bảo mật; kiểm tra thư viện không còn lỗ hổng high/critical (thiếu công cụ thì danh sách thư viện mới đã được duyệt).
 - [ ] Mô tả PR viết bằng `bmad:report`, có đủ mã task thật.
 - [ ] Code, commit, tên nhánh không nhắc tới công cụ lập kế hoạch hay mã nội bộ (CQ-/D-…).
 

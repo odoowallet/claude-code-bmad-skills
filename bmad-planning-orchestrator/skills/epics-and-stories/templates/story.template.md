@@ -24,6 +24,10 @@
      5-7 standard · 8-11 elevated · 12-15 critical (the user approves the plan before dev starts).
      A big, reversible, loud-failing change scores LOW; a 3-line auth or data-migration change scores HIGH.
      Rubric: ${CLAUDE_PLUGIN_ROOT}/skills/epics-and-stories/REFERENCE.md#risk-score -->
+**Security:** {{sensitive — <which trigger: auth / permissions · money · personal data · external input · file upload · admin · public API · secrets / crypto> | standard}}
+<!-- sensitive = the story touches one of those triggers (any track). It then carries security
+     ACs (below) and planned security tests (Testing), and the dev side reviews it with a
+     security focus. security.level: strict in config.yaml treats every story as sensitive. -->
 
 > Owned by planning until `ready-for-dev`. Sized to one dev-day (~2-8h). No story points.
 
@@ -50,6 +54,10 @@ so that **{{business value}}**.
 3. {{Specific, verifiable outcome.}}
 
 <!-- Keep to ~3-7. More than ~7 means the story is too big — split it. -->
+<!-- Security: sensitive → add the security ACs it needs, as testable outcomes, e.g.
+     "Given user A, when A requests B's order by id, then 403 and nothing of B's is returned";
+     "Given a field over the limit or with markup, then it is rejected and nothing is stored";
+     "No secret, token or personal data appears in logs or error messages". -->
 
 ## Tasks / Subtasks
 
@@ -83,6 +91,7 @@ so that **{{business value}}**.
 - **Per-AC verification:** AC #1 → {{how it's checked}}; AC #2 → {{...}}; AC #3 → {{...}}
 - **Fixtures / mocks:** {{data, stubs, or doubles the dev tool will need}}
 - **Edge cases to cover:** {{error paths, boundaries}}
+- **Security tests:** {{sensitive: the planned tests for each security AC — authorization (another user's id → 403), input validation / injection, data exposure in responses and logs; standard: none}}
 - **E2E affected:** {{backticked E2E specs and / or routes this story changes or must keep working, e.g. `e2e/orders/list.spec.ts`, `route:/orders` — or `none` (no UI / user flow touched)}}
 - **Dev run (keep the context small):** one command per shell call, with no `&&`, `;` or
   `|` chains (they also defeat permission allow rules); use `git -C <dir>` rather than

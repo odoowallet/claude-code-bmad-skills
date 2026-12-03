@@ -151,6 +151,19 @@ permissions:
                               #   file sets a mode, plus read-only allow rules. Never removes or
                               #   changes existing entries; never bypassPermissions. false = off
 
+# Security, planned into every track (not only Enterprise). Planning marks stories and plans the
+# checks; the dev side (dev-runner) runs them. No pentest, no scanning of running systems.
+security:
+  level: "standard"           # standard = stories marked Security: sensitive get security ACs, tests and a
+                              #   security-focused review; every story gets the automatic secret scan
+                              # strict   = every story is treated as sensitive (fintech, health, ...)
+  dep_check: "auto"           # dependency vulnerability check at the end of an epic:
+                              #   auto = detect the project's tool (npm/pnpm/yarn/composer audit, govulncheck,
+                              #          pip-audit, cargo audit, bundle audit, osv-scanner); missing tool =
+                              #          list new / changed dependencies for review + a one-line install hint
+                              #   "<command>" = this exact command · osv-online = query the public OSV
+                              #   service (sends dependency names out; opt-in) · off
+
 # Dev side — read by the dev-runner companion plugin (/dev-runner:run), never by planning.
 dev_runner:
   allow_all: false            # true = approve every tool call in this project without a prompt,

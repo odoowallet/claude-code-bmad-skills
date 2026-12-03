@@ -671,6 +671,12 @@ Cấu hình thêm trong `dev_runner:`: `fix_attempts: 1` (số lần tự gỡ h
 
 Khi mở phiên mới, nếu còn lượt chạy dở, Claude sẽ nhắc.
 
+**Bảo mật trong quy trình** (mọi track, không chỉ Enterprise):
+- **Lúc chia story:** story đụng đăng nhập, phân quyền, tiền, dữ liệu cá nhân, input từ ngoài, upload file, trang admin, API công khai hay secret được ghi `**Security:** sensitive`, kèm AC bảo mật (ví dụ user A không xem được đơn của user B) và dòng `Security tests`. `bmad:readiness-check` báo **FAIL** nếu story nhạy cảm thiếu AC bảo mật.
+- **Mỗi story khi chạy dev:** `dev-runner` quét secret trên diff trước khi merge; thấy khóa thật thì gác lại. Story nhạy cảm được reviewer (opus) soát thêm phần bảo mật, lỗi bảo mật là lỗi chặn.
+- **Hết epic:** quét secret toàn epic, kiểm tra thư viện mới thêm bằng công cụ của dự án (`dep_check: auto` tự chọn `npm audit`, `govulncheck`, `pip-audit`…). Thiếu công cụ thì không tự cài, chỉ liệt kê thư viện mới để reviewer duyệt và ghi "chưa quét CVE". Thêm một lượt soi bug riêng cho bảo mật.
+- Cấu hình: `security.level: standard | strict` và `security.dep_check: auto | "<lệnh>" | osv-online | off`. `osv-online` gửi tên thư viện lên dịch vụ OSV công khai, nên chỉ bật khi bạn đồng ý.
+
 **Làm thêm task giữa chừng.** Lập kế hoạch ở phiên `bmad`, rồi để `dev-runner` chạy tiếp. Không bảo agent dev tự làm thêm ngoài kế hoạch.
 
 | Việc bổ sung | Ở phiên lập kế hoạch |

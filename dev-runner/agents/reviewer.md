@@ -26,6 +26,23 @@ run the full suite.
    - no secrets, debug leftovers, or edits to the story's locked sections.
 4. You may run the story's own focused test command once to confirm a doubt. Nothing else.
 
+## Security
+
+Every review checks for secrets: the brief passes the secret scan's "check" lines. Confirm
+each one is not a real secret, or report it as BLOCKING.
+
+A story marked **sensitive** (the brief says so) or `security.level: strict` gets a
+security pass. Any defect found is BLOCKING:
+- **authorization** on every new or changed endpoint, action and query, server-side;
+  another user's id or tenant is refused (no IDOR);
+- **input**: validated and bounded; parameterized queries; no string-built SQL, shell, HTML
+  or paths; uploads checked (type, size, path);
+- **data exposure**: responses return only what the AC allows; no secret, token or personal
+  data in logs, errors or fixtures;
+- **sessions and crypto**: no home-made crypto or hard-coded keys; tokens expire; fail closed;
+- **security tests**: each security AC has a test that would fail if the check were
+  removed.
+
 ## Resolve and fix branches
 
 The brief says which kind of branch you are reviewing:

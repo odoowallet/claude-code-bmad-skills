@@ -143,6 +143,10 @@ without an isolation note in the story Dev Notes, as concerns.
   carries → FAIL. Enterprise whose PRD names a regulation but has no `compliance-matrix.md`
   → CONCERNS. Run `cybersec_check.py` (via `scripts/py.sh`) and attach its output.
 - **Risk**: stories scored critical (12–15) without a logged user approval → CONCERNS.
+- **Security** (every track): a story with no `**Security:**` line → CONCERNS. A story marked
+  `sensitive` without a security AC or without a `Security tests` line → FAIL. A story that
+  touches auth / money / personal data / external input / upload / admin / public API (from
+  its scope and ACs) but is marked `standard` → CONCERNS ("re-check the Security line").
 - **Test policy** (`testing:` in `config.yaml`): project / SDD test rules found
   (`project-documentation.md` → Test requirements) but `testing.final_pr_requirements` empty
   → CONCERNS. A story whose Testing section has no Run policy line → CONCERNS.

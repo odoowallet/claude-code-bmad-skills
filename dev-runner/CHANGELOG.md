@@ -1,5 +1,33 @@
 # Changelog — dev-runner
 
+## [0.3.0] — 2026-12-03
+
+### Added
+- **Secret scan before every merge** (`runner.py secrets`, also run inside `merge`).
+  - Only the lines a change adds are scanned.
+  - High-confidence hits park the story before it merges: private keys, AWS, GitHub, Slack,
+    Stripe live and Google keys, JWTs, credentials in non-local URLs, and committed `.env` or
+    key files. A false positive merges only with `--skip-secrets`, on the user's word.
+  - Secret-like assignments go to the reviewer to confirm. Placeholder and test values are
+    skipped.
+- **Security per story.**
+  - The run reads each story's `security` (manifest 1.7, or the story's Security line) and
+    `securityPolicy` (or config `security:`). The plan lists the sensitive stories.
+  - Sensitive stories get a SECURITY block in the developer brief.
+  - The reviewer runs a security pass on them: authorization / IDOR, input and injection,
+    data exposure, sessions and crypto, security tests. A security defect is BLOCKING.
+- **Dependency check at the end** (`runner.py deps`).
+  - It lists the dependency lines the batch changed, from manifests.
+  - `dep_check: auto` picks the project's tool: pnpm, yarn, npm or composer audit,
+    govulncheck, cargo audit, bundle audit, pip-audit. In pixi projects it runs through
+    `pixi run`.
+  - Missing tool: nothing is installed. The changed list goes to the reviewer, the result is
+    reported as "not scanned for CVEs", and a one-line install hint is shown.
+  - `osv-online` is opt-in, because it sends package names out.
+- **Bug hunt has a security pass**: a second bug-hunter that looks only for security defects
+  across the batch.
+- The report gains a Security section.
+
 ## [0.2.5] — 2026-12-03
 
 ### Changed

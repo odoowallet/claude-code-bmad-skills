@@ -18,8 +18,13 @@ Write every `R …` out in full, as its own shell call (for example `bash "${CLA
 
 1. `R bugs` prints the range, the merged stories and the hunter brief. No run state → say
    `/dev-runner:run` comes first.
-2. Spawn `subagent_type: "dev-runner:bug-hunter"` with that brief (review model, default
-   opus / medium). It returns findings `B<n> · severity · file:line`.
+2. Spawn TWO `subagent_type: "dev-runner:bug-hunter"` agents in one message (review model,
+   default opus / medium), both with that brief:
+   - one with "pass: general";
+   - one with "pass: security", adding the output of `R deps`, which lists the changed
+     dependencies.
+
+   They return findings `B<n> · severity · file:line`. Number the security findings S<n>.
 3. **Choose.**
    - `dev_runner.auto_fix_bugs: true` → fix every critical and high finding without
      asking, and list the rest.

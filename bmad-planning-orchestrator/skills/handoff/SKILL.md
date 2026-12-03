@@ -100,10 +100,12 @@ Write to `{outputFolder}/handoff-manifest.json`.
 
 Use the schema from
 `${CLAUDE_PLUGIN_ROOT}/skills/handoff/templates/handoff-manifest.schema.json`
-as the structural contract. Populate `schemaVersion: "1.6"`, `testPolicy` (from `testing:` in `config.yaml` and each wave's `conflict_zone` in `waves.json`; `finalPrRequirements` = `testing.final_pr_requirements` plus "full test suite";
+as the structural contract. Populate `schemaVersion: "1.7"`, `testPolicy` (from `testing:` in `config.yaml` and each wave's `conflict_zone` in `waves.json`; `finalPrRequirements` = `testing.final_pr_requirements` plus "full test suite";
 per wave `ownTests` (stories marked `run_own_tests_at_merge`) and `beforeWave`;
 `finalPrScope`, `nightlyCi`; `e2e` (1.6) from `waves.json` `test_policy.e2e`: `scope`, `when`,
-`fullOn`, `targets`, `noE2eStories`, and per wave `conflictZones[].e2e` when `when` is `per-wave`), `modelHint` from `delivery.dev_model` (default `"sonnet"`), and
+`fullOn`, `targets`, `noE2eStories`, and per wave `conflictZones[].e2e` when `when` is `per-wave`),
+`securityPolicy` (1.7) from `security:` in `config.yaml` (`level`, `depCheck`; defaults standard / auto),
+per story `security` (1.7) from its `**Security:**` line (`class` sensitive | standard, `trigger`), `modelHint` from `delivery.dev_model` (default `"sonnet"`), and
 `modelPolicy` (1.4): `implement` = `delivery.dev_model` / `dev_effort` (default sonnet /
 medium), `review` = `delivery.review_model` / `review_effort` (default opus / medium). It is
 one policy for every story, never tiered by risk. And `runPolicy` (1.5) from `parallel.run`
@@ -141,7 +143,7 @@ Print a compact summary:
 
 ```
 Handoff manifest written → bmad-output/handoff-manifest.json
-  schemaVersion : 1.6
+  schemaVersion : 1.7
   test policy   : conflict checks per wave; full suite on <integration branch> -> main
   models        : implement <dev_model>/<dev_effort> (default sonnet/medium) · review <review_model>/<review_effort> (default opus/medium)
   run           : roll — approve once; the dev tool merges reviewed stories into <integration branch> locally and keeps going; you merge only the final PR
