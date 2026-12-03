@@ -1,17 +1,20 @@
 ---
 layout: default
 title: "Hướng dẫn sử dụng"
-description: "Hướng dẫn tiếng Việt: cài đặt và sử dụng BMAD Planning & Orchestrator cùng hai plugin đi kèm bmad-cq-gate và pixi-env."
+description: "Hướng dẫn tiếng Việt: cài đặt và sử dụng BMAD Planning & Orchestrator cùng các plugin đi kèm dev-runner, bmad-cq-gate và pixi-env."
 keywords: "BMAD, hướng dẫn sử dụng, Claude Code plugin, lập kế hoạch, bàn giao story"
 ---
 
 # Hướng dẫn sử dụng
 
-Marketplace `bmad-method-harness` gồm ba plugin:
+> **Mới dùng?** Đọc [Quy trình chuẩn](quy-trinh-chuan.md) trước: cài đặt, thiết lập dự án, hai tab sáu bước, các quy tắc chung và checklist trước PR. Trang này là phần tra cứu chi tiết.
+
+Marketplace `bmad-method-harness` gồm bốn plugin:
 
 | Plugin | Dùng khi | Việc chính |
 |--------|----------|------------|
-| `bmad-planning-orchestrator` | Lập kế hoạch | Từ ý tưởng đến story `ready-for-dev` và file bàn giao. **Không viết code.** |
+| `bmad` | Lập kế hoạch | Từ ý tưởng đến story `ready-for-dev` và file bàn giao. **Không viết code.** |
+| `dev-runner` | Chạy dev | Code từng story theo bàn giao, review, merge vào nhánh tích hợp, test, gỡ xung đột, sửa lỗi. **Không push.** |
 | `bmad-cq-gate` *(tùy chọn)* | Lúc code | Buộc chốt các câu hỏi còn mở trước khi sửa code |
 | `pixi-env` *(tùy chọn)* | Lúc code | Giữ mọi runtime và công cụ trong [pixi](https://pixi.sh) |
 
