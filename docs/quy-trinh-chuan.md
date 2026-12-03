@@ -14,9 +14,9 @@ Có hai plugin, mỗi cái một việc:
 | Plugin | Làm gì | Không làm gì |
 |---|---|---|
 | **`bmad`** | Lập kế hoạch: yêu cầu, kiến trúc, chia story, xếp wave, bàn giao | Không viết code, không chạy test |
-| **`dev-runner`** | Chạy dev theo bàn giao: code từng story, review, merge vào nhánh tích hợp, test, sửa lỗi | Không push, không mở PR, không deploy |
+| **`dev-runner`** | Chạy dev theo bàn giao: code từng story, review, merge vào nhánh tích hợp, test, sửa lỗi | Push và mở PR chỉ sau **một lần OK** của bạn; không force push, không deploy; tự merge PR chỉ khi bật `auto_merge` |
 
-Người trong nhóm làm ba việc: **chốt quyết định**, **duyệt kế hoạch một lần**, **push và merge PR cuối**.
+Người trong nhóm làm ba việc: **chốt quyết định**, **duyệt kế hoạch một lần**, **OK cho push / mở PR và merge PR cuối**.
 
 ---
 
@@ -99,10 +99,28 @@ Sau khi bạn trả lời "ok", `dev-runner` tự làm đến hết:
 
 ### Kết thúc epic (người làm)
 
-1. Đọc báo cáo. Trả lời các story bị gác, rồi gõ `/dev-runner:continue`.
+Sau báo cáo, `dev-runner` đi tiếp tới PR theo `dev_runner.finish`:
+
+| `finish` | Đi tới đâu |
+|---|---|
+| `report` | Dừng ở báo cáo. Bạn tự push và mở PR. |
+| `pr` (mặc định) | Hiện **thẻ dừng** và hỏi **một lần OK**. Sau đó tự push nhánh tích hợp (không force) và mở PR kèm mô tả viết sẵn. |
+| `merged` | Như `pr`, rồi tự sửa CI đỏ, comment review, conflict với nhánh đích, push tiếp cho tới khi PR được merge. Bạn bấm merge; hoặc bật `auto_merge: true` để nó tự merge khi đã approve và CI xanh. |
+
+Mỗi lần dừng, plugin in **một thẻ** cố định thay vì để bạn phải hỏi "còn thiếu gì":
+
+```
+Đã xong:   6/6 story merged; tests pass; PR #45 open
+Còn thiếu: story 2.3 parked: cần chốt giá trị mặc định
+PR:        PR #45 open · checks 5✓ 1✗ · review: changes requested
+Bước tiếp: CI failed (lint): fixer sửa → push
+Chọn:      tiếp tục (/dev-runner:continue) · dừng ở đây
+```
+
+1. Đọc thẻ. Trả lời các story bị gác, rồi gõ `/dev-runner:continue`. Plugin làm đúng bước ghi trên thẻ.
 2. Muốn chắc hơn trước PR: `/dev-runner:bugs`.
-3. **Tự push** nhánh tích hợp và **mở PR** `integration/… → main`. PR cuối là nơi duy nhất chạy full test theo quy định của dự án.
-4. Có comment review trên PR: gõ **`/dev-runner:pr-fix <số PR>`**. Plugin đọc các comment còn mở, phân loại (cần sửa / câu hỏi / không đồng ý), bạn duyệt một lần. Sau đó fixer sửa trên nhánh của PR, opus review, và plugin soạn sẵn câu trả lời cho từng comment. Bạn push và đăng câu trả lời.
+3. PR cuối là nơi duy nhất chạy full test theo quy định của dự án. Lần push đầu tiên luôn hiện hộp hỏi quyền: đó là lần OK duy nhất.
+4. Có comment review trên PR (khi `finish: pr`, hoặc PR không phải của lượt chạy): gõ **`/dev-runner:pr-fix <số PR>`**. Plugin phân loại comment, bạn duyệt một lần, fixer sửa, opus review, plugin soạn sẵn câu trả lời. Với PR của lượt chạy, bản sửa được push lên PR luôn.
 5. Ở tab lập kế hoạch: `bmad:report` viết mô tả PR và comment cho task; `bmad:retrospective` rút bài học cho epic sau.
 
 ---
@@ -113,7 +131,7 @@ Sau khi bạn trả lời "ok", `dev-runner` tự làm đến hết:
 2. **Không sửa phần đã khóa của story**: Acceptance Criteria, Dev Notes, Testing. Muốn đổi thì quay lại tab lập kế hoạch.
 3. **Quyết định có số hiệu.** Mọi lựa chọn quan trọng đi qua `bmad:cq` và được ghi vào decision log.
 4. **Duyệt một lần.** Sau khi trả lời "ok", không ai can thiệp giữa các wave. Việc cần quyết được gác lại chứ không dừng cả lượt chạy.
-5. **Công cụ không bao giờ push.** Người push, người mở PR, người merge PR cuối.
+5. **Push có kiểm soát.** Công cụ chỉ push nhánh tích hợp của lượt chạy sau một lần OK, không bao giờ force push, không deploy. Merge PR cuối là việc của người, trừ khi nhóm bật `auto_merge`.
 6. **Model cố định:** code dùng sonnet, mọi review dùng opus. Không đổi model vì story "khó".
 7. **Test theo kế hoạch:** sau mỗi merge chỉ chạy test vùng xung đột; E2E bị ảnh hưởng chạy khi hết epic; full test chạy ở PR cuối.
 8. **Sửa lỗi phải đúng gốc.** Không sửa test cho xanh, không bỏ qua test.

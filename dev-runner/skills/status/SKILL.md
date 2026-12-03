@@ -26,14 +26,11 @@ them. Commands, paths, branch names and commit messages stay as they are.
 
 1. Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/runner.py" status`.
    No run yet → say so, and that `/dev-runner:run` starts one once the planning handoff exists.
-2. Show the table, then one line on what comes next:
-   - stories still queued or running and no session is driving them → "type
-     `/dev-runner:continue`";
-   - parked stories → list each with its note; the user answers, then `/dev-runner:continue`;
-   - stories in `conflict` / `test-failed`, or fixes `parked` → name them; resolving and
-     fixing continue with `/dev-runner:continue`;
-   - everything merged → "`/dev-runner:bugs` before the PR, then open the PR from the
-     integration branch yourself".
+2. Show the table, then the card from
+   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/runner.py" next-step`
+   (it reads the PR's checks and reviews when one is open; add `--offline` to skip GitHub):
+   Done, Missing, PR, Next, and the choice. Translate it; do not reword the steps. To act on
+   it, the user types `/dev-runner:continue`.
 3. With `dev_runner.allow_all: true`, offer to summarize the permission log
    (`<output>/.local/dev-run/permission-log.jsonl`, one JSON object per line):
    - counts by decision and tool;

@@ -4,7 +4,8 @@ description: |
   Resume an unfinished dev run after the tab was closed, the machine slept, the quota ran
   out, or parked stories were answered. Re-reads the run state, skips stories already merged
   into the integration branch, re-reviews branches whose agent is gone, and goes on with the
-  same loop as /dev-runner:run. Started only by the user typing /dev-runner:continue.
+  same loop as /dev-runner:run, or the finish steps (PR, CI, review comments) after it.
+  Started only by the user typing /dev-runner:continue.
 disable-model-invocation: true
 allowed-tools: Bash, Read, Edit, Agent, SendMessage
 effort: medium
@@ -51,5 +52,8 @@ Write every `R …` out in full, as its own shell call (for example `bash "${CLA
      - No → leave them; they never start, and they are listed in the report.
      - Keep the approved stories running while you wait for the answer.
    - Never approved → follow step 1 of `/dev-runner:run` (one approval).
-5. Then follow `/dev-runner:run` from **2. The loop** to the end:
-   `${CLAUDE_PLUGIN_ROOT}/skills/run/SKILL.md`.
+5. `R next-step` prints the card. When it is a wave step (`waves`, `conflicts`), follow
+   `/dev-runner:run` from **2. The loop** to the end (`${CLAUDE_PLUGIN_ROOT}/skills/run/SKILL.md`).
+   Any later step (final tests, report, PR, CI, review comments, merge): follow
+   `${CLAUDE_PLUGIN_ROOT}/skills/finish/SKILL.md`. A card that stopped last time (for example
+   `ci-failing` or `review` with `finish: pr`) is done once now, because the user chose to continue.

@@ -40,14 +40,23 @@ dev-side companion of the `bmad` planning plugin: `bmad` plans and writes
      and the chosen findings get a fixer and a review;
    - a report.
 
-   You push and open the final PR yourself. The runner never pushes.
+   Then **finish** (`dev_runner.finish`):
+   - `pr` (default): a card asks your one OK, then the runner pushes the integration branch
+     (never forced) and opens the PR with a written description;
+   - `merged`: it also handles CI failures, review comments and conflicts with the base
+     until the PR is merged, by you, or by itself with `auto_merge: true`;
+   - `report`: it stops at the report and you push.
+
+   Every stop shows one card: done, missing, next step, continue or stop.
+   `/dev-runner:status` shows it too.
 
 Interrupted? Open a new session and type `/dev-runner:continue`. Merged stories are skipped.
 
 | Command | What it does |
 |---|---|
 | `/dev-runner:run` | the whole run, one approval |
-| `/dev-runner:continue` | resume after an interruption or after answering parked stories |
+| `/dev-runner:continue` | resume after an interruption or after answering parked stories; act on the card |
+| `/dev-runner:finish` | from the report to the PR (and to the merge with `finish: merged`) |
 | `/dev-runner:status` | the table: stories, fixes, sync |
 | `/dev-runner:sync [branch]` | merge main, or the branch you name (`develop`, `release/x`), into the integration branch, resolving conflicts |
 | `/dev-runner:pr-fix <number>` | read a PR's open review comments, triage them once, fix the chosen ones, and draft replies (you push and post) |
@@ -78,6 +87,12 @@ dev_runner:
   sync_main: true       # merge main in at the start and before the final tests
   sync_from: ""         # sync from this branch instead, e.g. develop
   post_pr_replies: false  # true = pr-fix may post the drafted replies after your OK
+  finish: pr            # report | pr (one OK → push + open the PR) | merged (… until the PR is merged)
+  pr_base: ""           # PR target; empty = the handoff's final-PR target
+  pr_branch: ""         # remote name of the integration branch; empty = same name
+  pr_draft: false
+  auto_merge: false     # finish: merged only — merge when approved (or no review needed) and green
+  merge_method: merge   # merge | squash | rebase
 ```
 
 **On for the whole machine.** `runner.py allow-all on --machine` (or the

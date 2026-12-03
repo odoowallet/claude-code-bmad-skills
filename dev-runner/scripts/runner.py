@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """dev-runner — state, queue, merge and test lists for a rolling wave run.
 
-The skills (/dev-runner:run, :continue, :status) call this script; the script never
-spawns agents and never pushes. It reads the handoff manifest written by the planning
+The skills (/dev-runner:run, :continue, :status, :finish) call this script; the script never
+spawns agents. It pushes only the run's integration branch, never forced, and only after the
+user's one OK (`publish --yes`); it merges the PR only with dev_runner.auto_merge: true (`land`). It reads the handoff manifest written by the planning
 plugin (handoff-manifest.json, schema >= 1.5) and keeps the run state in
 <output>/.local/dev-run/state.json (local, git-ignored).
 
@@ -53,6 +54,20 @@ plugin (handoff-manifest.json, schema >= 1.5) and keeps the run state in
                                  dependencies to review when no tool is available
   runner.py scope ID             files the branch changed outside the story's Owned Scope
   runner.py tests ID|final       what to test after a merge / at the end, with commands
+  runner.py next-step [--offline]
+                                 the stop card: what is done, what is missing, the next step, and
+                                 whether the orchestrator goes on by itself or stops for the user
+  runner.py finish-set tests|security|evidence|bugs|report VALUE
+                                 record a finish step (tests: pass|fail; others: done|skip|<path>)
+  runner.py publish [--yes] [--title T] [--body-file F]
+                                 dev_runner.finish pr|merged: push the integration branch (never forced;
+                                 as dev_runner.pr_branch) and open the PR → dev_runner.pr_base when there
+                                 is none (body: <output>/.local/dev-run/pr-body.md). --yes records the
+                                 user's one OK; the permission hook always asks for that call
+  runner.py pr-state [N]         the PR's checks, reviews, open threads and the next action (gh, read-only)
+  runner.py pr-wait [--minutes M] wait while the PR's checks run, then print its state
+  runner.py land                 merge the PR (finish: merged + auto_merge: true; approved or no review
+                                 required, checks green, no open thread, head = what we pushed)
   runner.py status [--line]      progress table or one line
   runner.py report               write the end-of-run report; print its path
 
@@ -70,7 +85,7 @@ ROOT = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
 RUNNING = ("running", "review", "fixing", "resolving")
 DONE = ("merged",)
 SPRINT = {"running": "in-progress", "merged": "review", "parked": "ready-for-dev",
-          "queued": "ready-for-dev"}
+          "queued": "ready-for-dev", "done": "done"}
 
 
 # ---------------------------------------------------------------- config / paths
@@ -249,6 +264,7 @@ def cmd_init(_args):
                                             "full": cfg("dev_runner", "test_full")},
         "approved": old.get("approved", False), "started": old.get("started", now()),
         "fixes": old.get("fixes", {}), "sync": old.get("sync", {}),
+        "finish": old.get("finish", {}), "prs": old.get("prs", {}), "evidence": old.get("evidence", {}),
         "approved_ids": approved_ids, "pending": pending,
         "security": {"level": (m.get("securityPolicy") or {}).get("level") or cfg("security", "level", "standard"),
                      "depCheck": (m.get("securityPolicy") or {}).get("depCheck") or cfg("security", "dep_check", "auto"),
@@ -329,7 +345,15 @@ def cmd_plan(_args):
     im, rv = st["models"]["implement"], st["models"]["review"]
     e2e = st["testPolicy"]["e2e"]
     print(f"Run: {st['project']} · {len(ss)} stories · {len(waves)} waves · up to {st['maxParallel']} agents at once")
-    print(f"Integration branch: {st['integration']} (local, never pushed) · worktree {os.path.relpath(st['worktree'], ROOT)}")
+    fm = finish_mode()
+    print(f"Integration branch: {st['integration']} (" + ("local, never pushed" if fm == "report" else
+          f"pushed as {pr_head(st)} after your one OK") + f") · worktree {os.path.relpath(st['worktree'], ROOT)}")
+    print("Finish: " + {"report": "stop at the report; you push and open the PR",
+                        "pr": f"after the report, one OK → push and open the PR → {pr_base(st)}; then stop with the next step",
+                        "merged": f"after the report, one OK → push, open the PR → {pr_base(st)}, fix CI / review comments, "
+                                  + ("merge it when approved and green" if cfg("dev_runner", "auto_merge", "false").lower() == "true"
+                                     else "until it is ready; you merge it")}[fm]
+          + "  (dev_runner.finish)")
     for w in sorted(waves, key=lambda x: (x is None, x)):
         row = []
         for s in sorted(waves[w], key=lambda v: v["short"]):
@@ -410,7 +434,7 @@ def cmd_next(_args):
     print(json.dumps(out, ensure_ascii=False))
     left = [s for s in ss.values() if s["status"] in ("queued",) + RUNNING]
     if not out and not busy:
-        print("queue empty — run `runner.py tests final`, then `runner.py report`" if not left else
+        print("queue empty — `runner.py next-step` says what comes next (final tests, report, PR)" if not left else
               "nothing can start: the remaining stories wait on parked / failed ones — finish with the report",
               file=sys.stderr)
     return 0
@@ -717,7 +741,10 @@ def cmd_report(_args):
           if f.get("status") in ("parked", "failed")], "",
         "## Tests", "", "- E2E: _fill in from the final run_", "- Full suite: _fill in from the final run_", "",
         "## Next", "",
-        f"Review `{st['integration']}`, push it and open the PR `{st['integration']} → {st['main']}` yourself.",
+        (f"Review `{st['integration']}`, push it and open the PR `{st['integration']} → {pr_base(st)}` yourself."
+         if finish_mode() == "report" else
+         f"dev-runner pushes `{st['integration']}` as `{pr_head(st)}` and opens the PR → `{pr_base(st)}` after your one OK "
+         f"(dev_runner.finish: {finish_mode()})."),
         "Parked stories: answer the questions above, then `/dev-runner:continue`.", ""])
     os.makedirs(STATE_DIR, exist_ok=True)
     open(path, "w", encoding="utf-8").write(text)
@@ -1286,6 +1313,376 @@ def cmd_pr_replies(args):
     return 0
 
 
+# ---------------------------------------------------------------- finish: push, PR, watch, land
+FINISH_STEPS = (("tests", "final tests (R sync, R tests final, run what it lists)"),
+                ("security", "final security (R secrets final, R deps)"),
+                ("evidence", "UI evidence (R evidence plan → evidence agent → R evidence index)"),
+                ("bugs", "bug hunt (skills/bugs)"),
+                ("report", "run report (R report, fill in its Tests section)"))
+PR_BODY = os.path.join(STATE_DIR, "pr-body.md")
+
+
+def finish_mode():
+    f = (cfg("dev_runner", "finish", "pr") or "pr").lower()
+    return f if f in ("report", "pr", "merged") else "pr"
+
+
+def pr_base(st):
+    return cfg("dev_runner", "pr_base") or st["main"]
+
+
+def pr_head(st):
+    return cfg("dev_runner", "pr_branch") or st["integration"]
+
+
+def plain_mode():
+    return cfg("publish", "mention_bmad", "true").lower() == "false" or cfg("brownfield", "publish") == "export"
+
+
+def leaks(text, base):
+    """What must not leave the machine: planning-tool names / ids / the output folder (plain mode),
+    and temporary ticket keys in a PR into main / master."""
+    hits = []
+    if plain_mode():
+        rx = re.compile(r"(?i)\bbmad\b|\b(CQ|D|R|L)-\d{3}\b|" + re.escape(OUT_REL + "/"))
+        hits += sorted({m.group(0) for m in rx.finditer(text)})
+    if base in ("main", "master"):
+        pre = cfg("tickets", "temp_prefix", "TMP") or "TMP"
+        hits += sorted({m.group(0) for m in re.finditer(r"\b" + re.escape(pre) + r"-\d[\w.-]*", text)})
+    return hits
+
+
+def ui_stories(st):
+    return [s for s in st["stories"].values() if s.get("ui") and s["status"] == "merged"]
+
+
+def cmd_finish_set(args):
+    st = load()
+    keys = [k for k, _ in FINISH_STEPS]
+    if len(args) < 2 or args[0] not in keys:
+        print(f"usage: runner.py finish-set {'|'.join(keys)} VALUE   (tests: pass|fail; others: done|skip|<path>)")
+        return 1
+    st.setdefault("finish", {})[args[0]] = args[1]
+    save(st)
+    print(f"finish: {args[0]} = {args[1]}")
+    return 0
+
+
+def local_sha(st):
+    return git("rev-parse", st["integration"]).stdout.strip()
+
+
+def cmd_publish(args):
+    """Push the integration branch (never forced) and open the PR when there is none."""
+    st = load()
+    fin = st.setdefault("finish", {})
+    if finish_mode() == "report":
+        print("dev_runner.finish is `report`: the user pushes and opens the PR.")
+        return 1
+    if "--yes" in args:
+        fin["publish_ok"] = now()
+    if not fin.get("publish_ok"):
+        print(f"NEEDS-DECISION: the user's one OK to push {st['integration']} as {pr_head(st)} and open the PR "
+              f"→ {pr_base(st)}. Run `runner.py publish --yes` (Claude Code asks for permission: that is the OK).")
+        return 5
+    d = ensure_worktree(st)
+    if git("rev-parse", "--verify", "--quiet", "MERGE_HEAD", cwd=d).returncode == 0:
+        print("a merge is in progress in the integration worktree: finish or abort it first")
+        return 1
+    if git("status", "--porcelain", "--untracked-files=no", cwd=d).stdout.strip():
+        print("the integration worktree has uncommitted changes: commit them through a fix branch first")
+        return 1
+    sec = st.get("security", {}).get("secrets", {}).get("final") or {}
+    if sec.get("high"):
+        print("the final secret scan found likely secrets: fix them (R fix) before pushing")
+        return 4
+    base, head = pr_base(st), pr_head(st)
+    msgs = git("log", "--format=%s%n%b", f"{main_ref(st, base)}..{st['integration']}").stdout
+    bad = leaks(head + "\n" + msgs, base)
+    if bad:
+        print(f"refused: the branch name or commit messages hold {', '.join(bad[:8])} — reword them "
+              "(a fix branch with an amended message is not allowed; ask the user)")
+        return 1
+    if not git("remote").stdout.split():
+        print("no git remote: nothing to push to")
+        return 1
+    sha = local_sha(st)
+    if fin.get("pushed") != sha:
+        r = git("push", "-u", "origin", f"{st['integration']}:refs/heads/{head}", cwd=d)
+        if r.returncode:
+            err = (r.stderr or r.stdout).strip()
+            if "non-fast-forward" in err or "rejected" in err or "fetch first" in err:
+                print(f"push rejected: origin/{head} has commits the integration branch lacks. Never force: "
+                      f"`runner.py sync --from {head}` merges them in, then publish again.")
+            else:
+                print("push failed: " + err[-400:])
+            return 1
+        fin.update({"pushed": sha, "pushed_at": now()})
+        save(st)
+        print(f"pushed {st['integration']} → origin/{head} at {sha[:9]}")
+    else:
+        print(f"origin/{head} is already at {sha[:9]}")
+    if not fin.get("pr"):
+        found = json.loads(gh("pr", "list", "--head", head, "--state", "open", "--json", "number,url") or "[]")
+        if found:
+            fin.update({"pr": found[0]["number"], "url": found[0]["url"]})
+    if not fin.get("pr"):
+        body_file = args[args.index("--body-file") + 1] if "--body-file" in args else PR_BODY
+        if not os.path.isfile(body_file):
+            print(f"write the PR description to {os.path.relpath(PR_BODY, ROOT)} (title on its first line as `# …`), "
+                  "then run `runner.py publish` again")
+            save(st)
+            return 6
+        body = open(body_file, encoding="utf-8").read()
+        title = args[args.index("--title") + 1] if "--title" in args else ""
+        m = re.match(r"^#\s+(.+)\n+", body)
+        if m:
+            title, body = title or m.group(1).strip(), body[m.end():]
+        title = title or f"{st['project'] or 'Changes'}: {sum(1 for s in st['stories'].values() if s['status'] == 'merged')} stories"
+        bad = leaks(title + "\n" + body, base)
+        if bad:
+            print(f"refused: the PR title / description holds {', '.join(bad[:8])} — rewrite {os.path.relpath(body_file, ROOT)}")
+            return 1
+        tmp = os.path.join(STATE_DIR, "pr-body.send.md")
+        open(tmp, "w", encoding="utf-8").write(body)
+        cmd = ["pr", "create", "--base", base, "--head", head, "--title", title, "--body-file", tmp]
+        if cfg("dev_runner", "pr_draft", "false").lower() == "true":
+            cmd.append("--draft")
+        url = gh(*cmd).strip().splitlines()[-1]
+        m = re.search(r"/pull/(\d+)", url)
+        fin.update({"pr": int(m.group(1)) if m else 0, "url": url, "opened_at": now()})
+        print(f"opened PR #{fin['pr']}: {url}")
+    else:
+        print(f"PR #{fin['pr']} updated: {fin.get('url', '')}")
+    save(st)
+    return 0
+
+
+def pr_snapshot(st, n):
+    info = json.loads(gh("pr", "view", str(n), "--json",
+                         "number,url,state,isDraft,mergeable,mergeStateStatus,reviewDecision,statusCheckRollup,headRefOid,baseRefName"))
+    failing, pending, ok = [], [], 0
+    for c in info.get("statusCheckRollup") or []:
+        name = c.get("name") or c.get("context") or "check"
+        concl = (c.get("conclusion") or c.get("state") or "").upper()
+        status = (c.get("status") or "").upper()
+        if status and status != "COMPLETED" or concl in ("PENDING", "EXPECTED", ""):
+            pending.append(name)
+        elif concl in ("SUCCESS", "NEUTRAL", "SKIPPED"):
+            ok += 1
+        else:
+            failing.append(name)
+    open_threads = 0
+    try:
+        repo = json.loads(gh("repo", "view", "--json", "owner,name"))
+        th = json.loads(gh("api", "graphql", "-f", "query=" + THREADS_Q, "-F", f"owner={repo['owner']['login']}",
+                           "-F", f"name={repo['name']}", "-F", f"n={n}"))
+        open_threads = sum(1 for t in th["data"]["repository"]["pullRequest"]["reviewThreads"]["nodes"]
+                           if not t["isResolved"] and not t["isOutdated"])
+    except (SystemExit, KeyError, TypeError, ValueError):
+        pass
+    rd = info.get("reviewDecision") or ""
+    if info["state"] == "MERGED":
+        act = "merged"
+    elif info["state"] == "CLOSED":
+        act = "closed"
+    elif info.get("mergeable") == "CONFLICTING" or info.get("mergeStateStatus") == "DIRTY":
+        act = "conflict"
+    elif local_sha(st) != info.get("headRefOid"):
+        act = "push"
+    elif failing:
+        act = "ci-failing"
+    elif open_threads or rd == "CHANGES_REQUESTED":
+        act = "review"
+    elif info.get("mergeStateStatus") == "BEHIND":
+        act = "behind"
+    elif pending:
+        act = "ci-running"
+    elif info.get("isDraft"):
+        act = "draft"
+    elif rd == "APPROVED" or (rd == "" and info.get("mergeStateStatus") == "CLEAN"):
+        act = "ready"
+    else:
+        act = "wait-review"
+    snap = {"n": n, "url": info["url"], "state": info["state"], "action": act, "failing": failing,
+            "pending": pending, "ok": ok, "threads": open_threads, "review": rd or "none",
+            "merge_state": info.get("mergeStateStatus", ""), "head": info.get("headRefOid", ""),
+            "base": info.get("baseRefName", ""), "at": now()}
+    st.setdefault("finish", {})["pr_state"] = snap
+    return snap
+
+
+def snap_line(s):
+    return (f"PR #{s['n']} {s['state'].lower()} · checks {s['ok']}✓ {len(s['failing'])}✗ {len(s['pending'])}… · "
+            f"review: {s['review'].lower()} · {s['threads']} open thread(s) · next: {s['action']}")
+
+
+def mark_done(st):
+    for sid, s in st["stories"].items():
+        if s["status"] == "merged":
+            sprint_status(sid, "done")
+    st["finish"]["merged_at"] = now()
+
+
+def cmd_pr_state(args):
+    st = load()
+    n = int(args[0]) if args and args[0].isdigit() else st.get("finish", {}).get("pr")
+    if not n:
+        print("no PR yet: `runner.py publish`")
+        return 1
+    s = pr_snapshot(st, n)
+    if s["action"] == "merged" and not st["finish"].get("merged_at"):
+        mark_done(st)
+    save(st)
+    print(snap_line(s))
+    return 0
+
+
+def cmd_pr_wait(args):
+    """Wait while the PR's checks run (default up to 20 minutes); print the state when they settle."""
+    import time
+    st = load()
+    n = st.get("finish", {}).get("pr")
+    if not n:
+        print("no PR yet: `runner.py publish`")
+        return 1
+    minutes = int(args[args.index("--minutes") + 1]) if "--minutes" in args else 20
+    end = time.time() + minutes * 60
+    while True:
+        s = pr_snapshot(st, n)
+        if s["action"] != "ci-running" or time.time() > end:
+            break
+        time.sleep(30)
+    save(st)
+    print(snap_line(s) + (" (still running after the wait)" if s["action"] == "ci-running" else ""))
+    return 0
+
+
+def cmd_land(_args):
+    """Merge the PR on GitHub: only with dev_runner.finish: merged + auto_merge: true, when it is
+    approved (or needs no review), every check is green, nothing is open and the head is what we pushed."""
+    st = load()
+    fin = st.get("finish", {})
+    if finish_mode() != "merged" or cfg("dev_runner", "auto_merge", "false").lower() != "true":
+        print("auto-merge is off (dev_runner.finish: merged + auto_merge: true): the user merges the PR")
+        return 1
+    if not fin.get("pr"):
+        print("no PR yet")
+        return 1
+    s = pr_snapshot(st, fin["pr"])
+    if s["action"] != "ready":
+        save(st)
+        print("not ready to merge: " + snap_line(s))
+        return 1
+    method = cfg("dev_runner", "merge_method", "merge").lower()
+    method = method if method in ("merge", "squash", "rebase") else "merge"
+    gh("pr", "merge", str(fin["pr"]), f"--{method}", "--match-head-commit", s["head"])
+    s = pr_snapshot(st, fin["pr"])
+    if s["action"] == "merged":
+        mark_done(st)
+    save(st)
+    print(f"merged PR #{fin['pr']} ({method}) — " + snap_line(s) if s["action"] == "merged" else
+          "merge requested; " + snap_line(s) + " (a merge queue may still be running)")
+    return 0
+
+
+STEP_TEXT = {
+    "approve": "show the plan and get the one approval (R plan, R approve)",
+    "approve-new": "new stories wait for the user's OK (R plan lists them)",
+    "waves": "run the loop: R next → developer agents → review → R merge → tests",
+    "conflicts": "resolve each conflict: R resolve ID + resolver agent",
+    "fix-tests": "a final test failed: R fix + fixer agent, merge-fix, run it again",
+    "done-report": "the run is done: the user pushes and opens the PR (dev_runner.finish: report)",
+    "publish-ok": "the one OK: R publish --yes pushes {integ} as {head} and opens the PR → {base}",
+    "publish": "R publish (push the new commits; open the PR if there is none)",
+    "pr-body": "write the PR description to {body}, then R publish",
+    "merged": "PR merged — R cleanup; the run is complete",
+    "closed": "the PR was closed without a merge — ask the user",
+    "conflict": "the PR conflicts with {base}: R sync --from {base}, resolver, R sync --commit, R publish",
+    "behind": "{base} moved: R sync --from {base}, then R publish",
+    "push": "local commits are not on the PR yet: R publish",
+    "ci-failing": "CI failed ({failing}): R fix ci-<check> --bug 'CI <check> failed' + fixer, merge-fix, R publish",
+    "review": "review comments: R pr {n} → triage → fixes (skills/pr-fix) → R publish → R pr-replies",
+    "ci-running": "CI is running: R pr-wait (in the background)",
+    "draft": "the PR is a draft: the user marks it ready for review",
+    "ready": "ready to merge",
+    "wait-review": "waiting for a reviewer's approval",
+}
+
+
+def next_step(st, online=True):
+    """(code, auto, done, missing) — what to do next, whether the orchestrator goes on by itself."""
+    ss = st["stories"]
+    fin = st.get("finish", {})
+    mode = finish_mode()
+    merged = [s for s in ss.values() if s["status"] == "merged"]
+    done = [f"{len(merged)}/{len(ss)} stories merged"]
+    missing = [f"story {s['short']} {s['status']}: {s['note'][:60]}" for s in ss.values()
+               if s["status"] in ("parked", "failed", "test-failed")]
+    if not st.get("approved"):
+        return "approve", False, done, missing
+    if st.get("pending"):
+        return "approve-new", False, done, missing
+    pend = set(st.get("pending") or [])
+    if any(s["status"] in RUNNING for s in ss.values()) or any(
+            s["status"] == "queued" and sid not in pend and deps_ok(st, s) for sid, s in ss.items()):
+        return "waves", True, done, missing
+    if any(s["status"] == "conflict" for s in ss.values()):
+        return "conflicts", True, done, missing
+    for key, _text in FINISH_STEPS:
+        v = fin.get(key)
+        if key == "evidence" and not v and (not ui_stories(st) or cfg("evidence", "ui", "auto") == "off"):
+            continue
+        if key == "tests" and v == "fail":
+            return "fix-tests", True, done, missing
+        if not v:
+            return key, True, done, missing
+        done.append(f"{key} {v if key == 'tests' else 'done'}")
+    if mode == "report":
+        return "done-report", False, done, missing
+    if not fin.get("publish_ok"):
+        return "publish-ok", False, done, missing
+    if not fin.get("pr"):
+        return ("pr-body" if fin.get("pushed") == local_sha(st) and not os.path.isfile(PR_BODY) else "publish"), True, done, missing
+    done.append(f"PR #{fin['pr']} open")
+    if fin.get("merged_at"):
+        return "merged", False, done, missing
+    if not online:
+        s = fin.get("pr_state") or {}
+        return (s.get("action") or "publish"), mode == "merged", done, missing
+    s = pr_snapshot(st, fin["pr"])
+    save(st)
+    act = s["action"]
+    if act == "merged":
+        mark_done(st)
+        save(st)
+        return "merged", False, done, missing
+    if act == "ready":
+        if mode == "merged" and cfg("dev_runner", "auto_merge", "false").lower() == "true":
+            return "land", True, done, missing
+        return "ready", False, done, missing
+    stop = act in ("closed", "draft", "wait-review") or mode == "pr"
+    return act, not stop, done, missing
+
+
+def cmd_next_step(args):
+    st = load()
+    code, auto, done, missing = next_step(st, online="--offline" not in args)
+    s = st.get("finish", {}).get("pr_state") or {}
+    text = STEP_TEXT.get(code) or dict(FINISH_STEPS).get(code) or ("R land — merge the PR (auto_merge is on)" if code == "land" else code)
+    text = text.format(integ=st["integration"], head=pr_head(st), base=pr_base(st), n=s.get("n", ""),
+                       failing=", ".join(s.get("failing") or []) or "?", body=os.path.relpath(PR_BODY, ROOT))
+    print(f"NEXT: {code} ({'go on' if auto else 'stop — show the card'}) · finish: {finish_mode()}")
+    print("Done:    " + "; ".join(done))
+    print("Missing: " + ("; ".join(missing) or "nothing"))
+    if s and st.get("finish", {}).get("pr"):
+        print("PR:      " + snap_line(s) + f" · {s.get('url', '')}")
+    print("Next:    " + text)
+    if not auto and code not in ("merged", "done-report"):
+        print("Choose:  continue (/dev-runner:continue) · stop here")
+    return 0
+
+
 USER_CFG = os.path.join(os.path.expanduser("~"), ".claude", "dev-runner.yaml")
 
 
@@ -1498,11 +1895,15 @@ def cmd_hint(_args):
         return 0
     st = json.load(open(STATE, encoding="utf-8"))
     left = [s for s in st["stories"].values() if s["status"] != "merged"]
-    if left:
+    try:
+        code, _auto, _d, _m = next_step(st, online=False)
+    except Exception:  # noqa: BLE001 — a hint must never break the session start
+        code = ""
+    if left or code not in ("merged", "done-report", ""):
         merged = len(st["stories"]) - len(left)
         print(f"dev-runner: a dev run on {st['integration']} is unfinished ({merged} merged, {len(left)} left, "
-              f"updated {st.get('updated', '?')}). To go on, the user types /dev-runner:continue; "
-              "/dev-runner:status shows the table.")
+              f"next step: {code or '?'}, updated {st.get('updated', '?')}). To go on, the user types "
+              "/dev-runner:continue; `runner.py next-step` prints the card (done / missing / next).")
     return 0
 
 
@@ -1517,7 +1918,9 @@ def main(argv):
             "fix": cmd_fix, "merge-fix": cmd_merge_fix, "fix-set": cmd_fix_set, "bugs": cmd_bugs,
             "cleanup": cmd_cleanup, "secrets": cmd_secrets, "deps": cmd_deps, "pr": cmd_pr,
             "pr-set": cmd_pr_set, "pr-replies": cmd_pr_replies, "allow-all": cmd_allow_all,
-            "evidence": cmd_evidence, "fix-review": cmd_fix_review}
+            "evidence": cmd_evidence, "fix-review": cmd_fix_review, "finish-set": cmd_finish_set,
+            "publish": cmd_publish, "pr-state": cmd_pr_state, "pr-wait": cmd_pr_wait, "land": cmd_land,
+            "next-step": cmd_next_step}
     if argv[0] not in cmds:
         print(__doc__)
         return 1

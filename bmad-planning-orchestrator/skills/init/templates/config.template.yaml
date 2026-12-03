@@ -194,6 +194,15 @@ dev_runner:
                               #   + /dev-runner:continue (0 = never)
   post_pr_replies: false      # /dev-runner:pr-fix drafts replies; true = it may post them after your OK
                               #   (every post still asks for permission)
+  finish: pr                  # how far a run goes after its report: report = stop there (you push);
+                              #   pr = one OK, then push the integration branch and open the PR;
+                              #   merged = also fix CI / review comments / conflicts until the PR is merged
+  pr_base: ""                 # PR target; empty = the handoff's final-PR target (e.g. main or develop)
+  pr_branch: ""               # remote branch name for the integration branch; empty = same name
+  pr_draft: false             # open the PR as a draft
+  auto_merge: false           # with finish: merged — merge the PR when it is approved (or needs no
+                              #   review), every check is green and no thread is open
+  merge_method: merge         # merge | squash | rebase (for auto_merge)
 
 # Night mode (bmad:night): unattended PLANNING overnight behind a floor (plan only, inside the
 # output folder; nothing becomes ready-for-dev until the morning). OFF by default.

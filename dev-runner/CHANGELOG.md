@@ -1,5 +1,40 @@
 # Changelog — dev-runner
 
+## [0.6.0] — 2026-12-03
+
+### Added: from the report to the PR, and on to the merge
+A run used to stop at its report. The user then pushed, opened the PR, merged fix branches into
+it and kept asking what was missing. Now `dev_runner.finish` sets how far it goes:
+- **`report`** stops there, as before.
+- **`pr`** (default): one OK, then the runner pushes the integration branch and opens the PR.
+  - The push goes to `dev_runner.pr_branch`, and is never forced.
+  - The PR targets `dev_runner.pr_base`. Its description is written first.
+- **`merged`** does the same, then follows the PR until it is merged: CI failures get a fixer,
+  review comments the pr-fix flow, a moved base branch a sync. Each change is pushed again.
+  - With **`auto_merge: true`** it merges the PR itself (`merge_method`). That needs an
+    approval (or no review required), every check green, no open thread, and the head being
+    exactly what was pushed.
+  - Otherwise the card says "ready to merge" and the user merges.
+
+New runner commands:
+- `next-step`: the **stop card**, with Done, Missing, PR, Next, and continue or stop. It
+  replaces "what now?"; the session-start hint names the next step too.
+- `finish-set` records the final steps (tests, security, evidence, bugs, report).
+- `publish [--yes]` pushes and opens the PR. It refuses:
+  - a remote that moved (sync first);
+  - a likely secret;
+  - planning ids or tool names in the branch, commits or PR text in plain mode;
+  - temporary ticket keys in a PR into main.
+- `pr-state`, `pr-wait` (wait while CI runs) and `land` (auto-merge).
+
+Other changes:
+- New skill `/dev-runner:finish`. `run`, `continue` and `status` use the card. `fix`, `sync`
+  and `pr-fix` push to the run's own PR through `runner.py publish`.
+- Permission hook: `runner.py publish --yes` always asks, and that prompt is the user's one
+  OK. Later pushes of the same run do not ask. Agents still never run `git push` or `gh pr`
+  writes; those stay on the safety floor.
+- A re-`init` keeps the finish state, read PRs and the evidence counts.
+
 ## [0.5.2] — 2026-12-03
 
 ### Fixed
