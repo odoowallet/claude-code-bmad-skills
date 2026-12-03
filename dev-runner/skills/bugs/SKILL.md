@@ -1,0 +1,41 @@
+---
+name: bugs
+description: |
+  Hunt for bugs in everything the dev run merged (main...integration branch): an opus
+  bug-hunter looks for bugs between stories and inside them, then each chosen finding gets a
+  sonnet fixer (reproduce, root cause, fix), an opus review and a local merge. Use when the
+  user types /dev-runner:bugs or says "tìm bug", "soi bug", "find bugs", "bug hunt",
+  "kiểm tra lỗi trước khi mở PR". /dev-runner:run calls it before its report. Never pushes.
+allowed-tools: Bash, Read, Agent
+effort: medium
+---
+
+# Bug hunt and fix
+
+`R` = `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/runner.py"`.
+
+1. `R bugs` prints the range, the merged stories and the hunter brief. No run state → say
+   `/dev-runner:run` comes first.
+2. Spawn `subagent_type: "dev-runner:bug-hunter"` with that brief (review model, default
+   opus / medium). It returns findings `B<n> · severity · file:line`.
+3. **Choose.**
+   - `dev_runner.auto_fix_bugs: true` → fix every critical and high finding without
+     asking, and list the rest.
+   - Otherwise show the findings in a short table and ask ONE question: which to fix
+     (default: critical + high).
+   - Inside `/dev-runner:run` with auto-fix off → do not ask; put them in the report under
+     "Needs you" and stop here.
+4. **Fix each chosen finding.**
+   - `R fix bug-<n> --bug "<what, one line>"` prepares `.worktrees/fix-bug-<n>` and prints
+     the brief.
+   - Spawn `subagent_type: "dev-runner:fixer"` (implement model, background). Findings
+     whose `touches` files do not overlap run in parallel, up to the run's max parallel.
+   - When a fixer is done, spawn the reviewer with the fix focus.
+     - PASS → `R merge-fix bug-<n>`.
+     - BLOCKING → one more round via SendMessage to the same fixer, then
+       `R fix-set bug-<n> parked --note "…"`.
+     - `NEEDS-DECISION` → `R fix-set bug-<n> parked --note "<question>"`.
+5. After the fixes, re-run the tests covering the fixed files in the integration worktree.
+   Then `R cleanup`.
+6. Report: findings, fixed (with commits), parked with their questions, and what was not
+   fixed by choice.

@@ -26,6 +26,8 @@ opt-in `dev_runner.allow_all` permission hook, which has a safety floor and a lo
 lives there and never in `bmad`. `dev-runner` still never pushes, opens PRs or deploys. The
 manifest (`runPolicy`, `modelPolicy`, `testPolicy`) is the only contract between the two
 plugins, so a schema change means updating `dev-runner/scripts/runner.py`.
+`validate-skill.sh`'s scope check guards `bmad` skills only. `dev-runner` skills run tests
+and merges on purpose, so their "SCOPE VIOLATIONS" are expected.
 
 ## Architecture: marketplace → plugin → skills
 

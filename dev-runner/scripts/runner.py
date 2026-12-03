@@ -15,7 +15,22 @@ plugin (handoff-manifest.json, schema >= 1.5) and keeps the run state in
   runner.py set ID STATUS [--sha SHA] [--note TEXT]
                                  STATUS: running review fixing parked failed queued test-failed
   runner.py merge ID             merge the story branch into the integration branch (--no-ff,
-                                 in its own worktree); conflict -> abort, park, exit 3
+                                 in its own worktree); conflict -> abort, status `conflict`
+                                 (or parked once fix_attempts are used), exit 3
+  runner.py resolve ID           conflict: worktree .worktrees/resolve-ID on branch resolve/ID from
+                                 the story branch, with the integration branch merged in and the
+                                 conflicts left for the resolver agent
+  runner.py sync [--commit|--abort]
+                                 merge the main branch (origin/<main> after a fetch) into the
+                                 integration branch; conflicts are left staged-for-resolution in its
+                                 worktree; --commit after the review passes, --abort to give up
+  runner.py fix NAME [--story ID] [--test T] [--bug TEXT]
+                                 worktree .worktrees/fix-NAME on branch fix/NAME from the
+                                 integration branch, for the fixer agent
+  runner.py merge-fix NAME       merge fix/NAME into the integration branch (--no-ff)
+  runner.py fix-set NAME STATUS [--note TEXT]
+  runner.py bugs                 the range, files and stories the bug hunter reviews
+  runner.py cleanup              remove merged resolve-* / fix-* worktrees (branches are kept)
   runner.py scope ID             files the branch changed outside the story's Owned Scope
   runner.py tests ID|final       what to test after a merge / at the end, with commands
   runner.py status [--line]      progress table or one line
@@ -32,7 +47,7 @@ import subprocess
 import sys
 
 ROOT = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
-RUNNING = ("running", "review", "fixing")
+RUNNING = ("running", "review", "fixing", "resolving")
 DONE = ("merged",)
 SPRINT = {"running": "in-progress", "merged": "review", "parked": "ready-for-dev",
           "queued": "ready-for-dev"}
@@ -170,6 +185,7 @@ def cmd_init(_args):
             "risk": (s.get("risk") or {}).get("tier", ""), "branch": prev.get("branch") or branch_for(sid),
             "status": prev.get("status", "queued"), "sha": prev.get("sha", ""),
             "note": prev.get("note", ""), "rounds": prev.get("rounds", 0),
+            "resolves": prev.get("resolves", 0),
         }
         if st["status"] != "merged" and is_merged(st["branch"], integ):
             st["status"] = "merged"
@@ -192,6 +208,7 @@ def cmd_init(_args):
                                             "e2e": cfg("dev_runner", "test_e2e"),
                                             "full": cfg("dev_runner", "test_full")},
         "approved": old.get("approved", False), "started": old.get("started", now()),
+        "fixes": old.get("fixes", {}), "sync": old.get("sync", {}),
         "stories": stories,
     }
     save(st)
@@ -363,12 +380,21 @@ def cmd_merge(args):
     if r.returncode:
         files = git("diff", "--name-only", "--diff-filter=U", cwd=d).stdout.split()
         git("merge", "--abort", cwd=d)
-        s["status"], s["note"] = "parked", "merge conflict" + (": " + ", ".join(files[:5]) if files else "")
-        save(st)
-        sprint_status(sid, "parked")
-        print(f"CONFLICT — {s['short']} parked ({s['note']}); go on with the others")
+        note = "merge conflict" + (": " + ", ".join(files[:5]) if files else "")
+        if s.get("resolves", 0) < fix_attempts():
+            s["status"], s["note"] = "conflict", note
+            save(st)
+            print(f"CONFLICT — {s['short']} ({note}). Next: `runner.py resolve {s['short']}`, then the "
+                  "resolver agent, the reviewer, and `runner.py merge` again")
+        else:
+            s["status"], s["note"] = "parked", note + " (resolve attempt used)"
+            save(st)
+            sprint_status(sid, "parked")
+            print(f"CONFLICT — {s['short']} parked ({s['note']}); go on with the others")
         return 3
     s["status"] = "merged"
+    if s.get("resolves"):
+        s["note"] = "merge conflict resolved on " + s["branch"]
     s["sha"] = git("rev-parse", "--short", "HEAD", cwd=d).stdout.strip()
     save(st)
     sprint_status(sid, "merged")
@@ -423,7 +449,9 @@ def cmd_tests(args):
         print("  own tests: this story's own tests too (foundation / critical)")
     if e2e.get("when") == "per-wave" and z.get("e2e"):
         print("  E2E (per-wave): " + " ".join(z["e2e"]))
-    print("  failing → `runner.py set " + s["short"] + " test-failed --note '<what failed>'`; dependents then wait")
+    print("  failing → `runner.py set " + s["short"] + " test-failed --note '<test>'`, then "
+          "`runner.py fix test-" + s["short"].replace(".", "-") + " --story " + s["short"] + " --test '<test>'` and the fixer "
+          "agent; dependents wait until the fix is merged")
     return 0
 
 
@@ -436,7 +464,10 @@ def cmd_status(args):
     running = [s["short"] for s in ss if s["status"] in RUNNING]
     line = (f"✓ {count.get('merged', 0)} merged · running: {', '.join(running) or '—'} · "
             f"{count.get('queued', 0)} queued · {count.get('parked', 0)} parked · "
-            f"{count.get('failed', 0) + count.get('test-failed', 0)} failed")
+            f"{count.get('failed', 0) + count.get('test-failed', 0)} failed"
+            + (f" · {count.get('conflict', 0)} in conflict" if count.get("conflict") else "")
+            + (f" · fixes {sum(1 for f in st.get('fixes', {}).values() if f.get('status') == 'merged')}"
+               f"/{len(st.get('fixes', {}))} merged" if st.get("fixes") else ""))
     if "--line" in args:
         print(line)
         return 0
@@ -445,6 +476,10 @@ def cmd_status(args):
     print(f"{'story':8} {'wave':4} {'status':12} {'commit':9} note")
     for s in sorted(ss, key=lambda v: ((v["wave"] or 0), v["short"])):
         print(f"{s['short']:8} {str(s['wave'] or '-'):4} {s['status']:12} {s['sha'][:9]:9} {s['note'][:70]}")
+    for n, f in st.get("fixes", {}).items():
+        print(f"fix {n:22} {f.get('status', ''):12} {f.get('sha', '')[:9]:9} {(f.get('test') or f.get('bug') or '')[:50]} {f.get('note', '')[:30]}")
+    if st.get("sync"):
+        print(f"sync with {st['main']}: {st['sync'].get('status')} ({st['sync'].get('at', '')})")
     return 0
 
 
@@ -462,7 +497,16 @@ def cmd_report(_args):
         f"{now()} · integration branch `{st['integration']}` (local)", "",
         *rows, "",
         f"Merged in this order: {' → '.join(merged) or 'none'}", "",
-        "## Needs you", "", *(parked or ["- nothing"]), "",
+        "## Fixes and conflict resolutions", "",
+        *([f"- `{f.get('branch')}` — {f.get('status')}: {f.get('test') or f.get('bug') or n} {f.get('sha', '')} {f.get('note', '')}"
+           for n, f in st.get("fixes", {}).items()] or ["- none"]),
+        *[f"- story {s['short']}: merge conflict resolved on `{s['branch']}`" for s in ss.values()
+          if s.get("resolves") and s["status"] == "merged"],
+        f"- sync with `{st['main']}`: {st.get('sync', {}).get('status', 'not run')}"
+        + (f" (conflicts resolved in {', '.join(st['sync']['resolved'])})" if st.get("sync", {}).get("resolved") else ""), "",
+        "## Needs you", "", *(parked or ["- nothing"]),
+        *[f"- fix `{n}`: {f.get('note') or f.get('status')}" for n, f in st.get("fixes", {}).items()
+          if f.get("status") in ("parked", "failed")], "",
         "## Tests", "", "- E2E: _fill in from the final run_", "- Full suite: _fill in from the final run_", "",
         "## Next", "",
         f"Review `{st['integration']}`, push it and open the PR `{st['integration']} → {st['main']}` yourself.",
@@ -470,6 +514,238 @@ def cmd_report(_args):
     os.makedirs(STATE_DIR, exist_ok=True)
     open(path, "w", encoding="utf-8").write(text)
     print(os.path.relpath(path, ROOT))
+    return 0
+
+
+# ---------------------------------------------------------------- conflicts, sync, fixes
+def fix_attempts():
+    try:
+        return int(cfg("dev_runner", "fix_attempts", "1"))
+    except ValueError:
+        return 1
+
+
+def add_worktree(d, branch, base):
+    if os.path.isdir(d):
+        return d
+    if branch_exists(branch):
+        git("worktree", "add", d, branch, check=True)
+    else:
+        git("worktree", "add", "-b", branch, d, base, check=True)
+    return d
+
+
+def unmerged(d):
+    return git("diff", "--name-only", "--diff-filter=U", cwd=d).stdout.split()
+
+
+def touching(st, files, skip=None):
+    """Merged stories whose Owned Scope covers any of `files` — the other side of a conflict."""
+    out = []
+    for sid, s in st["stories"].items():
+        if sid == skip or s["status"] != "merged":
+            continue
+        scope = [p.rstrip("/") for p in s["scope"]]
+        if any(f == p or f.startswith(p + "/") for f in files for p in scope):
+            out.append(f"{s['short']} ({s['file']})")
+    return out
+
+
+def cmd_resolve(args):
+    st = load()
+    sid = find(st, args[0])
+    s = st["stories"][sid]
+    if s["status"] != "conflict":
+        print(f"{s['short']} is {s['status']}, not in conflict")
+        return 1
+    rb = "resolve/" + s["short"]
+    d = os.path.join(ROOT, ".worktrees", "resolve-" + s["short"].replace(".", "-"))
+    add_worktree(d, rb, s["branch"])
+    r = git("merge", "--no-ff", "-m", f"merge {st['integration']} into {rb}", st["integration"], cwd=d)
+    files = unmerged(d)
+    s["status"], s["branch"], s["resolves"] = "resolving", rb, s.get("resolves", 0) + 1
+    save(st)
+    if not r.returncode and not files:
+        print(f"no conflict left: {rb} now contains {st['integration']}; review it, then `runner.py merge {s['short']}`")
+        return 0
+    others = touching(st, files, sid)
+    print(f"""Resolver brief — story {s['short']} ({s['file']})
+Work only in: {os.path.relpath(d, ROOT)}  (branch {rb}; a merge of {st['integration']} is in progress)
+Conflicted files: {', '.join(files)}
+The other side was written by: {', '.join(others) or 'stories already on ' + st['integration']}
+Keep the intent of BOTH stories: read both story files before editing. Do not take one side wholesale.
+Then run this story's tests{(' (' + st['commands']['focused'] + ')') if st['commands'].get('focused') else ''} and the tests covering the conflicted files,
+`git -C {os.path.relpath(d, ROOT)} add <files>` and `git -C {os.path.relpath(d, ROOT)} commit --no-edit`. Never push.
+Reply in 15 lines: files resolved and how, tests and result, anything unsure.
+Then: reviewer on {rb} vs {st['integration']} (conflict resolution focus) → PASS: `runner.py merge {s['short']}`; else `runner.py set {s['short']} parked --note '…'`.""")
+    return 3
+
+
+def main_ref(st):
+    has_remote = git("remote").stdout.split()
+    if "origin" in has_remote:
+        git("fetch", "--quiet", "origin", st["main"])
+        if git("rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{st['main']}").returncode == 0:
+            return f"origin/{st['main']}"
+    return st["main"]
+
+
+def cmd_sync(args):
+    st = load()
+    d = ensure_worktree(st)
+    sy = st.setdefault("sync", {})
+    if "--abort" in args:
+        git("merge", "--abort", cwd=d)
+        sy.update({"status": "aborted", "at": now()})
+        save(st)
+        print(f"sync aborted; {st['integration']} is unchanged. Tell the user: the final PR will conflict with {st['main']}.")
+        return 0
+    if "--commit" in args:
+        left = unmerged(d)
+        if left:
+            print("still unresolved: " + ", ".join(left))
+            return 3
+        r = git("commit", "--no-edit", cwd=d)
+        if r.returncode and "nothing to commit" not in r.stdout + r.stderr:
+            print(r.stdout + r.stderr)
+            return 1
+        sy.update({"status": "merged", "at": now(), "sha": git("rev-parse", "--short", "HEAD", cwd=d).stdout.strip(),
+                   "resolved": sy.get("files", [])})
+        save(st)
+        print(f"synced: {st['main']} merged into {st['integration']} at {sy['sha']} — run the conflict-zone tests for the files resolved")
+        return 0
+    if git("rev-parse", "--verify", "--quiet", "MERGE_HEAD", cwd=d).returncode == 0:
+        print("a sync merge is already in progress: resolve it, then `runner.py sync --commit` (or `--abort`)")
+        return 3
+    ref = main_ref(st)
+    if git("merge-base", "--is-ancestor", ref, st["integration"]).returncode == 0:
+        sy.update({"status": "up-to-date", "at": now()})
+        save(st)
+        print(f"{st['integration']} already contains {ref}")
+        return 0
+    r = git("merge", "--no-ff", "-m", f"merge {st['main']} into {st['integration']}", ref, cwd=d)
+    if not r.returncode:
+        sy.update({"status": "merged", "at": now(), "sha": git("rev-parse", "--short", "HEAD", cwd=d).stdout.strip()})
+        save(st)
+        print(f"synced cleanly: {ref} merged into {st['integration']} — run the tests covering the files {st['main']} changed")
+        return 0
+    files = unmerged(d)
+    sy.update({"status": "conflict", "at": now(), "files": files})
+    save(st)
+    print(f"""SYNC CONFLICT — {ref} into {st['integration']}
+Resolver brief — work only in: {os.path.relpath(d, ROOT)}  (merge in progress; DO NOT commit)
+Conflicted files: {', '.join(files)}
+Stories on this side: {', '.join(touching(st, files)) or 'see git log'}
+Keep what {st['main']} changed AND what the stories changed. Run the tests covering these files,
+then `git -C {os.path.relpath(d, ROOT)} add <files>` — no commit. Reply in 15 lines.
+Then: reviewer on `git -C {os.path.relpath(d, ROOT)} diff --cached` → PASS: `runner.py sync --commit`; else `runner.py sync --abort`.""")
+    return 3
+
+
+def slug(text):
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:40] or "fix"
+
+
+def cmd_fix(args):
+    st = load()
+    name = slug(args[0])
+    opt = lambda k: args[args.index(k) + 1] if k in args and args.index(k) + 1 < len(args) else ""
+    fx = st["fixes"].get(name) or {"attempts": 0}
+    if fx.get("attempts", 0) >= fix_attempts() + 1 and fx.get("status") != "merged":
+        print(f"fix {name} already tried {fx['attempts']} time(s): park it for the user")
+        return 1
+    d = os.path.join(ROOT, ".worktrees", "fix-" + name)
+    add_worktree(d, "fix/" + name, st["integration"])
+    fx.update({"branch": "fix/" + name, "dir": os.path.relpath(d, ROOT), "status": "fixing",
+               "story": opt("--story"), "test": opt("--test") or fx.get("test", ""),
+               "bug": opt("--bug") or fx.get("bug", ""), "attempts": fx.get("attempts", 0) + 1,
+               "note": fx.get("note", ""), "sha": fx.get("sha", "")})
+    st["fixes"][name] = fx
+    save(st)
+    what = (f"failing test: {fx['test']}" if fx["test"] else "") + (f"; bug: {fx['bug']}" if fx["bug"] else "")
+    sfile = st["stories"][find(st, fx["story"])]["file"] if fx["story"] else ""
+    print(f"""Fixer brief — {name}
+Work only in: {fx['dir']}  (branch {fx['branch']}, cut from {st['integration']})
+Problem: {what or 'see the request'}
+{('Story behind it: ' + sfile) if sfile else ''}
+1. Reproduce it first{(' (' + st['commands']['focused'] + ')') if st['commands'].get('focused') else ''}: a failing test, or a new test that fails for this bug.
+2. Find the root cause; fix the code, never weaken or skip the test.
+3. Re-run the reproducing test and the tests around the change. Commit on {fx['branch']}. Never push.
+Reply in 15 lines: root cause, files changed, tests and result, anything unsure — or NEEDS-DECISION.
+Then: reviewer on {fx['branch']} vs {st['integration']} (fix focus) → PASS: `runner.py merge-fix {name}`.""")
+    return 0
+
+
+def cmd_merge_fix(args):
+    st = load()
+    name = slug(args[0])
+    fx = st["fixes"].get(name)
+    if not fx:
+        print(f"unknown fix {name}")
+        return 1
+    d = ensure_worktree(st)
+    label = fx.get("test") or fx.get("bug") or name
+    r = git("merge", "--no-ff", "-m", f"fix: {label[:60]}", fx["branch"], cwd=d)
+    if r.returncode:
+        files = unmerged(d)
+        git("merge", "--abort", cwd=d)
+        fx.update({"status": "parked", "note": "merge conflict: " + ", ".join(files[:5])})
+        save(st)
+        print(f"CONFLICT merging {fx['branch']} — parked")
+        return 3
+    fx.update({"status": "merged", "sha": git("rev-parse", "--short", "HEAD", cwd=d).stdout.strip()})
+    if fx.get("story"):
+        sid = find(st, fx["story"])
+        if st["stories"][sid]["status"] == "test-failed":
+            st["stories"][sid]["status"] = "merged"
+            st["stories"][sid]["note"] = f"fixed by {fx['branch']}"
+    save(st)
+    print(f"merged {fx['branch']} into {st['integration']} at {fx['sha']} — re-run: {fx.get('test') or 'the reproducing test'}")
+    return cmd_status(["--line"])
+
+
+def cmd_fix_set(args):
+    st = load()
+    name = slug(args[0])
+    fx = st["fixes"].setdefault(name, {"attempts": 0, "branch": "fix/" + name})
+    fx["status"] = args[1]
+    if "--note" in args:
+        fx["note"] = args[args.index("--note") + 1]
+    save(st)
+    print(f"fix {name} → {args[1]}")
+    return 0
+
+
+def cmd_bugs(_args):
+    st = load()
+    base = main_ref(st)
+    rng = f"{base}...{st['integration']}"
+    stat = git("diff", "--stat", rng).stdout.strip().splitlines()
+    files = git("diff", "--name-only", rng).stdout.split()
+    merged = [f"{s['short']} {s['title']} ({s['file']})" for s in st["stories"].values() if s["status"] == "merged"]
+    print(f"""Bug hunt — range {rng} ({len(files)} files)
+{chr(10).join(stat[-1:])}
+Stories merged: {'; '.join(merged) or 'none'}
+Hunter brief: review `git diff {rng}` for bugs BETWEEN stories (contracts, shared data, migrations,
+ordering, auth, money, races, error paths) and inside them. Each finding: severity (critical/high/
+medium/low), file:line, how to reproduce, the fix in one line, files the fix touches. 40 lines max.
+Then: per chosen finding `runner.py fix bug-<n> --bug '<one line>'` → fixer → reviewer → `runner.py merge-fix bug-<n>`;
+findings whose files do not overlap can be fixed in parallel.""")
+    return 0
+
+
+def cmd_cleanup(_args):
+    st = load()
+    gone = []
+    for d in sorted(glob.glob(os.path.join(ROOT, ".worktrees", "*"))):
+        name = os.path.basename(d)
+        if not (name.startswith("resolve-") or name.startswith("fix-")):
+            continue
+        b = git("rev-parse", "--abbrev-ref", "HEAD", cwd=d).stdout.strip()
+        if b and is_merged(b, st["integration"]) and not git("status", "--porcelain", cwd=d).stdout.strip():
+            git("worktree", "remove", d)
+            gone.append(name)
+    print("removed: " + (", ".join(gone) or "nothing") + " (branches are kept)")
     return 0
 
 
@@ -500,11 +776,16 @@ def main(argv):
     cmds = {"init": cmd_init, "plan": cmd_plan, "approve": cmd_approve, "next": cmd_next,
             "brief": cmd_brief, "start": lambda a: cmd_set(a, "running"), "set": cmd_set,
             "merge": cmd_merge, "scope": cmd_scope, "tests": cmd_tests, "status": cmd_status,
-            "report": cmd_report, "hint": cmd_hint}
+            "report": cmd_report, "hint": cmd_hint, "resolve": cmd_resolve, "sync": cmd_sync,
+            "fix": cmd_fix, "merge-fix": cmd_merge_fix, "fix-set": cmd_fix_set, "bugs": cmd_bugs,
+            "cleanup": cmd_cleanup}
     if argv[0] not in cmds:
         print(__doc__)
         return 1
-    if argv[0] in ("brief", "start", "set", "merge", "scope", "tests") and len(argv) < 2:
+    if argv[0] in ("brief", "start", "set", "merge", "scope", "tests", "resolve", "fix", "merge-fix", "fix-set") and len(argv) < 2:
+        print(f"usage: runner.py {argv[0]} ID …")
+        return 1
+    if argv[0] in ("set", "fix-set") and len(argv) < 3:
         print(f"usage: runner.py {argv[0]} ID …")
         return 1
     return cmds[argv[0]](argv[1:])

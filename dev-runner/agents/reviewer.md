@@ -26,6 +26,17 @@ run the full suite.
    - no secrets, debug leftovers, or edits to the story's locked sections.
 4. You may run the story's own focused test command once to confirm a doubt. Nothing else.
 
+## Resolve and fix branches
+
+The brief says which kind of branch you are reviewing:
+- **Conflict resolution** (`resolve/…` branch, or the staged sync in the integration worktree
+  via `git -C <dir> diff --cached`): check that both sides' behavior survived, that no
+  conflict marker is left, and that callers on both sides still fit. A side silently dropped
+  is BLOCKING.
+- **Fix** (`fix/…` branch): check that the root cause it names is the real one, that the
+  change removes it, that a test now covers it, and that no test was weakened, skipped or
+  deleted to pass. A symptom patch is BLOCKING.
+
 ## Reply (15 lines at most)
 
 - First line: `PASS` or `BLOCKING`.

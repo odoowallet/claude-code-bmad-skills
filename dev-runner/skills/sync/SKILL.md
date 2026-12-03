@@ -1,0 +1,35 @@
+---
+name: sync
+description: |
+  Bring the main branch into the dev run's integration branch so the final PR has no
+  conflicts. Fetches, merges main into the integration branch in its worktree, has the
+  resolver keep both sides on conflict, gets an opus review, then commits locally and runs
+  the affected tests. Never pushes. Started by the user typing /dev-runner:sync, or by
+  /dev-runner:run at the start and before the final tests. Use when the user says "PR bị
+  conflict", "sync main", "cập nhật nhánh tích hợp với main", "final PR has conflicts".
+allowed-tools: Bash, Read, Agent
+effort: medium
+---
+
+# Sync the integration branch with main
+
+`R` = `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/runner.py"`.
+Run each `R …` as ONE shell call.
+
+1. No run yet (no state): say `/dev-runner:run` comes first, and stop.
+2. Story merges in flight (`R status --line` shows reviews about to merge)? Wait for them, so
+   two merges never overlap in the integration worktree.
+3. `R sync`:
+   - `already contains` → say so and stop.
+   - `synced cleanly` → run the tests covering the files main changed, in the integration
+     worktree (`cd` there, one command per call, `cd` back).
+   - Exit 3 `SYNC CONFLICT` → spawn `subagent_type: "dev-runner:resolver"` (implement model /
+     effort from the plan, default sonnet / medium) with the printed brief. It stages the
+     resolution and does not commit. Then spawn `subagent_type: "dev-runner:reviewer"` (review
+     model, default opus / medium) with the conflict-resolution focus on `git -C <integration
+     worktree> diff --cached`.
+     - PASS → `R sync --commit`, then the tests covering the resolved files.
+     - BLOCKING or `NEEDS-DECISION` → `R sync --abort` and tell the user which files and why.
+       The final PR will conflict until they decide.
+4. Report in 5 lines: what main brought in, the conflicts resolved, the test results, and
+   "push the integration branch and open the PR yourself". Never push.
