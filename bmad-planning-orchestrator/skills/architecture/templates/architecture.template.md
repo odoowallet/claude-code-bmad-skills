@@ -247,6 +247,15 @@ Development / Staging / Production — {brief description of each}
 - **Rollback:** {approach}
 - **Scaling:** {horizontal policy, database scaling path}
 
+### Demo & test data
+<!-- What a person needs to walk through the journeys (journeys.md) on a fresh machine, and what
+     the E2E suite runs against. Planned here; a story in epic 1 builds it. -->
+- **One command to a usable app:** {e.g. `pixi run demo` — start the services and load the demo data}
+- **Seed:** {command that loads the journeys' records: products, customers, prices, stock — same values as journeys.md}
+- **Personas → accounts:** {cashier / manager / admin → demo accounts; login via a saved login state or an auth setup step, never a password in a file}
+- **Reset:** {how to get back to the seeded state between runs}
+- **Fixed clock / ids:** {how dates, codes and numbers stay stable for screenshots and tests}
+
 ---
 
 ## 11. Future Considerations

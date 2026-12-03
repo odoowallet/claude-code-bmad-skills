@@ -75,9 +75,10 @@ Không nhớ bước nào thì gõ **`/bmad:next`**. Nó chỉ đúng bước k�
 | # | Bước | Lệnh | Ai quyết |
 |---|---|---|---|
 | 1 | Yêu cầu | `bmad:prd` (Quick Flow: `bmad:tech-spec`); có giao diện thì thêm `bmad:ux` | PO / lead chốt |
-| 2 | Kiến trúc | `bmad:architecture` (Enterprise: thêm `bmad:devops`, `bmad:threat-model`) | lead chốt |
-| 3 | Chia story | `bmad:epics-and-stories`. Mỗi story gồm phạm vi file, AC, cách test, dòng E2E, dòng **UI affected** (màn hình nào, trạng thái nào, màn hình mẫu) và dòng **Security**. Story nhạy cảm có thêm AC bảo mật và test bảo mật | lead duyệt |
-| 4 | Cổng kiểm tra | `bmad:readiness-check` phải **PASS** mới được code. Story nhạy cảm thiếu AC bảo mật thì **FAIL** | — |
+| 1b | **Hành trình người dùng** | `bmad:journeys`: 3–7 hành trình chính, có người dùng cụ thể, **dữ liệu thật** (tên, giá, số lượng) và từng bước "làm gì → thấy gì → màn hình nào" | PO / lead **duyệt bằng lời**: đây là kịch bản nghiệm thu |
+| 2 | Kiến trúc | `bmad:architecture` (Enterprise: thêm `bmad:devops`, `bmad:threat-model`). Có mục **Demo & test data**: một lệnh dựng app kèm dữ liệu mẫu và tài khoản cho từng vai | lead chốt |
+| 3 | Chia story | `bmad:epics-and-stories`. Mỗi story gồm phạm vi file, AC **dạng ví dụ Given / When / Then với số liệu thật**, dòng **Journey** (story làm được bước nào của hành trình nào), cách test, dòng E2E, dòng **UI affected** (màn hình nào, trạng thái nào, màn hình mẫu) và dòng **Security**. Story nhạy cảm có thêm AC bảo mật và test bảo mật | lead duyệt |
+| 4 | Cổng kiểm tra | `bmad:readiness-check` phải **PASS** mới được code. Story nhạy cảm thiếu AC bảo mật thì **FAIL**. Hành trình quan trọng (`critical`) còn bước chưa có story, hoặc chưa có E2E, thì **FAIL** | — |
 | 5 | Xếp wave + bàn giao | `bmad:sprint-planning` → `bmad:parallel-plan` → `bmad:handoff` | — |
 
 Câu hỏi chưa rõ thì **không đoán**. Dùng `bmad:cq` để nêu câu hỏi kèm phương án, rồi người có quyền chốt (tạm hoặc chính thức).
@@ -120,6 +121,11 @@ Chọn:      tiếp tục (/dev-runner:continue) · dừng ở đây
 ```
 
 1. Đọc thẻ. Trả lời các story bị gác, rồi gõ `/dev-runner:continue`. Plugin làm đúng bước ghi trên thẻ.
+1b. **Tự tay đi thử (bắt buộc, 20–30 phút).** Thẻ dừng ở bước **walkthrough** và chỉ đi tiếp khi bạn nói đã đi thử. Mở `bmad-output/evidence/tours/index.md`: mỗi hành trình epic này chạm tới có một **tour**, mỗi bước có ảnh và một ô tick. Chạy app bằng lệnh trên thẻ, nạp dữ liệu mẫu, rồi tự làm lại từng bước như người dùng và tick những gì bạn thấy. Chỗ nào bất ngờ thì kể cho Claude:
+   - lỗi so với AC: plugin đề xuất sửa (fixer, opus review);
+   - không rõ app *nên* làm gì: mang về tab lập kế hoạch (`bmad:cq` / `bmad:correct-course`).
+
+   Mặc định (`dev_runner.walkthrough: before-merge`) PR vẫn được mở, nhưng chưa "sẵn sàng merge" khi bạn chưa đi thử. Muốn đi thử trước cả khi mở PR thì đặt `before-pr`.
 2. Muốn chắc hơn trước PR: `/dev-runner:bugs`.
 3. PR cuối là nơi duy nhất chạy full test theo quy định của dự án. Lần push đầu tiên luôn hiện hộp hỏi quyền: đó là lần OK duy nhất.
 4. Có comment review trên PR (khi `finish: pr`, hoặc PR không phải của lượt chạy): gõ **`/dev-runner:pr-fix <số PR>`**. Plugin phân loại comment, bạn duyệt một lần, fixer sửa, opus review, plugin soạn sẵn câu trả lời. Với PR của lượt chạy, bản sửa được push lên PR luôn.
@@ -127,7 +133,7 @@ Chọn:      tiếp tục (/dev-runner:continue) · dừng ở đây
 
 ---
 
-## 4. Mười một quy tắc chung
+## 4. Mười hai quy tắc chung
 
 1. **Kế hoạch trước, code sau.** Chưa có story `ready-for-dev` thì không code.
 2. **Không sửa phần đã khóa của story**: Acceptance Criteria, Dev Notes, Testing. Muốn đổi thì quay lại tab lập kế hoạch.
@@ -139,6 +145,7 @@ Chọn:      tiếp tục (/dev-runner:continue) · dừng ở đây
 8. **Sửa lỗi phải đúng gốc.** Không sửa test cho xanh, không bỏ qua test.
 9. **Bảo mật nằm trong kế hoạch, không để cuối mới sửa.** Story đụng đăng nhập, phân quyền, tiền, dữ liệu cá nhân, input từ ngoài, upload, admin, API công khai thì đánh dấu `Security: sensitive`, kèm AC và test bảo mật. Không commit secret.
 10. **`allow_all` có sàn an toàn.** Push, `reset --hard`, deploy, `sudo`, sửa file ngoài dự án luôn bị hỏi lại. Mọi lệnh được ghi log.
+12. **Người phải hiểu sản phẩm, không chỉ AI.** Hành trình được người duyệt trước khi code; cuối mỗi epic người tự tay đi thử. Báo cáo xanh không thay được việc tự dùng app.
 11. **Tab gọn.** Hết một phase lớn thì mở tab mới. Trạng thái đã nằm trong file nên không mất gì.
 
 ## 5. Tình huống thường gặp
@@ -167,6 +174,8 @@ Chọn:      tiếp tục (/dev-runner:continue) · dừng ở đây
 - [ ] Đã soi bug (`/dev-runner:bugs`); bug critical/high đã sửa hoặc đã có quyết định.
 - [ ] **Giao diện:** `bmad-output/evidence/index.md` không còn ảnh *missing* (hoặc đã ghi lý do); QA đã xem ảnh trước/sau; ảnh đã đính kèm vào PR hay task.
 - [ ] **Bảo mật:** quét secret sạch; mọi story nhạy cảm qua lượt soát bảo mật; kiểm tra thư viện không còn lỗ hổng high/critical (thiếu công cụ thì danh sách thư viện mới đã được duyệt).
+- [ ] **Đã tự tay đi thử** các tour trong `bmad-output/evidence/tours/`; mọi ghi chú bất ngờ đã được sửa hoặc đã chuyển về tab lập kế hoạch.
+- [ ] Mỗi hành trình bị ảnh hưởng có E2E riêng (`e2e/journeys/…`) và đang xanh.
 - [ ] Mô tả PR viết bằng `bmad:report`, có đủ mã task thật.
 - [ ] Code, commit, tên nhánh không nhắc tới công cụ lập kế hoạch hay mã nội bộ (CQ-/D-…).
 

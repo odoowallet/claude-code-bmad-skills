@@ -24,6 +24,9 @@
      5-7 standard · 8-11 elevated · 12-15 critical (the user approves the plan before dev starts).
      A big, reversible, loud-failing change scores LOW; a 3-line auth or data-migration change scores HIGH.
      Rubric: ${CLAUDE_PLUGIN_ROOT}/skills/epics-and-stories/REFERENCE.md#risk-score -->
+**Journey:** {{J-01 steps 2–3; J-02 step 1 — the journey steps this story makes work (journeys.md) | none}}
+<!-- The story that completes a journey adds `journey:<slug>` to E2E affected (the dev side writes
+     e2e/journeys/<slug>.spec.ts from the journey's steps). -->
 **Security:** {{sensitive — <which trigger: auth / permissions · money · personal data · external input · file upload · admin · public API · secrets / crypto> | standard}}
 <!-- sensitive = the story touches one of those triggers (any track). It then carries security
      ACs (below) and planned security tests (Testing), and the dev side reviews it with a
@@ -49,9 +52,14 @@ so that **{{business value}}**.
 
 <!-- LOCKED. Numbered, testable. External dev tools must not edit. -->
 
-1. {{Specific, verifiable outcome.}}
-2. {{Specific, verifiable outcome.}}
-3. {{Specific, verifiable outcome.}}
+1. {{Given <concrete state, reusing the journey's data>, when <the user does X>, then <what they see / what is stored>.}}
+2. {{Given …, when …, then ….}}
+3. {{Given …, when …, then ….}}
+
+<!-- Examples with real values ("Given a ring priced 12.500.000đ with stock 3, when the cashier
+     sells it for 13.000.000đ cash, then the change shows 500.000đ and stock is 2") — a person
+     reads them and knows how the app behaves without reading code. Reuse the persona and data
+     of the journey this story serves. -->
 
 <!-- Keep to ~3-7. More than ~7 means the story is too big — split it. -->
 <!-- Security: sensitive → add the security ACs it needs, as testable outcomes, e.g.
@@ -93,7 +101,7 @@ so that **{{business value}}**.
 - **Edge cases to cover:** {{error paths, boundaries}}
 - **Security tests:** {{sensitive: the planned tests for each security AC — authorization (another user's id → 403), input validation / injection, data exposure in responses and logs; standard: none}}
 - **UI affected:** {{screens this story changes, `;`-separated: `/route` [state, state] ref `/reference-route` — prefix the app in a multi-app repo (`fe-admin:/orders`); states from EXPERIENCE.md (default, empty, loading, error, editing…); ref = the reference screen from current-ui.md — or `none`. dev-runner captures before / after screenshots of exactly these as evidence}}
-- **E2E affected:** {{backticked E2E specs and / or routes this story changes or must keep working, e.g. `e2e/orders/list.spec.ts`, `route:/orders` — or `none` (no UI / user flow touched)}}
+- **E2E affected:** {{backticked E2E specs and / or routes this story changes or must keep working, e.g. `e2e/orders/list.spec.ts`, `route:/orders`, and `journey:<slug>` when this story completes (or changes) a journey — or `none` (no UI / user flow touched)}}
 - **Dev run (keep the context small):** one command per shell call, with no `&&`, `;` or
   `|` chains (they also defeat permission allow rules); use `git -C <dir>` rather than
   `cd <dir> &&`. Run only this story's tests with summary output:

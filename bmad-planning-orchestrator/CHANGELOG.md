@@ -4,6 +4,30 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.35.0] — 2026-12-03
+
+### Added: user journeys, from the idea to the developer's walkthrough
+- **`bmad:journeys`** (new skill) writes `journeys.md`: 3–7 end-to-end journeys with personas,
+  concrete data, steps (does → sees → screen), branches and "done when", approved by the user
+  as the acceptance script. `journeys_check.py` reports step and E2E coverage.
+- Stories:
+  - carry `**Journey:** J-01 steps 2–3`;
+  - write their ACs as Given / When / Then examples that reuse the journey's data;
+  - the story that completes a journey plans its E2E with `journey:<slug>`;
+  - epic 1 gets a demo-data story when the data is still "to plan".
+- Readiness check:
+  - a critical journey with an uncovered step or no planned E2E → FAIL;
+  - any other gap → CONCERNS;
+  - journeys without demo data (no seed, no architecture section) → CONCERNS.
+- Architecture template: **Demo & test data** (one command to a usable app, seed, persona
+  accounts, reset, fixed clock).
+- Config: `evidence.seed`, `dev_runner.walkthrough` (dev-runner 0.7.0 tours and walkthrough
+  gate), `help.skip_journeys`.
+- `bmad:help` routes to `bmad:journeys` after the PRD / tech-spec, and the workflow map
+  shows it.
+- `bmad:report` adds a Journeys part (tour steps, ticks, walkthrough notes).
+- The process guide, role guide and user guide add the journey step and the walkthrough.
+
 ## [0.34.1] — 2026-12-03
 
 ### Changed

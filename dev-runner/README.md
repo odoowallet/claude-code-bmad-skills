@@ -51,6 +51,14 @@ dev-side companion of the `bmad` planning plugin: `bmad` plans and writes
    config.yaml from one epic to the next. To change them for one run, add `--pr-base`,
    `--pr-branch` or `--finish` to the approval, or use `runner.py pr-config`.
 
+   **Tours and your walkthrough.** For each user journey the run touched (`journeys.md` from
+   planning), the evidence step also captures a **tour**: one screenshot per step, after the
+   demo data loads (`evidence.seed`). It writes `evidence/tours/<slug>.md` with a checkbox per
+   step. The card then stops on **walkthrough**, and you follow the tours by hand on the
+   running app. Tell Claude what surprised you: bugs get a fix, questions go back to planning.
+   `dev_runner.walkthrough` sets when this happens: `before-merge` (default), `before-pr` or
+   `off`. Developers write each journey's E2E at `e2e/journeys/<slug>.spec.ts` from its steps.
+
    Every stop shows one card: done, missing, next step, continue or stop.
    `/dev-runner:status` shows it too.
 
@@ -91,6 +99,7 @@ dev_runner:
   sync_main: true       # merge main in at the start and before the final tests
   sync_from: ""         # sync from this branch instead, e.g. develop
   post_pr_replies: false  # true = pr-fix may post the drafted replies after your OK
+  walkthrough: before-merge  # your hands-on walkthrough of the tours: before-merge | before-pr | off
   finish: pr            # report | pr (one OK → push + open the PR) | merged (… until the PR is merged)
   pr_base: ""           # empty (recommended): each epic's handoff names the PR target
   pr_branch: ""         # empty: the handoff's integration branch, spelled as on the remote

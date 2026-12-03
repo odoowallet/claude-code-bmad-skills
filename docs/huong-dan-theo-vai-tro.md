@@ -86,10 +86,12 @@ QA vào cuộc **từ lúc lập kế hoạch**, không phải đợi code xong 
 | Giai đoạn | QA làm gì | Ở đâu |
 |---|---|---|
 | Yêu cầu | Soát từng AC: kiểm được không, có đo được không, thiếu trường hợp lỗi hay rỗng không | `prd.md`, AC của story |
+| Hành trình | Cùng PO viết 3–7 **hành trình người dùng**, mỗi hành trình có người dùng cụ thể, dữ liệu thật, các bước "làm gì → thấy gì" và các nhánh lỗi. Đây là kịch bản nghiệm thu và là nguồn của E2E | `bmad:journeys` → `journeys.md` |
 | Chia story | Duyệt mục **Testing**: cách test từng AC, ca biên, dữ liệu mẫu, dòng **E2E affected**, dòng **Security tests** | file story |
 | Chính sách test | Chốt trong `config.yaml`: `testing.e2e` (scope, when, full_on), `testing.final_pr_requirements` (test dự án bắt buộc), `testing.nightly_ci` | `config.yaml` |
 | Cổng kiểm tra | Story thiếu dòng Run policy, test policy rỗng trong khi dự án có quy định test → không cho qua | `bmad:readiness-check` |
 | Lúc chạy dev | Xem kết quả test vùng xung đột, E2E, full test; bug tìm được | `/dev-runner:status`, báo cáo cuối |
+| Hết epic | Cùng dev **tự tay đi thử các tour** (mỗi bước có ảnh và một ô tick), ghi lại chỗ bất ngờ | `bmad-output/evidence/tours/`, thẻ `walkthrough` |
 | Tìm và sửa bug | Soi bug toàn epic; báo bug cụ thể để sửa; bug chưa rõ nguyên nhân thì điều tra | `/dev-runner:bugs`, `/dev-runner:fix`, `bmad:investigate` |
 | Comment trên PR | Để comment review thẳng trên PR; dev xử lý bằng `/dev-runner:pr-fix`, rồi QA kiểm lại câu trả lời | GitHub PR |
 | Nợ test | Test trùng, test không có assert, test bị skip, test của code đã xóa | `bmad:consolidate` |

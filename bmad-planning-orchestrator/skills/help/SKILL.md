@@ -32,6 +32,7 @@ Analysis  ──►  Planning  ──►  Solutioning  ──►  Implementation
 |-------|-------------|-------|
 | Analysis (optional) | product-brief, research, brainstorm | `bmad:product-brief` / `bmad:research` / `bmad:brainstorm` |
 | Planning (required) | prd.md OR tech-spec.md, epics.md | `bmad:prd` / `bmad:tech-spec` / `bmad:epics-and-stories` |
+| Planning — journeys | journeys.md | `bmad:journeys` (3–7 user journeys: acceptance script → E2E → tour) |
 | Planning — UX (only if UI) | ux-design.md | `bmad:ux` |
 | Solutioning (track-dependent) | architecture.md | `bmad:architecture` |
 | Solutioning — DevOps (required Enterprise, else optional) | devops-plan.md | `bmad:devops` |

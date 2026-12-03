@@ -655,7 +655,8 @@ Plugin không tự dán và không tự chạy. Nó chỉ soạn sẵn câu lệ
    - chạy E2E bị ảnh hưởng một lần, rồi full test một lần; đỏ thì fixer sửa;
    - **soi bug**: agent **bug-hunter (opus)** đọc toàn bộ thay đổi của epic, tìm bug **giữa các story** mà review từng story không thấy;
    - in **báo cáo**: bảng story, xung đột đã gỡ, bản sửa, bug tìm được, câu hỏi của story bị gác, kết quả test.
-5. **Tới PR** (`dev_runner.finish`): mặc định `pr`, plugin hiện thẻ dừng và hỏi một lần OK, rồi push nhánh tích hợp (không force) và mở PR. Với `merged`, plugin còn sửa CI đỏ, comment review, conflict cho tới khi PR được merge; tự merge chỉ khi bật `auto_merge: true`. Với `report`, bạn tự push.
+5. **Tự tay đi thử:** mỗi hành trình bị ảnh hưởng (`journeys.md`) có một tour trong `bmad-output/evidence/tours/`, mỗi bước có ảnh và một ô tick. Thẻ dừng ở `walkthrough` tới khi bạn đi thử xong (`dev_runner.walkthrough`: `before-merge` mặc định, `before-pr`, `off`).
+6. **Tới PR** (`dev_runner.finish`): mặc định `pr`, plugin hiện thẻ dừng và hỏi một lần OK, rồi push nhánh tích hợp (không force) và mở PR. Với `merged`, plugin còn sửa CI đỏ, comment review, conflict cho tới khi PR được merge; tự merge chỉ khi bật `auto_merge: true`. Với `report`, bạn tự push.
 
 **Các lệnh khác:**
 

@@ -179,6 +179,12 @@ E2E folders), new specs the story owns, and `route:/path` for routes with no spe
 `none` when no UI or user flow is touched. The wave planner builds the epic's E2E run from
 these lines, so a missing line means the story's flow is never E2E-tested before the final PR.
 
+**Journey.** When `journeys.md` exists, always write `**Journey:**` under the header. Name the
+journey steps this story makes work (`J-01 steps 2–3`), or write `none`. Write the Acceptance
+Criteria as Given / When / Then examples that reuse that journey's persona and concrete data.
+The story that makes the last uncovered step of a journey work adds `journey:<slug>` to **E2E
+affected**. In plain mode, J-ids stay in the story file. Test names use the journey's title.
+
 Write the LOCKED comment verbatim:
 ```
 <!-- LOCKED. External dev tools must not edit Testing. -->

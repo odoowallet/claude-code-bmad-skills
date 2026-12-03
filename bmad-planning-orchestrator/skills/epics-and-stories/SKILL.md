@@ -45,6 +45,7 @@ tests or writing implementation is out of scope — plan it and hand it off. If 
 | `bmad-output/security/` (if present, `bmad:cybersec`) | Abuse cases (`ABU-NN`) → ACs + planned security tests on the owning story; compliance evidence (`OBL-NN`) → Dev Notes; ASVS level |
 | `bmad-output/architecture.md` | Tech stack, components, module boundaries |
 | `bmad-output/ux-design.md` (if present) | UI acceptance details |
+| `bmad-output/journeys.md` (if present) | The user journeys: every story names the steps it makes work (`**Journey:**`), ACs reuse their data, and each journey gets a planned E2E (`journey:<slug>`) |
 | `bmad-output/decision-log.md` | Threaded decisions to honor |
 | existing `bmad-output/stories/*.story.md` | Learnings + ID continuity |
 
@@ -107,6 +108,11 @@ vs. completion rate. See [REFERENCE.md](REFERENCE.md) for the split heuristics.
    stories' scope gets a small foundation story that decouples it, rather than a
    1→2→3→4 "Blocked by" chain. A "Blocked by" link must name what is produced and read,
    never just "shared file".
+   Journeys: run `skills/journeys/scripts/journeys_check.py`. Every step of every journey
+   needs a story, and every journey needs a story that plans its E2E. When journeys.md says
+   **Demo data: to plan** (or architecture has a Demo & test data section not built yet),
+   epic 1 gets a story for the demo data and persona accounts, because the walkthrough and the
+   E2E both depend on it.
 7. **Set status** — `backlog` while drafting; flip to `ready-for-dev` only when every section
    is complete, ACs are testable, scope is declared, the conflict check is clean, and
    `## Clarifications (CQ)` lists **no Open CQ** (Provisional is fine — cite it). Open CQ →
