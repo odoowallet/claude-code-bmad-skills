@@ -275,8 +275,16 @@ def deps_ok(st, s):
     return True
 
 
+def talk_lang():
+    v = cfg("languages", "communication") if CFG else ""
+    return "" if v.lower() in ("", "english", "en") else v
+
+
 def cmd_plan(_args):
     st = load()
+    if talk_lang():
+        print(f"Language: talk to the user in {talk_lang()} (languages.communication) — translate this output when you relay it; "
+              "agents' replies to you may stay in English")
     ss = st["stories"]
     waves = {}
     for sid, s in ss.items():
@@ -1231,6 +1239,9 @@ def cmd_allow_all(args):
 
 def cmd_hint(_args):
     """SessionStart: one line when a run is unfinished or allow_all is on; silent otherwise."""
+    if talk_lang():
+        print(f"dev-runner: talk to the user in {talk_lang()} (languages.communication in config.yaml) during dev runs too; "
+              "relay runner output and agent reports in that language.")
     on, src, _, _ = allow_all_state()
     if on:
         print(f"dev-runner: allow_all is ON ({src}) — tool calls are approved without prompts except the "

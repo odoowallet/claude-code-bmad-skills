@@ -10,6 +10,11 @@ effort: low
 
 # Dev run status
 
+Talk to the user in `languages.communication` from the project's config.yaml (`R init` and the
+session hint print it, for example Vietnamese): every progress line, question, summary and report you
+write for the user. Runner output and agent replies are English; translate them when you relay
+them. Commands, paths, branch names and commit messages stay as they are.
+
 1. Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/runner.py" status`.
    No run yet → say so, and that `/dev-runner:run` starts one once the planning handoff exists.
 2. Show the table, then one line on what comes next:

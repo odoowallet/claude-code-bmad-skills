@@ -17,6 +17,11 @@ effort: medium
 
 # Fix a PR's review comments
 
+Talk to the user in `languages.communication` from the project's config.yaml (`R init` and the
+session hint print it, for example Vietnamese): every progress line, question, summary and report you
+write for the user. Runner output and agent replies are English; translate them when you relay
+them. Commands, paths, branch names and commit messages stay as they are.
+
 `R` = `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/runner.py"`.
 Run each `R …` as ONE shell call.
 
