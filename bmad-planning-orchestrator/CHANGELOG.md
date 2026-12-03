@@ -4,6 +4,45 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.31.0] — 2026-12-03
+
+### Added
+- **New companion plugin `dev-runner` (0.1.0)** in the marketplace runs the handoff:
+  - `/dev-runner:run`: one approval, then a rolling queue of developer agents (sonnet /
+    medium, one worktree per story) and opus / medium reviewers, with local `--no-ff` merges
+    into the integration branch;
+  - tests: conflict-zone tests after each merge, E2E per `testPolicy.e2e` and the full suite
+    once at the end;
+  - stories that need a decision, conflict on merge, or fail review twice are parked;
+  - an end-of-run report; it never pushes;
+  - `/dev-runner:continue` resumes; `/dev-runner:status` shows the table;
+  - opt-in `dev_runner.allow_all` permission hook: approves everything except a safety floor
+    (push, reset --hard, deploy, sudo, rm -r outside the project, edits outside it) and logs
+    every decision to `<output>/.local/dev-run/permission-log.jsonl`.
+- `bmad` points to it: the router hint, `/bmad:next`, the handoff summary and the
+  `dev-run-prompt.md` header say "type `/dev-runner:run`" (pasting the prompt still works).
+  Config template gains the `dev_runner:` section. The Vietnamese guide gains "Chạy dev bằng
+  plugin dev-runner".
+
+## [0.30.1] — 2026-12-03
+
+### Fixed
+- **Dev runs kept prompting on read-only look-arounds** such as
+  `git show …; git ls-tree … | sort | tail; for b in …; do git ls-tree $b … 2>/dev/null | grep …; done`.
+  Allow rules never match chains, and the auto-allow hook approved only single commands.
+  New `hooks/scripts/readonly_cmd.py` checks the text (never runs it). The hook now approves
+  a chain only when every part only reads:
+  - git read subcommands, plus listing-only `branch` / `worktree` / `stash` / `remote`;
+  - text filters such as sort, head, tail, grep and wc;
+  - `find` without -exec / -delete;
+  - `for` loops, and redirects to /dev/null.
+
+  Substitution, background jobs, subshells, assignments, other redirects, `git -c`,
+  `--output`, `sort -o`, `xargs`, `sed` and anything that writes still go through the normal
+  prompt.
+- `dev-run-prompt.md` rule 8 applies one command per call to the orchestrator too; only pure
+  look-arounds may be chained. Preflight and the guide say what the hook approves.
+
 ## [0.30.0] — 2026-12-02
 
 ### Added

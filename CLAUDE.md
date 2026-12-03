@@ -19,6 +19,14 @@ dev tool does the coding. When editing or adding anything, if it starts to
 it off instead. This is the line reviewers must protect (`bmad:builder`'s
 `validate-skill.sh` flags scope leaks automatically).
 
+**The dev side is a separate plugin: `dev-runner/`.** It reads `handoff-manifest.json`
+and runs the stories: developer agents (sonnet) in worktrees, opus review, local `--no-ff`
+merges into the integration branch, and the tests the manifest plans. It also holds the
+opt-in `dev_runner.allow_all` permission hook, which has a safety floor and a log. Execution
+lives there and never in `bmad`. `dev-runner` still never pushes, opens PRs or deploys. The
+manifest (`runPolicy`, `modelPolicy`, `testPolicy`) is the only contract between the two
+plugins, so a schema change means updating `dev-runner/scripts/runner.py`.
+
 ## Architecture: marketplace → plugin → skills
 
 ```
@@ -29,7 +37,8 @@ bmad-planning-orchestrator/
 ├── agents/*.md                          # planning subagents (story-author, epic-scoper, readiness-auditor)
 ├── hooks/hooks.json + scripts/          # SessionStart context, Stop nudge, PreCompact brain flush,
 │                                        #   bmad:night floor/wake/continue (dormant unless a charter is open),
-│                                        #   publish guard, auto-allow (approves only safe planning actions)
+│                                        #   publish guard, auto-allow (approves only safe planning actions +
+│                                        #   read-only inspection chains, readonly_cmd.py)
 ├── scripts/*                            # SHARED utils referenced by skills via ${CLAUDE_PLUGIN_ROOT}
 └── resources/*.md                       # guides + bmad-method-mapping.md (skill→upstream credit)
 ```

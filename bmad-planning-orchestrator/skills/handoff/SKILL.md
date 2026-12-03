@@ -130,8 +130,10 @@ and write `{outputFolder}/dev-run-prompt.md`:
 - when the user asks "continue the run" and the file exists, regenerate it only if the
   manifest changed, and point to it.
 
-Then show the user the "How to use" lines and the path. Do not paste the prompt into a dev
-session yourself and never start the run.
+Then show the user the "How to use" lines and the path. With the **dev-runner** plugin the
+user types `/dev-runner:run` in a new session instead of pasting: it reads the same manifest
+(runPolicy, modelPolicy, testPolicy). Do not paste the prompt into a dev session yourself and
+never start the run.
 
 ### 7. Report to the user
 
@@ -139,11 +141,11 @@ Print a compact summary:
 
 ```
 Handoff manifest written → bmad-output/handoff-manifest.json
-  schemaVersion : 1.5
+  schemaVersion : 1.6
   test policy   : conflict checks per wave; full suite on <integration branch> -> main
   models        : implement <dev_model>/<dev_effort> (default sonnet/medium) · review <review_model>/<review_effort> (default opus/medium)
   run           : roll — approve once; the dev tool merges reviewed stories into <integration branch> locally and keeps going; you merge only the final PR
-  run prompt    : bmad-output/dev-run-prompt.md — open a new dev session and paste it
+  run           : new session in Auto mode → /dev-runner:run (dev-runner plugin), or paste bmad-output/dev-run-prompt.md
   critical risk : <K> stories (score 12-15 — the user approves their plan before dev starts)
   stories       : <N> ready-for-dev
   waves         : <W>  (wave 1 has <X> stories, can start immediately)

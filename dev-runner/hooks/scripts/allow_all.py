@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""dev-runner — PreToolUse permission hook: allow-all with a safety floor, and a log.
+
+Reads the hook JSON on stdin. Never runs the command it looks at.
+
+Always (when the project has a config.yaml with output_folder):
+  - approves this plugin's own scripts (runner.py: run state, local merges; never pushes).
+With `dev_runner.allow_all: true` in config.yaml:
+  - approves every other Bash command and every file edit inside the project, EXCEPT the
+    floor below, which is turned into a normal prompt ("ask") even in Auto mode;
+  - with `dev_runner.log: true` (default) appends every decision to
+    <output>/.local/dev-run/permission-log.jsonl (local, git-ignored).
+Floor (always asks):
+  git push / force / reset --hard / clean -f / branch -D / filter-branch / update-ref -d,
+  rm -r outside the project (absolute, ~, ..), sudo, curl|wget piped to a shell, dd / mkfs,
+  chmod -R 777, deploy and release tools (kubectl, terraform apply|destroy, helm install|
+  upgrade|uninstall, docker push, npm|pnpm|yarn publish, gh pr create|merge, gh release),
+  edits outside the project or the temp folder, edits of .git/ and .claude/settings*.json.
+Deny / ask rules in the user's settings still win over this hook.
+"""
+import datetime
+import json
+import os
+import re
+import sys
+
+ROOT = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
+PLUGIN = os.path.realpath(os.path.join(os.path.dirname(__file__), "..", ".."))
+
+FLOOR_BASH = [
+    (r"\bgit\b[^;&|\n]*\bpush\b", "git push (the run never pushes)"),
+    (r"\bgit\b[^;&|\n]*\breset\b[^;&|\n]*--hard\b", "git reset --hard"),
+    (r"\bgit\b[^;&|\n]*\bclean\b[^;&|\n]*\s-[a-zA-Z]*f", "git clean -f"),
+    (r"\bgit\b[^;&|\n]*\bbranch\b[^;&|\n]*\s-(D|d|-delete)\b", "deleting a branch"),
+    (r"\bgit\b[^;&|\n]*\b(filter-branch|filter-repo)\b", "history rewrite"),
+    (r"\bgit\b[^;&|\n]*\bupdate-ref\b[^;&|\n]*\s-d\b", "deleting a ref"),
+    (r"\brm\b[^;&|\n]*\s-[a-zA-Z]*[rR][a-zA-Z]*\b[^;&|\n]*\s(/|~|\$HOME|\.\.)", "rm -r outside the project"),
+    (r"(^|[;&|(\s])sudo\b", "sudo"),
+    (r"\b(curl|wget)\b[^;&\n]*\|\s*(ba|z|da)?sh\b", "piping a download into a shell"),
+    (r"(^|[;&|\s])(dd\s+if=|mkfs)", "disk write"),
+    (r"\bchmod\b[^;&|\n]*-R[^;&|\n]*\b777\b", "chmod -R 777"),
+    (r"(^|[;&|\s])kubectl\b", "kubectl (cluster)"),
+    (r"\bterraform\s+(apply|destroy)\b", "terraform apply / destroy"),
+    (r"\bhelm\s+(install|upgrade|uninstall|delete|rollback)\b", "helm release change"),
+    (r"\bdocker\s+push\b", "docker push"),
+    (r"\b(npm|pnpm|yarn)\s+publish\b", "package publish"),
+    (r"\bgh\s+(pr\s+(create|merge)|release)\b", "gh pr create / merge / release"),
+]
+
+
+def cfg_text():
+    import glob
+    for c in [os.path.join(ROOT, "bmad-output", "config.yaml")] + sorted(glob.glob(os.path.join(ROOT, "*", "config.yaml"))):
+        try:
+            t = open(c, encoding="utf-8").read()
+        except OSError:
+            continue
+        if "output_folder" in t:
+            return t
+    return ""
+
+
+def cfg(text, section, key):
+    inside = False
+    for line in text.splitlines():
+        if re.match(r"^[^\s#]", line):
+            inside = line.split(":", 1)[0].strip() == section
+            continue
+        m = re.match(r"^\s+" + re.escape(key) + r":\s*(.*)$", line)
+        if inside and m:
+            return re.sub(r"\s+#.*$", "", m.group(1)).strip().strip("\"'").lower()
+    return ""
+
+
+def exclude_local(rel):
+    """Keep <output>/.local/ out of git (.git/info/exclude); the log is never committed."""
+    import subprocess
+    try:
+        gd = subprocess.run(["git", "-C", ROOT, "rev-parse", "--git-common-dir"],
+                            capture_output=True, text=True).stdout.strip()
+        if not gd:
+            return
+        path = os.path.join(gd if os.path.isabs(gd) else os.path.join(ROOT, gd), "info", "exclude")
+        cur = open(path, encoding="utf-8").read() if os.path.isfile(path) else ""
+        line = "/" + rel.strip("/") + "/"
+        if line not in cur.split("\n"):
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "a", encoding="utf-8") as f:
+                f.write(("\n" if cur and not cur.endswith("\n") else "") + line + "\n")
+    except OSError:
+        pass
+
+
+def decide(decision, reason):
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse",
+                                             "permissionDecision": decision,
+                                             "permissionDecisionReason": "dev-runner: " + reason}}))
+
+
+def own_script(cmd):
+    c = cmd.strip()
+    if re.search(r"[;&|`<>]|\$\(|\n", c):
+        return False
+    roots = [re.escape(PLUGIN), r"\$\{CLAUDE_PLUGIN_ROOT\}", r"\$CLAUDE_PLUGIN_ROOT"]
+    rx = r'^bash\s+"?(' + "|".join(roots) + r')/scripts/py\.sh"?\s+"?(' + "|".join(roots) + r')/scripts/runner\.py"?(\s|$)'
+    return bool(re.match(rx, c)) and ".." not in c
+
+
+def inside(path, base):
+    return path == base or path.startswith(base.rstrip("/") + "/")
+
+
+def edit_floor(path):
+    p = os.path.realpath(os.path.expanduser(path))
+    tmps = [os.path.realpath(t) for t in ("/tmp", os.environ.get("TMPDIR", "/tmp"))]
+    if not (inside(p, ROOT) or any(inside(p, t) for t in tmps)):
+        return "edit outside the project"
+    rel = os.path.relpath(p, ROOT)
+    if rel == ".git" or rel.startswith(".git/") or "/.git/" in "/" + rel:
+        return "edit inside .git/"
+    if re.match(r"^\.claude/settings(\.local)?\.json$", rel):
+        return "edit of Claude permission settings"
+    return ""
+
+
+def main():
+    try:
+        data = json.loads(sys.stdin.read() or "{}")
+    except ValueError:
+        return 0
+    text = cfg_text()
+    if not text:
+        return 0
+    tool = data.get("tool_name", "")
+    ti = data.get("tool_input") or {}
+    cmd = ti.get("command", "") if tool == "Bash" else ""
+    if tool == "Bash" and own_script(cmd):
+        decide("allow", "own run-state script")
+        return 0
+    if cfg(text, "dev_runner", "allow_all") != "true":
+        return 0
+
+    if tool == "Bash":
+        subject = cmd
+        hit = next((why for rx, why in FLOOR_BASH if re.search(rx, cmd)), "")
+    elif tool in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
+        subject = ti.get("file_path") or ti.get("notebook_path") or ""
+        hit = edit_floor(subject) if subject else ""
+    else:
+        return 0
+
+    decision = "ask" if hit else "allow"
+    decide(decision, ("safety floor: " + hit) if hit else "allow_all (logged)")
+
+    if cfg(text, "dev_runner", "log") != "false":
+        m = re.search(r"^\s*output_folder:\s*['\"]?([^'\"#\s]+)", text, re.M)
+        out = os.path.join(ROOT, m.group(1).rstrip("/") if m and "{{" not in m.group(1) else "bmad-output")
+        d = os.path.join(out, ".local", "dev-run")
+        try:
+            if not os.path.isdir(d):
+                os.makedirs(d, exist_ok=True)
+                exclude_local(os.path.relpath(os.path.dirname(d), ROOT))
+            with open(os.path.join(d, "permission-log.jsonl"), "a", encoding="utf-8") as f:
+                f.write(json.dumps({
+                    "ts": datetime.datetime.now().isoformat(timespec="seconds"),
+                    "session": data.get("session_id", "")[:8],
+                    "agent": data.get("agent_type") or data.get("agent_id") or "main",
+                    "tool": tool, "subject": subject[:2000], "decision": decision,
+                    "reason": hit}, ensure_ascii=False) + "\n")
+        except OSError:
+            pass
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

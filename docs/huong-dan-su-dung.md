@@ -576,7 +576,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/preflig
 - `acceptEdits` chỉ tự duyệt việc sửa file. Mọi lệnh Bash không khớp luật allow vẫn bị hỏi, và agent chạy nền đứng chờ cả đêm.
 - Luật allow **không khớp lệnh nối** `&&`, `;`, `|`. Agent dev phải chạy từng lệnh một (dòng Dev run trong story đã dặn).
 - Chạy `--for dev`, áp luật được đề xuất. Hoặc mở phiên code chạy đêm ở chế độ **Auto** (terminal: `claude --permission-mode auto`; VS Code: chọn *Auto* dưới ô chat): Claude tự đánh giá lệnh an toàn rồi duyệt, không hỏi.
-- Hook tự duyệt của bmad **không** duyệt lệnh của agent dev, vì bmad chỉ lập kế hoạch.
+- Hook tự duyệt của bmad **không** duyệt lệnh làm việc của agent dev (sửa code, merge, chạy test), vì bmad chỉ lập kế hoạch. Nó chỉ duyệt lệnh **chỉ đọc**, kể cả khi nối chuỗi, ví dụ `git show … ; git ls-tree … | sort | tail` hay vòng `for … do git ls-tree …; done`, với điều kiện **mọi** đoạn đều chỉ đọc. Chỉ cần một đoạn ghi, xóa hay gọi lệnh khác (`$(…)`, `xargs`, `sed`, ghi ra file) thì vẫn hỏi.
 
 **Khi context của agent quá lớn (vài trăm nghìn token):**
 - Tách story to, xem giới hạn kích thước ở mục "Cấu trúc một story".
@@ -621,7 +621,7 @@ Không cần nhớ câu lệnh. Trong phiên lập kế hoạch, gõ `/bmad:next
 
 1. Chưa có kế hoạch wave: Claude chạy `bmad:parallel-plan`.
 2. Đã có kế hoạch: `bmad:handoff` viết **`bmad-output/dev-run-prompt.md`**. Đây là đoạn văn soạn sẵn đủ luật chạy: duyệt một lần, merge tạm vào nhánh tích hợp, model, test, gác lại việc cần bạn quyết, không push.
-3. Bạn mở **một phiên dev mới** ở chế độ **Auto** rồi **dán nội dung file đó**. Xong.
+3. Bạn mở **một phiên dev mới** ở chế độ **Auto**, rồi gõ **`/dev-runner:run`** nếu đã cài plugin `dev-runner` (mục dưới), hoặc **dán nội dung file đó**. Xong.
    - Terminal: `claude --permission-mode auto`.
    - VS Code: mở cuộc trò chuyện mới, chọn *Auto* ở nút chế độ dưới ô chat **trước khi dán**. Nếu không chọn, mỗi lệnh Bash sẽ bị hỏi quyền.
 4. Đang chạy dở, hoặc phiên dev bị tắt: nói *"continue the run"* trong phiên dev, hoặc mở phiên mới rồi dán lại file. Story đã merge vào nhánh tích hợp sẽ được bỏ qua.
@@ -629,6 +629,46 @@ Không cần nhớ câu lệnh. Trong phiên lập kế hoạch, gõ `/bmad:next
 Cuối mỗi lượt, dòng nhắc `BMAD: …` cũng ghi đúng việc cần làm, ví dụ *"Open a new dev session … and paste bmad-output/dev-run-prompt.md"*. Bản đồ quy trình ghi ở bước handoff: *"run: paste dev-run-prompt.md into a new dev session"*.
 
 Plugin không tự dán và không tự chạy. Nó chỉ soạn sẵn câu lệnh cho bạn.
+
+### Chạy dev bằng plugin `dev-runner`
+
+`bmad` chỉ lập kế hoạch. Phần chạy dev nằm trong plugin riêng **`dev-runner`**, cùng marketplace. Nó đọc `handoff-manifest.json` và chạy hết các wave.
+
+**Cài:** trên VS Code gõ `/plugins` → tab *Plugins* → cài `dev-runner`. Trên CLI: `/plugin install dev-runner@bmad-method-harness`.
+
+**Chạy:**
+1. Mở tab Claude mới (VS Code: Command Palette → *Open in New Tab*), chọn **Auto** ở nút chế độ dưới ô chat.
+2. Gõ `/dev-runner:run`. Plugin in kế hoạch: các wave, story nào cần story nào, model, cách test, lệnh test. Nếu chưa biết lệnh test, nó đọc `pixi.toml`, `package.json`… và đề xuất.
+3. Bạn trả lời **"ok" một lần**. Từ đó nó chạy đến hết, không hỏi giữa chừng:
+   - mỗi story một worktree và một agent **developer (sonnet)**, tối đa `maxParallel` agent cùng lúc;
+   - story xong thì giao agent **reviewer (opus)**; có lỗi chặn thì sửa một vòng rồi review lại;
+   - review đạt thì merge `--no-ff` vào nhánh tích hợp (trên máy, trong `.worktrees/`), rồi chạy test vùng xung đột;
+   - story nào đủ phụ thuộc là chạy ngay, không chờ cả wave;
+   - story cần bạn quyết, bị xung đột khi merge, hoặc review hỏng hai lần thì được **gác lại** kèm ghi chú, các story khác vẫn chạy.
+4. Hết hàng đợi: chạy E2E bị ảnh hưởng một lần, full test một lần, rồi in **báo cáo** gồm bảng story, thứ tự merge, câu hỏi của story bị gác, kết quả test.
+5. Bạn tự push và mở PR `integration/… → main`. `dev-runner` **không bao giờ push**.
+
+**Bị ngắt** (đóng tab, máy ngủ, hết quota): mở tab mới, gõ `/dev-runner:continue`. Story đã merge được bỏ qua. `/dev-runner:status` cho xem tiến độ bất cứ lúc nào. Khi mở phiên mới, nếu còn lượt chạy dở, Claude sẽ nhắc.
+
+**Cho chạy hết, không hỏi quyền (`allow_all`), kèm log:**
+
+```yaml
+# bmad-output/config.yaml
+dev_runner:
+  allow_all: true     # mặc định false
+  log: true
+```
+
+- Mọi lệnh và mọi lần sửa file trong dự án được tự duyệt.
+- **Sàn an toàn**, luôn hỏi lại kể cả ở chế độ Auto:
+  - `git push`, `reset --hard`, `clean -f`, xóa nhánh;
+  - `rm -r` ra ngoài dự án, `sudo`, `curl … | sh`;
+  - `kubectl`, `terraform apply`, `helm`, `docker push`, publish package, `gh pr create/merge`, `gh release`;
+  - sửa file ngoài dự án, trong `.git/` hoặc `.claude/settings*.json`.
+- Mọi quyết định (*allow* hoặc *ask*) được ghi vào `bmad-output/.local/dev-run/permission-log.jsonl`, chỉ trên máy bạn, không commit. Muốn xem lại thì gõ `/dev-runner:status` rồi nhờ tóm tắt log.
+- Luật deny hoặc ask bạn tự đặt trong settings vẫn được ưu tiên.
+
+Trạng thái, báo cáo và log nằm trong `bmad-output/.local/dev-run/`. `sprint-status.yaml` được cập nhật theo: `in-progress` khi story đang chạy, `review` khi đã merge vào nhánh tích hợp, `done` sau khi PR cuối được merge.
 
 ### Chạy hết wave này sang wave kia (`parallel.run: roll`, mặc định)
 

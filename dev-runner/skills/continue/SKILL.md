@@ -1,0 +1,27 @@
+---
+name: continue
+description: |
+  Resume an unfinished dev run after the tab was closed, the machine slept, the quota ran
+  out, or parked stories were answered. Re-reads the run state, skips stories already merged
+  into the integration branch, re-reviews branches whose agent is gone, and goes on with the
+  same loop as /dev-runner:run. Started only by the user typing /dev-runner:continue.
+disable-model-invocation: true
+allowed-tools: Bash, Read, Edit, Agent, SendMessage
+effort: medium
+---
+
+# Continue a dev run
+
+`R` = `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/runner.py"`.
+
+1. `R init`. It keeps every story's status, marks branches already merged into the
+   integration branch as merged, and turns stories whose agent is gone into `review` (the
+   branch has commits) or `queued` (it has none).
+2. Parked stories the user has just answered in this conversation: put their answer into
+   the brief you give the developer, then `R set <id> queued --note "answered: <one line>"`.
+   Parked stories nobody answered stay parked.
+3. Stories in `review`: spawn the reviewer for them first (they already have code).
+4. If the run was approved before, do not ask again: show `R status --line` and go on.
+   Otherwise follow step 1 of `/dev-runner:run` (one approval).
+5. Then follow `/dev-runner:run` from **2. The loop** to the end:
+   `${CLAUDE_PLUGIN_ROOT}/skills/run/SKILL.md`.

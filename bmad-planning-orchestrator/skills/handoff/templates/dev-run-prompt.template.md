@@ -11,6 +11,9 @@
 
 To resume later, say "continue the run" in that session or paste it again.
 
+Have the **dev-runner** plugin? Skip the paste: type `/dev-runner:run` in the new session
+(`/dev-runner:continue` to resume). It follows the same rules from the handoff manifest.
+
 <!-- Written by the handoff skill from handoff-manifest.json (runPolicy, modelPolicy,
      testPolicy). Plain language on purpose: it names no planning tool. For
      runPolicy.mode = merge-gate, replace steps 1, 3 and 5 with the merge-gate lines at the end. -->
@@ -46,7 +49,9 @@ not paste it.
    question) is parked with a brief of 10 lines at most. Continue with the other stories; do
    not ask me in the middle of the run.
 8. Never push, open a PR, or merge into any other branch. Run one command per shell call
-   (no `cd … &&`), so the allow rules match.
+   (no `cd … &&`, no `for` loops around git), so the allow rules match. This applies to you
+   as well as to every agent. Only pure look-arounds (git show / log / ls-tree piped into
+   sort, head, grep) may be chained; anything that writes, merges or tests runs alone.
 9. Keep your own context small: track progress in a state file; agents reply in 15 lines at
    most.
 
