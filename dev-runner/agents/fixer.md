@@ -32,6 +32,7 @@ failing test or the bug, and the story behind it if any. Work only in that workt
 ## Rules
 
 - One command per shell call. Never push, merge, rebase, switch branches or delete anything
+- Never wrap commands in `bash -c "…"` or `sh -c`: run each one directly. Look-arounds (git show / log / grep piped to head) may be chained; anything that writes runs alone.
   outside the fix. Install nothing outside the project's own package manager.
 - The fix needs a decision: a migration on shared data, money, a public contract, env or
   prod settings, or two valid behaviors. Reply `NEEDS-DECISION:` with 10 lines at most.
