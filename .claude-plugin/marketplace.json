@@ -5,7 +5,7 @@
     "url": "https://github.com/aj-geddes"
   },
   "description": "A community marketplace hosting the BMAD Planning & Orchestrator — a Claude Code harness for the BMAD Method by the BMAD Code Organization, focused on planning, roadmapping, and conflict-free parallel orchestration. Also hosts three companions: dev-runner (runs the handed-off stories wave after wave), bmad-cq-gate (decide CQs before coding) and pixi-env (pixi-only environments).",
-  "version": "0.34.0",
+  "version": "0.34.1",
   "plugins": [
     {
       "name": "bmad",
@@ -31,7 +31,7 @@
     {
       "name": "dev-runner",
       "source": "./dev-runner",
-      "version": "0.6.0",
+      "version": "0.6.1",
       "description": "Dev-side companion to bmad: runs the stories of a handoff-manifest.json wave after wave — one sonnet developer per story in its own worktree, opus review, local --no-ff merges into the integration branch, conflict-zone tests, E2E and the full suite once. Resolves merge conflicts (stories and main) keeping both sides, root-causes and fixes failing tests, and hunts bugs across the batch (/dev-runner:bugs, /dev-runner:fix). One approval; one more OK to push and open the PR. Optional allow_all permission hook with a safety floor and a command log.",
       "category": "development",
       "keywords": [

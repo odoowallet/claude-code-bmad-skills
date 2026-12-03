@@ -4,6 +4,12 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.34.1] — 2026-12-03
+
+### Changed
+- Config template: `dev_runner.pr_base` and `pr_branch` stay empty, because each epic's handoff
+  names the branch and the target. Set them only to force one value for every epic.
+
 ## [0.34.0] — 2026-12-03
 
 ### Added

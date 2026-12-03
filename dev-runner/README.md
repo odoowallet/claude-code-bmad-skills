@@ -47,6 +47,10 @@ dev-side companion of the `bmad` planning plugin: `bmad` plans and writes
      until the PR is merged, by you, or by itself with `auto_merge: true`;
    - `report`: it stops at the report and you push.
 
+   The PR's branch and target come from each epic's handoff, so nothing changes in
+   config.yaml from one epic to the next. To change them for one run, add `--pr-base`,
+   `--pr-branch` or `--finish` to the approval, or use `runner.py pr-config`.
+
    Every stop shows one card: done, missing, next step, continue or stop.
    `/dev-runner:status` shows it too.
 
@@ -88,8 +92,8 @@ dev_runner:
   sync_from: ""         # sync from this branch instead, e.g. develop
   post_pr_replies: false  # true = pr-fix may post the drafted replies after your OK
   finish: pr            # report | pr (one OK → push + open the PR) | merged (… until the PR is merged)
-  pr_base: ""           # PR target; empty = the handoff's final-PR target
-  pr_branch: ""         # remote name of the integration branch; empty = same name
+  pr_base: ""           # empty (recommended): each epic's handoff names the PR target
+  pr_branch: ""         # empty: the handoff's integration branch, spelled as on the remote
   pr_draft: false
   auto_merge: false     # finish: merged only — merge when approved (or no review needed) and green
   merge_method: merge   # merge | squash | rebase

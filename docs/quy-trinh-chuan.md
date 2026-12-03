@@ -107,6 +107,8 @@ Sau báo cáo, `dev-runner` đi tiếp tới PR theo `dev_runner.finish`:
 | `pr` (mặc định) | Hiện **thẻ dừng** và hỏi **một lần OK**. Sau đó tự push nhánh tích hợp (không force) và mở PR kèm mô tả viết sẵn. |
 | `merged` | Như `pr`, rồi tự sửa CI đỏ, comment review, conflict với nhánh đích, push tiếp cho tới khi PR được merge. Bạn bấm merge; hoặc bật `auto_merge: true` để nó tự merge khi đã approve và CI xanh. |
 
+Nhánh và đích của PR lấy theo bàn giao của **từng epic**, nên sang epic khác không phải sửa config. Muốn đổi riêng cho một lượt chạy, nói lúc duyệt kế hoạch.
+
 Mỗi lần dừng, plugin in **một thẻ** cố định thay vì để bạn phải hỏi "còn thiếu gì":
 
 ```

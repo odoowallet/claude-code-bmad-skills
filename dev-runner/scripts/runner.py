@@ -64,6 +64,9 @@ plugin (handoff-manifest.json, schema >= 1.5) and keeps the run state in
                                  as dev_runner.pr_branch) and open the PR → dev_runner.pr_base when there
                                  is none (body: <output>/.local/dev-run/pr-body.md). --yes records the
                                  user's one OK; the permission hook always asks for that call
+  runner.py pr-config [--pr-base B] [--pr-branch NAME] [--finish report|pr|merged]
+                                 this run's PR settings (also accepted by `approve`); without flags it
+                                 shows them and where each comes from: this run > config.yaml > handoff
   runner.py pr-state [N]         the PR's checks, reviews, open threads and the next action (gh, read-only)
   runner.py pr-wait [--minutes M] wait while the PR's checks run, then print its state
   runner.py land                 merge the PR (finish: merged + auto_merge: true; approved or no review
@@ -169,10 +172,16 @@ def now():
     return datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
 
 
+RUN_PR = {}   # this run's own PR settings (set at approval / `pr-config`), loaded with the state
+
+
 def load():
     if not os.path.isfile(STATE):
         raise SystemExit("no run yet: run `runner.py init` (the /dev-runner:run skill does it)")
-    return json.load(open(STATE, encoding="utf-8"))
+    st = json.load(open(STATE, encoding="utf-8"))
+    RUN_PR.clear()
+    RUN_PR.update(st.get("pr_settings") or {})
+    return st
 
 
 def save(st):
@@ -264,7 +273,7 @@ def cmd_init(_args):
                                             "full": cfg("dev_runner", "test_full")},
         "approved": old.get("approved", False), "started": old.get("started", now()),
         "fixes": old.get("fixes", {}), "sync": old.get("sync", {}),
-        "finish": old.get("finish", {}), "prs": old.get("prs", {}), "evidence": old.get("evidence", {}),
+        "finish": old.get("finish", {}), "prs": old.get("prs", {}), "pr_settings": old.get("pr_settings", {}), "evidence": old.get("evidence", {}),
         "approved_ids": approved_ids, "pending": pending,
         "security": {"level": (m.get("securityPolicy") or {}).get("level") or cfg("security", "level", "standard"),
                      "depCheck": (m.get("securityPolicy") or {}).get("depCheck") or cfg("security", "dep_check", "auto"),
@@ -354,6 +363,8 @@ def cmd_plan(_args):
                                   + ("merge it when approved and green" if cfg("dev_runner", "auto_merge", "false").lower() == "true"
                                      else "until it is ready; you merge it")}[fm]
           + "  (dev_runner.finish)")
+    if fm != "report":
+        print("  " + pr_line(st) + " — to change it for this run only, add --pr-base / --pr-branch / --finish to the approval")
     for w in sorted(waves, key=lambda x: (x is None, x)):
         row = []
         for s in sorted(waves[w], key=lambda v: v["short"]):
@@ -405,6 +416,7 @@ def cmd_approve(args):
     for k in ("focused", "e2e", "full"):
         if f"--{k}" in args:
             st["commands"][k] = args[args.index(f"--{k}") + 1]
+    take_pr_flags(st, args)
     st["approved"] = True
     st["approved_ids"] = list(st["stories"])
     added, st["pending"] = st.get("pending") or [], []
@@ -412,6 +424,7 @@ def cmd_approve(args):
     if added:
         print("approved the new stories: " + ", ".join(st["stories"][s]["short"] for s in added))
     print("approved — run every wave back to back; do not ask the user again until the end")
+    print(pr_line(st))
     return 0
 
 
@@ -1323,16 +1336,71 @@ PR_BODY = os.path.join(STATE_DIR, "pr-body.md")
 
 
 def finish_mode():
-    f = (cfg("dev_runner", "finish", "pr") or "pr").lower()
+    f = (RUN_PR.get("finish") or cfg("dev_runner", "finish", "pr") or "pr").lower()
     return f if f in ("report", "pr", "merged") else "pr"
 
 
 def pr_base(st):
-    return cfg("dev_runner", "pr_base") or st["main"]
+    """This run's setting, else the project's config, else the handoff's final-PR target (per epic)."""
+    return RUN_PR.get("base") or cfg("dev_runner", "pr_base") or st["main"]
+
+
+def remote_twin(name):
+    """The remote branch whose name matches `name` ignoring case (epic-abc-1 vs epic-ABC-1), from the
+    remote-tracking refs (no network); the name itself when there is none."""
+    refs = git("for-each-ref", "--format=%(refname:strip=3)", "refs/remotes/origin").stdout.split()
+    if name in refs:
+        return name
+    same = [r for r in refs if r.lower() == name.lower()]
+    return same[0] if len(same) == 1 else name
 
 
 def pr_head(st):
-    return cfg("dev_runner", "pr_branch") or st["integration"]
+    """This run's setting, else the project's config, else the integration branch the handoff names
+    (spelled as the remote already spells it)."""
+    return RUN_PR.get("branch") or cfg("dev_runner", "pr_branch") or remote_twin(st["integration"])
+
+
+def pr_source(key, cfg_key):
+    return "this run" if RUN_PR.get(key) else ("config.yaml" if cfg("dev_runner", cfg_key) else "handoff")
+
+
+PR_FLAGS = (("--pr-base", "base"), ("--pr-branch", "branch"), ("--finish", "finish"))
+
+
+def take_pr_flags(st, args):
+    changed = False
+    for flag, key in PR_FLAGS:
+        if flag in args and args.index(flag) + 1 < len(args):
+            val = args[args.index(flag) + 1].strip()
+            if key == "finish" and val and val not in ("report", "pr", "merged"):
+                raise SystemExit("--finish takes report | pr | merged")
+            st.setdefault("pr_settings", {})[key] = val
+            RUN_PR[key] = val
+            changed = True
+    return changed
+
+
+def pr_line(st):
+    src = pr_source('branch', 'pr_branch')
+    if src == "handoff" and pr_head(st) != st["integration"]:
+        src = f"the remote's existing {pr_head(st)}"
+    return (f"PR: {pr_head(st)} → {pr_base(st)} (branch from {src}, "
+            f"target from {pr_source('base', 'pr_base')}) · finish: {finish_mode()} (from "
+            f"{'this run' if RUN_PR.get('finish') else 'config.yaml'})")
+
+
+def cmd_pr_config(args):
+    """Show or change this run's PR settings: --pr-base B --pr-branch NAME --finish report|pr|merged
+    (an empty value goes back to config.yaml / the handoff)."""
+    st = load()
+    if take_pr_flags(st, args):
+        st["pr_settings"] = {k: v for k, v in st["pr_settings"].items() if v}
+        RUN_PR.clear()
+        RUN_PR.update(st["pr_settings"])
+        save(st)
+    print(pr_line(st))
+    return 0
 
 
 def plain_mode():
@@ -1893,7 +1961,7 @@ def cmd_hint(_args):
         return 0
     if not os.path.isfile(STATE):
         return 0
-    st = json.load(open(STATE, encoding="utf-8"))
+    st = load()
     left = [s for s in st["stories"].values() if s["status"] != "merged"]
     try:
         code, _auto, _d, _m = next_step(st, online=False)
@@ -1920,7 +1988,7 @@ def main(argv):
             "pr-set": cmd_pr_set, "pr-replies": cmd_pr_replies, "allow-all": cmd_allow_all,
             "evidence": cmd_evidence, "fix-review": cmd_fix_review, "finish-set": cmd_finish_set,
             "publish": cmd_publish, "pr-state": cmd_pr_state, "pr-wait": cmd_pr_wait, "land": cmd_land,
-            "next-step": cmd_next_step}
+            "next-step": cmd_next_step, "pr-config": cmd_pr_config}
     if argv[0] not in cmds:
         print(__doc__)
         return 1
