@@ -7,6 +7,8 @@ keywords: "BMAD, dev-runner, quy trình, Claude Code, VS Code"
 
 # Quy trình chuẩn: lập kế hoạch → chạy dev → PR
 
+> Bản trực quan, kèm hai ví dụ từng bước (app sổ thu chi, phần mềm tiệm cầm đồ Next.js + Tauri + sidecar): mở [quy-trinh-chuan.html](quy-trinh-chuan.html) trên trình duyệt.
+
 Tài liệu này dành cho mọi người trong nhóm, kể cả người mới. Làm đúng các bước dưới đây là đủ dùng hằng ngày. Mỗi vai trò (PO/BA, Tech lead, UX, Dev, QA, DevOps, Bảo mật) làm phần nào: xem [Hướng dẫn theo vai trò](huong-dan-theo-vai-tro.md). Khi cần chi tiết, xem [Hướng dẫn sử dụng](huong-dan-su-dung.md).
 
 Có hai plugin, mỗi cái một việc:
