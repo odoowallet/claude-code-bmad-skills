@@ -61,6 +61,7 @@ Kiểm tra: mở tab mới, gõ `/bmad:` và `/dev-runner:`. Phải thấy danh 
      test_full: "pixi run test"
    ```
 
+   Muốn bật `allow_all` một lần cho mọi dự án trên máy: tạo `~/.claude/dev-runner.yaml` gồm `allow_all: true` và `log: true`. Dự án nào cần tắt thì ghi `allow_all: false` trong config của dự án đó.
 3. Trên VS Code, đặt chế độ mặc định: Settings → tìm `claudeCode.initialPermissionMode`, chọn *acceptEdits*. Khi chạy dev, chọn **Auto** ở nút dưới ô chat.
 
 ## 3. Mỗi epic: hai tab, sáu bước

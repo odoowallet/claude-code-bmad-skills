@@ -72,6 +72,12 @@ dev_runner:
   post_pr_replies: false  # true = pr-fix may post the drafted replies after your OK
 ```
 
+**On for the whole machine.** `runner.py allow-all on --machine` (or the
+`~/.claude/dev-runner.yaml` file with `allow_all: true`) turns allow_all on for every project.
+A project that sets `dev_runner.allow_all: false` in its config.yaml stays off. Projects
+without the planning plugin log to `~/.claude/dev-runner/logs/`. Check what applies where you
+are with `runner.py allow-all status`.
+
 **allow_all safety floor.** These are always asked, even in Auto mode:
 - `git push`, `reset --hard`, `clean -f`, branch deletion, history rewrites;
 - `rm -r` outside the project, `sudo`, `curl … | sh`, `dd`, `mkfs`, `chmod -R 777`;

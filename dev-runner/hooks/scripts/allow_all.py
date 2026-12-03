@@ -3,13 +3,17 @@
 
 Reads the hook JSON on stdin. Never runs the command it looks at.
 
-Always (when the project has a config.yaml with output_folder):
-  - approves this plugin's own scripts (runner.py: run state, local merges; never pushes).
-With `dev_runner.allow_all: true` in config.yaml:
+Always (when the project has a config.yaml with output_folder, or allow_all is on for the machine):
+  - approves this plugin's own scripts (runner.py: run state, local merges; never pushes)
+    and read-only inspection.
+allow_all is ON when the project's config.yaml says `dev_runner.allow_all: true`, or when it says
+nothing and the machine-wide file ~/.claude/dev-runner.yaml says `allow_all: true`
+(a project's explicit `false` always wins). When it is on:
   - approves every other Bash command and every file edit inside the project, EXCEPT the
     floor below, which is turned into a normal prompt ("ask") even in Auto mode;
-  - with `dev_runner.log: true` (default) appends every decision to
-    <output>/.local/dev-run/permission-log.jsonl (local, git-ignored).
+  - with `log: true` (default) appends every decision to <output>/.local/dev-run/permission-log.jsonl
+    (local, git-ignored), or, in a project without the planning plugin, to
+    ~/.claude/dev-runner/logs/<project>-<hash>/permission-log.jsonl.
 Floor (always asks):
   git push / force / reset --hard / clean -f / branch -D / filter-branch / update-ref -d,
   rm -r outside the project (absolute, ~, ..), sudo, curl|wget piped to a shell, dd / mkfs,
@@ -126,6 +130,40 @@ def exclude_local(rel):
         pass
 
 
+USER_CFG = os.path.join(os.path.expanduser("~"), ".claude", "dev-runner.yaml")
+
+
+def user_val(key):
+    """`key: value` from the machine-wide ~/.claude/dev-runner.yaml (flat keys)."""
+    try:
+        for line in open(USER_CFG, encoding="utf-8"):
+            m = re.match(r"^\s*" + re.escape(key) + r":\s*(.*)$", line)
+            if m:
+                return re.sub(r"\s+#.*$", "", m.group(1)).strip().strip("\"'").lower()
+    except OSError:
+        pass
+    return ""
+
+
+def setting(text, key, default):
+    """Project config.yaml wins when it sets the key; else the machine-wide file; else default."""
+    v = cfg(text, "dev_runner", key) if text else ""
+    if v in ("true", "false"):
+        return v
+    v = user_val(key)
+    return v if v in ("true", "false") else default
+
+
+def log_dir(text):
+    if text:
+        m = re.search(r"^\s*output_folder:\s*['\"]?([^'\"#\s]+)", text, re.M)
+        out = os.path.join(ROOT, m.group(1).rstrip("/") if m and "{{" not in m.group(1) else "bmad-output")
+        return os.path.join(out, ".local", "dev-run"), True
+    import hashlib
+    tag = os.path.basename(ROOT) + "-" + hashlib.sha1(ROOT.encode()).hexdigest()[:6]
+    return os.path.join(os.path.expanduser("~"), ".claude", "dev-runner", "logs", tag), False
+
+
 def decide(decision, reason):
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse",
                                              "permissionDecision": decision,
@@ -176,7 +214,8 @@ def main():
     except ValueError:
         return 0
     text = cfg_text()
-    if not text:
+    on = setting(text, "allow_all", "false") == "true"
+    if not text and not on:
         return 0
     tool = data.get("tool_name", "")
     ti = data.get("tool_input") or {}
@@ -190,7 +229,7 @@ def main():
         if readonly_cmd.check(cmd):
             decide("allow", "read-only inspection (every part only reads)")
             return 0
-    if cfg(text, "dev_runner", "allow_all") != "true":
+    if not on:
         return 0
 
     if tool == "Bash":
@@ -207,14 +246,13 @@ def main():
     decision = "ask" if hit else "allow"
     decide(decision, ("safety floor: " + hit) if hit else "allow_all (logged)")
 
-    if cfg(text, "dev_runner", "log") != "false":
-        m = re.search(r"^\s*output_folder:\s*['\"]?([^'\"#\s]+)", text, re.M)
-        out = os.path.join(ROOT, m.group(1).rstrip("/") if m and "{{" not in m.group(1) else "bmad-output")
-        d = os.path.join(out, ".local", "dev-run")
+    if setting(text, "log", "true") != "false":
+        d, in_project = log_dir(text)
         try:
             if not os.path.isdir(d):
                 os.makedirs(d, exist_ok=True)
-                exclude_local(os.path.relpath(os.path.dirname(d), ROOT))
+                if in_project:
+                    exclude_local(os.path.relpath(os.path.dirname(d), ROOT))
             with open(os.path.join(d, "permission-log.jsonl"), "a", encoding="utf-8") as f:
                 wt, branch = where(data, subject)
                 f.write(json.dumps({

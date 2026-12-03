@@ -1,5 +1,16 @@
 # Changelog — dev-runner
 
+## [0.4.1] — 2026-12-03
+
+### Added
+- **allow_all for the whole machine.** `~/.claude/dev-runner.yaml` with `allow_all: true`
+  turns it on for every project; the hook reads it at every call.
+  - A project's own `dev_runner.allow_all` (true or false) in its config.yaml wins.
+  - Projects without the planning plugin are covered too. They log to
+    `~/.claude/dev-runner/logs/<project>-<hash>/`.
+- `runner.py allow-all on|off|status [--machine]` sets it for the project or for the machine,
+  and says which setting applies here. The session hint says where allow_all comes from.
+
 ## [0.4.0] — 2026-12-03
 
 ### Added

@@ -37,6 +37,10 @@ plugin (handoff-manifest.json, schema >= 1.5) and keeps the run state in
                                  triage item K: fix | question | disagree | done | skip
   runner.py pr-replies N         draft replies for PR N into <output>/.local/dev-run/pr-N-replies.md
                                  (posting them is the user's call: dev_runner.post_pr_replies)
+  runner.py allow-all on|off|status [--machine]
+                                 turn allow_all on / off for this project (config.yaml dev_runner:) or,
+                                 with --machine, for every project (~/.claude/dev-runner.yaml); a
+                                 project's own setting wins over the machine-wide one
   runner.py secrets ID|final     scan the added lines of a story branch (or main...integration)
                                  for secrets; exit 4 on a high-confidence hit (merge runs it too)
   runner.py deps                 dependency check for the batch: the project's audit tool
@@ -1152,14 +1156,89 @@ def cmd_pr_replies(args):
     return 0
 
 
+USER_CFG = os.path.join(os.path.expanduser("~"), ".claude", "dev-runner.yaml")
+
+
+def user_val(key):
+    try:
+        for line in open(USER_CFG, encoding="utf-8"):
+            mm = re.match(r"^\s*" + re.escape(key) + r":\s*(.*)$", line)
+            if mm:
+                return re.sub(r"\s+#.*$", "", mm.group(1)).strip().strip("\"'").lower()
+    except OSError:
+        pass
+    return ""
+
+
+def allow_all_state():
+    proj = cfg("dev_runner", "allow_all").lower() if CFG else ""
+    mach = user_val("allow_all")
+    on = proj == "true" or (proj not in ("true", "false") and mach == "true")
+    src = "project config.yaml" if proj in ("true", "false") else ("machine (~/.claude/dev-runner.yaml)" if mach in ("true", "false") else "default")
+    return on, src, proj, mach
+
+
+def set_key_in_section(text, section, key, value, comment=""):
+    lines = text.split("\n")
+    for i, line in enumerate(lines):
+        if re.match(r"^" + re.escape(section) + r":\s*(#.*)?$", line):
+            j = i + 1
+            while j < len(lines) and (lines[j].startswith((" ", "\t")) or not lines[j].strip()):
+                if re.match(r"^\s+" + re.escape(key) + r":", lines[j]):
+                    lines[j] = re.sub(r"(:\s*)[^#\n]*?(\s*(#.*)?)$", r"\g<1>" + value + r"\2", lines[j], count=1)
+                    return "\n".join(lines)
+                j += 1
+            lines.insert(i + 1, f"  {key}: {value}" + (f"   # {comment}" if comment else ""))
+            return "\n".join(lines)
+    return text.rstrip("\n") + f"\n\n{section}:\n  {key}: {value}" + (f"   # {comment}" if comment else "") + "\n"
+
+
+def cmd_allow_all(args):
+    what = args[0] if args else "status"
+    if what not in ("on", "off", "status"):
+        print("usage: runner.py allow-all on|off|status [--machine]")
+        return 1
+    if what != "status":
+        val = "true" if what == "on" else "false"
+        if "--machine" in args:
+            os.makedirs(os.path.dirname(USER_CFG), exist_ok=True)
+            cur = open(USER_CFG, encoding="utf-8").read() if os.path.isfile(USER_CFG) else \
+                "# dev-runner — machine-wide defaults. A project's bmad-output/config.yaml (dev_runner:) wins.\n"
+            if re.search(r"^allow_all:", cur, re.M):
+                cur = re.sub(r"^allow_all:.*$", f"allow_all: {val}", cur, flags=re.M)
+            else:
+                cur = cur.rstrip("\n") + f"\nallow_all: {val}\n"
+            if not re.search(r"^log:", cur, re.M):
+                cur += "log: true\n"
+            open(USER_CFG, "w", encoding="utf-8").write(cur)
+            print(f"machine-wide allow_all: {val} ({USER_CFG})")
+        else:
+            path = next((c for c in [os.path.join(ROOT, "bmad-output", "config.yaml")] + sorted(glob.glob(os.path.join(ROOT, "*", "config.yaml")))
+                         if os.path.isfile(c) and "output_folder" in open(c, encoding="utf-8").read()), "")
+            if not path:
+                print("no planning config.yaml in this project: use --machine, or run bmad:init")
+                return 1
+            t = open(path, encoding="utf-8").read()
+            t = set_key_in_section(t, "dev_runner", "allow_all", val, "safety floor still asks; every decision is logged")
+            open(path, "w", encoding="utf-8").write(t)
+            print(f"project allow_all: {val} ({os.path.relpath(path, ROOT)})")
+            global CFG
+            CFG = t
+    on, src, proj, mach = allow_all_state()
+    print(f"allow_all is {'ON' if on else 'off'} here — from {src} (project: {proj or 'unset'}, machine: {mach or 'unset'})")
+    return 0
+
+
 def cmd_hint(_args):
     """SessionStart: one line when a run is unfinished or allow_all is on; silent otherwise."""
+    on, src, _, _ = allow_all_state()
+    if on:
+        print(f"dev-runner: allow_all is ON ({src}) — tool calls are approved without prompts except the "
+              "safety floor (push, reset --hard, deploy, sudo, GitHub writes, edits outside the project); "
+              "every decision is logged" + (f" to {OUT_REL}/.local/dev-run/permission-log.jsonl." if CFG else
+                                             " under ~/.claude/dev-runner/logs/."))
     if not CFG:
         return 0
-    if cfg("dev_runner", "allow_all").lower() == "true":
-        print("dev-runner: allow_all is ON in config.yaml — tool calls are approved without prompts "
-              "except the safety floor (push, reset --hard, deploy, sudo, edits outside the project); "
-              f"every decision is logged to {OUT_REL}/.local/dev-run/permission-log.jsonl.")
     if not os.path.isfile(STATE):
         return 0
     st = json.load(open(STATE, encoding="utf-8"))
@@ -1182,7 +1261,7 @@ def main(argv):
             "report": cmd_report, "hint": cmd_hint, "resolve": cmd_resolve, "sync": cmd_sync,
             "fix": cmd_fix, "merge-fix": cmd_merge_fix, "fix-set": cmd_fix_set, "bugs": cmd_bugs,
             "cleanup": cmd_cleanup, "secrets": cmd_secrets, "deps": cmd_deps, "pr": cmd_pr,
-            "pr-set": cmd_pr_set, "pr-replies": cmd_pr_replies}
+            "pr-set": cmd_pr_set, "pr-replies": cmd_pr_replies, "allow-all": cmd_allow_all}
     if argv[0] not in cmds:
         print(__doc__)
         return 1
