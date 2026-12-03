@@ -27,7 +27,15 @@ Write every `R …` out in full, as its own shell call (for example `bash "${CLA
    resolve branch exists; spawn the reviewer on it. Fixes with status `fixing` (`R status`
    lists them): spawn the reviewer on their `fix/…` branch. A sync left in conflict:
    `R sync` says so; follow `/dev-runner:sync`.
-4. If the run was approved before, do not ask again: show `R status --line` and go on.
-   Otherwise follow step 1 of `/dev-runner:run` (one approval).
+4. If the run was approved before, do not ask again for the stories already approved: show
+   `R status --line` and go on.
+   - **New stories** (`R init` prints "NEW since the approval"): stories added to the handoff
+     after the approval, for example through `bmad:epics-and-stories` or
+     `bmad:correct-course`. Show only those: id, title, wave, dependencies, scope, risk. Ask
+     ONE question.
+     - OK → `R approve`; they join the queue.
+     - No → leave them; they never start, and they are listed in the report.
+     - Keep the approved stories running while you wait for the answer.
+   - Never approved → follow step 1 of `/dev-runner:run` (one approval).
 5. Then follow `/dev-runner:run` from **2. The loop** to the end:
    `${CLAUDE_PLUGIN_ROOT}/skills/run/SKILL.md`.

@@ -195,6 +195,10 @@ def cmd_init(_args):
             st["status"] = "review" if ahead else "queued"
             st["note"] = "resumed after a restart"
         stories[sid] = st
+    # stories added to the manifest after the user's approval wait for their own OK
+    approved_ids = old.get("approved_ids") or (list(olds) if old.get("approved") else [])
+    pending = [sid for sid in stories if old.get("approved") and sid not in approved_ids
+               and stories[sid]["status"] != "merged"]
     zones = {z.get("wave"): z for z in tp.get("conflictZones", [])}
     st = {
         "schemaVersion": ver, "project": m.get("projectName", ""), "integration": integ,
@@ -209,6 +213,7 @@ def cmd_init(_args):
                                             "full": cfg("dev_runner", "test_full")},
         "approved": old.get("approved", False), "started": old.get("started", now()),
         "fixes": old.get("fixes", {}), "sync": old.get("sync", {}),
+        "approved_ids": approved_ids, "pending": pending,
         "stories": stories,
     }
     save(st)
@@ -254,7 +259,17 @@ def cmd_plan(_args):
     print("Commands: focused=" + (c.get("focused") or "?") + " · e2e=" + (c.get("e2e") or "?") + " · full=" + (c.get("full") or "?"))
     if not all(c.get(k) for k in ("focused", "full")):
         print("! test commands unknown: ask the user once (with the plan approval), then `runner.py approve --focused … --full …`")
-    print("approved: " + ("yes" if st["approved"] else "NO — show this plan and wait for the user's one OK"))
+    pend = st.get("pending") or []
+    if pend:
+        print(f"NEW since the approval ({len(pend)}) — they do not start until the user OKs them:")
+        for sid in pend:
+            s = ss[sid]
+            deps = ",".join(short(d) for d in s["deps"]) or "none"
+            print(f"  + {s['short']} {s['title']} · wave {s['wave']} · needs {deps} · scope {', '.join(s['scope'][:4])}"
+                  + (" …" if len(s["scope"]) > 4 else "") + (f" · risk {s['risk']}" if s["risk"] else ""))
+        print("→ show these to the user and ask ONE question; on OK `runner.py approve`; the rest keeps running meanwhile")
+    print("approved: " + ("yes" + (f" (except {len(pend)} new)" if pend else "") if st["approved"]
+                          else "NO — show this plan and wait for the user's one OK"))
     return 0
 
 
@@ -264,7 +279,11 @@ def cmd_approve(args):
         if f"--{k}" in args:
             st["commands"][k] = args[args.index(f"--{k}") + 1]
     st["approved"] = True
+    st["approved_ids"] = list(st["stories"])
+    added, st["pending"] = st.get("pending") or [], []
     save(st)
+    if added:
+        print("approved the new stories: " + ", ".join(st["stories"][s]["short"] for s in added))
     print("approved — run every wave back to back; do not ask the user again until the end")
     return 0
 
@@ -278,8 +297,11 @@ def cmd_next(_args):
     ss = st["stories"]
     busy = sum(1 for s in ss.values() if s["status"] in RUNNING)
     free = max(0, st["maxParallel"] - busy)
+    pend = set(st.get("pending") or [])
     ready = [sid for sid, s in sorted(ss.items(), key=lambda kv: (kv[1]["wave"] or 0, kv[1]["short"]))
-             if s["status"] == "queued" and deps_ok(st, s)]
+             if s["status"] == "queued" and sid not in pend and deps_ok(st, s)]
+    if pend:
+        print(f"{len(pend)} new stor(ies) wait for the user's OK (`runner.py plan` lists them)", file=sys.stderr)
     out = [{"id": sid, "short": ss[sid]["short"], "branch": ss[sid]["branch"], "wave": ss[sid]["wave"],
             "storyFile": ss[sid]["file"]} for sid in ready[:free]]
     print(json.dumps(out, ensure_ascii=False))
@@ -507,6 +529,8 @@ def cmd_report(_args):
         f"- sync with `{st['main']}`: {st.get('sync', {}).get('status', 'not run')}"
         + (f" (conflicts resolved in {', '.join(st['sync']['resolved'])})" if st.get("sync", {}).get("resolved") else ""), "",
         "## Needs you", "", *(parked or ["- nothing"]),
+        *[f"- **{ss[x]['short']}** was added after the approval and is waiting for your OK (`/dev-runner:continue`)"
+          for x in st.get("pending") or []],
         *[f"- fix `{n}`: {f.get('note') or f.get('status')}" for n, f in st.get("fixes", {}).items()
           if f.get("status") in ("parked", "failed")], "",
         "## Tests", "", "- E2E: _fill in from the final run_", "- Full suite: _fill in from the final run_", "",
