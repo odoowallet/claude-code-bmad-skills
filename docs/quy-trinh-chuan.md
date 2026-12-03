@@ -100,7 +100,8 @@ Sau khi bạn trả lời "ok", `dev-runner` tự làm đến hết:
 1. Đọc báo cáo. Trả lời các story bị gác, rồi gõ `/dev-runner:continue`.
 2. Muốn chắc hơn trước PR: `/dev-runner:bugs`.
 3. **Tự push** nhánh tích hợp và **mở PR** `integration/… → main`. PR cuối là nơi duy nhất chạy full test theo quy định của dự án.
-4. Ở tab lập kế hoạch: `bmad:report` viết mô tả PR và comment cho task; `bmad:retrospective` rút bài học cho epic sau.
+4. Có comment review trên PR: gõ **`/dev-runner:pr-fix <số PR>`**. Plugin đọc các comment còn mở, phân loại (cần sửa / câu hỏi / không đồng ý), bạn duyệt một lần. Sau đó fixer sửa trên nhánh của PR, opus review, và plugin soạn sẵn câu trả lời cho từng comment. Bạn push và đăng câu trả lời.
+5. Ở tab lập kế hoạch: `bmad:report` viết mô tả PR và comment cho task; `bmad:retrospective` rút bài học cho epic sau.
 
 ---
 
@@ -127,7 +128,8 @@ Sau khi bạn trả lời "ok", `dev-runner` tự làm đến hết:
 | Có bug | Đang chạy: `/dev-runner:fix <mô tả>`. Chưa rõ nguyên nhân: `bmad:investigate` |
 | Story bị gác vì "possible secret" | Xóa secret khỏi nhánh, đổi khóa nếu là khóa thật. Nếu báo nhầm, xác nhận rồi bảo agent merge với `--skip-secrets` |
 | Máy không có công cụ kiểm tra thư viện | Không sao: báo cáo liệt kê thư viện mới để duyệt tay, kèm một dòng gợi ý cài (`pixi add …`). Plugin không tự cài |
-| PR cuối báo conflict | `/dev-runner:sync` |
+| PR cuối báo conflict | `/dev-runner:sync`; PR vào nhánh khác thì `/dev-runner:sync develop` (hoặc tên nhánh đó) |
+| Có comment review trên PR | `/dev-runner:pr-fix <số PR>`. Comment đòi đổi AC hay quyết định đã chốt thì quay về tab kế hoạch (`bmad:correct-course`) |
 | Bị ngắt (đóng tab, máy ngủ, hết quota) | Mở tab mới, gõ `/dev-runner:continue`. Story đã merge được bỏ qua |
 | Agent hỏi quyền hoài | Kiểm tra chế độ **Auto** dưới ô chat và `dev_runner.allow_all: true` trong config. Vẫn hỏi thì chạy `bmad:preflight --for dev` |
 | Muốn biết agent đã chạy lệnh gì | `/dev-runner:status`, rồi nhờ tóm tắt log |
@@ -154,7 +156,8 @@ Sau khi bạn trả lời "ok", `dev-runner` tự làm đến hết:
 | `/dev-runner:run` | dev | Chạy cả epic |
 | `/dev-runner:continue` | dev | Chạy tiếp, hoặc duyệt story mới thêm |
 | `/dev-runner:status` | dev | Xem tiến độ và log |
-| `/dev-runner:sync` | dev | Đồng bộ `main` |
+| `/dev-runner:sync [nhánh]` | dev | Đồng bộ `main` hoặc nhánh chỉ định |
+| `/dev-runner:pr-fix <số PR>` | dev | Sửa theo comment review, soạn câu trả lời |
 | `/dev-runner:bugs` | dev | Soi bug trước PR |
 | `/dev-runner:fix <mô tả>` | dev | Sửa một bug cụ thể |
 | `bmad:report` | kế hoạch | Viết mô tả PR, comment task |

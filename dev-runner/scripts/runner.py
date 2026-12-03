@@ -31,6 +31,12 @@ plugin (handoff-manifest.json, schema >= 1.5) and keeps the run state in
   runner.py fix-set NAME STATUS [--note TEXT]
   runner.py bugs                 the range, files and stories the bug hunter reviews
   runner.py cleanup              remove merged resolve-* / fix-* worktrees (branches are kept)
+  runner.py pr N                 read PR N's open review threads, reviews and comments (gh, read-only)
+                                 into the run state; prints them numbered with file:line
+  runner.py pr-set N K STATUS [--note T] [--reply T]
+                                 triage item K: fix | question | disagree | done | skip
+  runner.py pr-replies N         draft replies for PR N into <output>/.local/dev-run/pr-N-replies.md
+                                 (posting them is the user's call: dev_runner.post_pr_replies)
   runner.py secrets ID|final     scan the added lines of a story branch (or main...integration)
                                  for secrets; exit 4 on a high-confidence hit (merge runs it too)
   runner.py deps                 dependency check for the batch: the project's audit tool
@@ -672,24 +678,28 @@ Then: reviewer on {rb} vs {st['integration']} (conflict resolution focus) → PA
     return 3
 
 
-def main_ref(st):
-    has_remote = git("remote").stdout.split()
-    if "origin" in has_remote:
-        git("fetch", "--quiet", "origin", st["main"])
-        if git("rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{st['main']}").returncode == 0:
-            return f"origin/{st['main']}"
-    return st["main"]
+def main_ref(st, branch=None):
+    """origin/<branch> after a fetch when the remote has it, else the local branch."""
+    branch = branch or st["main"]
+    if "origin" in git("remote").stdout.split():
+        git("fetch", "--quiet", "origin", branch)
+        if git("rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{branch}").returncode == 0:
+            return f"origin/{branch}"
+    return branch
 
 
 def cmd_sync(args):
     st = load()
     d = ensure_worktree(st)
     sy = st.setdefault("sync", {})
+    src = (args[args.index("--from") + 1] if "--from" in args and args.index("--from") + 1 < len(args)
+           else sy.get("from") if any(a in args for a in ("--commit", "--abort")) and sy.get("from")
+           else cfg("dev_runner", "sync_from") or st["main"])
     if "--abort" in args:
         git("merge", "--abort", cwd=d)
-        sy.update({"status": "aborted", "at": now()})
+        sy.update({"status": "aborted", "at": now(), "from": src})
         save(st)
-        print(f"sync aborted; {st['integration']} is unchanged. Tell the user: the final PR will conflict with {st['main']}.")
+        print(f"sync aborted; {st['integration']} is unchanged. Tell the user: a PR into {src} will conflict until this is decided.")
         return 0
     if "--commit" in args:
         left = unmerged(d)
@@ -700,34 +710,37 @@ def cmd_sync(args):
         if r.returncode and "nothing to commit" not in r.stdout + r.stderr:
             print(r.stdout + r.stderr)
             return 1
-        sy.update({"status": "merged", "at": now(), "sha": git("rev-parse", "--short", "HEAD", cwd=d).stdout.strip(),
+        sy.update({"status": "merged", "at": now(), "from": src, "sha": git("rev-parse", "--short", "HEAD", cwd=d).stdout.strip(),
                    "resolved": sy.get("files", [])})
         save(st)
-        print(f"synced: {st['main']} merged into {st['integration']} at {sy['sha']} — run the conflict-zone tests for the files resolved")
+        print(f"synced: {src} merged into {st['integration']} at {sy['sha']} — run the conflict-zone tests for the files resolved")
         return 0
     if git("rev-parse", "--verify", "--quiet", "MERGE_HEAD", cwd=d).returncode == 0:
         print("a sync merge is already in progress: resolve it, then `runner.py sync --commit` (or `--abort`)")
         return 3
-    ref = main_ref(st)
+    ref = main_ref(st, src)
+    if git("rev-parse", "--verify", "--quiet", ref).returncode:
+        print(f"branch {src} not found locally or on origin")
+        return 1
     if git("merge-base", "--is-ancestor", ref, st["integration"]).returncode == 0:
-        sy.update({"status": "up-to-date", "at": now()})
+        sy.update({"status": "up-to-date", "at": now(), "from": src})
         save(st)
         print(f"{st['integration']} already contains {ref}")
         return 0
-    r = git("merge", "--no-ff", "-m", f"merge {st['main']} into {st['integration']}", ref, cwd=d)
+    r = git("merge", "--no-ff", "-m", f"merge {src} into {st['integration']}", ref, cwd=d)
     if not r.returncode:
-        sy.update({"status": "merged", "at": now(), "sha": git("rev-parse", "--short", "HEAD", cwd=d).stdout.strip()})
+        sy.update({"status": "merged", "at": now(), "from": src, "sha": git("rev-parse", "--short", "HEAD", cwd=d).stdout.strip()})
         save(st)
-        print(f"synced cleanly: {ref} merged into {st['integration']} — run the tests covering the files {st['main']} changed")
+        print(f"synced cleanly: {ref} merged into {st['integration']} — run the tests covering the files {src} changed")
         return 0
     files = unmerged(d)
-    sy.update({"status": "conflict", "at": now(), "files": files})
+    sy.update({"status": "conflict", "at": now(), "from": src, "files": files})
     save(st)
     print(f"""SYNC CONFLICT — {ref} into {st['integration']}
 Resolver brief — work only in: {os.path.relpath(d, ROOT)}  (merge in progress; DO NOT commit)
 Conflicted files: {', '.join(files)}
 Stories on this side: {', '.join(touching(st, files)) or 'see git log'}
-Keep what {st['main']} changed AND what the stories changed. Run the tests covering these files,
+Keep what {src} changed AND what the stories changed. Run the tests covering these files,
 then `git -C {os.path.relpath(d, ROOT)} add <files>` — no commit. Reply in 15 lines.
 Then: reviewer on `git -C {os.path.relpath(d, ROOT)} diff --cached` → PASS: `runner.py sync --commit`; else `runner.py sync --abort`.""")
     return 3
@@ -745,9 +758,11 @@ def cmd_fix(args):
     if fx.get("attempts", 0) >= fix_attempts() + 1 and fx.get("status") != "merged":
         print(f"fix {name} already tried {fx['attempts']} time(s): park it for the user")
         return 1
+    base = opt("--base") or fx.get("into") or st["integration"]
     d = os.path.join(ROOT, ".worktrees", "fix-" + name)
-    add_worktree(d, "fix/" + name, st["integration"])
-    fx.update({"branch": "fix/" + name, "dir": os.path.relpath(d, ROOT), "status": "fixing",
+    add_worktree(d, "fix/" + name, base)
+    fx.update({"branch": "fix/" + name, "dir": os.path.relpath(d, ROOT), "status": "fixing", "into": base,
+               "pr": opt("--pr") or fx.get("pr", ""), "item": opt("--item") or fx.get("item", ""),
                "story": opt("--story"), "test": opt("--test") or fx.get("test", ""),
                "bug": opt("--bug") or fx.get("bug", ""), "attempts": fx.get("attempts", 0) + 1,
                "note": fx.get("note", ""), "sha": fx.get("sha", "")})
@@ -756,14 +771,14 @@ def cmd_fix(args):
     what = (f"failing test: {fx['test']}" if fx["test"] else "") + (f"; bug: {fx['bug']}" if fx["bug"] else "")
     sfile = st["stories"][find(st, fx["story"])]["file"] if fx["story"] else ""
     print(f"""Fixer brief — {name}
-Work only in: {fx['dir']}  (branch {fx['branch']}, cut from {st['integration']})
+Work only in: {fx['dir']}  (branch {fx['branch']}, cut from {base})
 Problem: {what or 'see the request'}
 {('Story behind it: ' + sfile) if sfile else ''}
 1. Reproduce it first{(' (' + st['commands']['focused'] + ')') if st['commands'].get('focused') else ''}: a failing test, or a new test that fails for this bug.
 2. Find the root cause; fix the code, never weaken or skip the test.
 3. Re-run the reproducing test and the tests around the change. Commit on {fx['branch']}. Never push.
 Reply in 15 lines: root cause, files changed, tests and result, anything unsure — or NEEDS-DECISION.
-Then: reviewer on {fx['branch']} vs {st['integration']} (fix focus) → PASS: `runner.py merge-fix {name}`.""")
+Then: reviewer on {fx['branch']} vs {base} (fix focus) → PASS: `runner.py merge-fix {name}`.""")
     return 0
 
 
@@ -774,7 +789,8 @@ def cmd_merge_fix(args):
     if not fx:
         print(f"unknown fix {name}")
         return 1
-    d = ensure_worktree(st)
+    into = fx.get("into") or st["integration"]
+    d = ensure_worktree(st) if into == st["integration"] else branch_worktree(into)
     label = fx.get("test") or fx.get("bug") or name
     r = git("merge", "--no-ff", "-m", f"fix: {label[:60]}", fx["branch"], cwd=d)
     if r.returncode:
@@ -785,13 +801,17 @@ def cmd_merge_fix(args):
         print(f"CONFLICT merging {fx['branch']} — parked")
         return 3
     fx.update({"status": "merged", "sha": git("rev-parse", "--short", "HEAD", cwd=d).stdout.strip()})
+    if fx.get("pr") and fx.get("item"):
+        for it in st.get("prs", {}).get(str(fx["pr"]), {}).get("items", []):
+            if str(it["k"]) in str(fx["item"]).split(","):
+                it.update({"status": "fixed", "sha": fx["sha"]})
     if fx.get("story"):
         sid = find(st, fx["story"])
         if st["stories"][sid]["status"] == "test-failed":
             st["stories"][sid]["status"] = "merged"
             st["stories"][sid]["note"] = f"fixed by {fx['branch']}"
     save(st)
-    print(f"merged {fx['branch']} into {st['integration']} at {fx['sha']} — re-run: {fx.get('test') or 'the reproducing test'}")
+    print(f"merged {fx['branch']} into {into} at {fx['sha']} — re-run: {fx.get('test') or 'the reproducing test'}")
     return cmd_status(["--line"])
 
 
@@ -990,6 +1010,148 @@ def cmd_deps(_args):
     return 0
 
 
+# ---------------------------------------------------------------- PR review comments
+GH = os.environ.get("DEV_RUNNER_GH", "gh")
+THREADS_Q = """query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){pullRequest(number:$n){
+reviewThreads(first:100){nodes{id isResolved isOutdated path line originalLine
+comments(first:30){nodes{databaseId author{login} body url}}}}}}}"""
+
+
+def gh(*args):
+    r = subprocess.run([GH] + list(args), capture_output=True, text=True, cwd=ROOT)
+    if r.returncode:
+        raise SystemExit(f"gh {' '.join(args[:3])} failed: {r.stderr.strip()[:300]}")
+    return r.stdout
+
+
+def branch_worktree(branch):
+    """A worktree on `branch` under .worktrees/ (reused if present); fetched from origin if only remote."""
+    d = os.path.join(ROOT, ".worktrees", "pr-" + re.sub(r"[^A-Za-z0-9._-]+", "-", branch))
+    if os.path.isdir(d):
+        return d
+    if not branch_exists(branch) and "origin" in git("remote").stdout.split():
+        git("fetch", "--quiet", "origin", f"{branch}:{branch}")
+    out = git("worktree", "list", "--porcelain").stdout
+    for block in out.split("\n\n"):
+        if f"branch refs/heads/{branch}" in block:
+            return block.split("\n")[0].split(" ", 1)[1]      # already checked out somewhere: use it
+    git("worktree", "add", d, branch, check=True)
+    return d
+
+
+def cmd_pr(args):
+    st = load()
+    n = str(int(args[0]))
+    info = json.loads(gh("pr", "view", n, "--json", "number,title,url,headRefName,baseRefName,reviews,comments,state"))
+    repo = json.loads(gh("repo", "view", "--json", "owner,name"))
+    th = json.loads(gh("api", "graphql", "-f", "query=" + THREADS_Q, "-F", f"owner={repo['owner']['login']}",
+                       "-F", f"name={repo['name']}", "-F", f"n={n}"))
+    threads = th["data"]["repository"]["pullRequest"]["reviewThreads"]["nodes"]
+    old = {str(i.get("key")): i for i in st.get("prs", {}).get(n, {}).get("items", [])}
+    items, k, skipped = [], 0, 0
+    for t in threads:
+        cs = t["comments"]["nodes"]
+        if not cs:
+            continue
+        if t["isResolved"] or t["isOutdated"]:
+            skipped += 1
+            continue
+        k += 1
+        key = f"t:{t['id']}"
+        prev = old.get(key, {})
+        items.append({"k": k, "key": key, "kind": "thread", "thread": t["id"], "reply_to": cs[0]["databaseId"],
+                      "path": t["path"], "line": t["line"] or t["originalLine"], "author": (cs[0]["author"] or {}).get("login", ""),
+                      "body": cs[0]["body"], "more": [c["body"] for c in cs[1:]][-3:], "url": cs[0]["url"],
+                      "status": prev.get("status", "new"), "reply": prev.get("reply", ""), "sha": prev.get("sha", "")})
+    for rv in info.get("reviews") or []:
+        if (rv.get("body") or "").strip() and rv.get("state") in ("CHANGES_REQUESTED", "COMMENTED"):
+            k += 1
+            key = f"r:{rv.get('id', k)}"
+            prev = old.get(key, {})
+            items.append({"k": k, "key": key, "kind": "review", "path": "", "line": None,
+                          "author": (rv.get("author") or {}).get("login", ""), "body": rv["body"], "more": [],
+                          "url": info["url"], "status": prev.get("status", "new"), "reply": prev.get("reply", ""), "sha": prev.get("sha", "")})
+    for c in info.get("comments") or []:
+        k += 1
+        key = f"c:{c.get('id', k)}"
+        prev = old.get(key, {})
+        items.append({"k": k, "key": key, "kind": "comment", "path": "", "line": None,
+                      "author": (c.get("author") or {}).get("login", ""), "body": c.get("body", ""), "more": [],
+                      "url": c.get("url", info["url"]), "status": prev.get("status", "new"), "reply": prev.get("reply", ""), "sha": prev.get("sha", "")})
+    head = info["headRefName"]
+    st.setdefault("prs", {})[n] = {"title": info["title"], "url": info["url"], "head": head, "base": info["baseRefName"],
+                                   "state": info.get("state"), "items": items, "at": now(),
+                                   "repo": f"{repo['owner']['login']}/{repo['name']}"}
+    save(st)
+    where = "the run's integration branch" if head == st["integration"] else f"branch {head} (worktree .worktrees/pr-…)"
+    print(f"PR #{n} {info['title']} — {head} → {info['baseRefName']} · fixes go to {where}")
+    print(f"{len(items)} open item(s); {skipped} resolved / outdated thread(s) skipped")
+    for it in items:
+        loc = f"{it['path']}:{it['line']}" if it["path"] else it["kind"]
+        body = re.sub(r"\s+", " ", it["body"]).strip()
+        print(f"  [{it['k']}] {it['status']:9} {loc} · @{it['author']}: {body[:220]}" + (" …" if len(body) > 220 else ""))
+        for m_ in it["more"]:
+            print("        ↳ " + re.sub(r"\s+", " ", m_).strip()[:160])
+    print("Triage each: `runner.py pr-set " + n + " K fix|question|disagree|done|skip`. Fixes: `runner.py fix pr-"
+          + n + "-K --base " + head + " --pr " + n + " --item K --bug '<comment>'` (group items on the same file: --item 3,4)")
+    return 0
+
+
+def cmd_pr_set(args):
+    st = load()
+    n, k, status = str(int(args[0])), args[1], args[2]
+    pr = st.get("prs", {}).get(n)
+    if not pr:
+        print(f"PR {n} not read yet: `runner.py pr {n}`")
+        return 1
+    for it in pr["items"]:
+        if str(it["k"]) == k:
+            it["status"] = status
+            if "--note" in args:
+                it["note"] = args[args.index("--note") + 1]
+            if "--reply" in args:
+                it["reply"] = args[args.index("--reply") + 1]
+            save(st)
+            print(f"PR #{n} item {k} → {status}")
+            return 0
+    print(f"no item {k} in PR {n}")
+    return 1
+
+
+def cmd_pr_replies(args):
+    st = load()
+    n = str(int(args[0]))
+    pr = st.get("prs", {}).get(n)
+    if not pr:
+        print(f"PR {n} not read yet: `runner.py pr {n}`")
+        return 1
+    plain = cfg("publish", "mention_bmad", "true").lower() == "false" or cfg("brownfield", "publish") == "export"
+    leak = re.compile(r"(?i)\bbmad\b|\b(CQ|D|R|L)-\d{3}\b|" + re.escape(OUT_REL + "/"))
+    lines = [f"# Replies — PR #{n} {pr['title']}", "", f"{pr['url']}", "",
+             "Drafts only. Nothing was posted. Edit them, then post them yourself, or let Claude post them "
+             "(dev_runner.post_pr_replies: true; every post still asks for permission).", ""]
+    warn = []
+    for it in pr["items"]:
+        reply = it.get("reply") or (f"Fixed in {it['sha']}." if it["status"] == "fixed" and it.get("sha") else "")
+        if not reply and it["status"] in ("skip", "new"):
+            continue
+        if plain and leak.search(reply):
+            warn.append(it["k"])
+        loc = f"{it['path']}:{it['line']}" if it["path"] else it["kind"]
+        post = (f"gh api repos/{pr['repo']}/pulls/{n}/comments/{it['reply_to']}/replies -F body=@reply-{it['k']}.txt"
+                if it["kind"] == "thread" else f"gh pr comment {n} --body-file reply-{it['k']}.txt")
+        lines += [f"## [{it['k']}] {loc} · @{it['author']} · {it['status']}", "",
+                  "> " + re.sub(r"\s+", " ", it["body"]).strip()[:400], "",
+                  reply or "_(no reply drafted)_", "", f"<!-- post: {post} -->", ""]
+    path = os.path.join(STATE_DIR, f"pr-{n}-replies.md")
+    os.makedirs(STATE_DIR, exist_ok=True)
+    open(path, "w", encoding="utf-8").write("\n".join(lines))
+    print(os.path.relpath(path, ROOT))
+    if warn:
+        print(f"! replies {warn} mention a planning tool, id or the output folder — rewrite them in plain words")
+    return 0
+
+
 def cmd_hint(_args):
     """SessionStart: one line when a run is unfinished or allow_all is on; silent otherwise."""
     if not CFG:
@@ -1019,12 +1181,16 @@ def main(argv):
             "merge": cmd_merge, "scope": cmd_scope, "tests": cmd_tests, "status": cmd_status,
             "report": cmd_report, "hint": cmd_hint, "resolve": cmd_resolve, "sync": cmd_sync,
             "fix": cmd_fix, "merge-fix": cmd_merge_fix, "fix-set": cmd_fix_set, "bugs": cmd_bugs,
-            "cleanup": cmd_cleanup, "secrets": cmd_secrets, "deps": cmd_deps}
+            "cleanup": cmd_cleanup, "secrets": cmd_secrets, "deps": cmd_deps, "pr": cmd_pr,
+            "pr-set": cmd_pr_set, "pr-replies": cmd_pr_replies}
     if argv[0] not in cmds:
         print(__doc__)
         return 1
-    if argv[0] in ("brief", "start", "set", "merge", "scope", "tests", "resolve", "fix", "merge-fix", "fix-set", "secrets") and len(argv) < 2:
+    if argv[0] in ("brief", "start", "set", "merge", "scope", "tests", "resolve", "fix", "merge-fix", "fix-set", "secrets", "pr", "pr-replies") and len(argv) < 2:
         print(f"usage: runner.py {argv[0]} ID …")
+        return 1
+    if argv[0] == "pr-set" and len(argv) < 4:
+        print("usage: runner.py pr-set N K STATUS")
         return 1
     if argv[0] in ("set", "fix-set") and len(argv) < 3:
         print(f"usage: runner.py {argv[0]} ID …")

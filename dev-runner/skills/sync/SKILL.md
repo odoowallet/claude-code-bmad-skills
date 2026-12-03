@@ -1,8 +1,8 @@
 ---
 name: sync
 description: |
-  Bring the main branch into the dev run's integration branch so the final PR has no
-  conflicts. Fetches, merges main into the integration branch in its worktree, has the
+  Bring the main branch, or a branch the user names (/dev-runner:sync develop), into the dev
+  run's integration branch so the final PR has no conflicts. Fetches, merges main into the integration branch in its worktree, has the
   resolver keep both sides on conflict, gets an opus review, then commits locally and runs
   the affected tests. Never pushes. Started by the user typing /dev-runner:sync, or by
   /dev-runner:run at the start and before the final tests. Use when the user says "PR bị
@@ -21,7 +21,9 @@ Write every `R …` out in full, as its own shell call (for example `bash "${CLA
 1. No run yet (no state): say `/dev-runner:run` comes first, and stop.
 2. Story merges in flight (`R status --line` shows reviews about to merge)? Wait for them, so
    two merges never overlap in the integration worktree.
-3. `R sync`:
+3. `R sync`, or `R sync --from <branch>` when the user named one (`/dev-runner:sync develop`,
+   "sync với release/2.3"). Without a name: `dev_runner.sync_from` in config.yaml, else the
+   final PR's target. `--commit` and `--abort` reuse the branch of the sync in progress.
    - `already contains` → say so and stop.
    - `synced cleanly` → run the tests covering the files main changed, in the integration
      worktree (`cd` there, one command per call, `cd` back).

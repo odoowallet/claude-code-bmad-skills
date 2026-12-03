@@ -14,7 +14,9 @@ Floor (always asks):
   git push / force / reset --hard / clean -f / branch -D / filter-branch / update-ref -d,
   rm -r outside the project (absolute, ~, ..), sudo, curl|wget piped to a shell, dd / mkfs,
   chmod -R 777, deploy and release tools (kubectl, terraform apply|destroy, helm install|
-  upgrade|uninstall, docker push, npm|pnpm|yarn publish, gh pr create|merge, gh release),
+  upgrade|uninstall, docker push, npm|pnpm|yarn publish, gh release),
+  anything that posts to GitHub (gh pr / issue comment, review, create, merge, edit, close…;
+  gh api with a write method or fields, except a GraphQL query that is not a mutation),
   edits outside the project or the temp folder, edits of .git/ and .claude/settings*.json.
 Deny / ask rules in the user's settings still win over this hook.
 """
@@ -44,8 +46,24 @@ FLOOR_BASH = [
     (r"\bhelm\s+(install|upgrade|uninstall|delete|rollback)\b", "helm release change"),
     (r"\bdocker\s+push\b", "docker push"),
     (r"\b(npm|pnpm|yarn)\s+publish\b", "package publish"),
-    (r"\bgh\s+(pr\s+(create|merge)|release)\b", "gh pr create / merge / release"),
+    (r"\bgh\s+(pr|issue)\s+(create|merge|comment|review|edit|close|reopen|ready|lock|delete)\b", "posting to GitHub (gh pr / issue write)"),
+    (r"\bgh\s+release\b", "gh release"),
 ]
+
+
+def gh_api_write(cmd):
+    """gh api that writes: an explicit non-GET method, or fields / input (which make it a POST),
+    except a GraphQL query that is not a mutation."""
+    for seg in re.split(r"[;&|\n]", cmd):
+        if not re.search(r"\bgh\s+api\b", seg):
+            continue
+        if re.search(r"(-X|--method)\s*=?\s*(POST|PATCH|PUT|DELETE)\b", seg, re.I):
+            return True
+        if re.search(r"\s(-f|-F|--field|--raw-field|--input)(\s|=)", seg):
+            if re.search(r"\bgh\s+api\s+graphql\b", seg) and not re.search(r"\bmutation\b", seg):
+                continue
+            return True
+    return False
 
 
 def cfg_text():
@@ -178,6 +196,8 @@ def main():
     if tool == "Bash":
         subject = cmd
         hit = next((why for rx, why in FLOOR_BASH if re.search(rx, cmd)), "")
+        if not hit and gh_api_write(cmd):
+            hit = "posting to GitHub (gh api write)"
     elif tool in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
         subject = ti.get("file_path") or ti.get("notebook_path") or ""
         hit = edit_floor(subject) if subject else ""

@@ -42,7 +42,8 @@ Interrupted? Open a new session and type `/dev-runner:continue`. Merged stories 
 | `/dev-runner:run` | the whole run, one approval |
 | `/dev-runner:continue` | resume after an interruption or after answering parked stories |
 | `/dev-runner:status` | the table: stories, fixes, sync |
-| `/dev-runner:sync` | merge main into the integration branch now, resolving conflicts |
+| `/dev-runner:sync [branch]` | merge main, or the branch you name (`develop`, `release/x`), into the integration branch, resolving conflicts |
+| `/dev-runner:pr-fix <number>` | read a PR's open review comments, triage them once, fix the chosen ones, and draft replies (you push and post) |
 | `/dev-runner:bugs` | bug hunt over the batch, then fix the findings you pick |
 | `/dev-runner:fix <description>` | reproduce, root-cause and fix one bug you report |
 
@@ -67,13 +68,16 @@ dev_runner:
   fix_attempts: 1       # automatic tries for a conflict or a failing test before parking
   auto_fix_bugs: false  # true = fix critical / high bug-hunt findings without asking
   sync_main: true       # merge main in at the start and before the final tests
+  sync_from: ""         # sync from this branch instead, e.g. develop
+  post_pr_replies: false  # true = pr-fix may post the drafted replies after your OK
 ```
 
 **allow_all safety floor.** These are always asked, even in Auto mode:
 - `git push`, `reset --hard`, `clean -f`, branch deletion, history rewrites;
 - `rm -r` outside the project, `sudo`, `curl … | sh`, `dd`, `mkfs`, `chmod -R 777`;
 - `kubectl`, `terraform apply|destroy`, `helm` changes, `docker push`, package publish;
-- `gh pr create|merge`, `gh release`;
+- anything that posts to GitHub: `gh pr` / `gh issue` comment, review, create, merge, edit
+  or close; `gh api` with a write method or fields; `gh release`;
 - edits outside the project or the temp folder, and edits in `.git/` or
   `.claude/settings*.json`.
 
