@@ -1,5 +1,15 @@
 # Changelog — dev-runner
 
+## [0.2.3] — 2026-12-03
+
+### Fixed
+- **`bash -c "…"` look-arounds prompted.** Dev agents wrapped read-only chains in
+  `bash -c "cd …; git ls-files …; grep … | head"`.
+  - The read-only checker now checks the script inside `bash|sh|zsh -c` with the same rules,
+    nested at most 3 deep. Anything that writes still prompts.
+  - The planning hook also considers single `sed`, `cd` and `bash -c` commands.
+- developer, fixer and resolver are told never to wrap commands in `bash -c`.
+
 ## [0.2.2] — 2026-12-03
 
 ### Fixed

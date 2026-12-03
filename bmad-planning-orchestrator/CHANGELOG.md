@@ -4,6 +4,15 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.31.3] — 2026-12-03
+
+### Fixed
+- **`bash -c "…"` look-arounds prompted.** Dev agents wrapped read-only chains in
+  `bash -c "cd …; git ls-files …; grep … | head"`.
+  - The read-only checker now checks the script inside `bash|sh|zsh -c` with the same rules,
+    nested at most 3 deep. Anything that writes still prompts.
+  - The planning hook also considers single `sed`, `cd` and `bash -c` commands.
+
 ## [0.31.2] — 2026-12-03
 
 ### Fixed

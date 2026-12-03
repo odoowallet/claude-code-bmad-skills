@@ -84,7 +84,7 @@ case "$tool" in
 
     # other read-only single commands (git ls-tree / cat-file / merge-base …, sort, grep, find …)
     case "${c%% *}" in
-      git|find|sort|head|tail|grep|egrep|fgrep|wc|cut|tr|uniq|nl|comm|column|cat|ls|jq|diff|echo|printf)
+      git|find|sort|head|tail|grep|egrep|fgrep|wc|cut|tr|uniq|nl|comm|column|cat|ls|jq|diff|echo|printf|sed|cd|bash|sh|zsh)
         readonly_cmd && allow "read-only inspection" ;;
     esac
     exit 0

@@ -24,6 +24,7 @@ Read-only commands:
         --rawfile etc. are rejected)
   sed   printing only: -n with N / N,M / $ / /re/ followed by p (no -i, no w / e / r)
   cd    to any directory
+  bash|sh|zsh -c '<script>'  when the script itself passes this check (nested up to 3)
   find  without -exec -execdir -ok -okdir -delete -fprint -fprintf -fls
 
 It never runs the command. It only reads the text.
@@ -101,12 +102,14 @@ def text_ok(cmd, args):
     return True
 
 
-def simple_ok(words, extra=()):
+def simple_ok(words, extra=(), depth=0):
     if not words:
         return False
     cmd, args = words[0], words[1:]
     if cmd in extra:
         return True
+    if cmd in ("bash", "sh", "zsh") and len(args) == 2 and args[0] in ("-c", "-lc", "-ec"):
+        return depth < 3 and check(args[1], extra, depth + 1)
     if "=" in cmd:
         return False                          # VAR=value prefix
     if cmd == "git":
@@ -141,7 +144,7 @@ def expand(word, env):
     return out
 
 
-def check(command, extra=()):
+def check(command, extra=(), depth=0):
     if not command.strip() or "\n" in command or "\r" in command:
         return False
     for bad in ("$(", "`", "<(", ">(", "<<"):
@@ -205,7 +208,7 @@ def check(command, extra=()):
                 return False
             continue
         for combo in itertools.islice(itertools.product(*[expand(w, env) for w in words]), 64):
-            if not simple_ok(list(combo), extra):
+            if not simple_ok(list(combo), extra, depth):
                 return False
     return loop == 0
 

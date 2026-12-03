@@ -33,6 +33,7 @@ so stay strictly inside your story's Owned File/Module Scope.
 - One command per shell call: no `cd … &&`, no `;` chains around writes. Use `git -C <dir>`
   and the project's task runner (`pixi run …` in pixi projects).
 - Never push, merge, rebase onto another branch, open a PR, or delete a branch.
+- Never wrap commands in `bash -c "…"` or `sh -c`: run each one directly. Look-arounds (git show / log / grep piped to head) may be chained; anything that writes runs alone.
 - Install nothing outside the project's own package manager.
 - **Needs a human decision** (a migration on shared data, money, a public contract, env /
   prod settings, an AC that is unclear or contradicts the code): stop, commit nothing
