@@ -1,5 +1,18 @@
 # Changelog — dev-runner
 
+## [0.2.5] — 2026-12-03
+
+### Changed
+- **Stories added after the approval wait for their own OK.** Examples are a story from
+  `bmad:epics-and-stories` or `bmad:correct-course` that reaches the manifest mid-run.
+  - The run state keeps `approved_ids`. `runner.py init` lists new stories as
+    "NEW since the approval", with wave, dependencies, scope and risk.
+  - `next` never starts them. The approved stories keep running.
+  - `approve` lets them in. Without an OK they are listed in the report under "Needs you".
+- `/dev-runner:continue` shows only the new stories and asks one question.
+- Older run states count every known story as approved, so a resumed run is not asked
+  again.
+
 ## [0.2.4] — 2026-12-03
 
 ### Changed

@@ -668,6 +668,22 @@ Cấu hình thêm trong `dev_runner:`: `fix_attempts: 1` (số lần tự gỡ h
 
 Khi mở phiên mới, nếu còn lượt chạy dở, Claude sẽ nhắc.
 
+**Làm thêm task giữa chừng.** Lập kế hoạch ở phiên `bmad`, rồi để `dev-runner` chạy tiếp. Không bảo agent dev tự làm thêm ngoài kế hoạch.
+
+| Việc bổ sung | Ở phiên lập kế hoạch |
+|---|---|
+| Thêm 1 task nhỏ vào epic đang chạy | *"thêm story cho epic N: …"* → `bmad:epics-and-stories` viết story có phạm vi file, AC và dòng E2E, rồi đánh dấu `ready-for-dev` |
+| Yêu cầu đổi, ảnh hưởng story đã có | `bmad:correct-course` |
+| Chưa rõ nên làm thế nào | `bmad:cq` |
+| Bug | Trên nhánh tích hợp đang chạy: `/dev-runner:fix <mô tả>`. Chưa rõ nguyên nhân: `bmad:investigate` |
+| Tính năng lớn mới | Epic mới, chạy thành đợt riêng |
+
+Có story mới rồi thì chạy `bmad:parallel-plan` rồi `bmad:handoff`. Sau đó gõ `/dev-runner:continue` ở tab dev:
+- story đã duyệt từ trước vẫn chạy tiếp, không hỏi lại;
+- story **mới thêm** được liệt kê riêng (phạm vi, phụ thuộc, wave, rủi ro) và chỉ chạy khi bạn trả lời "ok". Không duyệt thì chúng không chạy và được ghi trong báo cáo cuối.
+
+Không nhớ thứ tự thì gõ `/bmad:next`.
+
 **Cho chạy hết, không hỏi quyền (`allow_all`), kèm log:**
 
 ```yaml
