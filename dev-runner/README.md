@@ -67,7 +67,8 @@ Interrupted? Open a new session and type `/dev-runner:continue`. Merged stories 
 
 ```yaml
 dev_runner:
-  allow_all: false      # true = approve every tool call without a prompt, except the safety floor
+  allow_all:            # empty = follow the machine file; true = approve every tool call without a
+                        #   prompt, except the safety floor; false = off here even if the machine says true
   log: true             # log every allow_all decision to <output>/.local/dev-run/permission-log.jsonl
   test_focused: ""      # e.g. "pixi run test {paths}" — asked once at approval when empty
   test_e2e: ""          # e.g. "pixi run e2e"
@@ -81,9 +82,14 @@ dev_runner:
 
 **On for the whole machine.** `runner.py allow-all on --machine` (or the
 `~/.claude/dev-runner.yaml` file with `allow_all: true`) turns allow_all on for every project.
-A project that sets `dev_runner.allow_all: false` in its config.yaml stays off. Projects
+A project that sets `dev_runner.allow_all: false` in its config.yaml stays off; leave the value
+empty to follow the machine. Configs made before bmad 0.33.2 wrote `false` by default; blank it or
+run `runner.py allow-all on`. The session-start hook points this out when it happens. Projects
 without the planning plugin log to `~/.claude/dev-runner/logs/`. Check what applies where you
 are with `runner.py allow-all status`.
+
+allow_all also approves WebFetch / WebSearch and reads (Read / Glob / Grep) outside the project,
+so research and planning do not stall.
 
 **allow_all safety floor.** These are always asked, even in Auto mode:
 - `git push`, `reset --hard`, `clean -f`, branch deletion, history rewrites;
@@ -92,7 +98,9 @@ are with `runner.py allow-all status`.
 - anything that posts to GitHub: `gh pr` / `gh issue` comment, review, create, merge, edit
   or close; `gh api` with a write method or fields; `gh release`;
 - edits outside the project or the temp folder, and edits in `.git/` or
-  `.claude/settings*.json`.
+  `.claude/settings*.json`;
+- reads of credential folders: `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.kube`, `~/.docker`,
+  `~/.config/gh`, `.netrc`, Keychains.
 
 Deny and ask rules in your settings still win. The runner's own state script is always
 approved.

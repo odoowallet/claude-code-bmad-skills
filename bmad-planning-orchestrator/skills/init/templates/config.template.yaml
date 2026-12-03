@@ -178,9 +178,10 @@ evidence:
 
 # Dev side — read by the dev-runner companion plugin (/dev-runner:run), never by planning.
 dev_runner:
-  allow_all: false            # true = approve every tool call in this project without a prompt,
-                              #   except the safety floor (git push, reset --hard, deploy, sudo,
-                              #   rm -r outside the project, edits outside it / in .git/). Your call.
+  allow_all:                  # empty = follow the machine (~/.claude/dev-runner.yaml); true = approve
+                              #   every tool call here without a prompt, except the safety floor (git push,
+                              #   reset --hard, deploy, sudo, rm -r outside the project, edits outside it /
+                              #   in .git/); false = always off here, even when the machine says true.
   log: true                   # log every allow_all decision to <output>/.local/dev-run/permission-log.jsonl
   test_focused: ""            # e.g. "pixi run test {paths}" — empty: asked once when the run is approved
   test_e2e: ""                # e.g. "pixi run e2e"
