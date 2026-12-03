@@ -29,8 +29,13 @@ Write every `R …` out in full, as its own shell call (for example `bash "${CLA
 - Permission prompts stall a run. Say once, in one line, how to avoid them for their
   surface: **VS Code extension** → pick **Auto** in the mode indicator under the prompt box
   (the project's defaultMode is ignored there); **terminal** → `claude --permission-mode
-  auto`. Or turn on `dev_runner.allow_all: true` in config.yaml (approves everything except a
-  safety floor, and logs every command).
+  auto`. Or turn on allow_all, which approves everything except a safety floor and logs every
+  command, in one of two ways:
+  - `R allow-all on` for this project;
+  - `R allow-all on --machine` for every project on this machine, through
+    `~/.claude/dev-runner.yaml`. A project's own `false` still wins.
+
+  Turn it on only when the user asks.
 
 ## 1. One approval
 

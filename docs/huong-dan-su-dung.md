@@ -712,6 +712,12 @@ dev_runner:
   - sửa file ngoài dự án, trong `.git/` hoặc `.claude/settings*.json`.
 - Mọi quyết định (*allow* hoặc *ask*) được ghi vào `bmad-output/.local/dev-run/permission-log.jsonl`, chỉ trên máy bạn, không commit. Muốn xem lại thì gõ `/dev-runner:status` rồi nhờ tóm tắt log.
 - Luật deny hoặc ask bạn tự đặt trong settings vẫn được ưu tiên.
+- **Bật cho cả máy**, không phải thêm vào từng dự án: tạo file `~/.claude/dev-runner.yaml` với nội dung
+  ```yaml
+  allow_all: true
+  log: true
+  ```
+  hoặc nhờ Claude *"bật allow_all cho cả máy"*. Dự án nào muốn tắt thì ghi `dev_runner: allow_all: false` trong config của dự án đó; cấu hình của dự án luôn được ưu tiên. Dự án không dùng `bmad` ghi log vào `~/.claude/dev-runner/logs/`.
 
 Trạng thái, báo cáo và log nằm trong `bmad-output/.local/dev-run/`. `sprint-status.yaml` được cập nhật theo: `in-progress` khi story đang chạy, `review` khi đã merge vào nhánh tích hợp, `done` sau khi PR cuối được merge.
 
