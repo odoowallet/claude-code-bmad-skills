@@ -4,7 +4,8 @@ description: |
   Run the stories of a planning handoff wave after wave until the queue is empty: one
   developer agent (sonnet) per story in its own worktree, an opus review, a local --no-ff
   merge into the integration branch, conflict-zone tests after each merge, E2E and the full
-  suite once at the end. The user approves ONCE; the run never stops between waves, never
+  suite once at the end. Merge conflicts are resolved, failing tests are root-caused and
+  fixed, main is synced in, and an opus bug hunt runs before the report. The user approves ONCE; the run never stops between waves, never
   asks mid-run (stories needing a decision are parked) and never pushes or opens a PR.
   Started only by the user typing /dev-runner:run.
 disable-model-invocation: true
@@ -38,6 +39,9 @@ CLAUDE.md) and propose `focused`, `e2e`, `full` commands in the same message. As
 OK. On the OK: `R approve --focused "<cmd>" --e2e "<cmd>" --full "<cmd>"`. From here on do
 not ask the user anything until the end.
 
+Then, when `dev_runner.sync_main` is not `false`, sync once before the first story:
+`R sync` (see **Sync with main** below).
+
 ## 2. The loop
 
 Repeat until `R next` prints `[]` and no agent is running:
@@ -59,30 +63,68 @@ Repeat until `R next` prints `[]` and no agent is running:
      integration branch, and the `outside_scope` list.
 4. **Reviewer finished:**
    - `PASS` → `R merge <id>`. It merges `--no-ff` into the integration branch in its own
-     worktree and prints the tests to run. Exit 3 = merge conflict: the story is parked
-     already; go on. Run the listed conflict-zone tests: `cd` into the integration
-     worktree, one command per call, then `cd` back to the project root. A failure →
-     `R set <id> test-failed --note "<test>"` (its dependents then wait).
+     worktree and prints the tests to run. Run them: `cd` into the integration worktree,
+     one command per call, then `cd` back to the project root.
+   - Exit 3 with `CONFLICT … Next: runner.py resolve` → **Resolve** below. Exit 3 with
+     `parked` → the resolve attempt is used up; go on.
+   - A listed test fails → **Fix** below (its dependents wait until the fix is merged).
    - `BLOCKING`, first time → `R set <id> fixing`, then SendMessage the findings to that
      story's developer agent (same agent, same worktree), and review again when it replies.
    - `BLOCKING` after one fix round → `R set <id> parked --note "review failed twice: <top finding>"`.
 5. After every event print the progress line (`R set` and `R merge` print it) and go to 1.
    A slot that frees starts the next story at once. Do not wait for the rest of a wave.
 
+### Resolve (merge conflict)
+
+`R resolve <id>` prepares `.worktrees/resolve-<id>` (branch `resolve/<id>`, with the
+integration branch merged in and the conflicts left) and prints the resolver brief. Spawn
+`subagent_type: "dev-runner:resolver"` (implement model / effort, background) with that
+brief. When it is done, spawn the reviewer with "conflict resolution" focus on `resolve/<id>`
+vs the integration branch. On PASS, run `R merge <id>`: it is clean now and merges the
+resolve branch. On BLOCKING or `NEEDS-DECISION`, run `R set <id> parked --note "…"`.
+
+### Fix (failing test)
+
+`R set <id> test-failed --note "<test>"`, then
+`R fix test-<id> --story <id> --test "<test>"`. It prepares `.worktrees/fix-test-<id>` and
+prints the fixer brief. Spawn `subagent_type: "dev-runner:fixer"` (implement model / effort,
+background). When it is done, spawn the reviewer with "fix" focus on `fix/test-<id>`. On
+PASS, run `R merge-fix test-<id>`: the story becomes merged again and its dependents start.
+Re-run the failing test in the integration worktree. Still failing, or BLOCKING twice:
+`R fix-set test-<id> parked --note "…"` and go on. A test that fails at the end (E2E / full)
+gets the same flow without `--story`.
+
+### Sync with main
+
+`R sync` fetches and merges the main branch into the integration branch.
+- **Clean:** run the tests covering the files main changed.
+- **Exit 3:** spawn the resolver with the printed brief. It stages and does not commit. Then
+  spawn the reviewer on `git -C <integration worktree> diff --cached`. On PASS, run
+  `R sync --commit` and the conflict-zone tests. Otherwise run `R sync --abort` and report
+  it.
+- Run it when the run starts and again before the final tests. Never while a story merge is
+  in progress.
+
 ## 3. The end
 
 When nothing is running and `R next` is empty:
 
-1. `R tests final`, then run what it lists in the integration worktree: the E2E targets once
-   (testPolicy.e2e), then the full suite once, then any extra final-PR requirement.
-2. `R report` writes the report. Fill in its Tests section with the E2E and full-suite
+1. `R sync` (main may have moved), then `R tests final`, then run what it lists in the
+   integration worktree: the E2E targets once (testPolicy.e2e), then the full suite once,
+   then any extra final-PR requirement. A failure → **Fix**, then re-run what failed.
+2. **Bug hunt**: follow `${CLAUDE_PLUGIN_ROOT}/skills/bugs/SKILL.md`. Fix the
+   critical / high findings without asking only when `dev_runner.auto_fix_bugs: true`.
+   Otherwise list them in the report for the user to pick (`/dev-runner:bugs`).
+   `R cleanup` afterwards removes merged resolve / fix worktrees.
+3. `R report` writes the report. Fill in its Tests section with the E2E and full-suite
    results, then show it: the story table, the merge order, parked stories with their
    questions, test results.
-3. End with: "Review `<integration>`, push it and open the PR `<integration> → <main>`
+4. End with: "Review `<integration>`, push it and open the PR `<integration> → <main>`
    yourself. Parked stories: answer the questions, then `/dev-runner:continue`."
 
 ## Never
 
 Push, open or merge a PR, merge into any branch other than the integration branch, delete
-branches, rewrite history, run the full suite between waves, edit a story's locked sections,
+branches, rewrite history, weaken or skip a test to make it pass, take one side of a
+conflict wholesale, run the full suite between waves, edit a story's locked sections,
 or ask the user anything between the approval and the report.

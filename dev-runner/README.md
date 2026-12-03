@@ -15,13 +15,36 @@ dev-side companion of the `bmad` planning plugin: `bmad` plans and writes
    blocking finding gets one fix round and a re-review.
 4. Passed stories are merged `--no-ff` into the integration branch (local, in
    `.worktrees/<branch>`). Then only the wave's conflict-zone tests run.
-5. A story that needs a human decision, a merge conflict, or a second failed review is
-   **parked** with a short note. The other stories go on and nobody is asked mid-run.
-6. At the end: the E2E targets once (`testPolicy.e2e`), the full suite once, then a report.
+5. **Merge conflict.** A **resolver** agent (sonnet) merges the integration branch into a
+   `resolve/<id>` branch and resolves the conflict, keeping both stories' intent. The
+   reviewer checks it, then it merges cleanly.
+6. **Failing test** after a merge or at the end: a **fixer** agent (sonnet) reproduces it,
+   finds the root cause and fixes it on `fix/<name>`. Reviewed, then merged. The story's
+   dependents wait until the fix lands.
+7. **Main moved:** `sync` merges main into the integration branch at the start and before
+   the final tests. Conflicts get the resolver and a review before the local commit, so the
+   final PR has no conflicts.
+8. A story that still fails after `fix_attempts`, needs a human decision, or fails review
+   twice is **parked** with a short note. The other stories go on and nobody is asked
+   mid-run.
+9. At the end:
+   - the E2E targets once (`testPolicy.e2e`), then the full suite once;
+   - a **bug hunt**: an opus **bug-hunter** reads the whole batch for bugs between stories,
+     and the chosen findings get a fixer and a review;
+   - a report.
+
    You push and open the final PR yourself. The runner never pushes.
 
 Interrupted? Open a new session and type `/dev-runner:continue`. Merged stories are skipped.
-`/dev-runner:status` shows the table at any time.
+
+| Command | What it does |
+|---|---|
+| `/dev-runner:run` | the whole run, one approval |
+| `/dev-runner:continue` | resume after an interruption or after answering parked stories |
+| `/dev-runner:status` | the table: stories, fixes, sync |
+| `/dev-runner:sync` | merge main into the integration branch now, resolving conflicts |
+| `/dev-runner:bugs` | bug hunt over the batch, then fix the findings you pick |
+| `/dev-runner:fix <description>` | reproduce, root-cause and fix one bug you report |
 
 ## Start it
 
@@ -41,6 +64,9 @@ dev_runner:
   test_focused: ""      # e.g. "pixi run test {paths}" — asked once at approval when empty
   test_e2e: ""          # e.g. "pixi run e2e"
   test_full: ""         # e.g. "pixi run test"
+  fix_attempts: 1       # automatic tries for a conflict or a failing test before parking
+  auto_fix_bugs: false  # true = fix critical / high bug-hunt findings without asking
+  sync_main: true       # merge main in at the start and before the final tests
 ```
 
 **allow_all safety floor.** These are always asked, even in Auto mode:

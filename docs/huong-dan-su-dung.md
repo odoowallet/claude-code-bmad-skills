@@ -644,11 +644,29 @@ Plugin không tự dán và không tự chạy. Nó chỉ soạn sẵn câu lệ
    - story xong thì giao agent **reviewer (opus)**; có lỗi chặn thì sửa một vòng rồi review lại;
    - review đạt thì merge `--no-ff` vào nhánh tích hợp (trên máy, trong `.worktrees/`), rồi chạy test vùng xung đột;
    - story nào đủ phụ thuộc là chạy ngay, không chờ cả wave;
-   - story cần bạn quyết, bị xung đột khi merge, hoặc review hỏng hai lần thì được **gác lại** kèm ghi chú, các story khác vẫn chạy.
-4. Hết hàng đợi: chạy E2E bị ảnh hưởng một lần, full test một lần, rồi in **báo cáo** gồm bảng story, thứ tự merge, câu hỏi của story bị gác, kết quả test.
+   - **merge bị xung đột:** agent **resolver (sonnet)** merge nhánh tích hợp vào nhánh `resolve/<story>` rồi gỡ xung đột, giữ ý định của **cả hai** story (đọc cả hai story file). Opus review xong thì merge lại;
+   - **test đỏ** sau khi merge: agent **fixer (sonnet)** tái hiện lỗi, tìm nguyên nhân gốc, sửa code (không sửa test cho xanh) trên nhánh `fix/<tên>`. Opus review rồi merge. Story phụ thuộc chờ đến khi bản sửa vào;
+   - vẫn hỏng sau `fix_attempts` lần, cần bạn quyết, hoặc review hỏng hai lần thì được **gác lại** kèm ghi chú, các story khác vẫn chạy.
+4. Hết hàng đợi:
+   - **đồng bộ `main`** vào nhánh tích hợp; xung đột cũng được gỡ và review, nên PR cuối không bị conflict;
+   - chạy E2E bị ảnh hưởng một lần, rồi full test một lần; đỏ thì fixer sửa;
+   - **soi bug**: agent **bug-hunter (opus)** đọc toàn bộ thay đổi của epic, tìm bug **giữa các story** mà review từng story không thấy;
+   - in **báo cáo**: bảng story, xung đột đã gỡ, bản sửa, bug tìm được, câu hỏi của story bị gác, kết quả test.
 5. Bạn tự push và mở PR `integration/… → main`. `dev-runner` **không bao giờ push**.
 
-**Bị ngắt** (đóng tab, máy ngủ, hết quota): mở tab mới, gõ `/dev-runner:continue`. Story đã merge được bỏ qua. `/dev-runner:status` cho xem tiến độ bất cứ lúc nào. Khi mở phiên mới, nếu còn lượt chạy dở, Claude sẽ nhắc.
+**Các lệnh khác:**
+
+| Lệnh | Dùng khi |
+|---|---|
+| `/dev-runner:continue` | Bị ngắt (đóng tab, máy ngủ, hết quota), hoặc đã trả lời story bị gác. Story đã merge được bỏ qua |
+| `/dev-runner:status` | Xem tiến độ: story, bản sửa, kết quả đồng bộ `main` |
+| `/dev-runner:sync` | PR cuối báo conflict vì `main` đã đổi: merge `main` vào nhánh tích hợp và gỡ xung đột |
+| `/dev-runner:bugs` | Soi bug toàn bộ epic, chọn bug cần sửa, fixer sửa từng bug |
+| `/dev-runner:fix <mô tả>` | Sửa một bug bạn báo, ví dụ `/dev-runner:fix bấm hoàn tiền 2 lần bị trừ 2 lần`. Có case file từ `bmad:investigate` thì đưa kèm |
+
+Cấu hình thêm trong `dev_runner:`: `fix_attempts: 1` (số lần tự gỡ hoặc tự sửa trước khi gác lại), `auto_fix_bugs: false` (`true` thì tự sửa bug mức critical/high, không hỏi), `sync_main: true`.
+
+Khi mở phiên mới, nếu còn lượt chạy dở, Claude sẽ nhắc.
 
 **Cho chạy hết, không hỏi quyền (`allow_all`), kèm log:**
 

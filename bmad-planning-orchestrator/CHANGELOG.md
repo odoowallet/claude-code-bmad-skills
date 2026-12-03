@@ -4,6 +4,12 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.31.1] — 2026-12-03
+
+### Changed
+- Config template `dev_runner:` gains `fix_attempts`, `auto_fix_bugs`, `sync_main` for
+  dev-runner 0.2.0 (conflict resolution, test fixes, main sync, bug hunt).
+
 ## [0.31.0] — 2026-12-03
 
 ### Added

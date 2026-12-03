@@ -160,6 +160,9 @@ dev_runner:
   test_focused: ""            # e.g. "pixi run test {paths}" — empty: asked once when the run is approved
   test_e2e: ""                # e.g. "pixi run e2e"
   test_full: ""               # e.g. "pixi run test"
+  fix_attempts: 1             # automatic tries (resolve a merge conflict, fix a failing test) before parking
+  auto_fix_bugs: false        # true = /dev-runner:bugs fixes critical / high findings without asking
+  sync_main: true             # merge main into the integration branch at the start and before the final tests
 
 # Night mode (bmad:night): unattended PLANNING overnight behind a floor (plan only, inside the
 # output folder; nothing becomes ready-for-dev until the morning). OFF by default.

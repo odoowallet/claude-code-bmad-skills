@@ -21,6 +21,10 @@ effort: medium
    the brief you give the developer, then `R set <id> queued --note "answered: <one line>"`.
    Parked stories nobody answered stay parked.
 3. Stories in `review`: spawn the reviewer for them first (they already have code).
+   Stories in `conflict`: `R resolve <id>` (Resolve flow). Stories in `resolving`: the
+   resolve branch exists; spawn the reviewer on it. Fixes with status `fixing` (`R status`
+   lists them): spawn the reviewer on their `fix/…` branch. A sync left in conflict:
+   `R sync` says so; follow `/dev-runner:sync`.
 4. If the run was approved before, do not ask again: show `R status --line` and go on.
    Otherwise follow step 1 of `/dev-runner:run` (one approval).
 5. Then follow `/dev-runner:run` from **2. The loop** to the end:
