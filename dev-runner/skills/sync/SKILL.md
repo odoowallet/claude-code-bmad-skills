@@ -4,7 +4,7 @@ description: |
   Bring the main branch, or a branch the user names (/dev-runner:sync develop), into the dev
   run's integration branch so the final PR has no conflicts. Fetches, merges main into the integration branch in its worktree, has the
   resolver keep both sides on conflict, gets an opus review, then commits locally and runs
-  the affected tests. Never pushes. Started by the user typing /dev-runner:sync, or by
+  the affected tests. Never runs git push itself. Started by the user typing /dev-runner:sync, or by
   /dev-runner:run at the start and before the final tests. Use when the user says "PR bị
   conflict", "sync main", "cập nhật nhánh tích hợp với main", "final PR has conflicts".
 allowed-tools: Bash, Read, Agent
@@ -49,5 +49,6 @@ Write every `R …` out in full, as its own shell call (for example `bash "${CLA
      - PASS → `R sync --commit`, then the tests covering the resolved files.
      - BLOCKING or `NEEDS-DECISION` → `R sync --abort` and tell the user which files and why.
        The final PR will conflict until they decide.
-4. Report in 5 lines: what main brought in, the conflicts resolved, the test results, and
-   "push the integration branch and open the PR yourself". Never push.
+4. Report in 5 lines: what main brought in, the conflicts resolved and the test results.
+   When the run's PR is open (`R next-step` shows `PR #N`), `R publish` pushes the change to it
+   (`/dev-runner:finish`); otherwise the user pushes. Never `git push` yourself.

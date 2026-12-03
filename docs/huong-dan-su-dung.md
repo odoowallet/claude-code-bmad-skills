@@ -655,16 +655,17 @@ Plugin không tự dán và không tự chạy. Nó chỉ soạn sẵn câu lệ
    - chạy E2E bị ảnh hưởng một lần, rồi full test một lần; đỏ thì fixer sửa;
    - **soi bug**: agent **bug-hunter (opus)** đọc toàn bộ thay đổi của epic, tìm bug **giữa các story** mà review từng story không thấy;
    - in **báo cáo**: bảng story, xung đột đã gỡ, bản sửa, bug tìm được, câu hỏi của story bị gác, kết quả test.
-5. Bạn tự push và mở PR `integration/… → main`. `dev-runner` **không bao giờ push**.
+5. **Tới PR** (`dev_runner.finish`): mặc định `pr`, plugin hiện thẻ dừng và hỏi một lần OK, rồi push nhánh tích hợp (không force) và mở PR. Với `merged`, plugin còn sửa CI đỏ, comment review, conflict cho tới khi PR được merge; tự merge chỉ khi bật `auto_merge: true`. Với `report`, bạn tự push.
 
 **Các lệnh khác:**
 
 | Lệnh | Dùng khi |
 |---|---|
-| `/dev-runner:continue` | Bị ngắt (đóng tab, máy ngủ, hết quota), hoặc đã trả lời story bị gác. Story đã merge được bỏ qua |
+| `/dev-runner:continue` | Bị ngắt (đóng tab, máy ngủ, hết quota), đã trả lời story bị gác, hoặc muốn làm bước ghi trên thẻ dừng. Story đã merge được bỏ qua |
+| `/dev-runner:finish` | Đi từ báo cáo tới PR (và tới khi merge với `finish: merged`) |
 | `/dev-runner:status` | Xem tiến độ: story, bản sửa, kết quả đồng bộ `main` |
 | `/dev-runner:sync [nhánh]` | PR cuối báo conflict vì `main` đã đổi: merge `main` vào nhánh tích hợp và gỡ xung đột. Ghi tên nhánh (`/dev-runner:sync develop`) để đồng bộ từ nhánh khác; mặc định đặt bằng `dev_runner.sync_from` |
-| `/dev-runner:pr-fix <số PR>` | Có comment review trên PR. Plugin đọc comment còn mở, phân loại, bạn duyệt một lần; fixer sửa trên nhánh của PR, opus review; câu trả lời được soạn sẵn trong `bmad-output/.local/dev-run/pr-<số>-replies.md`. Plugin không tự push; chỉ đăng câu trả lời khi bật `dev_runner.post_pr_replies: true` và bạn đồng ý, mỗi lần đăng vẫn bị hỏi quyền |
+| `/dev-runner:pr-fix <số PR>` | Có comment review trên PR. Plugin đọc comment còn mở, phân loại, bạn duyệt một lần; fixer sửa trên nhánh của PR, opus review; câu trả lời được soạn sẵn trong `bmad-output/.local/dev-run/pr-<số>-replies.md`. Với PR của lượt chạy, bản sửa được push qua `runner.py publish`; PR khác thì bạn push. Chỉ đăng câu trả lời khi bật `dev_runner.post_pr_replies: true` và bạn đồng ý, mỗi lần đăng vẫn bị hỏi quyền |
 | `/dev-runner:bugs` | Soi bug toàn bộ epic, chọn bug cần sửa, fixer sửa từng bug |
 | `/dev-runner:fix <mô tả>` | Sửa một bug bạn báo, ví dụ `/dev-runner:fix bấm hoàn tiền 2 lần bị trừ 2 lần`. Có case file từ `bmad:investigate` thì đưa kèm |
 

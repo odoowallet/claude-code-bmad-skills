@@ -7,7 +7,8 @@ description: |
   - fix the chosen ones on fix/… branches cut from the PR's branch: sonnet fixer, opus review,
     local merge into the PR branch, re-run the affected tests;
   - draft a reply for every comment.
-  Posting replies and pushing stay with the user, unless dev_runner.post_pr_replies is true;
+  Posting replies stays with the user unless dev_runner.post_pr_replies is true; fixes to the
+  run's own PR are pushed by `R publish` (/dev-runner:finish), other PRs by the user;
   even then every post asks for permission.
   Use when the user types /dev-runner:pr-fix <number>, or says "sửa theo comment PR",
   "fix review comments", "xử lý comment trên PR", "address PR feedback".
@@ -76,10 +77,13 @@ Do not define a shell function or alias for it.
      `publish.mention_bmad` is false. Fix any it flags.
 6. **Finish.** Show:
    - the fixed items with their commits, the parked items, and the reply file;
-   - "push the branch, then post the replies".
+   - the push: for the run's own PR (its head is the run's integration branch), `R publish`
+     pushes the fixes (`/dev-runner:finish`); for any other PR, "push the branch, then post the
+     replies".
 
    With `dev_runner.post_pr_replies: true` AND the user's OK in this conversation, post each
    reply with the command noted under it in the file. Each post asks for permission (safety
    floor). Never resolve threads, approve, or merge the PR.
 
-Never push, force-push, rebase the PR branch, or post anything without the user's OK.
+Never `git push`, force-push, rebase the PR branch, or post anything without the user's OK. The only
+push is `R publish`, for the run's own PR.

@@ -4,8 +4,9 @@
 Reads the hook JSON on stdin. Never runs the command it looks at.
 
 Always (when the project has a config.yaml with output_folder, or allow_all is on for the machine):
-  - approves this plugin's own scripts (runner.py: run state, local merges; never pushes)
-    and read-only inspection.
+  - approves this plugin's own scripts (runner.py: run state, local merges, and pushes of the run's
+    integration branch after the user's OK) and read-only inspection;
+  - always ASKS for `runner.py publish --yes`: that prompt is the user's one OK to push and open the PR.
 allow_all is ON when the project's config.yaml says `dev_runner.allow_all: true`, or when it says
 nothing and the machine-wide file ~/.claude/dev-runner.yaml says `allow_all: true`
 (a project's explicit `false` always wins). When it is on:
@@ -36,7 +37,7 @@ ROOT = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
 PLUGIN = os.path.realpath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 FLOOR_BASH = [
-    (r"\bgit\b[^;&|\n]*\bpush\b", "git push (the run never pushes)"),
+    (r"\bgit\b[^;&|\n]*\bpush\b", "git push (only runner.py publish pushes the run's branch)"),
     (r"\bgit\b[^;&|\n]*\breset\b[^;&|\n]*--hard\b", "git reset --hard"),
     (r"\bgit\b[^;&|\n]*\bclean\b[^;&|\n]*\s-[a-zA-Z]*f", "git clean -f"),
     (r"\bgit\b[^;&|\n]*\bbranch\b[^;&|\n]*\s-(D|d|-delete)\b", "deleting a branch"),
@@ -225,6 +226,9 @@ def main():
     tool = data.get("tool_name", "")
     ti = data.get("tool_input") or {}
     cmd = ti.get("command", "") if tool == "Bash" else ""
+    if tool == "Bash" and re.search(r"runner\.py\"?\s+publish\b[^\n]*--yes", cmd):
+        decide("ask", "first push of this run and the PR: this prompt is the user's one OK")
+        return 0
     if tool == "Bash" and own_script(cmd):
         decide("allow", "own run-state script (with read-only look-arounds only)")
         return 0

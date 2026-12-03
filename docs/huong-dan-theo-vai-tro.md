@@ -77,7 +77,7 @@ Nhóm nhỏ thì một người có thể kiêm nhiều vai, nhưng mỗi phần
 | Có comment review trên PR | `/dev-runner:pr-fix <số PR>`: phân loại, duyệt một lần, sửa, soạn câu trả lời |
 
 **Nếu code tay một story:** chỉ sửa file trong *Owned File/Module Scope*. Không sửa AC, Dev Notes, Testing. Chạy test của story. Ghi phần *Dev Agent Record*. Không push lên `main`.
-**Bạn làm:** push nhánh tích hợp, mở PR cuối, ghi mô tả PR bằng `bmad:report`.
+**Bạn làm:** bấm OK ở thẻ dừng để plugin push và mở PR cuối (mô tả viết theo `bmad:report`), rồi merge PR. Hoặc đặt `dev_runner.finish: merged` để plugin theo PR tới khi merge.
 
 ## QA
 
@@ -111,7 +111,7 @@ QA vào cuộc **từ lúc lập kế hoạch**, không phải đợi code xong 
 | Công cụ kiểm tra thư viện cho dự án | Cài một lần theo gợi ý trong báo cáo, ví dụ `pixi add --pypi pip-audit` | `pixi.toml` / lockfile |
 | Quyền chạy agent | `bmad:preflight --for dev`; bật `dev_runner.allow_all` cho dự án | `.claude/settings.local.json`, `config.yaml` |
 
-**Ranh giới an toàn:** khi `allow_all` bật, `kubectl`, `terraform apply/destroy`, `helm`, `docker push`, publish package, `gh pr create/merge`, `gh release` và `git push` **luôn bị hỏi lại**. Agent không tự đẩy gì ra môi trường thật.
+**Ranh giới an toàn:** khi `allow_all` bật, `kubectl`, `terraform apply/destroy`, `helm`, `docker push`, publish package, `gh pr create/merge`, `gh release` và `git push` gõ trực tiếp **luôn bị hỏi lại**. `dev-runner` chỉ push nhánh tích hợp qua `runner.py publish`, lần đầu cũng hỏi. Agent không tự đẩy gì ra môi trường thật.
 **Checklist trước release:** pipeline của PR cuối xanh; kế hoạch rollback có trong `devops-plan.md`; secret không nằm trong code (quét secret sạch).
 
 ## Bảo mật (Cybersecurity)

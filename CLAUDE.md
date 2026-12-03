@@ -23,7 +23,11 @@ it off instead. This is the line reviewers must protect (`bmad:builder`'s
 and runs the stories: developer agents (sonnet) in worktrees, opus review, local `--no-ff`
 merges into the integration branch, and the tests the manifest plans. It also holds the
 opt-in `dev_runner.allow_all` permission hook, which has a safety floor and a log. Execution
-lives there and never in `bmad`. `dev-runner` still never pushes, opens PRs or deploys. The
+lives there and never in `bmad`. `dev-runner` never deploys. It pushes and opens the PR only
+through `runner.py publish` (`dev_runner.finish: pr`, the default, or `merged`). The first push
+of a run always asks: that prompt is the user's one OK. Pushes are never forced. It merges a PR
+only through `runner.py land` with `auto_merge: true`. Agents never run `git push` / `gh pr`
+writes themselves. The
 manifest (`runPolicy`, `modelPolicy`, `testPolicy`) is the only contract between the two
 plugins, so a schema change means updating `dev-runner/scripts/runner.py`.
 `validate-skill.sh`'s scope check guards `bmad` skills only. `dev-runner` skills run tests

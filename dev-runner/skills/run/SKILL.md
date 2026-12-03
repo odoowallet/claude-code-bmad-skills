@@ -6,7 +6,8 @@ description: |
   merge into the integration branch, conflict-zone tests after each merge, E2E and the full
   suite once at the end. Merge conflicts are resolved, failing tests are root-caused and
   fixed, main is synced in, and an opus bug hunt runs before the report. The user approves ONCE; the run never stops between waves, never
-  asks mid-run (stories needing a decision are parked) and never pushes or opens a PR.
+  asks mid-run (stories needing a decision are parked). Then /dev-runner:finish takes it to the
+  PR after one OK (dev_runner.finish: pr, the default), or until the PR is merged (merged).
   Started only by the user typing /dev-runner:run.
 disable-model-invocation: true
 allowed-tools: Bash, Read, Edit, Agent, SendMessage
@@ -139,11 +140,14 @@ gets the same flow without `--story`.
 
 ## 3. The end
 
-When nothing is running and `R next` is empty:
+When nothing is running and `R next` is empty. After each step below, record it with
+`R finish-set <step> …` so `R next-step` (and a later `/dev-runner:continue`) knows where the
+run stands:
 
 1. `R sync` (main may have moved), then `R tests final`, then run what it lists in the
    integration worktree: the E2E targets once (testPolicy.e2e), then the full suite once,
    then any extra final-PR requirement. A failure → **Fix**, then re-run what failed.
+   `R finish-set tests pass` (or `fail` while a fix is open).
 2. **Security**:
    - `R secrets final` scans the whole batch.
    - `R deps` names the project's dependency audit command: run it in the integration
@@ -166,12 +170,18 @@ When nothing is running and `R next` is empty:
 5. `R report` writes the report, with its Security and UI evidence sections. Fill in its Tests section with the E2E and full-suite
    results, then show it: the story table, the merge order, parked stories with their
    questions, test results.
-6. End with: "Review `<integration>`, push it and open the PR `<integration> → <main>`
-   yourself. Parked stories: answer the questions, then `/dev-runner:continue`."
+   `R finish-set report <path>`. Steps 2–4 end with `R finish-set security done`,
+   `R finish-set evidence done|skip` and `R finish-set bugs done`.
+6. **Finish**: follow `${CLAUDE_PLUGIN_ROOT}/skills/finish/SKILL.md`. It shows the card from
+   `R next-step` and, with `dev_runner.finish: pr` (the default), asks the one OK to push and
+   open the PR. With `merged` it then handles CI failures, review comments and conflicts until
+   the PR is merged (by the user, or by `R land` with `auto_merge: true`). With `report` it
+   ends here: the user pushes. Parked stories stay on the card under Missing.
 
 ## Never
 
-Push, open or merge a PR, merge into any branch other than the integration branch, delete
+Run `git push`, `gh pr create` or `gh pr merge` yourself (only `R publish` / `R land`, as
+`/dev-runner:finish` says), merge into any branch other than the integration branch, delete
 branches, rewrite history, weaken or skip a test to make it pass, take one side of a
 conflict wholesale, run the full suite between waves, edit a story's locked sections,
 or ask the user anything between the approval and the report.

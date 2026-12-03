@@ -1,0 +1,81 @@
+---
+name: finish
+description: |
+  Take a finished dev run to its PR and, with dev_runner.finish: merged, until the PR is
+  merged: one OK to push the integration branch and open the PR, then CI failures, review
+  comments, conflicts with the base branch and new commits are handled and pushed. Every stop
+  shows one card: done, missing, next step, continue or stop. Merges the PR only with
+  dev_runner.auto_merge: true. Started by /dev-runner:run and /dev-runner:continue at the end
+  of a run, or by the user typing /dev-runner:finish.
+disable-model-invocation: true
+allowed-tools: Bash, Read, Write, Edit, Agent, SendMessage
+effort: medium
+---
+
+# Finish — from the report to the PR, and on to the merge
+
+Talk to the user in `languages.communication` from the project's config.yaml, for example
+Vietnamese. Translate runner output and agent replies when you relay them. Commands, paths,
+branch names and commit messages stay as they are.
+
+**Keep this session's context small.** Write one progress line per event. Spawn agents with
+the `agent prompt:` line `R` printed and never paste a brief.
+
+`R` = `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/runner.py"`.
+Write every `R …` out in full, as its own shell call. Do not use a function or alias, and do
+not chain anything after it.
+
+## The loop
+
+1. `R next-step`. Its first line is `NEXT: <code> (go on | stop — show the card)`. The lines
+   after it are the card: Done, Missing, PR, Next and Choose.
+2. **stop**: show the card to the user, translated, as it is. Add one sentence on why it
+   stopped, and end your turn. Never ask "what next?" in other words. The card is the
+   question.
+3. **go on**: do the step below, then go back to 1.
+
+The user typing `/dev-runner:continue` or "continue" after a stop means: do the step on the
+card once, then go on with the loop.
+
+## Steps
+
+| NEXT | Do |
+|---|---|
+| `waves`, `conflicts`, `approve*` | `/dev-runner:run` (`${CLAUDE_PLUGIN_ROOT}/skills/run/SKILL.md`), section 2 or 1 |
+| `tests`, `fix-tests` | `/dev-runner:run` section 3 step 1, then `R finish-set tests pass` (or `fail`) |
+| `security` | section 3 step 2, then `R finish-set security done` |
+| `evidence` | section 3 step 3, then `R finish-set evidence done` (or `skip` when it cannot run) |
+| `bugs` | section 3 step 4, then `R finish-set bugs done` |
+| `report` | section 3 step 5, then `R finish-set report <path>` |
+| `publish-ok` | Show the card (the stop above). After the user's yes, `R publish --yes`. Claude Code asks for permission on that call, and that prompt is the one OK. A no ends the run at the report. |
+| `pr-body` | Write the PR description to the path shown. Its first line is `# <title>`. With the planning plugin installed, follow its `report` skill's PR description and keep it to one screen. Otherwise, build it from the run report: summary, stories, tests, security, UI evidence, follow-ups. Then `R publish`. |
+| `publish`, `push` | `R publish` |
+| `ci-running` | `R pr-wait`, run in the background. Wait for its notification, then go back to 1. |
+| `ci-failing` | Read the failure with `gh run view --log-failed` (read-only), keeping the last lines only. Then `R fix ci-<check> --bug "CI <check> failed: <one line>"`, run the fixer agent and the review, `R merge-fix`, `R publish`. |
+| `review` | Follow `${CLAUDE_PLUGIN_ROOT}/skills/pr-fix/SKILL.md` for PR N, then `R publish` and `R pr-replies N`. |
+| `conflict`, `behind` | `R sync --from <base>`, then follow `/dev-runner:sync` for conflicts, then `R publish`. |
+| `land` | `R land` (only reached with `auto_merge: true`) |
+| `ready` | Stop. The card says the PR is ready, and the user merges it on GitHub. |
+| `wait-review`, `draft`, `closed` | Stop with the card. |
+| `merged` | `R cleanup`, then a 3-line close: PR link, stories merged, follow-ups. |
+| `done-report` | `finish: report`. Show the report's Next section. |
+
+`R fix`, `merge-fix`, `sync` and `publish` use the same agents and models as the run:
+implement = developer or fixer (sonnet), every review = reviewer (opus).
+
+## Rules
+
+- **Push only through `R publish`.** It pushes the run's integration branch to its configured
+  name (`dev_runner.pr_branch`) and is never forced. It refuses:
+  - when the remote branch moved: `R sync --from <that branch>`, then publish again;
+  - when there is a likely secret, or the branch name, commit messages or PR text hold a
+    planning id or tool name in plain mode, or a temporary ticket key in a PR into main.
+  Reword the text and never bypass the check.
+- Never run `git push`, `gh pr create`, `gh pr merge` or `gh pr edit` yourself.
+- Merge the PR only through `R land`. It works only with `finish: merged` and
+  `auto_merge: true`, when the PR is approved (or needs no review), every check is green, no
+  thread is open, and the head is what was pushed.
+- Replies to review comments are drafts (`R pr-replies`). Post them only with
+  `post_pr_replies: true` and after the user's OK.
+- Never delete branches, edit the PR's base, or deploy.
+

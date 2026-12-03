@@ -4,6 +4,18 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.34.0] — 2026-12-03
+
+### Added
+- Config template keys for dev-runner 0.6.0's finish:
+  - `dev_runner.finish`: `report`, `pr` (default) or `merged`;
+  - `pr_base`, `pr_branch`, `pr_draft`;
+  - `auto_merge`, `merge_method`.
+- The standard process, role guide and user guide describe the stop card and the one OK to
+  push and open the PR.
+- CLAUDE.md states the new dev-side push rule: only through `runner.py publish`, never forced,
+  and a merge only through `runner.py land` with `auto_merge`.
+
 ## [0.33.2] — 2026-12-03
 
 ### Fixed

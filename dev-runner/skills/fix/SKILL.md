@@ -5,7 +5,7 @@ description: |
   sonnet fixer reproduces it with a test, finds the root cause and fixes it on a fix/…
   branch, an opus reviewer checks it, then it is merged locally. Use when the user types
   /dev-runner:fix <description> or says "sửa bug …", "fix lỗi …", "test … bị đỏ, sửa giúp".
-  Reads an investigation case file when one is given. Never pushes.
+  Reads an investigation case file when one is given. Never runs git push itself.
 allowed-tools: Bash, Read, Agent, SendMessage
 effort: medium
 ---
@@ -53,4 +53,5 @@ Write every `R …` out in full, as its own shell call (for example `bash "${CLA
    back). Report:
    - the root cause, the files changed and the commit;
    - the test before and after;
-   - "push the integration branch yourself". Never push.
+   - the push: when the run's PR is open (`R next-step` shows `PR #N`), `R publish` pushes the change to it
+   (`/dev-runner:finish`); otherwise the user pushes. Never `git push` yourself.
