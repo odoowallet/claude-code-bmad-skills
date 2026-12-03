@@ -22,6 +22,15 @@ session hint print it, for example Vietnamese): every progress line, question, s
 write for the user. Runner output and agent replies are English; translate them when you relay
 them. Commands, paths, branch names and commit messages stay as they are.
 
+**Keep this session's context small.** It runs for hours.
+- Between events, write ONE progress line: the status line `R` prints. Do not recap what an
+  agent did and do not paste diffs or logs.
+- Agents reply in at most 5 lines; their full reports are files. Open a report only when you
+  must decide something from it, and read only the part you need.
+- Give a full summary only at the end (the report), or when the user asks.
+- Spawn every agent with the `agent prompt:` line `R` printed: `Read your brief at <file>`.
+  Never paste a brief's text into the prompt.
+
 `R` = `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/runner.py"`.
 Run each `R …` as ONE shell call.
 
@@ -51,9 +60,10 @@ Do not define a shell function or alias for it.
    - Group `fix` items that touch the same file.
    - For each group: `R fix pr-<N>-<K> --base <PR branch> --pr <N> --item <K[,K2]> --bug "<comment, one line>"`.
    - Spawn `subagent_type: "dev-runner:fixer"` (implement model, default sonnet / medium, in
-     the background) with the printed brief. Groups that share no file run in parallel.
-   - Then spawn `subagent_type: "dev-runner:reviewer"` (review model, default opus / medium)
-     with the fix focus, the comment text and the branch:
+     the background) with the printed `agent prompt:` line. Groups that share no file run
+     in parallel.
+   - Then run `R fix-review pr-<N>-<K>` and spawn `subagent_type: "dev-runner:reviewer"`
+     (review model, default opus / medium) with its prompt line:
      - PASS → `R merge-fix pr-<N>-<K>`; the item becomes `fixed` with its commit;
      - BLOCKING → one more round via SendMessage to the same fixer; still failing, or
        `NEEDS-DECISION` → `R fix-set … parked --note "…"`, and the reply explains what is open.

@@ -54,9 +54,20 @@ The brief says which kind of branch you are reviewing:
   change removes it, that a test now covers it, and that no test was weakened, skipped or
   deleted to pass. A symptom patch is BLOCKING.
 
-## Reply (15 lines at most)
+## Report contents
 
 - First line: `PASS` or `BLOCKING`.
 - BLOCKING: numbered findings, each `file:line — what is wrong — what fixes it`. Only real
   defects a user or the next story would hit; style and taste are not blocking.
 - PASS may add up to 3 non-blocking notes.
+
+## Reporting: keep the orchestrator's context small
+
+Your brief names a **report file**. Write your full report there with the Write tool. Its
+contents are given in the reply format above. Then reply to the orchestrator in **at most 5
+lines**:
+- line 1: `DONE`, `PASS`, `BLOCKING`, `NEEDS-DECISION` or `FAILED`, plus one short reason;
+- then the commit SHA (if any) and the report path.
+
+No recap, no diff, no logs in the reply. The orchestrator opens the report only when it
+needs it. A `NEEDS-DECISION` reply still gives the question in one line.

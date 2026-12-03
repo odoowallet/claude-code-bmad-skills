@@ -15,6 +15,15 @@ session hint print it, for example Vietnamese): every progress line, question, s
 write for the user. Runner output and agent replies are English; translate them when you relay
 them. Commands, paths, branch names and commit messages stay as they are.
 
+**Keep this session's context small.** It runs for hours.
+- Between events, write ONE progress line: the status line `R` prints. Do not recap what an
+  agent did and do not paste diffs or logs.
+- Agents reply in at most 5 lines; their full reports are files. Open a report only when you
+  must decide something from it, and read only the part you need.
+- Give a full summary only at the end (the report), or when the user asks.
+- Spawn every agent with the `agent prompt:` line `R` printed: `Read your brief at <file>`.
+  Never paste a brief's text into the prompt.
+
 1. Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/runner.py" status`.
    No run yet → say so, and that `/dev-runner:run` starts one once the planning handoff exists.
 2. Show the table, then one line on what comes next:

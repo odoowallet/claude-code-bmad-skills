@@ -1,5 +1,29 @@
 # Changelog — dev-runner
 
+## [0.5.1] — 2026-12-03
+
+### Changed: a much smaller orchestrator context
+Measured on a real run: agent replies about 30k tokens, briefs pasted twice about 23k, and
+long orchestrator recaps about 45k.
+- **Briefs are files.** `runner.py brief|resolve|fix|sync|bugs|evidence` write each agent's
+  brief to `<output>/.local/dev-run/briefs/` and print two lines: the paths, and
+  `agent prompt: Read your brief at <file>`.
+  - New `runner.py brief ID --role reviewer` and `runner.py fix-review NAME` write the
+    reviewer's brief: files outside scope, secret lines to confirm, and the security or
+    conflict focus.
+- **Reports are files.** Every agent writes its full report to
+  `<output>/.local/dev-run/reports/` and replies in at most 5 lines: verdict, commit, path.
+- **One progress line per event.** Skills forbid recaps, pasted diffs and logs, and pasted
+  briefs. A full summary comes only at the end or on request.
+
+### Added
+- **Context watch** (Stop hook `context_watch.py`).
+  - In a session that drives a dev run, it estimates the conversation size since the last
+    compaction, at about 3.5 characters per token. On a real 204k session it estimated 210k
+    and took about 50 ms.
+  - Past `dev_runner.context_warn` (default 150000) it suggests a fresh tab plus
+    `/dev-runner:continue`, in the configured language, then again every further 50k.
+
 ## [0.5.0] — 2026-12-03
 
 ### Added

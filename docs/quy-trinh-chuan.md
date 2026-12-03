@@ -136,6 +136,7 @@ Sau khi bạn trả lời "ok", `dev-runner` tự làm đến hết:
 | Bị ngắt (đóng tab, máy ngủ, hết quota) | Mở tab mới, gõ `/dev-runner:continue`. Story đã merge được bỏ qua |
 | Agent hỏi quyền hoài | Kiểm tra chế độ **Auto** dưới ô chat và `dev_runner.allow_all: true` trong config. Vẫn hỏi thì chạy `bmad:preflight --for dev` |
 | Muốn biết agent đã chạy lệnh gì | `/dev-runner:status`, rồi nhờ tóm tắt log |
+| Được nhắc "context đã …k token" | Đợi xong bước đang chạy, mở tab mới, gõ `/dev-runner:continue`. Không mất gì |
 | Không biết làm gì tiếp | Tab kế hoạch: `/bmad:next`. Tab dev: `/dev-runner:status` |
 
 ## 6. Checklist trước khi mở PR cuối

@@ -691,6 +691,12 @@ Khi mở phiên mới, nếu còn lượt chạy dở, Claude sẽ nhắc.
 - `bmad:report` đưa ảnh vào mô tả PR và comment task. Bạn kéo thả ảnh khi đăng; plugin không tự upload.
 - Tắt bằng `evidence.ui: off`. Bỏ bản "trước" bằng `evidence.before: off`.
 
+**Giữ context gọn khi chạy dev lâu:**
+- Agent ghi báo cáo đầy đủ vào `bmad-output/.local/dev-run/reports/` và chỉ trả về tối đa 5 dòng.
+- Phần dặn việc cho agent nằm trong file (`…/briefs/`), không dán vào hội thoại.
+- Phiên điều phối mỗi bước chỉ viết một dòng tiến độ.
+- Khi phần hội thoại vượt khoảng 150k token (`dev_runner.context_warn`), cuối lượt sẽ có nhắc *"mở tab mới và gõ /dev-runner:continue"*. Trạng thái nằm trong file nên không mất gì.
+
 **Làm thêm task giữa chừng.** Lập kế hoạch ở phiên `bmad`, rồi để `dev-runner` chạy tiếp. Không bảo agent dev tự làm thêm ngoài kế hoạch.
 
 | Việc bổ sung | Ở phiên lập kế hoạch |

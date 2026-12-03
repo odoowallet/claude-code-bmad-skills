@@ -38,4 +38,15 @@ paths.
 - Never wrap commands in `bash -c "…"` or `sh -c`: run each one directly. Look-arounds (git show / log / grep piped to head) may be chained; anything that writes runs alone.
 - The two intents truly contradict each other (both cannot hold)? Do not guess. Reply
   `NEEDS-DECISION:` with the file, both behaviors, and your recommendation in 10 lines at most.
-- Reply in 15 lines: each file and how you combined it, tests and result, anything unsure.
+- Report contents: each file and how you combined it, tests and result, anything unsure.
+
+## Reporting: keep the orchestrator's context small
+
+Your brief names a **report file**. Write your full report there with the Write tool. Its
+contents are given in the reply format above. Then reply to the orchestrator in **at most 5
+lines**:
+- line 1: `DONE`, `PASS`, `BLOCKING`, `NEEDS-DECISION` or `FAILED`, plus one short reason;
+- then the commit SHA (if any) and the report path.
+
+No recap, no diff, no logs in the reply. The orchestrator opens the report only when it
+needs it. A `NEEDS-DECISION` reply still gives the question in one line.

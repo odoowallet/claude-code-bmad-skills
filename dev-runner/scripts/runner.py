@@ -425,12 +425,39 @@ def find(st, sid):
     raise SystemExit(f"unknown story {sid}")
 
 
+BRIEFS = os.path.join(STATE_DIR, "briefs")
+REPORTS = os.path.join(STATE_DIR, "reports")
+REPLY = ("\n\nREPORT: write your full report (everything the reply format above asks for) to\n  {report}\n"
+         "with the Write tool. Then reply to the orchestrator in AT MOST 5 lines:\n"
+         "  line 1: DONE | PASS | BLOCKING | NEEDS-DECISION | FAILED, plus one short reason;\n"
+         "  then the commit SHA (if any), and the report path. No other text, no recap.")
+
+
+def emit_brief(name, role, text):
+    """Write a brief to a file and print only its path (the agent reads it), the report path and any
+    'Then:' line meant for the orchestrator. Keeps briefs out of the orchestrator's context twice."""
+    os.makedirs(BRIEFS, exist_ok=True)
+    os.makedirs(REPORTS, exist_ok=True)
+    exclude(os.path.join(OUT_REL, ".local"))
+    report = os.path.join(REPORTS, f"{name}-{role}.md")
+    path = os.path.join(BRIEFS, f"{name}-{role}.md")
+    then = [ln for ln in text.splitlines() if ln.startswith("Then:")]
+    body = "\n".join(ln for ln in text.splitlines() if not ln.startswith("Then:"))
+    open(path, "w", encoding="utf-8").write(body + REPLY.format(report=report) + "\n")
+    print(f"brief {os.path.relpath(path, ROOT)} · report {os.path.relpath(report, ROOT)}")
+    print(f"agent prompt: Read your brief at {path} and follow it.")
+    for ln in then:
+        print(ln)
+
+
 def cmd_brief(args):
     st = load()
     sid = find(st, args[0])
     s = st["stories"][sid]
     im = st["models"]["implement"]
-    print(f"""Story {s['short']} — {s['title']}
+    if "--role" in args and args[args.index("--role") + 1] == "reviewer":
+        return review_brief(st, sid, s)
+    text = (f"""Story {s['short']} — {s['title']}
 Story file (your full brief, read it first): {s['file']}
 Branch: create it as your first command — `git switch -c {s['branch']} {st['integration']}`
   (if it already exists: `git switch {s['branch']}`). Never touch any other branch.
@@ -443,15 +470,35 @@ no bare python3 / node / npx in a pixi project: use `pixi run …`.
 Commit on your branch with a plain message describing the change.
 Needs a human decision (migration, money, public contract, env / prod, unclear AC)? Stop and reply
   `NEEDS-DECISION: <10 lines max>`.
-Reply in 15 lines max: branch, commit SHA, files changed, test command + result, anything unverified.
-(model {im.get('model')}, effort {im.get('effort')})""")
+Reply format: branch, commit SHA, files changed, test command + result, anything unverified.""")
     if sensitive(st, s):
-        print("""SECURITY — this story is sensitive. Implement and test every security AC in the story, and:
+        text += "\n\n" + ("""SECURITY — this story is sensitive. Implement and test every security AC in the story, and:
 - check authorization on every new endpoint / action server-side: another user's id must be refused;
 - validate and bound all external input; use parameterized queries, never string-built SQL / shell;
 - no secret, token, password or personal data in code, logs, error messages or test fixtures
   (read them from env / config); fail closed on errors;
 - write the story's Security tests and run them with the focused tests.""")
+    emit_brief(s["short"], "developer", text)
+    print(f"(model {im.get('model')}, effort {im.get('effort')})")
+    return 0
+
+
+def review_brief(st, sid, s):
+    rv = st["models"]["review"]
+    changed = git("diff", "--name-only", f"{st['integration']}...{s['branch']}").stdout.split()
+    scope = [p.rstrip("/") for p in s["scope"]]
+    outside = [f for f in changed if not any(f == p or f.startswith(p + "/") for p in scope) and not f.startswith(OUT_REL + "/")]
+    checks = (st.get("security", {}).get("secrets", {}).get(s["short"]) or {}).get("medium") or []
+    kind = "resolve" if s["branch"].startswith("resolve/") else "story"
+    text = f"""Review story {s['short']} — {s['title']}
+Story file: {s['file']}
+Branch: {s['branch']} — diff: `git diff {st['integration']}...{s['branch']}` ({len(changed)} files)
+Focus: {'conflict resolution (both sides kept, no markers)' if kind == 'resolve' else 'the story'}{' + SECURITY PASS (story is sensitive)' if sensitive(st, s) else ''}
+Files outside the Owned Scope: {', '.join(outside) or 'none'}
+Secret scan lines to confirm are not real secrets: {'; '.join(checks) or 'none'}
+Reply format: PASS or BLOCKING, then numbered findings `file:line — what — fix`."""
+    emit_brief(s["short"], "reviewer", text)
+    print(f"(model {rv.get('model')}, effort {rv.get('effort')})")
     return 0
 
 
@@ -730,15 +777,15 @@ def cmd_resolve(args):
         print(f"no conflict left: {rb} now contains {st['integration']}; review it, then `runner.py merge {s['short']}`")
         return 0
     others = touching(st, files, sid)
-    print(f"""Resolver brief — story {s['short']} ({s['file']})
+    emit_brief(f"resolve-{s['short']}", "resolver", f"""Resolver brief — story {s['short']} ({s['file']})
 Work only in: {os.path.relpath(d, ROOT)}  (branch {rb}; a merge of {st['integration']} is in progress)
 Conflicted files: {', '.join(files)}
 The other side was written by: {', '.join(others) or 'stories already on ' + st['integration']}
 Keep the intent of BOTH stories: read both story files before editing. Do not take one side wholesale.
 Then run this story's tests{(' (' + st['commands']['focused'] + ')') if st['commands'].get('focused') else ''} and the tests covering the conflicted files,
 `git -C {os.path.relpath(d, ROOT)} add <files>` and `git -C {os.path.relpath(d, ROOT)} commit --no-edit`. Never push.
-Reply in 15 lines: files resolved and how, tests and result, anything unsure.
-Then: reviewer on {rb} vs {st['integration']} (conflict resolution focus) → PASS: `runner.py merge {s['short']}`; else `runner.py set {s['short']} parked --note '…'`.""")
+Reply format: files resolved and how, tests and result, anything unsure.
+Then: `runner.py brief {s['short']} --role reviewer` and the reviewer on {rb} vs {st['integration']} (conflict resolution focus) → PASS: `runner.py merge {s['short']}`; else `runner.py set {s['short']} parked --note '…'`.""")
     return 3
 
 
@@ -800,12 +847,13 @@ def cmd_sync(args):
     files = unmerged(d)
     sy.update({"status": "conflict", "at": now(), "from": src, "files": files})
     save(st)
-    print(f"""SYNC CONFLICT — {ref} into {st['integration']}
+    print(f"SYNC CONFLICT — {ref} into {st['integration']}: {', '.join(files)}")
+    emit_brief("sync", "resolver", f"""Sync conflict — {ref} into {st['integration']}
 Resolver brief — work only in: {os.path.relpath(d, ROOT)}  (merge in progress; DO NOT commit)
 Conflicted files: {', '.join(files)}
 Stories on this side: {', '.join(touching(st, files)) or 'see git log'}
 Keep what {src} changed AND what the stories changed. Run the tests covering these files,
-then `git -C {os.path.relpath(d, ROOT)} add <files>` — no commit. Reply in 15 lines.
+then `git -C {os.path.relpath(d, ROOT)} add <files>` — no commit. Reply format: files resolved and how, tests and result.
 Then: reviewer on `git -C {os.path.relpath(d, ROOT)} diff --cached` → PASS: `runner.py sync --commit`; else `runner.py sync --abort`.""")
     return 3
 
@@ -834,15 +882,35 @@ def cmd_fix(args):
     save(st)
     what = (f"failing test: {fx['test']}" if fx["test"] else "") + (f"; bug: {fx['bug']}" if fx["bug"] else "")
     sfile = st["stories"][find(st, fx["story"])]["file"] if fx["story"] else ""
-    print(f"""Fixer brief — {name}
+    emit_brief(f"fix-{name}", "fixer", f"""Fixer brief — {name}
 Work only in: {fx['dir']}  (branch {fx['branch']}, cut from {base})
 Problem: {what or 'see the request'}
 {('Story behind it: ' + sfile) if sfile else ''}
 1. Reproduce it first{(' (' + st['commands']['focused'] + ')') if st['commands'].get('focused') else ''}: a failing test, or a new test that fails for this bug.
 2. Find the root cause; fix the code, never weaken or skip the test.
 3. Re-run the reproducing test and the tests around the change. Commit on {fx['branch']}. Never push.
-Reply in 15 lines: root cause, files changed, tests and result, anything unsure — or NEEDS-DECISION.
-Then: reviewer on {fx['branch']} vs {base} (fix focus) → PASS: `runner.py merge-fix {name}`.""")
+Reply format: root cause, files changed, tests and result, anything unsure — or NEEDS-DECISION.
+Then: `runner.py fix-review {name}` and the reviewer → PASS: `runner.py merge-fix {name}`.""")
+    return 0
+
+
+def cmd_fix_review(args):
+    st = load()
+    name = slug(args[0])
+    fx = st["fixes"].get(name)
+    if not fx:
+        print(f"unknown fix {name}")
+        return 1
+    base = fx.get("into") or st["integration"]
+    what = fx.get("test") or fx.get("bug") or name
+    emit_brief(f"fix-{name}", "reviewer", f"""Review fix {name}
+Branch: {fx['branch']} — diff: `git diff {base}...{fx['branch']}`
+Problem it fixes: {what}
+Focus: fix (the root cause named is the real one, the change removes it, a test covers it,
+no test weakened, skipped or deleted).
+Reply format: PASS or BLOCKING, then numbered findings `file:line — what — fix`.""")
+    rv = st["models"]["review"]
+    print(f"(model {rv.get('model')}, effort {rv.get('effort')})")
     return 0
 
 
@@ -898,14 +966,16 @@ def cmd_bugs(_args):
     stat = git("diff", "--stat", rng).stdout.strip().splitlines()
     files = git("diff", "--name-only", rng).stdout.split()
     merged = [f"{s['short']} {s['title']} ({s['file']})" for s in st["stories"].values() if s["status"] == "merged"]
-    print(f"""Bug hunt — range {rng} ({len(files)} files)
+    common = f"""Bug hunt — range {rng} ({len(files)} files)
 {chr(10).join(stat[-1:])}
 Stories merged: {'; '.join(merged) or 'none'}
-Hunter brief: review `git diff {rng}` for bugs BETWEEN stories (contracts, shared data, migrations,
+Review `git diff {rng}` for bugs BETWEEN stories (contracts, shared data, migrations,
 ordering, auth, money, races, error paths) and inside them. Each finding: severity (critical/high/
-medium/low), file:line, how to reproduce, the fix in one line, files the fix touches. 40 lines max.
-Then: per chosen finding `runner.py fix bug-<n> --bug '<one line>'` → fixer → reviewer → `runner.py merge-fix bug-<n>`;
-findings whose files do not overlap can be fixed in parallel.""")
+medium/low), file:line, how to reproduce, the fix in one line, files the fix touches."""
+    emit_brief("bugs", "hunter-general", common + "\npass: general")
+    emit_brief("bugs", "hunter-security", common + "\npass: security — also judge the changed dependencies from `runner.py deps`.")
+    print("Then: per chosen finding `runner.py fix bug-<n> --bug '<one line>'` → fixer → `runner.py fix-review bug-<n>` → "
+          "`runner.py merge-fix bug-<n>`; findings whose files do not overlap can be fixed in parallel.")
     return 0
 
 
@@ -1398,7 +1468,10 @@ def cmd_evidence(args):
               + (f"\n    before: run it in {os.path.relpath(os.path.join(base_dir, a['dir']), ROOT)}" if base_dir else ""))
     for pr_ in problems:
         print("  ! " + pr_)
-    print("Next: spawn the evidence agent with this plan; then `runner.py evidence index`.")
+    emit_brief("evidence", "evidence", f"""Capture UI evidence from the plan {os.path.join(STATE_DIR, 'evidence-plan.json')}
+(apps, worktrees, shots and target files). Follow your agent instructions.
+Reply format: shots taken / missing (with reason), the URL really used per app, anything mocked.""")
+    print("Then: `runner.py evidence index`.")
     return 0
 
 
@@ -1438,11 +1511,11 @@ def main(argv):
             "fix": cmd_fix, "merge-fix": cmd_merge_fix, "fix-set": cmd_fix_set, "bugs": cmd_bugs,
             "cleanup": cmd_cleanup, "secrets": cmd_secrets, "deps": cmd_deps, "pr": cmd_pr,
             "pr-set": cmd_pr_set, "pr-replies": cmd_pr_replies, "allow-all": cmd_allow_all,
-            "evidence": cmd_evidence}
+            "evidence": cmd_evidence, "fix-review": cmd_fix_review}
     if argv[0] not in cmds:
         print(__doc__)
         return 1
-    if argv[0] in ("brief", "start", "set", "merge", "scope", "tests", "resolve", "fix", "merge-fix", "fix-set", "secrets", "pr", "pr-replies") and len(argv) < 2:
+    if argv[0] in ("brief", "start", "set", "merge", "scope", "tests", "resolve", "fix", "merge-fix", "fix-set", "secrets", "pr", "pr-replies", "fix-review") and len(argv) < 2:
         print(f"usage: runner.py {argv[0]} ID …")
         return 1
     if argv[0] == "pr-set" and len(argv) < 4:

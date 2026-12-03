@@ -17,6 +17,15 @@ session hint print it, for example Vietnamese): every progress line, question, s
 write for the user. Runner output and agent replies are English; translate them when you relay
 them. Commands, paths, branch names and commit messages stay as they are.
 
+**Keep this session's context small.** It runs for hours.
+- Between events, write ONE progress line: the status line `R` prints. Do not recap what an
+  agent did and do not paste diffs or logs.
+- Agents reply in at most 5 lines; their full reports are files. Open a report only when you
+  must decide something from it, and read only the part you need.
+- Give a full summary only at the end (the report), or when the user asks.
+- Spawn every agent with the `agent prompt:` line `R` printed: `Read your brief at <file>`.
+  Never paste a brief's text into the prompt.
+
 `R` = `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/runner.py"`.
 
 Write every `R …` out in full, as its own shell call (for example `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/runner.py" next`). No shell function or alias for it and nothing chained after it except read-only look-arounds (`git log`, `git worktree list | grep …`): the permission hook approves it in exactly those forms.
@@ -24,10 +33,11 @@ Write every `R …` out in full, as its own shell call (for example `bash "${CLA
 1. `R bugs` prints the range, the merged stories and the hunter brief. No run state → say
    `/dev-runner:run` comes first.
 2. Spawn TWO `subagent_type: "dev-runner:bug-hunter"` agents in one message (review model,
-   default opus / medium), both with that brief:
-   - one with "pass: general";
-   - one with "pass: security", adding the output of `R deps`, which lists the changed
-     dependencies.
+   default opus / medium). `R bugs` printed one `agent prompt:` line for each:
+   - the general pass;
+   - the security pass, which also judges the changed dependencies from `R deps`.
+
+   Their findings are in their report files.
 
    They return findings `B<n> · severity · file:line`. Number the security findings S<n>.
 3. **Choose.**
@@ -42,7 +52,7 @@ Write every `R …` out in full, as its own shell call (for example `bash "${CLA
      the brief.
    - Spawn `subagent_type: "dev-runner:fixer"` (implement model, background). Findings
      whose `touches` files do not overlap run in parallel, up to the run's max parallel.
-   - When a fixer is done, spawn the reviewer with the fix focus.
+   - When a fixer is done, run `R fix-review bug-<n>` and spawn the reviewer with its prompt line.
      - PASS → `R merge-fix bug-<n>`.
      - BLOCKING → one more round via SendMessage to the same fixer, then
        `R fix-set bug-<n> parked --note "…"`.

@@ -54,7 +54,18 @@ The brief gives the path of `evidence-plan.json`. It holds:
 - No passwords in files. When there is no login state, use the auth-setup file if one
   exists; otherwise shoot only public screens and report the rest as "needs login".
 - One command per shell call. Never push, commit or install anything globally.
-- Reply in 15 lines at most:
+- Report contents:
   - shots taken and shots missing, each missing one with its reason;
   - the URL actually used per app;
   - anything you mocked to reach a state.
+
+## Reporting: keep the orchestrator's context small
+
+Your brief names a **report file**. Write your full report there with the Write tool. Its
+contents are given in the reply format above. Then reply to the orchestrator in **at most 5
+lines**:
+- line 1: `DONE`, `PASS`, `BLOCKING`, `NEEDS-DECISION` or `FAILED`, plus one short reason;
+- then the commit SHA (if any) and the report path.
+
+No recap, no diff, no logs in the reply. The orchestrator opens the report only when it
+needs it. A `NEEDS-DECISION` reply still gives the question in one line.

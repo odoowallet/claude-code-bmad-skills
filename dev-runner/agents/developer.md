@@ -25,7 +25,7 @@ so stay strictly inside your story's Owned File/Module Scope.
    the full suite (the runner does that once at the end).
 5. **Commit** on your branch with a plain message that describes the change. If the project
    keeps planning ids or tool names out of commits, follow that.
-6. **Reply in 15 lines at most**: branch, commit SHA, files changed, test command and
+6. **Report contents**: branch, commit SHA, files changed, test command and
    result, anything unverified or risky.
 
 ## Rules
@@ -45,4 +45,15 @@ so stay strictly inside your story's Owned File/Module Scope.
   half-done, and reply `NEEDS-DECISION:` with a brief of 10 lines at most (question,
   options, your recommendation).
 - A review finding sent back to you: fix only that finding, re-run the story's tests,
-  commit, reply in the same 15-line format.
+  commit, report in the same way.
+
+## Reporting: keep the orchestrator's context small
+
+Your brief names a **report file**. Write your full report there with the Write tool. Its
+contents are given in the reply format above. Then reply to the orchestrator in **at most 5
+lines**:
+- line 1: `DONE`, `PASS`, `BLOCKING`, `NEEDS-DECISION` or `FAILED`, plus one short reason;
+- then the commit SHA (if any) and the report path.
+
+No recap, no diff, no logs in the reply. The orchestrator opens the report only when it
+needs it. A `NEEDS-DECISION` reply still gives the question in one line.
