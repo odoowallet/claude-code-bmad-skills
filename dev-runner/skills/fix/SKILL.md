@@ -14,6 +14,8 @@ effort: medium
 
 `R` = `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/runner.py"`.
 
+Write every `R …` out in full, as its own shell call (for example `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/runner.py" next`). No shell function or alias for it and nothing chained after it except read-only look-arounds (`git log`, `git worktree list | grep …`): the permission hook approves it in exactly those forms.
+
 1. **Get the problem in one line**: symptom, where it shows, and the failing test if any. If
    the user names an investigation case file (for example from `bmad:investigate`), read it
    and take the symptom, evidence and suspected components from it. Ask one question only if

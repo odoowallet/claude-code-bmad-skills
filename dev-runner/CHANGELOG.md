@@ -1,5 +1,21 @@
 # Changelog — dev-runner
 
+## [0.2.1] — 2026-12-03
+
+### Fixed
+- **Runner calls still prompted in VS Code.** The orchestrator wrapped the runner in a
+  shell function (`R() { bash …/runner.py "$@"; }; R next; git worktree list | grep …`). The
+  hook approved the runner only as a lone direct call, so this form fell through to a prompt
+  when `allow_all` was off.
+  - The hook now also approves:
+    - that function form, when it points at this plugin's own `runner.py`;
+    - direct runner calls chained with read-only look-arounds, checked by a bundled
+      `readonly_cmd.py`.
+  - Anything else in the chain still prompts: `rm`, `push`, `$(…)`, or a function that
+    points elsewhere.
+- Every skill now says: write each runner call out in full, with no function or alias, and
+  chain only read-only commands after it.
+
 ## [0.2.0] — 2026-12-03
 
 ### Added
