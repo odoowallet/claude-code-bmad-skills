@@ -19,6 +19,8 @@ effort: medium
 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/runner.py"`.
 Run each `R …` as ONE shell call. Speak the user's language; keep your own messages short.
 
+Write every `R …` out in full, as its own shell call (for example `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/runner.py" next`). No shell function or alias for it and nothing chained after it except read-only look-arounds (`git log`, `git worktree list | grep …`): the permission hook approves it in exactly those forms.
+
 ## 0. Before anything
 
 - Run `R init`. It reads `<output>/handoff-manifest.json`, resumes any earlier run, and

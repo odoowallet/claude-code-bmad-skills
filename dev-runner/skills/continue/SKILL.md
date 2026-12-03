@@ -14,6 +14,8 @@ effort: medium
 
 `R` = `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/runner.py"`.
 
+Write every `R …` out in full, as its own shell call (for example `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/runner.py" next`). No shell function or alias for it and nothing chained after it except read-only look-arounds (`git log`, `git worktree list | grep …`): the permission hook approves it in exactly those forms.
+
 1. `R init`. It keeps every story's status, marks branches already merged into the
    integration branch as merged, and turns stories whose agent is gone into `review` (the
    branch has commits) or `queued` (it has none).

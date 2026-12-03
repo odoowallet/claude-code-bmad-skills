@@ -98,12 +98,24 @@ def decide(decision, reason):
 
 
 def own_script(cmd):
+    """The runner's own script, also when written as a shell function (R() { … runner.py "$@"; }; R next)
+    or chained with read-only look-arounds (… runner.py next; git worktree list | grep story/)."""
     c = cmd.strip()
-    if re.search(r"[;&|`<>]|\$\(|\n", c):
+    roots = "(" + "|".join([re.escape(PLUGIN), r"\$\{CLAUDE_PLUGIN_ROOT\}", r"\$CLAUDE_PLUGIN_ROOT"]) + ")"
+    call = r'bash\s+"?' + roots + r'/scripts/py\.sh"?\s+"?' + roots + r'/scripts/runner\.py"?'
+    if ".." in c:
         return False
-    roots = [re.escape(PLUGIN), r"\$\{CLAUDE_PLUGIN_ROOT\}", r"\$CLAUDE_PLUGIN_ROOT"]
-    rx = r'^bash\s+"?(' + "|".join(roots) + r')/scripts/py\.sh"?\s+"?(' + "|".join(roots) + r')/scripts/runner\.py"?(\s|$)'
-    return bool(re.match(rx, c)) and ".." not in c
+    if re.match("^" + call + r"(\s|$)", c) and not re.search(r"[;&|`<>]|\$\(|\n", c):
+        return True
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import readonly_cmd
+    m = re.match(r"^(\w+)\s*\(\)\s*\{\s*" + call + r'\s+"\$@"\s*;?\s*\}\s*;?\s*(.*)$', c, re.S)
+    if m:
+        name, rest = m.group(1), m.group(m.lastindex)
+        return not rest.strip() or readonly_cmd.check(rest, extra={name})
+    if re.search(call, c):
+        return readonly_cmd.check(re.sub(call, "__runner__", c), extra={"__runner__"})
+    return False
 
 
 def inside(path, base):
@@ -135,7 +147,7 @@ def main():
     ti = data.get("tool_input") or {}
     cmd = ti.get("command", "") if tool == "Bash" else ""
     if tool == "Bash" and own_script(cmd):
-        decide("allow", "own run-state script")
+        decide("allow", "own run-state script (with read-only look-arounds only)")
         return 0
     if cfg(text, "dev_runner", "allow_all") != "true":
         return 0
