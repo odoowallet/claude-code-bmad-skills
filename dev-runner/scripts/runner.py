@@ -313,6 +313,8 @@ Owned scope (change only these): {', '.join(s['scope']) or 'see story file'}
 Do not edit the story's Acceptance Criteria, Dev Notes or Testing sections.
 Run only this story's tests: the story's Testing › Dev run line{(' — e.g. ' + st['commands']['focused']) if st['commands'].get('focused') else ''}.
 One command per shell call (no `cd … &&`, no `;` chains around writes). Never push, merge or open a PR.
+Change files only with the Edit / Write tools (no `sed -i`, no Python / Node scripts rewriting files);
+no bare python3 / node / npx in a pixi project: use `pixi run …`.
 Commit on your branch with a plain message describing the change.
 Needs a human decision (migration, money, public contract, env / prod, unclear AC)? Stop and reply
   `NEEDS-DECISION: <10 lines max>`.
