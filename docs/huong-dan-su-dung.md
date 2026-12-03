@@ -7,7 +7,7 @@ keywords: "BMAD, hướng dẫn sử dụng, Claude Code plugin, lập kế ho�
 
 # Hướng dẫn sử dụng
 
-> **Mới dùng?** Đọc [Quy trình chuẩn](quy-trinh-chuan.md) trước: cài đặt, thiết lập dự án, hai tab sáu bước, các quy tắc chung và checklist trước PR. Trang này là phần tra cứu chi tiết.
+> **Mới dùng?** Đọc [Quy trình chuẩn](quy-trinh-chuan.md) trước: cài đặt, thiết lập dự án, hai tab sáu bước, các quy tắc chung và checklist trước PR. Rồi xem [Hướng dẫn theo vai trò](huong-dan-theo-vai-tro.md) để biết phần việc của QA, DevOps, Bảo mật và các vai khác. Trang này là phần tra cứu chi tiết.
 
 Marketplace `bmad-method-harness` gồm bốn plugin:
 
