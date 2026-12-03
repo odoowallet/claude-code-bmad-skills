@@ -55,6 +55,7 @@ card once, then go on with the loop.
 | `review` | Follow `${CLAUDE_PLUGIN_ROOT}/skills/pr-fix/SKILL.md` for PR N, then `R publish` and `R pr-replies N`. |
 | `conflict`, `behind` | `R sync --from <base>`, then follow `/dev-runner:sync` for conflicts, then `R publish`. |
 | `land` | `R land` (only reached with `auto_merge: true`) |
+| `walkthrough` | Stop and show the card plus `R walkthrough`: the start commands, the demo data command, each tour file and its ticks. The developer walks through the tours by hand. When they tell you something:<br>• a surprise: `R walkthrough note "<what they saw>" --kind bug\|question\|ok`;<br>• a bug against a story's AC: offer `R fix walk-<n> --bug "…"` and run the fixer and review flow on their OK;<br>• a question about what the app should do: say it goes to the planning tab (`bmad:cq` / `bmad:correct-course`), and do not decide it.<br>"Done" → `R walkthrough done`. "Skip" → `R walkthrough skip --reason "…"`, which the report shows. |
 | `ready` | Stop. The card says the PR is ready, and the user merges it on GitHub. |
 | `wait-review`, `draft`, `closed` | Stop with the card. |
 | `merged` | `R cleanup`, then a 3-line close: PR link, stories merged, follow-ups. |
@@ -82,4 +83,5 @@ implement = developer or fixer (sonnet), every review = reviewer (opus).
 - Replies to review comments are drafts (`R pr-replies`). Post them only with
   `post_pr_replies: true` and after the user's OK.
 - Never delete branches, edit the PR's base, or deploy.
+- Never mark the walkthrough done yourself. Only the person says they walked through it.
 

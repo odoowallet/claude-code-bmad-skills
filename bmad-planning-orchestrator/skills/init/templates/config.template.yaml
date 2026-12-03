@@ -136,6 +136,7 @@ parallel:
 help:
   nudge: always               # always | on-change (only when the recommendation changes) | off
   skip_ux: false              # true = the project has no UI; bmad:help never suggests bmad:ux
+  skip_journeys: false        # true = no user-facing flow (library, batch job); bmad:help never suggests bmad:journeys
   require_review: true        # workflow map: a document is ✓ only after a review PASSed (Validate by
                               #   readiness-auditor, or the readiness gate) and nothing changed since;
                               #   ◐ = made, not reviewed. false = ✓ as soon as the file exists
@@ -175,6 +176,8 @@ evidence:
   # start: ""                 # override: command that starts the app (single-app repos)
   # url: ""                   # override: base URL, e.g. http://localhost:3001
   # login: ""                 # override: Playwright storageState file (never a password)
+  seed: ""                    # command that loads the demo data the journeys use (e.g. "pixi run seed-demo");
+                              #   run before the tours and shown on the walkthrough card
 
 # Dev side — read by the dev-runner companion plugin (/dev-runner:run), never by planning.
 dev_runner:
@@ -194,6 +197,9 @@ dev_runner:
                               #   + /dev-runner:continue (0 = never)
   post_pr_replies: false      # /dev-runner:pr-fix drafts replies; true = it may post them after your OK
                               #   (every post still asks for permission)
+  walkthrough: before-merge   # your hands-on walkthrough of the tours (evidence/tours/): before-merge = the PR
+                              #   may open, but it is not "ready" until you have walked through; before-pr;
+                              #   off. A run that changed no screen and no journey skips it.
   finish: pr                  # how far a run goes after its report: report = stop there (you push);
                               #   pr = one OK, then push the integration branch and open the PR;
                               #   merged = also fix CI / review comments / conflicts until the PR is merged

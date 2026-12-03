@@ -47,6 +47,23 @@ The brief gives the path of `evidence-plan.json`. It holds:
 6. **The URL is wrong** (the app printed another port, or the `webServer` timed out): read the
    server output, use the URL the app really serves, and say so in your reply.
 
+## Tours (the plan's `tours`)
+
+A tour is one journey walked like a person would, with one screenshot after each step.
+1. Load the demo data first when the plan has a `seed` command. Run it once, in the after
+   worktree.
+2. Write one test per tour in the capture spec:
+   - log in as the persona (the login state or the auth setup);
+   - do each step's action with the journey's data, in order: click, type, choose;
+   - wait for the step's expected result;
+   - `page.screenshot({ path: <evidence_dir>/<file>, fullPage: true })` for that step.
+3. Shoot the after side only.
+4. A step that cannot be done (the button is missing, or the expected text never appears):
+   - shoot the screen as it is;
+   - stop that tour;
+   - report the step number and what you saw. That is a finding, not a failure of yours.
+5. Mock nothing in a tour. It shows the real app with the demo data.
+
 ## Rules
 
 - Never edit application code, tests, or the story files. Mock only in the capture spec

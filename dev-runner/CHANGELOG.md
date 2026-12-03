@@ -1,5 +1,28 @@
 # Changelog — dev-runner
 
+## [0.7.0] — 2026-12-03
+
+### Added: tours of the user journeys and the developer's own walkthrough
+When AI writes the code, the people who own it lose sight of how it is used. The run now ends
+with them using it.
+- **Journey E2E.** A story whose E2E affected names `journey:<slug>` gets that journey's spec
+  from the developer agent: one test, a `test.step` per row of `journeys.md`, branches as their
+  own tests, and the journey's title (never its id) as the test name.
+- **Tours.** `evidence plan` adds one tour per journey the run touched: one screenshot per step,
+  after the demo data loads (`evidence.seed`), with no mocks. `evidence index` writes
+  `evidence/tours/<slug>.md` (start command, demo data, persona, data, then per step "I see …"
+  with a checkbox and the screenshot) and `tours/index.md`. It never overwrites a tour the user
+  has already ticked.
+- **Walkthrough gate.** `runner.py walkthrough` shows the start commands, the seed, each tour's
+  ticks and the notes. `walkthrough note "…" --kind bug|question|ok`, `walkthrough done` and
+  `walkthrough skip --reason …` record what happened.
+  - `dev_runner.walkthrough`: `before-merge` (default) lets the PR open but keeps it from
+    "ready"; `before-pr` stops before the push; `off` skips the gate.
+  - Only the person can mark it done.
+  - Notes: a bug gets the fix flow, and a question goes back to planning.
+- The report has a Walkthrough section, and the card lists the walkthrough under Missing until
+  it is done.
+
 ## [0.6.1] — 2026-12-03
 
 ### Changed: the PR's branch and target follow each epic

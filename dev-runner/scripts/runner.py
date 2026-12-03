@@ -67,6 +67,10 @@ plugin (handoff-manifest.json, schema >= 1.5) and keeps the run state in
   runner.py pr-config [--pr-base B] [--pr-branch NAME] [--finish report|pr|merged]
                                  this run's PR settings (also accepted by `approve`); without flags it
                                  shows them and where each comes from: this run > config.yaml > handoff
+  runner.py walkthrough [status|note TEXT [--kind bug|question|ok]|done|skip --reason TEXT]
+                                 the developer's own hands-on walkthrough of the tours (evidence/tours/):
+                                 start commands, demo data, ticks per tour, notes; the card stops on it
+                                 (dev_runner.walkthrough: before-merge | before-pr | off)
   runner.py pr-state [N]         the PR's checks, reviews, open threads and the next action (gh, read-only)
   runner.py pr-wait [--minutes M] wait while the PR's checks run, then print its state
   runner.py land                 merge the PR (finish: merged + auto_merge: true; approved or no review
@@ -246,6 +250,7 @@ def cmd_init(_args):
             "resolves": prev.get("resolves", 0),
             "security": story_security(s),
             "ui": story_ui(s),
+            "journeys": story_journeys(s),
         }
         if st["status"] != "merged" and is_merged(st["branch"], integ):
             st["status"] = "merged"
@@ -273,7 +278,8 @@ def cmd_init(_args):
                                             "full": cfg("dev_runner", "test_full")},
         "approved": old.get("approved", False), "started": old.get("started", now()),
         "fixes": old.get("fixes", {}), "sync": old.get("sync", {}),
-        "finish": old.get("finish", {}), "prs": old.get("prs", {}), "pr_settings": old.get("pr_settings", {}), "evidence": old.get("evidence", {}),
+        "finish": old.get("finish", {}), "prs": old.get("prs", {}), "pr_settings": old.get("pr_settings", {}),
+        "walkthrough": old.get("walkthrough", {"status": "pending", "notes": []}), "evidence": old.get("evidence", {}),
         "approved_ids": approved_ids, "pending": pending,
         "security": {"level": (m.get("securityPolicy") or {}).get("level") or cfg("security", "level", "standard"),
                      "depCheck": (m.get("securityPolicy") or {}).get("depCheck") or cfg("security", "dep_check", "auto"),
@@ -314,6 +320,24 @@ def story_ui(s):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import evidence
     return evidence.parse_ui(read_text(os.path.join(ROOT, s.get("storyFilePath", ""))))
+
+
+def story_journeys(s):
+    """The journey steps a story makes work: manifest `journeys` or the story file's Journey line."""
+    if s.get("journeys") is not None:
+        return {j["id"]: j.get("steps") or [] for j in s["journeys"] if j.get("id")}
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import evidence
+    return evidence.parse_journey_refs(read_text(os.path.join(ROOT, s.get("storyFilePath", ""))))
+
+
+def run_journeys(st):
+    """The journeys (from <output>/journeys.md) that this run's merged stories touch."""
+    path = os.path.join(OUT, "journeys.md")
+    if not os.path.isfile(path):
+        return []
+    ids = {jid for s in st["stories"].values() if s["status"] == "merged" for jid in (s.get("journeys") or {})}
+    return [j for j in ev_mod().parse_journeys(read_text(path)) if j["id"] in ids]
 
 
 def read_text(p):
@@ -747,6 +771,12 @@ def cmd_report(_args):
         "## UI evidence", "",
         (f"- {st['evidence'].get('shots', 0) - st['evidence'].get('missing', 0)} of {st['evidence'].get('shots', 0)} screenshot(s): "
          f"`{OUT_REL}/evidence/index.md`" if st.get("evidence", {}).get("shots") else "- none captured (no UI affected screens, or evidence.ui off)"), "",
+        "## Walkthrough", "",
+        *(([f"- status: {(st.get('walkthrough') or {}).get('status', 'pending')}"
+            + (f" ({st['walkthrough'].get('reason')})" if (st.get('walkthrough') or {}).get('reason') else ""),
+            f"- tours: `{OUT_REL}/evidence/tours/index.md`" if run_journeys(st) else "- tours: none (no journey touched)"]
+           + [f"- [{n['kind']}] {n['text']}" for n in (st.get('walkthrough') or {}).get('notes', [])])
+          if walk_needed(st) else ["- not needed (no screen or journey changed)"]), "",
         "## Needs you", "", *(parked or ["- nothing"]),
         *[f"- **{ss[x]['short']}** was added after the approval and is waiting for your OK (`/dev-runner:continue`)"
           for x in st.get("pending") or []],
@@ -1654,6 +1684,62 @@ def cmd_land(_args):
     return 0
 
 
+# ---------------------------------------------------------------- the developer's own walkthrough
+def walk_mode():
+    m = (cfg("dev_runner", "walkthrough", "before-merge") or "before-merge").lower()
+    return m if m in ("before-merge", "before-pr", "off") else "before-merge"
+
+
+def walk_needed(st):
+    """A person walks through what changed: the tours of the journeys touched, else the UI screens."""
+    return walk_mode() != "off" and bool(run_journeys(st) or ui_stories(st))
+
+
+def walk_pending(st):
+    return walk_needed(st) and (st.get("walkthrough") or {}).get("status") not in ("done", "skipped")
+
+
+def cmd_walkthrough(args):
+    """walkthrough [status] | note TEXT [--kind bug|question|ok] | done | skip --reason TEXT"""
+    st = load()
+    w = st.setdefault("walkthrough", {"status": "pending", "notes": []})
+    sub_ = args[0] if args else "status"
+    if sub_ == "note" and len(args) > 1:
+        kind = args[args.index("--kind") + 1] if "--kind" in args else "note"
+        w["notes"].append({"at": now(), "kind": kind, "text": args[1]})
+        save(st)
+        print(f"noted ({kind}) — {len(w['notes'])} note(s). "
+              + {"bug": "A bug against a story's AC: `runner.py fix walk-<n> --bug '…'` + fixer, after the user's OK.",
+                 "question": "A question about what the app should do: the planning tab decides (bmad:cq / correct-course)."}.get(kind, ""))
+        return 0
+    if sub_ in ("done", "skip"):
+        if sub_ == "skip" and "--reason" not in args:
+            print("usage: runner.py walkthrough skip --reason '<why>' (the report shows it)")
+            return 1
+        w.update({"status": "done" if sub_ == "done" else "skipped", "at": now(),
+                  "reason": args[args.index("--reason") + 1] if "--reason" in args else ""})
+        save(st)
+        print(f"walkthrough {w['status']}")
+        return 0
+    tours_dir = os.path.join(OUT, "evidence", "tours")
+    journeys = run_journeys(st)
+    ev = ev_mod()
+    print(f"Walkthrough: {w.get('status', 'pending')} · mode {walk_mode()} · needed: {'yes' if walk_needed(st) else 'no'}")
+    seed = cfg("evidence", "seed")
+    for a in detected_apps(st):
+        print(f"  start {a['app'] or 'the app'}: `{a['start'] or '?'}` in {os.path.relpath(os.path.join(st['worktree'], a['dir']), ROOT)} → {a['url'] or 'URL ?'}")
+    print(f"  demo data: `{seed}`" if seed else "  demo data: no evidence.seed command — the tours list the records to create by hand")
+    for j in journeys:
+        tp = os.path.join(tours_dir, f"{j['slug']}.md")
+        done, total = ev.ticks(tp)
+        print(f"  tour {j['title']}: {os.path.relpath(tp, ROOT) if os.path.isfile(tp) else '(run `runner.py evidence index` first)'} · {done}/{total} ticked")
+    if not journeys and ui_stories(st):
+        print(f"  no journeys touched — walk through the changed screens: {os.path.relpath(os.path.join(OUT, 'evidence', 'index.md'), ROOT)}")
+    for n in w.get("notes", []):
+        print(f"  note [{n['kind']}] {n['text'][:120]}")
+    return 0
+
+
 STEP_TEXT = {
     "approve": "show the plan and get the one approval (R plan, R approve)",
     "approve-new": "new stories wait for the user's OK (R plan lists them)",
@@ -1674,6 +1760,9 @@ STEP_TEXT = {
     "ci-running": "CI is running: R pr-wait (in the background)",
     "draft": "the PR is a draft: the user marks it ready for review",
     "ready": "ready to merge",
+    "walkthrough": "your hands-on walkthrough: start the app, load the demo data, follow each tour in "
+                   "{tours} and tick what you see; tell Claude what surprised you, then say it is done "
+                   "(R walkthrough shows the start commands)",
     "wait-review": "waiting for a reviewer's approval",
 }
 
@@ -1699,13 +1788,20 @@ def next_step(st, online=True):
         return "conflicts", True, done, missing
     for key, _text in FINISH_STEPS:
         v = fin.get(key)
-        if key == "evidence" and not v and (not ui_stories(st) or cfg("evidence", "ui", "auto") == "off"):
+        if key == "evidence" and not v and ((not ui_stories(st) and not run_journeys(st)) or cfg("evidence", "ui", "auto") == "off"):
             continue
         if key == "tests" and v == "fail":
             return "fix-tests", True, done, missing
         if not v:
             return key, True, done, missing
         done.append(f"{key} {v if key == 'tests' else 'done'}")
+    wpend = walk_pending(st)
+    if wpend:
+        missing.append("your hands-on walkthrough of the tours")
+    elif walk_needed(st):
+        done.append(f"walkthrough {(st.get('walkthrough') or {}).get('status')}")
+    if wpend and (mode == "report" or walk_mode() == "before-pr"):
+        return "walkthrough", False, done, missing
     if mode == "report":
         return "done-report", False, done, missing
     if not fin.get("publish_ok"):
@@ -1725,6 +1821,8 @@ def next_step(st, online=True):
         mark_done(st)
         save(st)
         return "merged", False, done, missing
+    if act == "ready" and wpend:
+        return "walkthrough", False, done, missing
     if act == "ready":
         if mode == "merged" and cfg("dev_runner", "auto_merge", "false").lower() == "true":
             return "land", True, done, missing
@@ -1739,6 +1837,7 @@ def cmd_next_step(args):
     s = st.get("finish", {}).get("pr_state") or {}
     text = STEP_TEXT.get(code) or dict(FINISH_STEPS).get(code) or ("R land — merge the PR (auto_merge is on)" if code == "land" else code)
     text = text.format(integ=st["integration"], head=pr_head(st), base=pr_base(st), n=s.get("n", ""),
+                       tours=os.path.relpath(os.path.join(OUT, "evidence", "tours", "index.md"), ROOT),
                        failing=", ".join(s.get("failing") or []) or "?", body=os.path.relpath(PR_BODY, ROOT))
     print(f"NEXT: {code} ({'go on' if auto else 'stop — show the card'}) · finish: {finish_mode()}")
     print("Done:    " + "; ".join(done))
@@ -1893,21 +1992,43 @@ def cmd_evidence(args):
     exclude_any(".dev-runner-evidence/")
     before = cfg("evidence", "before", "auto").lower() != "off"
     shot_list, problems = ev.shots(stories, apps, before)
+    journeys = run_journeys(st)
+    tour_list, tour_problems = ev.tour_shots(journeys, apps)
+    problems += tour_problems
     if sub == "index":
+        tours_dir = os.path.join(ev_dir, "tours")
+        os.makedirs(tours_dir, exist_ok=True)
+        seed = cfg("evidence", "seed")
+        rows = []
+        for j in journeys:
+            tp = os.path.join(tours_dir, f"{j['slug']}.md")
+            if not os.path.isfile(tp):   # never overwrite the ticks the user made
+                open(tp, "w", encoding="utf-8").write(ev.tour_md(ev_dir, j, apps, seed))
+            done, total = ev.ticks(tp)
+            rows.append(f"- [{j['title']}]({j['slug']}.md) — {len(j['steps'])} step(s), {done}/{total} ticked")
+        if journeys:
+            open(os.path.join(tours_dir, "index.md"), "w", encoding="utf-8").write("\n".join(
+                ["# Tours — walk through what was built", "",
+                 "Start the app, load the demo data, and follow each tour by hand. Tick what you saw; tell Claude",
+                 "what surprised you.", ""] + rows + [""]))
         text, _ = ev.index_md(ev_dir, shot_list, stories)
         missing = sum(1 for x in shot_list if not os.path.isfile(os.path.join(ev_dir, x["file"])))
         os.makedirs(ev_dir, exist_ok=True)
         open(os.path.join(ev_dir, "index.md"), "w", encoding="utf-8").write(text)
-        st.setdefault("evidence", {}).update({"shots": len(shot_list), "missing": missing, "at": now()})
+        tmiss = sum(1 for x in tour_list if not os.path.isfile(os.path.join(ev_dir, x["file"])))
+        st.setdefault("evidence", {}).update({"shots": len(shot_list), "missing": missing, "at": now(),
+                                              "tours": len(journeys), "tour_shots": len(tour_list), "tour_missing": tmiss})
         save(st)
         print(f"{os.path.relpath(os.path.join(ev_dir, 'index.md'), ROOT)} — {len(shot_list) - missing} of {len(shot_list)} image(s)"
-              + (f"; {missing} missing" if missing else ""))
+              + (f"; {missing} missing" if missing else "")
+              + (f" · {len(journeys)} tour(s) in {os.path.relpath(os.path.join(ev_dir, 'tours'), ROOT)}/ "
+                 f"({len(tour_list) - tmiss} of {len(tour_list)} step image(s))" if journeys else ""))
         return 0
     if cfg("evidence", "ui", "auto").lower() == "off":
         print("UI evidence is off (evidence.ui)")
         return 0
-    if not shot_list:
-        print("no merged story lists a UI affected screen — nothing to capture")
+    if not shot_list and not tour_list:
+        print("no merged story lists a UI affected screen or a journey step — nothing to capture")
         return 0
     base_dir = ""
     if before:
@@ -1919,9 +2040,14 @@ def cmd_evidence(args):
             git("checkout", "--detach", "--quiet", ref, cwd=base_dir)
     after_dir = ensure_worktree(st)
     plan = {"evidence_dir": ev_dir, "apps": apps, "shots": shot_list, "problems": problems,
-            "worktrees": {"after": after_dir, "before": base_dir}}
+            "worktrees": {"after": after_dir, "before": base_dir}, "seed": cfg("evidence", "seed"),
+            "tours": [{"journey": j["id"], "title": j["title"], "slug": j["slug"], "persona": j["persona"],
+                       "data": j["data"], "shots": [x for x in tour_list if x["slug"] == j["slug"]]} for j in journeys]}
     os.makedirs(STATE_DIR, exist_ok=True)
     json.dump(plan, open(os.path.join(STATE_DIR, "evidence-plan.json"), "w", encoding="utf-8"), indent=2, ensure_ascii=False)
+    if journeys:
+        print(f"Tours: {len(journeys)} journey(s), {len(tour_list)} step screenshot(s): "
+              + ", ".join(j["title"] for j in journeys))
     print(f"Evidence plan: {len(shot_list)} screenshot(s) → {os.path.relpath(ev_dir, ROOT)}/ "
           f"(full list: {os.path.relpath(os.path.join(STATE_DIR, 'evidence-plan.json'), ROOT)})")
     for a in apps:
@@ -1936,7 +2062,8 @@ def cmd_evidence(args):
         print("  ! " + pr_)
     emit_brief("evidence", "evidence", f"""Capture UI evidence from the plan {os.path.join(STATE_DIR, 'evidence-plan.json')}
 (apps, worktrees, shots and target files). Follow your agent instructions.
-Reply format: shots taken / missing (with reason), the URL really used per app, anything mocked.""")
+Reply format: shots taken / missing (with reason), the URL really used per app, anything mocked,
+and per tour: steps reached / the step it stopped at and why.""")
     print("Then: `runner.py evidence index`.")
     return 0
 
@@ -1988,7 +2115,7 @@ def main(argv):
             "pr-set": cmd_pr_set, "pr-replies": cmd_pr_replies, "allow-all": cmd_allow_all,
             "evidence": cmd_evidence, "fix-review": cmd_fix_review, "finish-set": cmd_finish_set,
             "publish": cmd_publish, "pr-state": cmd_pr_state, "pr-wait": cmd_pr_wait, "land": cmd_land,
-            "next-step": cmd_next_step, "pr-config": cmd_pr_config}
+            "next-step": cmd_next_step, "pr-config": cmd_pr_config, "walkthrough": cmd_walkthrough}
     if argv[0] not in cmds:
         print(__doc__)
         return 1

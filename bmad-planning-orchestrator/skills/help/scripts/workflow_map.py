@@ -93,6 +93,7 @@ REVIEW_KEYS = {
     "product-brief": (["product-brief*.md", "analysis/product-brief*.md"], r"product-brief|brief"),
     "prd": (["prd*.md", "planning/prd*.md"], r"prd|requirements"),
     "tech-spec": (["tech-spec*.md", "planning/tech-spec*.md"], r"tech-spec"),
+    "journeys": (["journeys*.md"], r"journey"),
     "ux": (["DESIGN.md", "EXPERIENCE.md", "ux-design*.md", "ux/*.md"], r"ux|design|experience"),
     "architecture": (["architecture*.md", "solutioning/architecture*.md"], r"architecture"),
     "devops": (["devops-plan*.md"], r"devops"),
@@ -179,6 +180,11 @@ def build(out, s):
         add(G2, "tech-spec", "✓" if s.get("HAS_SPEC") == "1" else "○")
     else:
         add(G2, "prd", "✓" if s.get("HAS_PRD") == "1" else "○")
+    if cfg(out, "help", "skip_journeys").lower() == "true":
+        add(G2, "journeys", "–", "no user-facing flow (help.skip_journeys)")
+    else:
+        add(G2, "journeys", "✓" if s.get("HAS_JOURNEYS") == "1" else "○",
+            "user journeys: acceptance script, E2E, tour" if s.get("HAS_JOURNEYS") != "1" else "")
     ui = s.get("HAS_UI_CODE") == "1"
     skip_ux = cfg(out, "help", "skip_ux").lower() == "true"
     if skip_ux:

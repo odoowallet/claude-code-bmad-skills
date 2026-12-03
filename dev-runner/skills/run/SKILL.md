@@ -165,7 +165,11 @@ run stands:
      side;
    - spawn `subagent_type: "dev-runner:evidence"` (implement model, in the background) with
      the `agent prompt:` line it printed;
-   - then `R evidence index` writes `<output>/evidence/index.md`;
+   - the plan also holds the **tours**: one per journey this run touched (`journeys.md`),
+     with one screenshot per step and the demo data loaded first (`evidence.seed`);
+   - then `R evidence index` writes `<output>/evidence/index.md` and
+     `<output>/evidence/tours/<slug>.md` (a checklist per tour, for the developer's
+     walkthrough);
    - shots it reports missing go into the report with their reason. They never block the run.
 4. **Bug hunt**: follow `${CLAUDE_PLUGIN_ROOT}/skills/bugs/SKILL.md`. Fix the
    critical / high findings without asking only when `dev_runner.auto_fix_bugs: true`.

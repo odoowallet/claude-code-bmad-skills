@@ -263,3 +263,98 @@ def index_md(ev_dir, shot_list, stories):
                   for s in refs]
         lines.append("")
     return "\n".join(lines), missing
+
+
+# ---------------------------------------------------------------- journeys → tours
+def parse_journeys(text):
+    """journeys.md (planning) → [{id, title, slug, persona, goal, priority, start, data, done, steps, branches}].
+    Same format as the planning plugin's journeys_check.py (kept in sync by hand)."""
+    out = []
+    parts = re.split(r"^##\s+(J-\d+)\s*·\s*(.+)$", text, flags=re.M)
+    for i in range(1, len(parts) - 2, 3):
+        jid, title, body = parts[i], parts[i + 1].strip(), parts[i + 2]
+
+        def field(name):
+            m = re.search(r"^\s*-\s*\*\*" + name + r":\*\*\s*(.+)$", body, re.M)
+            return re.sub(r"<!--.*?-->", "", m.group(1)).strip() if m else ""
+        steps = [{"n": int(r.group(1)), "do": r.group(2).strip(), "expect": r.group(3).strip(),
+                  "screen": r.group(4).strip().strip("`")}
+                 for r in re.finditer(r"^\|\s*(\d+)\s*\|([^|]*)\|([^|]*)\|([^|]*)\|", body, re.M)]
+        out.append({"id": jid, "title": title, "slug": field("Slug") or slug(title), "persona": field("Persona"),
+                    "goal": field("Goal"), "priority": (field("Priority") or "important").split()[0].lower(),
+                    "start": field("Start"), "data": field("Data"), "done": field("Done when"), "steps": steps,
+                    "branches": [{"id": b[0], "name": b[1].strip(), "text": b[2].strip()}
+                                 for b in re.findall(r"\*\*(J-\d+[a-z])\s*·\s*([^:*]+):\*\*\s*(.+)", body)]})
+    return out
+
+
+def parse_journey_refs(text):
+    """A story's `**Journey:** J-01 steps 2-3; J-02 step 1` → {"J-01": [2, 3], "J-02": [1]} ([] = all steps)."""
+    m = re.search(r"^\s*[-*]?\s*\*\*Journey:\*\*\s*(.+)$", text, re.M)
+    if not m or m.group(1).strip().lower().startswith("none"):
+        return {}
+    refs = {}
+    for part in re.split(r"[;,]\s*(?=J-)", m.group(1)):
+        j = re.match(r"(J-\d+)\b(.*)", part.strip())
+        if j:
+            nums = []
+            for a, b in re.findall(r"(\d+)(?:\s*[-–]\s*(\d+))?", j.group(2)):
+                nums += list(range(int(a), int(b or a) + 1))
+            refs.setdefault(j.group(1), []).extend(nums)
+    return refs
+
+
+def tour_shots(journeys, apps):
+    """One 'after' screenshot per journey step, first viewport of the step's app."""
+    by_app = {a["app"]: a for a in apps}
+    out, problems = [], []
+    for j in journeys:
+        for s in j["steps"]:
+            app_name, _, route = s["screen"].rpartition(":") if ":/" in s["screen"] else ("", "", s["screen"])
+            app = by_app.get(app_name) or (apps[0] if len(apps) == 1 and not app_name else None)
+            if not app or not route.startswith("/"):
+                problems.append(f"tour {j['slug']} step {s['n']}: screen '{s['screen']}' — app or route not found")
+                app = app or (apps[0] if apps else None)
+            out.append({"story": "tour", "journey": j["id"], "slug": j["slug"], "step": s["n"], "do": s["do"],
+                        "expect": s["expect"], "app": app["app"] if app else app_name, "route": route,
+                        "viewport": (app["viewports"][0] if app else DEFAULT_VIEWPORTS[0]), "when": "after",
+                        "file": f"tours/{j['slug']}/{s['n']:02d}.png"})
+    return out, problems
+
+
+def tour_md(ev_dir, j, apps, seed):
+    """evidence/tours/<slug>.md — the guided tour a person follows by hand (checkbox per step)."""
+    app_names = []
+    for s in j["steps"]:
+        a = s["screen"].rpartition(":")[0] if ":/" in s["screen"] else ""
+        if a not in app_names:
+            app_names.append(a)
+    lines = [f"# Tour: {j['title']}", "",
+             f"**Who:** {j['persona'] or '—'} · **Goal:** {j['goal'] or '—'}", "",
+             "## Before you start", ""]
+    for name in app_names:
+        a = next((x for x in apps if x["app"] == name), apps[0] if len(apps) == 1 else None)
+        if a:
+            lines.append(f"- Start `{a['app'] or 'the app'}`: `{a['start'] or '?'}` (in `{a['dir']}`) → {a['url'] or 'URL ?'}")
+    lines += [f"- Demo data: `{seed}`" if seed else "- Demo data: no seed command (`evidence.seed`) — create the records below by hand",
+              f"- Log in as: {j['persona'] or '—'}", f"- Data used: {j['data'] or '—'}", "", "## Steps", ""]
+    for s in j["steps"]:
+        img = f"tours/{j['slug']}/{s['n']:02d}.png"
+        lines += [f"### {s['n']}. {s['do']}", "", f"- [ ] I see: {s['expect']}", f"- Screen: `{s['screen']}`",
+                  f"![step {s['n']}]({j['slug']}/{s['n']:02d}.png)" if os.path.isfile(os.path.join(ev_dir, img)) else "- _(no screenshot)_", ""]
+    if j["branches"]:
+        lines += ["## Also try", ""] + [f"- [ ] **{b['name']}**: {b['text']}" for b in j["branches"]] + [""]
+    lines += ["## Done when", "", f"- [ ] {j['done'] or '—'}", "",
+              "## What surprised you", "",
+              "Tell Claude in the dev tab: it records each note (`runner.py walkthrough note …`). A bug against",
+              "a story's acceptance criteria gets a fix; a question about what the app should do goes back to",
+              "planning.", ""]
+    return "\n".join(lines)
+
+
+def ticks(path):
+    try:
+        t = open(path, encoding="utf-8").read()
+    except OSError:
+        return 0, 0
+    return len(re.findall(r"^\s*- \[[xX]\]", t, re.M)), len(re.findall(r"^\s*- \[[ xX]\]", t, re.M))

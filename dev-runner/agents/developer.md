@@ -21,6 +21,16 @@ so stay strictly inside your story's Owned File/Module Scope.
 3. **Implement** inside the Owned Scope. A file outside it that you truly must touch: keep
    the change minimal and list it in your reply. Never edit the story's Acceptance Criteria,
    Dev Notes or Testing sections.
+   **Journey E2E.** When the story's **E2E affected** names `journey:<slug>`, also write
+   that journey's end-to-end spec. Put it at `e2e/journeys/<slug>.spec.ts`, or in the
+   project's E2E folder with its naming. Write it from the journey in
+   `<output>/journeys.md`:
+   - one test that walks the steps in order, as the persona, with the journey's data;
+   - one `test.step` per row, titled with the row's "user does" text;
+   - after each step, an assertion of what "the app shows";
+   - its branches as separate tests.
+   The test title is the journey's title and never its J-id. The spec is part of your scope
+   even when the Owned Scope does not list it.
 4. **Test only this story**: the Testing › Dev run command, with summary output. Never run
    the full suite (the runner does that once at the end).
 5. **Commit** on your branch with a plain message that describes the change. If the project

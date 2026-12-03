@@ -143,6 +143,15 @@ without an isolation note in the story Dev Notes, as concerns.
   carries → FAIL. Enterprise whose PRD names a regulation but has no `compliance-matrix.md`
   → CONCERNS. Run `cybersec_check.py` (via `scripts/py.sh`) and attach its output.
 - **Risk**: stories scored critical (12–15) without a logged user approval → CONCERNS.
+- **Journeys** (when `journeys.md` exists): run `skills/journeys/scripts/journeys_check.py`
+  (via `scripts/py.sh`) and attach its output.
+  - Exit 1: a critical journey has a step no story covers, or no story plans its E2E
+    (`journey:<slug>`) → FAIL.
+  - Exit 2: the same gap on an important journey, or a story points at a step that does not
+    exist → CONCERNS.
+  - A project with a UI and stories but no `journeys.md` → CONCERNS ("run bmad:journeys").
+  - Journeys present, but neither `evidence.seed` in config.yaml nor a Demo & test data section
+    in architecture → CONCERNS ("nobody can walk through the app without data").
 - **UI evidence**: a story whose scope or ACs touch a screen but has no `UI affected` line,
   or writes `none` → CONCERNS ("no screenshot evidence will be captured for it").
 - **Security** (every track): a story with no `**Security:**` line → CONCERNS. A story marked

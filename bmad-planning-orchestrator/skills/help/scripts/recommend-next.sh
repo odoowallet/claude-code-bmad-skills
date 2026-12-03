@@ -27,6 +27,7 @@ HAS_PRD="$(get HAS_PRD)"
 HAS_SPEC="$(get HAS_SPEC)"
 HAS_EPICS="$(get HAS_EPICS)"
 HAS_UX="$(get HAS_UX)"
+HAS_JOURNEYS="$(get HAS_JOURNEYS)"
 HAS_UI_CODE="$(get HAS_UI_CODE)"
 HAS_CURRENT_UI="$(get HAS_CURRENT_UI)"
 HAS_ARCH="$(get HAS_ARCH)"
@@ -99,6 +100,11 @@ elif [ "${HAS_PRD:-0}" != "1" ] && [ "${HAS_SPEC:-0}" != "1" ]; then
       NOTE="Existing code: run bmad:bpm first (optional) to map the business processes as built — the PRD then starts from real rules, states, and integrations."
     fi
   fi
+elif [ "${HAS_JOURNEYS:-0}" != "1" ] && [ "${HAS_STORIES:-0}" != "1" ] && [ "${HAS_ARCH:-0}" != "1" ] \
+     && ! grep -qE '^[[:space:]]+skip_journeys:[[:space:]]*true' "$OUT/config.yaml" 2>/dev/null; then
+  SKILL="bmad:journeys"
+  WHY="No journeys.md. Write the 3–7 user journeys (people, concrete data, steps) now: they become the acceptance script, the E2E tests and the tour you walk through at the end of each epic."
+  NOTE="No user-facing flow at all (a library, a batch job)? Set help.skip_journeys: true in config.yaml."
 elif [ "$needs_arch" = "1" ] && [ "${HAS_UX:-0}" != "1" ] && [ "${HAS_ARCH:-0}" != "1" ] && [ "${HAS_STORIES:-0}" != "1" ] \
      && ! grep -qE '^[[:space:]]+skip_ux:[[:space:]]*true' "$OUT/config.yaml" 2>/dev/null; then
   # UX is optional: suggested only before architecture; once architecture or stories exist
