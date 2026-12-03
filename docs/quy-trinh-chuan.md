@@ -1,0 +1,152 @@
+---
+layout: default
+title: "Quy trình chuẩn"
+description: "Quy trình chuẩn cho cả nhóm: cài đặt, thiết lập dự án, lập kế hoạch bằng bmad, chạy dev bằng dev-runner, mở PR."
+keywords: "BMAD, dev-runner, quy trình, Claude Code, VS Code"
+---
+
+# Quy trình chuẩn: lập kế hoạch → chạy dev → PR
+
+Tài liệu này dành cho mọi người trong nhóm, kể cả người mới. Làm đúng các bước dưới đây là đủ dùng hằng ngày. Khi cần chi tiết, xem [Hướng dẫn sử dụng](huong-dan-su-dung.md).
+
+Có hai plugin, mỗi cái một việc:
+
+| Plugin | Làm gì | Không làm gì |
+|---|---|---|
+| **`bmad`** | Lập kế hoạch: yêu cầu, kiến trúc, chia story, xếp wave, bàn giao | Không viết code, không chạy test |
+| **`dev-runner`** | Chạy dev theo bàn giao: code từng story, review, merge vào nhánh tích hợp, test, sửa lỗi | Không push, không mở PR, không deploy |
+
+Người trong nhóm làm ba việc: **chốt quyết định**, **duyệt kế hoạch một lần**, **push và merge PR cuối**.
+
+---
+
+## 1. Cài đặt (mỗi máy, một lần)
+
+| | VS Code (extension Claude Code) | Terminal (CLI) |
+|---|---|---|
+| Thêm marketplace | `/plugins` → tab *Marketplaces* → thêm `odoowallet/claude-code-bmad-skills` | `/plugin marketplace add odoowallet/claude-code-bmad-skills` |
+| Cài plugin | tab *Plugins* → cài `bmad` và `dev-runner`, chọn **Install for you** | `/plugin install bmad@bmad-method-harness`, rồi `/plugin install dev-runner@bmad-method-harness` |
+| Tùy chọn | `bmad-cq-gate` (bắt chốt câu hỏi mở trước khi code), `pixi-env` (dự án dùng pixi) | như bên trái |
+| Cập nhật | `/plugins` → *Marketplaces* → cập nhật **trước** → *Plugins* → cập nhật từng plugin → mở tab mới | `/plugin marketplace update bmad-method-harness` → `/plugin update <plugin>@bmad-method-harness` |
+
+Kiểm tra: mở tab mới, gõ `/bmad:` và `/dev-runner:`. Phải thấy danh sách lệnh của cả hai.
+
+## 2. Thiết lập dự án (mỗi dự án, một lần)
+
+1. Mở dự án, gõ **`/bmad:init`**. Chọn track:
+
+   | Track | Khi nào |
+   |---|---|
+   | **Quick Flow** | Tính năng nhỏ, khoảng 1–15 story |
+   | **BMad Method** | Sản phẩm hoặc tính năng lớn |
+   | **Enterprise** | Có yêu cầu bảo mật, tuân thủ, triển khai nhiều môi trường |
+
+   Dự án đã có code: chạy thêm `bmad:document-project` để plugin hiểu code hiện có.
+2. Mở `bmad-output/config.yaml` và chốt các mục sau **một lần cho cả nhóm**:
+
+   ```yaml
+   publish:
+     mention_bmad: false          # code, commit, PR không nhắc tới công cụ lập kế hoạch
+   testing:
+     e2e:
+       scope: affected            # chỉ E2E bị ảnh hưởng
+       when: end-of-epic          # chạy một lần khi hết epic
+   dev_runner:
+     allow_all: true              # chạy không hỏi quyền, trừ "sàn an toàn"; mọi lệnh được ghi log
+     log: true
+     test_focused: "pixi run test {paths}"   # lệnh test của dự án; để trống thì được hỏi lúc duyệt
+     test_full: "pixi run test"
+   ```
+
+3. Trên VS Code, đặt chế độ mặc định: Settings → tìm `claudeCode.initialPermissionMode`, chọn *acceptEdits*. Khi chạy dev, chọn **Auto** ở nút dưới ô chat.
+
+## 3. Mỗi epic: hai tab, sáu bước
+
+Luôn dùng **hai tab Claude riêng**. Tab lập kế hoạch dùng `bmad`, tab dev dùng `dev-runner`. Không trộn việc của hai tab vào nhau.
+
+### Tab lập kế hoạch
+
+Không nhớ bước nào thì gõ **`/bmad:next`**. Nó chỉ đúng bước kế tiếp và vì sao.
+
+| # | Bước | Lệnh | Ai quyết |
+|---|---|---|---|
+| 1 | Yêu cầu | `bmad:prd` (Quick Flow: `bmad:tech-spec`); có giao diện thì thêm `bmad:ux` | PO / lead chốt |
+| 2 | Kiến trúc | `bmad:architecture` (Enterprise: thêm `bmad:devops`, `bmad:threat-model`) | lead chốt |
+| 3 | Chia story | `bmad:epics-and-stories`. Mỗi story gồm phạm vi file, AC, cách test và dòng E2E | lead duyệt |
+| 4 | Cổng kiểm tra | `bmad:readiness-check` phải **PASS** mới được code | — |
+| 5 | Xếp wave + bàn giao | `bmad:sprint-planning` → `bmad:parallel-plan` → `bmad:handoff` | — |
+
+Câu hỏi chưa rõ thì **không đoán**. Dùng `bmad:cq` để nêu câu hỏi kèm phương án, rồi người có quyền chốt (tạm hoặc chính thức).
+
+### Tab dev
+
+| # | Bước | Lệnh |
+|---|---|---|
+| 6 | Chạy dev | Mở tab mới → chọn **Auto** → **`/dev-runner:run`** → xem kế hoạch → trả lời **"ok" một lần** |
+
+Sau khi bạn trả lời "ok", `dev-runner` tự làm đến hết:
+- mỗi story một worktree, một **developer (sonnet)**; xong thì một **reviewer (opus)** kiểm tra;
+- review đạt thì merge vào **nhánh tích hợp** trên máy, rồi chạy test vùng xung đột;
+- **merge bị xung đột** thì tự gỡ; **test đỏ** thì tự tìm nguyên nhân và sửa;
+- việc cần người quyết thì **gác lại**, các story khác vẫn chạy;
+- cuối cùng: đồng bộ `main`, chạy E2E và full test một lần, soi bug toàn epic, rồi in **báo cáo**.
+
+### Kết thúc epic (người làm)
+
+1. Đọc báo cáo. Trả lời các story bị gác, rồi gõ `/dev-runner:continue`.
+2. Muốn chắc hơn trước PR: `/dev-runner:bugs`.
+3. **Tự push** nhánh tích hợp và **mở PR** `integration/… → main`. PR cuối là nơi duy nhất chạy full test theo quy định của dự án.
+4. Ở tab lập kế hoạch: `bmad:report` viết mô tả PR và comment cho task; `bmad:retrospective` rút bài học cho epic sau.
+
+---
+
+## 4. Mười quy tắc chung
+
+1. **Kế hoạch trước, code sau.** Chưa có story `ready-for-dev` thì không code.
+2. **Không sửa phần đã khóa của story**: Acceptance Criteria, Dev Notes, Testing. Muốn đổi thì quay lại tab lập kế hoạch.
+3. **Quyết định có số hiệu.** Mọi lựa chọn quan trọng đi qua `bmad:cq` và được ghi vào decision log.
+4. **Duyệt một lần.** Sau khi trả lời "ok", không ai can thiệp giữa các wave. Việc cần quyết được gác lại chứ không dừng cả lượt chạy.
+5. **Công cụ không bao giờ push.** Người push, người mở PR, người merge PR cuối.
+6. **Model cố định:** code dùng sonnet, mọi review dùng opus. Không đổi model vì story "khó".
+7. **Test theo kế hoạch:** sau mỗi merge chỉ chạy test vùng xung đột; E2E bị ảnh hưởng chạy khi hết epic; full test chạy ở PR cuối.
+8. **Sửa lỗi phải đúng gốc.** Không sửa test cho xanh, không bỏ qua test.
+9. **`allow_all` có sàn an toàn.** Push, `reset --hard`, deploy, `sudo`, sửa file ngoài dự án luôn bị hỏi lại. Mọi lệnh được ghi log.
+10. **Tab gọn.** Hết một phase lớn thì mở tab mới. Trạng thái đã nằm trong file nên không mất gì.
+
+## 5. Tình huống thường gặp
+
+| Tình huống | Làm gì |
+|---|---|
+| Thêm task giữa chừng | Tab kế hoạch: *"thêm story cho epic N: …"* → `bmad:parallel-plan` → `bmad:handoff`. Tab dev: `/dev-runner:continue`, rồi trả lời "ok" cho riêng story mới |
+| Yêu cầu thay đổi | `bmad:correct-course`, rồi như dòng trên |
+| Có bug | Đang chạy: `/dev-runner:fix <mô tả>`. Chưa rõ nguyên nhân: `bmad:investigate` |
+| PR cuối báo conflict | `/dev-runner:sync` |
+| Bị ngắt (đóng tab, máy ngủ, hết quota) | Mở tab mới, gõ `/dev-runner:continue`. Story đã merge được bỏ qua |
+| Agent hỏi quyền hoài | Kiểm tra chế độ **Auto** dưới ô chat và `dev_runner.allow_all: true` trong config. Vẫn hỏi thì chạy `bmad:preflight --for dev` |
+| Muốn biết agent đã chạy lệnh gì | `/dev-runner:status`, rồi nhờ tóm tắt log |
+| Không biết làm gì tiếp | Tab kế hoạch: `/bmad:next`. Tab dev: `/dev-runner:status` |
+
+## 6. Checklist trước khi mở PR cuối
+
+- [ ] Báo cáo `dev-runner` không còn story bị gác, hoặc mọi story bị gác đã có người quyết.
+- [ ] E2E bị ảnh hưởng và full test trên nhánh tích hợp đều xanh.
+- [ ] Đã chạy `/dev-runner:sync`: nhánh tích hợp chứa `main` mới nhất, không conflict.
+- [ ] Đã soi bug (`/dev-runner:bugs`); bug critical/high đã sửa hoặc đã có quyết định.
+- [ ] Mô tả PR viết bằng `bmad:report`, có đủ mã task thật.
+- [ ] Code, commit, tên nhánh không nhắc tới công cụ lập kế hoạch hay mã nội bộ (CQ-/D-…).
+
+## 7. Bảng lệnh nhanh
+
+| Lệnh | Tab | Dùng khi |
+|---|---|---|
+| `/bmad:init` | kế hoạch | Bắt đầu dự án |
+| `/bmad:next` | kế hoạch | Không biết bước tiếp |
+| `bmad:cq` | kế hoạch | Có câu hỏi cần chốt |
+| `bmad:handoff` | kế hoạch | Đã xếp wave, sẵn sàng giao dev |
+| `/dev-runner:run` | dev | Chạy cả epic |
+| `/dev-runner:continue` | dev | Chạy tiếp, hoặc duyệt story mới thêm |
+| `/dev-runner:status` | dev | Xem tiến độ và log |
+| `/dev-runner:sync` | dev | Đồng bộ `main` |
+| `/dev-runner:bugs` | dev | Soi bug trước PR |
+| `/dev-runner:fix <mô tả>` | dev | Sửa một bug cụ thể |
+| `bmad:report` | kế hoạch | Viết mô tả PR, comment task |
