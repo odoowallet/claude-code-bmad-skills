@@ -663,7 +663,8 @@ Plugin không tự dán và không tự chạy. Nó chỉ soạn sẵn câu lệ
 |---|---|
 | `/dev-runner:continue` | Bị ngắt (đóng tab, máy ngủ, hết quota), hoặc đã trả lời story bị gác. Story đã merge được bỏ qua |
 | `/dev-runner:status` | Xem tiến độ: story, bản sửa, kết quả đồng bộ `main` |
-| `/dev-runner:sync` | PR cuối báo conflict vì `main` đã đổi: merge `main` vào nhánh tích hợp và gỡ xung đột |
+| `/dev-runner:sync [nhánh]` | PR cuối báo conflict vì `main` đã đổi: merge `main` vào nhánh tích hợp và gỡ xung đột. Ghi tên nhánh (`/dev-runner:sync develop`) để đồng bộ từ nhánh khác; mặc định đặt bằng `dev_runner.sync_from` |
+| `/dev-runner:pr-fix <số PR>` | Có comment review trên PR. Plugin đọc comment còn mở, phân loại, bạn duyệt một lần; fixer sửa trên nhánh của PR, opus review; câu trả lời được soạn sẵn trong `bmad-output/.local/dev-run/pr-<số>-replies.md`. Plugin không tự push; chỉ đăng câu trả lời khi bật `dev_runner.post_pr_replies: true` và bạn đồng ý, mỗi lần đăng vẫn bị hỏi quyền |
 | `/dev-runner:bugs` | Soi bug toàn bộ epic, chọn bug cần sửa, fixer sửa từng bug |
 | `/dev-runner:fix <mô tả>` | Sửa một bug bạn báo, ví dụ `/dev-runner:fix bấm hoàn tiền 2 lần bị trừ 2 lần`. Có case file từ `bmad:investigate` thì đưa kèm |
 
@@ -706,7 +707,8 @@ dev_runner:
 - **Sàn an toàn**, luôn hỏi lại kể cả ở chế độ Auto:
   - `git push`, `reset --hard`, `clean -f`, xóa nhánh;
   - `rm -r` ra ngoài dự án, `sudo`, `curl … | sh`;
-  - `kubectl`, `terraform apply`, `helm`, `docker push`, publish package, `gh pr create/merge`, `gh release`;
+  - `kubectl`, `terraform apply`, `helm`, `docker push`, publish package, `gh release`;
+  - mọi lệnh ghi lên GitHub: comment, review, tạo, merge, sửa, đóng PR hay issue, `gh api` có ghi;
   - sửa file ngoài dự án, trong `.git/` hoặc `.claude/settings*.json`.
 - Mọi quyết định (*allow* hoặc *ask*) được ghi vào `bmad-output/.local/dev-run/permission-log.jsonl`, chỉ trên máy bạn, không commit. Muốn xem lại thì gõ `/dev-runner:status` rồi nhờ tóm tắt log.
 - Luật deny hoặc ask bạn tự đặt trong settings vẫn được ưu tiên.

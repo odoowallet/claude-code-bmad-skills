@@ -176,6 +176,9 @@ dev_runner:
   fix_attempts: 1             # automatic tries (resolve a merge conflict, fix a failing test) before parking
   auto_fix_bugs: false        # true = /dev-runner:bugs fixes critical / high findings without asking
   sync_main: true             # merge main into the integration branch at the start and before the final tests
+  sync_from: ""               # branch to sync from instead of the final PR's target, e.g. "develop"
+  post_pr_replies: false      # /dev-runner:pr-fix drafts replies; true = it may post them after your OK
+                              #   (every post still asks for permission)
 
 # Night mode (bmad:night): unattended PLANNING overnight behind a floor (plan only, inside the
 # output folder; nothing becomes ready-for-dev until the morning). OFF by default.

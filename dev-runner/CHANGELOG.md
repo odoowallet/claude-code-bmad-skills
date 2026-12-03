@@ -1,5 +1,29 @@
 # Changelog — dev-runner
 
+## [0.4.0] — 2026-12-03
+
+### Added
+- **`/dev-runner:sync [branch]`** syncs from any branch (`develop`, `release/x`). Its
+  default comes from `dev_runner.sync_from`, else the final PR's target. `runner.py sync
+  --from BRANCH`; `--commit` and `--abort` reuse the branch in progress.
+- **`/dev-runner:pr-fix <number>`** handles a PR's review comments:
+  - `runner.py pr N` reads the open review threads (skipping resolved or outdated ones),
+    review summaries and comments, through gh, read-only;
+  - one triage approval: fix, question, disagree, done or skip;
+  - fixes run on `fix/pr-N-K` branches cut from the PR's branch (`runner.py fix --base
+    --pr --item`), with a sonnet fixer and an opus review, then merge locally into the PR
+    branch (its own worktree, or the integration worktree);
+  - `runner.py pr-replies N` drafts one reply per item, flags replies that leak a tool name
+    or planning id, and notes the exact post command;
+  - posting is the user's call (`dev_runner.post_pr_replies`); a comment that asks to change
+    a locked AC or a decision goes back to planning.
+- Test hook: `DEV_RUNNER_GH` points the runner at another gh binary.
+
+### Changed
+- **Safety floor covers every GitHub write.** `gh pr` / `gh issue` comment, review, edit,
+  close, reopen, ready, lock, delete, create and merge always ask. So does `gh api` with a
+  write method or with fields, except a GraphQL query that is not a mutation.
+
 ## [0.3.0] — 2026-12-03
 
 ### Added

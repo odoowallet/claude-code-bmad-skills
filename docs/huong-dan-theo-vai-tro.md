@@ -71,7 +71,8 @@ Nhóm nhỏ thì một người có thể kiêm nhiều vai, nhưng mỗi phần
 | Chạy cả epic | `/dev-runner:run` |
 | Chạy tiếp, duyệt story mới | `/dev-runner:continue` |
 | Sửa một bug | `/dev-runner:fix <mô tả>` |
-| PR cuối bị conflict với `main` | `/dev-runner:sync` |
+| PR cuối bị conflict | `/dev-runner:sync`, hoặc `/dev-runner:sync <nhánh>` khi PR vào `develop` / `release/…` |
+| Có comment review trên PR | `/dev-runner:pr-fix <số PR>`: phân loại, duyệt một lần, sửa, soạn câu trả lời |
 
 **Nếu code tay một story:** chỉ sửa file trong *Owned File/Module Scope*. Không sửa AC, Dev Notes, Testing. Chạy test của story. Ghi phần *Dev Agent Record*. Không push lên `main`.
 **Bạn làm:** push nhánh tích hợp, mở PR cuối, ghi mô tả PR bằng `bmad:report`.
@@ -88,6 +89,7 @@ QA vào cuộc **từ lúc lập kế hoạch**, không phải đợi code xong 
 | Cổng kiểm tra | Story thiếu dòng Run policy, test policy rỗng trong khi dự án có quy định test → không cho qua | `bmad:readiness-check` |
 | Lúc chạy dev | Xem kết quả test vùng xung đột, E2E, full test; bug tìm được | `/dev-runner:status`, báo cáo cuối |
 | Tìm và sửa bug | Soi bug toàn epic; báo bug cụ thể để sửa; bug chưa rõ nguyên nhân thì điều tra | `/dev-runner:bugs`, `/dev-runner:fix`, `bmad:investigate` |
+| Comment trên PR | Để comment review thẳng trên PR; dev xử lý bằng `/dev-runner:pr-fix`, rồi QA kiểm lại câu trả lời | GitHub PR |
 | Nợ test | Test trùng, test không có assert, test bị skip, test của code đã xóa | `bmad:consolidate` |
 | Nghiệm thu | Mỗi AC có bằng chứng hoặc ghi rõ "chưa kiểm" | `bmad:report` (mô tả PR, comment task) |
 
