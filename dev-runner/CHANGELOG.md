@@ -1,5 +1,22 @@
 # Changelog — dev-runner
 
+## [0.2.2] — 2026-12-03
+
+### Fixed
+- **Read-only look-arounds still prompted**, for example
+  `cd <repo>; B=story/1.6-…; git show $B:file | sed -n 30,60p; git grep -n "…" $B -- dir | head`.
+  `readonly_cmd.py` now also accepts these, still only when every part reads:
+  - `cd DIR`;
+  - lone `NAME=value` assignments;
+  - `sed -n` in print-only form (`N,Mp`, `$p`, `/re/p`);
+  - `git grep` (never `-O`).
+- **Security:** variables set inside the command (assignments and `for` loop words) are now
+  substituted before each part is checked. `B=--output=x; git diff $B` and
+  `for o in --output=x; do git diff $o; done` are rejected; earlier versions let a loop
+  variable through.
+- The dev-runner hook approves read-only inspection by itself too, so it works in projects
+  without the planning plugin.
+
 ## [0.2.1] — 2026-12-03
 
 ### Fixed
