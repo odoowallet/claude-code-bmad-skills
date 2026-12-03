@@ -149,6 +149,12 @@ def main():
     if tool == "Bash" and own_script(cmd):
         decide("allow", "own run-state script (with read-only look-arounds only)")
         return 0
+    if tool == "Bash" and cmd:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import readonly_cmd
+        if readonly_cmd.check(cmd):
+            decide("allow", "read-only inspection (every part only reads)")
+            return 0
     if cfg(text, "dev_runner", "allow_all") != "true":
         return 0
 
