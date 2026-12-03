@@ -21,7 +21,15 @@ effort: low
    - everything merged → "`/dev-runner:bugs` before the PR, then open the PR from the
      integration branch yourself".
 3. With `dev_runner.allow_all: true`, offer to summarize the permission log
-   (`<output>/.local/dev-run/permission-log.jsonl`): counts by decision, and every `ask`
-   with its reason. Read it, never edit it.
+   (`<output>/.local/dev-run/permission-log.jsonl`, one JSON object per line):
+   - counts by decision and tool;
+   - every `ask` with its reason;
+   - per `branch` (story / fix / resolve; `agent_id` when the branch is empty): the number of
+     calls, the files edited, and the test / build commands run;
+   - rule breaks worth telling the user about: files rewritten from the shell (`sed -i`, a
+     Python or Node heredoc), a bare `python3` / `node` / `npx` in a pixi project, and `&&`
+     chains around writes or tests.
+
+   Read it, never edit it.
 
 Read-only: never start agents, merge or change the state here.

@@ -1,5 +1,21 @@
 # Changelog — dev-runner
 
+## [0.2.4] — 2026-12-03
+
+### Changed
+- **Permission log says who did what.** Each line now carries `agent_id`, plus the
+  `worktree` and `branch` (story/…, fix/…, resolve/…) the call ran in. All developers
+  previously logged the same `dev-runner:developer`.
+- `/dev-runner:status` summarizes the log per branch: calls, files edited, test and build
+  commands. It also flags rule breaks.
+- The developer, fixer and resolver agents, and the developer brief, now say:
+  - change files only with the Edit / Write tools: no `sed -i`, and no Python or Node script
+    rewriting files;
+  - no bare `python3` / `node` / `npx` in a pixi project;
+  - no `&&` chains around writes or tests.
+
+  A first real run showed an agent doing all three.
+
 ## [0.2.3] — 2026-12-03
 
 ### Fixed

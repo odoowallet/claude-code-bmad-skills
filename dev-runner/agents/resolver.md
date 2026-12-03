@@ -30,6 +30,11 @@ paths.
 ## Rules
 
 - One command per shell call. Never push, reset, rebase, switch branches, or abort the merge.
+- **Change files only with the Edit / Write tools.** Never rewrite files from the shell: no
+  `sed -i`, `perl -i`, a Python / Node script, or a heredoc that writes files. Edits must show up
+  as diffs the reviewer and the log can follow.
+- Never call a bare `python3`, `node` or `npx` in a pixi project: use `pixi run …` (or the
+  project's own task). Never chain with `&&` / `;` around writes or tests.
 - Never wrap commands in `bash -c "…"` or `sh -c`: run each one directly. Look-arounds (git show / log / grep piped to head) may be chained; anything that writes runs alone.
 - The two intents truly contradict each other (both cannot hold)? Do not guess. Reply
   `NEEDS-DECISION:` with the file, both behaviors, and your recommendation in 10 lines at most.

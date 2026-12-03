@@ -72,6 +72,23 @@ def cfg(text, section, key):
     return ""
 
 
+def where(data, subject):
+    """The worktree a call runs in and its branch (story/…, fix/…, resolve/…), for the log.
+    Only paths under .claude/worktrees/ or .worktrees/ are looked up (one cheap git call)."""
+    import subprocess
+    for cand in (subject if subject.startswith("/") else "", data.get("cwd") or ""):
+        m = re.match(r"^(.*?/(?:\.claude/worktrees|\.worktrees)/[^/]+)", cand)
+        if m:
+            wt = m.group(1)
+            try:
+                b = subprocess.run(["git", "-C", wt, "rev-parse", "--abbrev-ref", "HEAD"],
+                                   capture_output=True, text=True, timeout=3).stdout.strip()
+            except (OSError, subprocess.SubprocessError):
+                b = ""
+            return os.path.basename(wt), b
+    return "", ""
+
+
 def exclude_local(rel):
     """Keep <output>/.local/ out of git (.git/info/exclude); the log is never committed."""
     import subprocess
@@ -179,10 +196,13 @@ def main():
                 os.makedirs(d, exist_ok=True)
                 exclude_local(os.path.relpath(os.path.dirname(d), ROOT))
             with open(os.path.join(d, "permission-log.jsonl"), "a", encoding="utf-8") as f:
+                wt, branch = where(data, subject)
                 f.write(json.dumps({
                     "ts": datetime.datetime.now().isoformat(timespec="seconds"),
                     "session": data.get("session_id", "")[:8],
-                    "agent": data.get("agent_type") or data.get("agent_id") or "main",
+                    "agent": data.get("agent_type") or "main",
+                    "agent_id": (data.get("agent_id") or "")[:12],
+                    "worktree": wt, "branch": branch,
                     "tool": tool, "subject": subject[:2000], "decision": decision,
                     "reason": hit}, ensure_ascii=False) + "\n")
         except OSError:

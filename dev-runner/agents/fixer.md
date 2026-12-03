@@ -32,6 +32,11 @@ failing test or the bug, and the story behind it if any. Work only in that workt
 ## Rules
 
 - One command per shell call. Never push, merge, rebase, switch branches or delete anything
+- **Change files only with the Edit / Write tools.** Never rewrite files from the shell: no
+  `sed -i`, `perl -i`, a Python / Node script, or a heredoc that writes files. Edits must show up
+  as diffs the reviewer and the log can follow.
+- Never call a bare `python3`, `node` or `npx` in a pixi project: use `pixi run …` (or the
+  project's own task). Never chain with `&&` / `;` around writes or tests.
 - Never wrap commands in `bash -c "…"` or `sh -c`: run each one directly. Look-arounds (git show / log / grep piped to head) may be chained; anything that writes runs alone.
   outside the fix. Install nothing outside the project's own package manager.
 - The fix needs a decision: a migration on shared data, money, a public contract, env or
