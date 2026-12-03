@@ -1,5 +1,33 @@
 # Changelog — dev-runner
 
+## [0.5.0] — 2026-12-03
+
+### Added
+- **UI evidence: before / after screenshots** of every screen a merged story lists under
+  `UI affected`, in each listed state and viewport.
+  - `scripts/evidence.py` detects how each front-end app runs, reading files only:
+    - start command: Playwright `webServer.command`, a pixi task, or the package.json script;
+    - URL / port: `baseURL` (including the `env || 'literal'` form), `webServer.url` / `port`,
+      the Cypress `baseUrl`, `--port` in the dev script, the Vite `server.port`, `PORT` in
+      `.env*`, or the framework's default port;
+    - login: `storageState`, `.auth/*.json` or an auth setup file;
+    - viewports: Playwright `devices`, else desktop 1440×900 and mobile 390×844.
+
+    Multi-app repos are handled.
+  - The run plan shows what was detected, and where, for one confirmation.
+    `runner.py evidence set APP start|url|login VALUE` fixes it. The fix is stored on this
+    machine only.
+  - `runner.py evidence plan` writes the shot list and prepares a detached worktree of the
+    base branch for the before side. `runner.py evidence index` writes
+    `<output>/evidence/index.md` per story and counts missing images.
+  - New `evidence` agent (sonnet) writes a capture spec plus config under
+    `<app>/.dev-runner-evidence/` (git-ignored) and lets Playwright's `webServer` start and
+    stop the app. It reaches empty / error / loading states by mocking the API in the spec,
+    never in app code. When the app prints another port, it uses the real URL. When an app
+    has no browser tool, it borrows another app's or installs nothing.
+  - `/dev-runner:run` captures evidence after the final tests. The report has a UI evidence
+    section. Evidence never blocks the run.
+
 ## [0.4.2] — 2026-12-03
 
 ### Fixed

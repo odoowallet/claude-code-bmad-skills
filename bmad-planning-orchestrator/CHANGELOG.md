@@ -4,6 +4,23 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.33.0] — 2026-12-03
+
+### Added
+- **Which screens a story changes.** Stories now carry `- **UI affected:**` in Testing:
+  `` `app:/route` [state, …] ref `/reference` `` items, separated by `;`, or `none`.
+  - story-author derives the screens from the Owned Scope (routes from the UI inventory /
+    `current-ui.md`) and the ACs, the states from EXPERIENCE.md, and the reference screen
+    from `current-ui.md`; in multi-app repos it prefixes the app.
+  - `bmad:readiness-check` raises CONCERNS for a UI-touching story without it.
+- Config `evidence:`: `ui` and `before` (auto | off). The overrides `start`, `url` and `login`
+  are commented out; detection is the default.
+- Handoff manifest **schema 1.8**: `evidencePolicy`, plus `uiAffected` on each story.
+- `bmad:report` adds a "Screens" part from `<output>/evidence/index.md`: before and after
+  per screen and state, attached by hand.
+- Guides: UI evidence in the standard process (step 3, dev run, pre-PR checklist,
+  situations), the role guide (QA, UX) and the user guide.
+
 ## [0.32.2] — 2026-12-03
 
 ### Fixed

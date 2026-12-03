@@ -92,6 +92,7 @@ so that **{{business value}}**.
 - **Fixtures / mocks:** {{data, stubs, or doubles the dev tool will need}}
 - **Edge cases to cover:** {{error paths, boundaries}}
 - **Security tests:** {{sensitive: the planned tests for each security AC — authorization (another user's id → 403), input validation / injection, data exposure in responses and logs; standard: none}}
+- **UI affected:** {{screens this story changes, `;`-separated: `/route` [state, state] ref `/reference-route` — prefix the app in a multi-app repo (`fe-admin:/orders`); states from EXPERIENCE.md (default, empty, loading, error, editing…); ref = the reference screen from current-ui.md — or `none`. dev-runner captures before / after screenshots of exactly these as evidence}}
 - **E2E affected:** {{backticked E2E specs and / or routes this story changes or must keep working, e.g. `e2e/orders/list.spec.ts`, `route:/orders` — or `none` (no UI / user flow touched)}}
 - **Dev run (keep the context small):** one command per shell call, with no `&&`, `;` or
   `|` chains (they also defeat permission allow rules); use `git -C <dir>` rather than

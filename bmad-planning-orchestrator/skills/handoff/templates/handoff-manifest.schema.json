@@ -15,7 +15,7 @@
   "properties": {
     "schemaVersion": {
       "type": "string",
-      "description": "Semantic version of this manifest schema. Current stable: '1.7'. Consumers should reject manifests with a higher major version than they support.",
+      "description": "Semantic version of this manifest schema. Current stable: '1.8'. Consumers should reject manifests with a higher major version than they support.",
       "pattern": "^\\d+\\.\\d+(\\.\\d+)?$",
       "examples": [
         "1.0"
@@ -207,6 +207,27 @@
         "depCheck": {
           "type": "string",
           "description": "auto, off, osv-online, or the exact command to run"
+        }
+      }
+    },
+    "evidencePolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Optional (added in 1.8). From evidence: in config.yaml. ui auto = dev-runner captures screenshots of every story's uiAffected screens at the end of the batch (before on the base branch, after on the integration branch); how to start each app is detected, not configured.",
+      "properties": {
+        "ui": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "off"
+          ]
+        },
+        "before": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "off"
+          ]
         }
       }
     },
@@ -542,6 +563,36 @@
             "trigger": {
               "type": "string",
               "description": "auth / permissions, money, personal data, external input, file upload, admin, public API, secrets / crypto"
+            }
+          }
+        },
+        "uiAffected": {
+          "type": "array",
+          "description": "Optional (added in 1.8). From the story's UI affected line: the screens it changes, with states and the reference screen.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "route"
+            ],
+            "properties": {
+              "app": {
+                "type": "string",
+                "description": "front-end app folder in a multi-app repo, else empty"
+              },
+              "route": {
+                "type": "string"
+              },
+              "states": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "ref": {
+                "type": "string",
+                "description": "reference screen route from current-ui.md"
+              }
             }
           }
         },

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "1.7",
+  "schemaVersion": "1.8",
   "generatedAt": "2026-06-19T14:30:00Z",
   "projectName": "acme-commerce",
   "outputFolder": "bmad-output",
@@ -19,6 +19,7 @@
     "push": false
   },
   "securityPolicy": { "level": "standard", "depCheck": "auto" },
+  "evidencePolicy": { "ui": "auto", "before": "auto" },
   "testPolicy": {
     "duringEpic": "conflict",
     "fullSuite": "final-pr",
@@ -62,6 +63,7 @@
       "lockedSectionsNote": "Sections Acceptance Criteria, Dev Notes, and Testing are LOCKED. External dev tools must not edit them. Populate only the Dev Agent Record section.",
       "risk": { "score": 7, "tier": "standard" },
       "security": { "class": "standard" },
+      "uiAffected": [],
       "decisionIds": [],
       "devAgentRecord": null
     },
