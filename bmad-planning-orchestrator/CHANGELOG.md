@@ -4,6 +4,25 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.32.0] — 2026-12-03
+
+### Added
+- **Security planned into every track**, not only Enterprise.
+  - Stories carry `**Security:** sensitive — <trigger> | standard`. The triggers are auth /
+    permissions, money, personal data, external input, upload, admin, public API, and secrets
+    / crypto.
+  - A sensitive story gets security ACs and a `Security tests` line; story-author fills them.
+  - `bmad:readiness-check`: a sensitive story without a security AC or test → FAIL; a missing
+    Security line → CONCERNS; a story that looks sensitive but is marked standard → CONCERNS.
+- Config `security:`:
+  - `level` standard | strict;
+  - `dep_check` auto | command | osv-online | off.
+- Handoff manifest **schema 1.7**: `securityPolicy`, plus a `security` field on each story.
+  `dev-run-prompt.md` adds a secret scan before merge, security-focused reviews of sensitive
+  stories, and a dependency check at the end.
+- Guides: security in the standard process (steps, rule 9, pre-PR checklist, situations) and
+  a "Bảo mật trong quy trình" block in the user guide.
+
 ## [0.31.3] — 2026-12-03
 
 ### Fixed

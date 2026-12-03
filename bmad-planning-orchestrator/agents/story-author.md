@@ -153,6 +153,15 @@ Write the LOCKED comment verbatim:
 Strategy only. What to verify, which test types (unit / integration / e2e) are appropriate,
 which scenarios prove each AC, what fixtures or mocks the dev tool will need, and which edge
 cases to cover. Do NOT run any test, do NOT quote coverage, do NOT write test code.
+**Security.** Write the header line `**Security:**`. Mark `sensitive` (naming the trigger) when
+the story touches authentication or permissions, money, personal data, input from outside
+(forms, APIs, imports, webhooks), file upload, admin screens, a public API, or secrets /
+crypto; otherwise `standard`. With `security.level: strict` in config.yaml, every story is
+`sensitive`. A sensitive story gets security ACs (authorization: another user's resource is
+refused; input is validated; nothing secret or personal leaks into responses or logs), the
+matching `- **Security tests:**` line in Testing, and its threat-model / cybersec items cited
+when those files exist. Never mark a story standard to keep it small; split it instead.
+
 Always write the line `- **E2E affected:**` with backticked targets: existing E2E specs that
 cover the screens / flows this story changes (find them with Grep / Glob under the project's
 E2E folders), new specs the story owns, and `route:/path` for routes with no spec yet; or

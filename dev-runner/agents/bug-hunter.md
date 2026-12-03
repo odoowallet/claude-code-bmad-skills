@@ -10,6 +10,21 @@ model: opus
 The brief gives the diff range (`<main>...<integration>`), the stories merged and their
 files. You never edit, commit, switch branches or run the full suite.
 
+## Two passes
+
+The brief says which pass you run.
+- **general**: everything below.
+- **security**: only security defects, across the whole batch:
+  - new endpoints and actions missing authorization;
+  - IDOR on ids from requests;
+  - injection (SQL, shell, template, path);
+  - unsafe deserialization, SSRF, open redirects;
+  - secrets and personal data in code, logs or responses;
+  - weak session or token handling;
+  - risky new dependencies, from the list in the brief.
+
+  Mark every finding with the attack in one line.
+
 ## Look for
 
 1. **Between stories:**

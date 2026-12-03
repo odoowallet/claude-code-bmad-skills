@@ -31,6 +31,11 @@ plugin (handoff-manifest.json, schema >= 1.5) and keeps the run state in
   runner.py fix-set NAME STATUS [--note TEXT]
   runner.py bugs                 the range, files and stories the bug hunter reviews
   runner.py cleanup              remove merged resolve-* / fix-* worktrees (branches are kept)
+  runner.py secrets ID|final     scan the added lines of a story branch (or main...integration)
+                                 for secrets; exit 4 on a high-confidence hit (merge runs it too)
+  runner.py deps                 dependency check for the batch: the project's audit tool
+                                 (security.dep_check: auto detects it), or the list of new / changed
+                                 dependencies to review when no tool is available
   runner.py scope ID             files the branch changed outside the story's Owned Scope
   runner.py tests ID|final       what to test after a merge / at the end, with commands
   runner.py status [--line]      progress table or one line
@@ -186,6 +191,7 @@ def cmd_init(_args):
             "status": prev.get("status", "queued"), "sha": prev.get("sha", ""),
             "note": prev.get("note", ""), "rounds": prev.get("rounds", 0),
             "resolves": prev.get("resolves", 0),
+            "security": story_security(s),
         }
         if st["status"] != "merged" and is_merged(st["branch"], integ):
             st["status"] = "merged"
@@ -214,6 +220,10 @@ def cmd_init(_args):
         "approved": old.get("approved", False), "started": old.get("started", now()),
         "fixes": old.get("fixes", {}), "sync": old.get("sync", {}),
         "approved_ids": approved_ids, "pending": pending,
+        "security": {"level": (m.get("securityPolicy") or {}).get("level") or cfg("security", "level", "standard"),
+                     "depCheck": (m.get("securityPolicy") or {}).get("depCheck") or cfg("security", "dep_check", "auto"),
+                     "secrets": old.get("security", {}).get("secrets", {}),
+                     "deps": old.get("security", {}).get("deps", {})},
         "stories": stories,
     }
     save(st)
@@ -223,6 +233,26 @@ def cmd_init(_args):
         print(f"! handoff schema {ver} has no runPolicy: re-run bmad:handoff for the full policy; "
               "using roll / maxParallel 3")
     return cmd_plan(None)
+
+
+def story_security(s):
+    """`sensitive` / `standard` from the manifest (1.7), else from the story file's Security line."""
+    sec = s.get("security") or {}
+    if sec.get("class"):
+        return sec["class"]
+    path = os.path.join(ROOT, s.get("storyFilePath", ""))
+    try:
+        for line in open(path, encoding="utf-8").read().splitlines()[:60]:
+            mm = re.match(r"^\*\*Security:\*\*\s*(sensitive|standard)", line.strip(), re.I)
+            if mm:
+                return mm.group(1).lower()
+    except OSError:
+        pass
+    return "unknown"
+
+
+def sensitive(st, s):
+    return st.get("security", {}).get("level") == "strict" or s.get("security") == "sensitive"
 
 
 def deps_ok(st, s):
@@ -252,6 +282,12 @@ def cmd_plan(_args):
             row.append(f"{s['short']}[{s['status']}]" + (f"(needs {deps})" if deps else "") + (" !" + s["risk"] if s["risk"] in ("critical", "high") else ""))
         print(f"  Wave {w}: " + "  ".join(row))
     print(f"Models: implement {im.get('model')}/{im.get('effort')} · review {rv.get('model')}/{rv.get('effort')}")
+    sec = st.get("security", {})
+    sens = [s["short"] for s in ss.values() if sensitive(st, s)]
+    unk = [s["short"] for s in ss.values() if s.get("security") == "unknown"]
+    print(f"Security: level {sec.get('level', 'standard')} · sensitive: {', '.join(sens) or 'none'} · secret scan on every merge"
+          f" · dependency check {sec.get('depCheck', 'auto')} at the end"
+          + (f" · ! no Security line: {', '.join(unk)} (re-run bmad:epics-and-stories)" if unk else ""))
     print("Tests: conflict-zone tests after each merge · E2E "
           + (f"{e2e.get('scope', 'affected')} at {e2e.get('when', 'end-of-epic')} ({len(e2e.get('targets') or [])} targets)" if e2e else "per the project")
           + " · full suite once at the end")
@@ -342,6 +378,13 @@ Needs a human decision (migration, money, public contract, env / prod, unclear A
   `NEEDS-DECISION: <10 lines max>`.
 Reply in 15 lines max: branch, commit SHA, files changed, test command + result, anything unverified.
 (model {im.get('model')}, effort {im.get('effort')})""")
+    if sensitive(st, s):
+        print("""SECURITY — this story is sensitive. Implement and test every security AC in the story, and:
+- check authorization on every new endpoint / action server-side: another user's id must be refused;
+- validate and bound all external input; use parameterized queries, never string-built SQL / shell;
+- no secret, token, password or personal data in code, logs, error messages or test fixtures
+  (read them from env / config); fail closed on errors;
+- write the story's Security tests and run them with the focused tests.""")
     return 0
 
 
@@ -399,6 +442,18 @@ def cmd_merge(args):
     if not branch_exists(s["branch"]):
         print(f"branch {s['branch']} does not exist")
         return 1
+    if "--skip-secrets" not in args:
+        high, med = scan_diff(f"{st['integration']}...{s['branch']}")
+        st.setdefault("security", {}).setdefault("secrets", {})[s["short"]] = {"high": high, "medium": med, "at": now()}
+        if high:
+            s["status"], s["note"] = "parked", "possible secret: " + "; ".join(high[:3])
+            save(st)
+            sprint_status(sid, "parked")
+            print(f"SECRET — {s['short']} parked before merge: " + "; ".join(high[:5])
+                  + ". Remove it from the branch (rotate it if real); the user may confirm a false positive, "
+                  "then `runner.py merge " + s["short"] + " --skip-secrets`")
+            return 4
+        save(st)
     d = ensure_worktree(st)
     r = git("merge", "--no-ff", "-m", f"merge story {s['short']} (wave {s['wave']})", s["branch"], cwd=d)
     if r.returncode:
@@ -528,6 +583,16 @@ def cmd_report(_args):
           if s.get("resolves") and s["status"] == "merged"],
         f"- sync with `{st['main']}`: {st.get('sync', {}).get('status', 'not run')}"
         + (f" (conflicts resolved in {', '.join(st['sync']['resolved'])})" if st.get("sync", {}).get("resolved") else ""), "",
+        "## Security", "",
+        f"- level: {st.get('security', {}).get('level', 'standard')} · sensitive stories: "
+        + (", ".join(s["short"] for s in ss.values() if sensitive(st, s)) or "none"),
+        *[f"- secret scan {k}: " + (f"{len(v['high'])} likely secret(s)" if v.get("high") else "clean")
+          + (f", {len(v['medium'])} to confirm" if v.get("medium") else "")
+          for k, v in st.get("security", {}).get("secrets", {}).items()],
+        "- dependencies: " + (f"{st['security']['deps'].get('changes', 0)} changed line(s); tool: "
+                              + (", ".join(st['security']['deps'].get('tools') or []) or "none — reviewed by hand, not scanned for CVEs")
+                              if st.get("security", {}).get("deps") else "_fill in from the final check_"),
+        "- security review of the batch: _fill in from the bug hunt's security pass_", "",
         "## Needs you", "", *(parked or ["- nothing"]),
         *[f"- **{ss[x]['short']}** was added after the approval and is waiting for your OK (`/dev-runner:continue`)"
           for x in st.get("pending") or []],
@@ -775,6 +840,156 @@ def cmd_cleanup(_args):
     return 0
 
 
+# ---------------------------------------------------------------- security: secrets, dependencies
+HIGH = [
+    (r"-----BEGIN [A-Z ]*PRIVATE KEY-----", "private key"),
+    (r"\bAKIA[0-9A-Z]{16}\b", "AWS access key"),
+    (r"\bgh[pousr]_[A-Za-z0-9]{36,}\b", "GitHub token"),
+    (r"\bxox[baprs]-[A-Za-z0-9-]{10,}", "Slack token"),
+    (r"\b(sk|rk)_live_[A-Za-z0-9]{16,}", "Stripe live key"),
+    (r"\bAIza[0-9A-Za-z_\-]{35}\b", "Google API key"),
+    (r"\beyJ[A-Za-z0-9_\-]{10,}\.eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}", "JWT"),
+    (r"\b[a-z][a-z0-9+.-]*://[^\s:/@'\"]+:[^\s@'\"]{6,}@(?!localhost|127\.0\.0\.1|0\.0\.0\.0|db\b|postgres\b|mysql\b)[^\s/'\"]+", "credentials in a URL"),
+]
+MEDIUM = [
+    (r"(?i)\b(api[_-]?key|secret|token|passw(or)?d|private[_-]?key|client[_-]?secret)\b\s*[:=]\s*['\"][^'\"\s]{8,}['\"]", "hard-coded secret-like value"),
+]
+PLACEHOLDER = re.compile(r"(?i)(example|sample|dummy|changeme|change-me|placeholder|your[_-]|xxx+|<[^>]+>|\$\{|\{\{|test|fake|redacted|\*\*\*)")
+SECRET_FILES = re.compile(r"(^|/)(\.env(\.[^/]*)?|id_rsa|id_ed25519|[^/]*\.pem|[^/]*\.p12|[^/]*\.pfx|credentials\.json)$")
+
+
+def scan_diff(rng):
+    """Added lines only. Returns (high, medium) lists of 'file:line — kind'."""
+    high, med = [], []
+    names = git("diff", "--name-only", "--diff-filter=A", rng).stdout.split()
+    for n in names:
+        if SECRET_FILES.search(n) and not n.endswith((".example", ".sample", ".template")):
+            high.append(f"{n} — secret file added")
+    out = git("diff", "-U0", "--no-color", rng).stdout
+    f, ln = "", 0
+    for line in out.splitlines():
+        if line.startswith("+++ "):
+            f = line[6:] if line.startswith("+++ b/") else line[4:]
+        elif line.startswith("@@"):
+            mm = re.search(r"\+(\d+)", line)
+            ln = int(mm.group(1)) if mm else 0
+        elif line.startswith("+") and not line.startswith("+++"):
+            text = line[1:]
+            for rx, kind in HIGH:
+                if re.search(rx, text):
+                    high.append(f"{f}:{ln} — {kind}")
+                    break
+            else:
+                for rx, kind in MEDIUM:
+                    mm = re.search(rx, text)
+                    if mm and not PLACEHOLDER.search(mm.group(0)):
+                        med.append(f"{f}:{ln} — {kind}")
+            ln += 1
+    return high, med
+
+
+def cmd_secrets(args):
+    st = load()
+    if args[0] == "final":
+        rng, label = f"{main_ref(st)}...{st['integration']}", "batch"
+    else:
+        sid = find(st, args[0])
+        rng, label = f"{st['integration']}...{st['stories'][sid]['branch']}", st["stories"][sid]["short"]
+    high, med = scan_diff(rng)
+    st.setdefault("security", {}).setdefault("secrets", {})[label] = {"high": high, "medium": med, "at": now()}
+    save(st)
+    if not high and not med:
+        print(f"secret scan {label}: clean")
+        return 0
+    for h in high:
+        print(f"  HIGH  {h}")
+    for m_ in med:
+        print(f"  check {m_}")
+    if high:
+        print(f"secret scan {label}: {len(high)} likely secret(s) — do not merge; remove it from the branch "
+              "(and rotate it if it was real), or park the story for the user")
+        return 4
+    print(f"secret scan {label}: {len(med)} value(s) for the reviewer to confirm are not real secrets")
+    return 0
+
+
+DEP_FILES = ["package.json", "go.mod", "requirements.txt", "requirements-dev.txt", "pyproject.toml",
+             "Cargo.toml", "Gemfile", "composer.json", "pixi.toml", "pom.xml", "build.gradle", "build.gradle.kts"]
+TOOLS = [  # (marker file, command, needs install hint or "")
+    ("pnpm-lock.yaml", "pnpm audit --audit-level high", ""),
+    ("yarn.lock", "yarn npm audit --severity high", ""),
+    ("package-lock.json", "npm audit --audit-level=high", ""),
+    ("composer.lock", "composer audit", ""),
+    ("go.mod", "govulncheck ./...", "go install golang.org/x/vuln/cmd/govulncheck@latest"),
+    ("Cargo.lock", "cargo audit", "cargo install cargo-audit"),
+    ("Gemfile.lock", "bundle audit check --update", "add bundler-audit to the Gemfile"),
+    ("requirements.txt", "pip-audit -r requirements.txt", "pip-audit"),
+    ("pyproject.toml", "pip-audit", "pip-audit"),
+]
+
+
+def have(tool):
+    import shutil
+    if shutil.which(tool):
+        return True
+    env = os.path.join(ROOT, ".pixi", "envs", os.environ.get("PIXI_ENVIRONMENT_NAME", "default"), "bin", tool)
+    return os.path.exists(env)
+
+
+def changed_deps(rng):
+    """Added / removed dependency lines in the manifests changed by the batch."""
+    out = []
+    files = [f for f in git("diff", "--name-only", rng).stdout.split() if os.path.basename(f) in DEP_FILES]
+    for f in files:
+        for line in git("diff", "-U0", "--no-color", rng, "--", f).stdout.splitlines():
+            if line[:1] in "+-" and not line.startswith(("+++", "---")):
+                t = line[1:].strip().rstrip(",")
+                if t and t not in ("{", "}", "[", "]", "},", "],") and not t.startswith(("#", "//")) and len(t) < 400:
+                    out.append(f"{f}: {line[0]} {t}")
+    return out
+
+
+def cmd_deps(_args):
+    st = load()
+    pixi = os.path.exists(os.path.join(ROOT, "pixi.toml"))
+    mode = st.get("security", {}).get("depCheck", "auto")
+    rng = f"{main_ref(st)}...{st['integration']}"
+    changes = changed_deps(rng)
+    print(f"Dependencies changed in this batch ({rng}): {len(changes)} line(s)")
+    for c in changes[:60]:
+        print("  " + c)
+    if mode == "off":
+        print("dependency check: off (security.dep_check)")
+        return 0
+    if mode == "osv-online":
+        print("dependency check: osv-online — query https://api.osv.dev/v1/querybatch for the changed packages "
+              "with exact versions (this sends package names out; the user opted in). Report every hit with its id.")
+        return 0
+    if mode != "auto":
+        print(f"dependency check: run `{('pixi run ' if pixi and not mode.startswith('pixi ') else '') + mode}` in the integration worktree")
+        return 0
+    found = []
+    for marker, cmd, hint in TOOLS:
+        if os.path.exists(os.path.join(ROOT, marker)) or git("ls-files", "--", f"*/{marker}").stdout.strip():
+            tool = cmd.split()[0]
+            found.append((cmd, hint, have(tool)))
+    if not found:
+        print("dependency check: no known lockfile / manifest — review the list above by hand")
+        return 0
+    for cmd, hint, ok in found:
+        run = ("pixi run " if pixi else "") + cmd
+        if ok:
+            print(f"dependency check: run `{run}` in the integration worktree (the project's own tool)")
+        else:
+            inst = (f"pixi add --pypi {hint}" if pixi and hint == "pip-audit" else hint)
+            print(f"dependency check: `{cmd.split()[0]}` is not installed — NOT installed by the run. Have the reviewer "
+                  f"(review model) check the list above: unknown or abandoned packages, look-alike names, major "
+                  f"jumps; report it as 'not scanned for CVEs'. One-time setup to suggest: `{inst}`")
+    st.setdefault("security", {})["deps"] = {"changes": len(changes), "at": now(), "tools": [c for c, _, ok in found if ok]}
+    save(st)
+    return 0
+
+
 def cmd_hint(_args):
     """SessionStart: one line when a run is unfinished or allow_all is on; silent otherwise."""
     if not CFG:
@@ -804,11 +1019,11 @@ def main(argv):
             "merge": cmd_merge, "scope": cmd_scope, "tests": cmd_tests, "status": cmd_status,
             "report": cmd_report, "hint": cmd_hint, "resolve": cmd_resolve, "sync": cmd_sync,
             "fix": cmd_fix, "merge-fix": cmd_merge_fix, "fix-set": cmd_fix_set, "bugs": cmd_bugs,
-            "cleanup": cmd_cleanup}
+            "cleanup": cmd_cleanup, "secrets": cmd_secrets, "deps": cmd_deps}
     if argv[0] not in cmds:
         print(__doc__)
         return 1
-    if argv[0] in ("brief", "start", "set", "merge", "scope", "tests", "resolve", "fix", "merge-fix", "fix-set") and len(argv) < 2:
+    if argv[0] in ("brief", "start", "set", "merge", "scope", "tests", "resolve", "fix", "merge-fix", "fix-set", "secrets") and len(argv) < 2:
         print(f"usage: runner.py {argv[0]} ID …")
         return 1
     if argv[0] in ("set", "fix-set") and len(argv) < 3:

@@ -59,16 +59,24 @@ Repeat until `R next` prints `[]` and no agent is running:
    - reply starts with `NEEDS-DECISION` → `R set <id> parked --note "<one line>"`; keep the
      brief for the report;
    - failed or no commit → `R set <id> failed --note "<why>"`;
-   - otherwise `R set <id> review --sha <sha>`, run `R scope <id>`, and spawn
-     `subagent_type: "dev-runner:reviewer"` with the review policy model / effort (default
-     opus / medium), `run_in_background: true`, prompt = story file path, branch,
-     integration branch, and the `outside_scope` list.
+   - otherwise:
+     - run `R set <id> review --sha <sha>`, `R scope <id>` and `R secrets <id>`;
+     - exit 4 from `R secrets` (a likely secret): send it back to the developer once to remove
+       it, then re-scan;
+     - spawn `subagent_type: "dev-runner:reviewer"` with the review policy model / effort
+       (default opus / medium) and `run_in_background: true`. The prompt holds the story file
+       path, the branch, the integration branch, the `outside_scope` list, the secret scan's
+       `check` lines, and "sensitive: run the security pass" when the brief had the SECURITY
+       block.
 4. **Reviewer finished:**
    - `PASS` → `R merge <id>`. It merges `--no-ff` into the integration branch in its own
      worktree and prints the tests to run. Run them: `cd` into the integration worktree,
      one command per call, then `cd` back to the project root.
    - Exit 3 with `CONFLICT … Next: runner.py resolve` → **Resolve** below. Exit 3 with
      `parked` → the resolve attempt is used up; go on.
+   - Exit 4 `SECRET` → the story is parked before merge. Go on; the report lists it for the
+     user. A confirmed false positive is merged with `R merge <id> --skip-secrets` only on the
+     user's word.
    - A listed test fails → **Fix** below (its dependents wait until the fix is merged).
    - `BLOCKING`, first time → `R set <id> fixing`, then SendMessage the findings to that
      story's developer agent (same agent, same worktree), and review again when it replies.
@@ -114,14 +122,22 @@ When nothing is running and `R next` is empty:
 1. `R sync` (main may have moved), then `R tests final`, then run what it lists in the
    integration worktree: the E2E targets once (testPolicy.e2e), then the full suite once,
    then any extra final-PR requirement. A failure → **Fix**, then re-run what failed.
-2. **Bug hunt**: follow `${CLAUDE_PLUGIN_ROOT}/skills/bugs/SKILL.md`. Fix the
+2. **Security**:
+   - `R secrets final` scans the whole batch.
+   - `R deps` names the project's dependency audit command: run it in the integration
+     worktree. If the tool is missing, it prints the changed dependencies; hand that list to
+     a reviewer (review model) to judge. Install nothing; quote the one-line install hint in
+     the report.
+   - The bug hunt below runs its security pass too.
+   - A high or critical vulnerability, or a likely secret → **Fix**, or park it for the user.
+3. **Bug hunt**: follow `${CLAUDE_PLUGIN_ROOT}/skills/bugs/SKILL.md`. Fix the
    critical / high findings without asking only when `dev_runner.auto_fix_bugs: true`.
    Otherwise list them in the report for the user to pick (`/dev-runner:bugs`).
    `R cleanup` afterwards removes merged resolve / fix worktrees.
-3. `R report` writes the report. Fill in its Tests section with the E2E and full-suite
+4. `R report` writes the report, with its Security section. Fill in its Tests section with the E2E and full-suite
    results, then show it: the story table, the merge order, parked stories with their
    questions, test results.
-4. End with: "Review `<integration>`, push it and open the PR `<integration> → <main>`
+5. End with: "Review `<integration>`, push it and open the PR `<integration> → <main>`
    yourself. Parked stories: answer the questions, then `/dev-runner:continue`."
 
 ## Never

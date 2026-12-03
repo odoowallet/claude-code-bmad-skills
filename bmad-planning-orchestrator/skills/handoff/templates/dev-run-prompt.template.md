@@ -40,11 +40,16 @@ not paste it.
    effort {{review_effort}}) reviews the branch diff. A blocking finding gets one fix round
    and a re-review on {{review_model}}. Pass model and effort on every agent call. Never pick a
    bigger model because a story looks risky.
-5. Review passed: merge the story into `{{integration_branch}}` with `--no-ff`. On a merge
-   conflict, abort, park the story, and go on.
+5. Before merging, scan the story's diff for secrets (keys, tokens, private keys, `.env`
+   files); a real one parks the story. Stories marked Security: sensitive get a review with a
+   security focus (authorization, input validation, data exposure, secrets): a security
+   finding is blocking. Review passed: merge the story into `{{integration_branch}}` with
+   `--no-ff`. On a merge conflict, abort, park the story, and go on.
 6. After each merge, run only the conflict-zone tests that testPolicy lists for that wave.
    End-to-end tests: {{e2e_step}}
    The full test suite runs once, at the end, on `{{integration_branch}}`.
+   At the end, also check the dependencies added or changed in this run with the project's
+   own audit tool if it has one; otherwise list them in the report. Install nothing.
 7. A story that needs my decision (a migration, money, a public contract, env / prod, an open
    question) is parked with a brief of 10 lines at most. Continue with the other stories; do
    not ask me in the middle of the run.
