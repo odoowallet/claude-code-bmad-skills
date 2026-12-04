@@ -31,6 +31,10 @@ them. Commands, paths, branch names and commit messages stay as they are.
 
 Write every `R …` out in full, as its own shell call (for example `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/runner.py" next`). No shell function or alias for it and nothing chained after it except read-only look-arounds (`git log`, `git worktree list | grep …`): the permission hook approves it in exactly those forms.
 
+0. **Another tab may be driving this run.** Agents belong to the tab that started them; this tab
+   shows 0 agents. If `R init` triggers a permission question saying another tab drives the run, or
+   `R status` prints `driven by tab … · work in flight`, tell the user in one line and let them decide
+   (Allow takes over; otherwise watch with `/dev-runner:status`). Never override it yourself.
 1. `R init`. It keeps every story's status, marks branches already merged into the
    integration branch as merged, and turns stories whose agent is gone into `review` (the
    branch has commits) or `queued` (it has none).
