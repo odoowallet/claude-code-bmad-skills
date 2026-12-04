@@ -37,6 +37,7 @@ TRACK=${TRACK:-unknown}
 PHASE=${PHASE:-unknown}
 
 echo "BMAD context: track=${TRACK}, phase=${PHASE} — artifacts in ${OUTPUT_FOLDER}/"
+echo "BMAD orchestration: you (this tab) are the orchestrator, and the user cannot see your subagents well (in VS Code a background agent is almost invisible). Before you spawn subagents, say ONE line: how many, what each does, and whether they run in the background (then: 'I will report back here; /bmad:status shows them from any tab'). After each one finishes, say one line (done / what it produced / what is next). Never end a turn silently while background agents still run."
 
 # Surface: the VS Code extension takes no CLI flags and ignores the project's defaultMode.
 # Tell Claude to word every "how to start / switch / open" instruction for that surface.

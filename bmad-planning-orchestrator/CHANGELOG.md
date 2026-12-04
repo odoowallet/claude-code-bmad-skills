@@ -4,6 +4,27 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.36.0] — 2026-12-04
+
+### Added: see what is running
+The tab itself is the orchestrator. In the VS Code extension its background agents are nearly
+invisible, so the tab looked done while agents were still writing files.
+- **`bmad:status`** (new skill) and `scripts/activity.py` read Claude Code's session logs for
+  this project and change nothing. They list:
+  - the Claude tabs active recently, each with its last request and busy / idle;
+  - per tab, the subagents: task, type, model, background or not, start time, last action,
+    and running / waiting / quiet / finished;
+  - the dev-runner run state.
+
+  The command works from any tab. When the log format cannot be read, it says so.
+- **Stop line**: when the tab still has background agents running, a line names them (task,
+  start time, last action) and points to `/bmad:status`. It follows
+  `languages.communication`.
+- **Session rule**: the orchestrator says one line before it spawns subagents (how many, what,
+  background or not) and one line when each finishes. It never ends a turn silently while
+  background agents run.
+- The process guide and the user guide explain who orchestrates and how to check.
+
 ## [0.35.0] — 2026-12-03
 
 ### Added: user journeys, from the idea to the developer's walkthrough

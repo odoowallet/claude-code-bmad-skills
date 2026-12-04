@@ -135,6 +135,15 @@ Chọn:      tiếp tục (/dev-runner:continue) · dừng ở đây
 
 ---
 
+### Ai điều phối, và làm sao biết có gì đang chạy
+
+Không có tiến trình điều phối chạy ngầm. **Chính tab Claude bạn đang mở là người điều phối.** Nó gọi các agent con (viết story, soát kế hoạch, code, review…), mỗi agent một việc, rồi gom kết quả về.
+
+- Trước khi gọi agent, tab nói một dòng: chạy mấy agent, việc gì, có chạy nền không. Mỗi agent xong thì báo một dòng.
+- Agent **chạy nền** vẫn làm tiếp sau khi tab đã trả lời xong. Lúc đó cuối tab có dòng *"⏳ … agent đang chạy nền …"*.
+- Gõ **`/bmad:status`** (ở tab nào cũng được) để xem từng tab và từng agent: việc gì, model, bắt đầu lúc nào, thao tác cuối, còn chạy hay đã xong. Nếu một agent *im lặng lâu* thì có thể nó đã dừng: quay lại tab đó và nhờ chạy lại bước ấy.
+- Trên VS Code, mỗi agent là một dòng thu gọn (Agent / Task) trong tab đã gọi nó; bấm vào để xem các bước.
+
 ## 4. Mười hai quy tắc chung
 
 1. **Kế hoạch trước, code sau.** Chưa có story `ready-for-dev` thì không code.
