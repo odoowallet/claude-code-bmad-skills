@@ -175,7 +175,8 @@ run stands:
    critical / high findings without asking only when `dev_runner.auto_fix_bugs: true`.
    Otherwise list them in the report for the user to pick (`/dev-runner:bugs`).
    `R cleanup` afterwards removes merged resolve / fix worktrees.
-5. `R report` writes the report, with its Security and UI evidence sections. Fill in its Tests section with the E2E and full-suite
+5. `R report` writes the report, with its Security, UI evidence and Decisions sections. Decisions
+   is a record of the planning decisions (CQs) the stories rely on: never ask the user to confirm them. Fill in its Tests section with the E2E and full-suite
    results, then show it: the story table, the merge order, parked stories with their
    questions, test results.
    `R finish-set report <path>`. Steps 2–4 end with `R finish-set security done`,

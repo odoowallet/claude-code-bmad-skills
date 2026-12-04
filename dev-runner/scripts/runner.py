@@ -331,6 +331,85 @@ def story_journeys(s):
     return evidence.parse_journey_refs(read_text(os.path.join(ROOT, s.get("storyFilePath", ""))))
 
 
+def cq_log_path():
+    for p in (cfg("paths", "cq_log"), os.path.join(OUT_REL, "cq-log.md")):
+        if p and os.path.isfile(os.path.join(ROOT, p)):
+            return os.path.join(ROOT, p)
+    return ""
+
+
+def parse_cqs(text):
+    """CQ blocks of cq-log.md (bmad:cq format; the commented template block is skipped)."""
+    text = re.sub(r"<!--[\s\S]*?-->", "", text)
+    affected = {}
+    for m in re.finditer(r"^\|\s*(CQ-\d+)\s*\|[^|]*\|[^|]*\|([^|]*)\|", text, re.M):
+        affected[m.group(1)] = m.group(2).strip()
+    out = []
+    for m in re.finditer(r"^## (CQ-\d+):?\s*(.*?)\s*$([\s\S]*?)(?=^## CQ-\d+|\Z)", text, re.M):
+        body = m.group(3)
+
+        def field(name):
+            f = re.search(r"^- \*\*" + name + r":\*\*[ \t]*(.*)$", body, re.M)
+            return f.group(1).strip() if f else ""
+        opts = [(o.group(1), o.group(2).strip()) for o in
+                re.finditer(r"^\|\s*([A-Z])\s*\|\s*([^|]+?)\s*\|", body, re.M) if o.group(2).strip()]
+        out.append({"id": m.group(1), "title": m.group(2), "status": field("Status"),
+                    "choice": field("Choice"), "assumption": field("Assumption"),
+                    "recommendation": field("Recommendation"), "by": field("Decided by"),
+                    "cost": field("Reversal cost"), "options": opts,
+                    "affected": affected.get(m.group(1), "")})
+    return out
+
+
+def run_decisions(st):
+    """The CQs this run's stories rely on: cited in a story file, or global in the log."""
+    path = cq_log_path()
+    if not path:
+        return []
+    shorts = {s["short"] for s in st["stories"].values()}
+    cited = set()
+    for s in st["stories"].values():
+        cited |= set(re.findall(r"\bCQ-\d+\b", read_text(os.path.join(ROOT, s.get("file", "")))))
+    keep = []
+    for c in parse_cqs(read_text(path)):
+        aff = {a.strip() for a in re.split(r"[,;\s]+", c["affected"]) if a.strip()}
+        glob_ = not aff or aff & {"all", "global"}
+        if c["id"] in cited or aff & shorts or (glob_ and "none" not in aff):
+            keep.append(c)
+    return keep
+
+
+def decision_lines(st):
+    """Report part: a record of the decisions the run relied on. Never asks to confirm them."""
+    plain = plain_mode()
+    out = []
+    for c in run_decisions(st):
+        name = c["title"] if plain else f"{c['id']} {c['title']}"
+        status = c["status"].lower() or "open"
+        if status.startswith("open"):
+            out.append(f"- **{name}** — still open: answer it in the planning tab before relying on it.")
+            continue
+        if status.startswith("reversed"):
+            continue
+        by = "AI" if "ai" in c["by"].lower() else "you"
+        line = f"- **{name}** — {c['choice'] or '(choice not written)'} ({status}, chosen by {by})"
+        why = re.split(r"\s+[—-]\s+", c["recommendation"], 1)[-1] if c["recommendation"] else ""
+        if why:
+            line += f". Why: {why}"
+        if c["assumption"]:
+            line += f". Assumes: {c['assumption']}"
+        others = [f"{k}. {v}" for k, v in c["options"] if not c["choice"].startswith((k + ".", k + " ", k + ")", v))]
+        if others:
+            label = "Other options" if len(others) < len(c["options"]) else "Options considered"
+            line += f". {label}: {'; '.join(others)}"
+        if c["cost"]:
+            line += f". Reversal cost: {c['cost']}"
+        out.append(line + ".")
+    if plain:
+        out = [re.sub(r"\b(CQ|D|R|L)-\d{3}\b", "", l).replace("  ", " ") for l in out]
+    return out or ["- none: no planning decision is cited by these stories"]
+
+
 def run_journeys(st):
     """The journeys (from <output>/journeys.md) that this run's merged stories touch."""
     path = os.path.join(OUT, "journeys.md")
@@ -777,6 +856,10 @@ def cmd_report(_args):
             f"- tours: `{OUT_REL}/evidence/tours/index.md`" if run_journeys(st) else "- tours: none (no journey touched)"]
            + [f"- [{n['kind']}] {n['text']}" for n in (st.get('walkthrough') or {}).get('notes', [])])
           if walk_needed(st) else ["- not needed (no screen or journey changed)"]), "",
+        "## Decisions", "",
+        "_A record of the planning decisions this work relies on. Provisional ones are final; "
+        "nothing to confirm. Change one only by reversing it in the planning tab._", "",
+        *decision_lines(st), "",
         "## Needs you", "", *(parked or ["- nothing"]),
         *[f"- **{ss[x]['short']}** was added after the approval and is waiting for your OK (`/dev-runner:continue`)"
           for x in st.get("pending") or []],
