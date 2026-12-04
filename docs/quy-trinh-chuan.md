@@ -76,9 +76,10 @@ Không nhớ bước nào thì gõ **`/bmad:next`**. Nó chỉ đúng bước k�
 
 | # | Bước | Lệnh | Ai quyết |
 |---|---|---|---|
-| 1 | Yêu cầu | `bmad:prd` (Quick Flow: `bmad:tech-spec`); có giao diện thì thêm `bmad:ux` | PO / lead chốt |
+| 1 | Yêu cầu | `bmad:prd` (Quick Flow: `bmad:tech-spec`) | PO / lead chốt |
 | 1b | **Hành trình người dùng** | `bmad:journeys`: 3–7 hành trình chính, có người dùng cụ thể, **dữ liệu thật** (tên, giá, số lượng) và từng bước "làm gì → thấy gì → màn hình nào" | PO / lead **duyệt bằng lời**: đây là kịch bản nghiệm thu |
 | 2 | Kiến trúc | `bmad:architecture` (Enterprise: thêm `bmad:devops`, `bmad:threat-model`). Có mục **Demo & test data**: một lệnh dựng app kèm dữ liệu mẫu và tài khoản cho từng vai | lead chốt |
+| 2b | **Giao diện** (chỉ khi dự án có giao diện) | `bmad:ux` hỏi hai thẻ. **Thẻ 1, giao diện đến từ đâu:** đã có trong code (chạy Adopt, màn mới bám theo giao diện hiện tại) · có thiết kế nơi khác như Figma, ảnh chụp (ghi làm nguồn, không vẽ lại) · chưa có gì. **Thẻ 2, làm tới đâu:** **Sketch** (wireframe đơn giản bằng chữ + file `wireframe.html` bấm thử được + câu hỏi làm / không làm) hoặc **Full** (thêm `DESIGN.md`: token, component, WCAG). Plugin khuyến nghị Sketch khi chưa có PRD duyệt hay chưa có quyết định làm, Full khi đã quyết làm. Sketch xong mà quyết làm thì nâng lên Full, giữ nguyên wireframe | PO / lead **mở `wireframe.html`, bấm thử các màn**, rồi chọn Go / Go kèm chỉnh sửa / No-go. Chưa Go thì chưa chia story |
 | 3 | Chia story | `bmad:epics-and-stories`. Mỗi story gồm phạm vi file, AC **dạng ví dụ Given / When / Then với số liệu thật**, dòng **Journey** (story làm được bước nào của hành trình nào), cách test, dòng E2E, dòng **UI affected** (màn hình nào, trạng thái nào, màn hình mẫu) và dòng **Security**. Story nhạy cảm có thêm AC bảo mật và test bảo mật | lead duyệt |
 | 4 | Cổng kiểm tra | `bmad:readiness-check` phải **PASS** mới được code. Story nhạy cảm thiếu AC bảo mật thì **FAIL**. Hành trình quan trọng (`critical`) còn bước chưa có story, hoặc chưa có E2E, thì **FAIL** | — |
 | 5 | Xếp wave + bàn giao | `bmad:sprint-planning` → `bmad:parallel-plan` → `bmad:handoff` | — |
@@ -166,6 +167,7 @@ Không có tiến trình điều phối chạy ngầm. **Chính tab Claude bạn
 | Tình huống | Làm gì |
 |---|---|
 | Thêm task giữa chừng | Tab kế hoạch: *"thêm story cho epic N: …"* → `bmad:parallel-plan` → `bmad:handoff`. Tab dev: `/dev-runner:continue`, rồi trả lời "ok" cho riêng story mới |
+| Muốn xem giao diện trước khi quyết làm | `bmad:ux`, chọn **Sketch**: ra wireframe đơn giản và `wireframe.html` để bấm thử, rồi chốt Go / No-go. Go thì nâng lên Full. `wireframe.html` chỉ để xem xét, dev không dùng lại nó làm code |
 | Yêu cầu thay đổi | `bmad:correct-course`, rồi như dòng trên |
 | Có bug | Đang chạy: `/dev-runner:fix <mô tả>`. Chưa rõ nguyên nhân: `bmad:investigate` |
 | Story bị gác vì "possible secret" | Xóa secret khỏi nhánh, đổi khóa nếu là khóa thật. Nếu báo nhầm, xác nhận rồi bảo agent merge với `--skip-secrets` |
@@ -198,6 +200,7 @@ Không có tiến trình điều phối chạy ngầm. **Chính tab Claude bạn
 |---|---|---|
 | `/bmad:init` | kế hoạch | Bắt đầu dự án |
 | `/bmad:next` | kế hoạch | Không biết bước tiếp |
+| `bmad:ux` | kế hoạch | Xem thử giao diện: Sketch (wireframe) hoặc Full |
 | `bmad:cq` | kế hoạch | Có câu hỏi cần chốt |
 | `bmad:handoff` | kế hoạch | Đã xếp wave, sẵn sàng giao dev |
 | `/dev-runner:run` | dev | Chạy cả epic |

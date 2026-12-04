@@ -275,9 +275,9 @@ dev_runner:
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const code=s=>esc(s).replace(/`([^`]+)`/g,"<code>$1</code>");
 const plan=[
- ["1","Yêu cầu","`bmad:prd` · Quick Flow: `bmad:tech-spec` · có giao diện: `bmad:ux`"],
+ ["1","Yêu cầu","`bmad:prd` · Quick Flow: `bmad:tech-spec`"],
  ["2","Hành trình","`bmad:journeys`: người dùng, dữ liệu thật, từng bước. Người duyệt bằng lời",1],
- ["3","Kiến trúc","`bmad:architecture`, có mục dữ liệu mẫu · Enterprise thêm `bmad:devops`, `bmad:threat-model`"],
+ ["3","Kiến trúc","`bmad:architecture`, có mục dữ liệu mẫu · có giao diện: `bmad:ux` (Sketch xem thử, hoặc Full) · Enterprise thêm `bmad:devops`, `bmad:threat-model`"],
  ["4","Chia story","`bmad:epics-and-stories`: AC dạng ví dụ, dòng Journey, E2E, Security"],
  ["5","Cổng kiểm tra","`bmad:readiness-check` phải PASS; hành trình critical thiếu story hay E2E là FAIL"],
  ["6","Bàn giao","`bmad:sprint-planning` → `bmad:parallel-plan` → `bmad:handoff`"]];
@@ -293,6 +293,8 @@ const ex=[
   "Viết spec. Gặp chỗ chưa rõ thì nêu câu hỏi kèm phương án, ví dụ “một ví hay nhiều ví?”.","`tech-spec.md`, câu hỏi trong `cq-log.md`","Chốt từng câu: “một ví, chỉ VND, chưa cần đăng nhập”."],
  ["3","plan","Viết hành trình người dùng","/bmad:journeys",
   "Đề xuất 3 hành trình ở trên, mỗi bước ghi “làm gì → thấy gì → màn hình nào”, kèm dữ liệu thật và các nhánh lỗi.","`journeys.md`","Đọc như người dùng thật. Sửa nếu cần (“thêm nhánh: nhập số âm thì báo lỗi”), rồi trả lời “ok”."],
+ ["3b","plan","Xem thử giao diện, chốt làm hay không","/bmad:ux",
+  "Hỏi hai thẻ. Thẻ 1, giao diện đến từ đâu: có sẵn trong code / thiết kế nơi khác (Figma, ảnh chụp) / chưa có gì. Chọn “chưa có gì”. Thẻ 2, làm tới đâu: khuyến nghị Sketch vì chưa có quyết định làm. Vẽ wireframe đơn giản cho 3 màn chính (Danh sách, Thêm khoản, Tổng tháng) kèm trạng thái rỗng và lỗi, ghi thêm file `wireframe.html`.","`EXPERIENCE.md`, `wireframe.html` (mở bằng trình duyệt, bấm qua các màn), thẻ go / no-go","Mở `wireframe.html`, bấm thử các màn và chip trạng thái. Chọn Go / Go kèm chỉnh sửa / No-go. Go thì có thể nâng lên Full để thêm `DESIGN.md`."],
  ["4","plan","Chia story","/bmad:epics-and-stories",
   "Lập epic 1 với 4 story: 1.1 dữ liệu và dữ liệu mẫu, 1.2 ghi khoản (hành trình 1), 1.3 tổng tháng (hành trình 2), 1.4 sửa và xoá (hành trình 3). AC viết dạng ví dụ: “Given số dư 2.000.000đ, when chi 45.000đ, then số dư 1.955.000đ”.","`epics.md`, `stories/1.1…1.4.story.md`","Duyệt danh sách epic trước khi Claude viết từng story."],
  ["5","plan","Cổng kiểm tra","/bmad:readiness-check",
@@ -319,7 +321,7 @@ const ex2=[
  ["3","plan","Hành trình người dùng","/bmad:journeys",
   "Đề xuất 4 hành trình ở trên, có người dùng (thu ngân, quản lý), dữ liệu thật và các nhánh lỗi: CCCD mờ, máy in mất kết nối, khách trả thiếu.","`journeys.md`","Đọc như đang đứng quầy. Sửa số liệu cho đúng tiệm mình, rồi “ok”."],
  ["4","plan","Giao diện","/bmad:ux",
-  "Màn hình quầy: tìm hợp đồng bằng mã hoặc CCCD, phím tắt, khổ in biên nhận 80mm, các trạng thái rỗng, lỗi, đang in.","`DESIGN.md`, `EXPERIENCE.md`","Duyệt bố cục quầy và mẫu biên nhận."],
+  "Thẻ 1: giao diện đến từ đâu (chưa có gì, hoặc đã có thiết kế Figma của designer thì ghi làm nguồn, không vẽ lại). Thẻ 2: đã có PRD và quyết định làm nên khuyến nghị Full (muốn xem thử trước thì chọn Sketch). Màn hình quầy: tìm hợp đồng bằng mã hoặc CCCD, phím tắt, khổ in biên nhận 80mm, các trạng thái rỗng, lỗi, đang in. Có `wireframe.html` để chủ tiệm bấm thử.","`DESIGN.md`, `EXPERIENCE.md`, `wireframe.html`","Duyệt bố cục quầy và mẫu biên nhận bằng cách bấm qua `wireframe.html`, không cần đọc khung chữ."],
  ["5","plan","Kiến trúc","/bmad:architecture",
   "Các quyết định chính (ADR): Next.js `output: export` chạy trong Tauri; sidecar nói chuyện qua stdin/stdout JSON; tiền lưu số nguyên đồng; lãi tính ở đúng một module; dữ liệu CCCD mã hoá. Mỗi phần một thư mục riêng (`apps/web`, `src-tauri`, `sidecars/ocr-py`, `sidecars/printer-rs`). Mục dữ liệu mẫu: 20 hợp đồng, 3 tài khoản.","`architecture.md`","Lead chốt từng ADR, nhất là nơi tính lãi và cách mã hoá."],
  ["6","plan","Bảo mật và đóng gói","/bmad:threat-model\n/bmad:devops",
@@ -338,7 +340,7 @@ const ex2=[
   "Push nhánh epic, mở PR vào `develop`, rồi xử lý CI đỏ và comment review.","PR của epic 2","Bấm Allow một lần. Merge trên GitHub. Với phần mềm có tiền, nên để người merge (`auto_merge: false`)."],
  ["13","plan","Epic tiếp theo","/bmad:retrospective\n/bmad:handoff",
   "Rút bài học từ epic 2, rồi bàn giao epic 3. Nhánh và đích PR tự lấy theo bàn giao mới, không phải sửa config.","Bàn giao epic 3","Ở tab dev mở tab mới, gõ `/dev-runner:run` cho epic 3."]];
-const exHtml=a=>a.map(([n,tab,title,say,does,get,you])=>`<div class="step ${tab}"><div class="no">${esc(n)}</div><div><span class="tab">${tab==="dev"?"Tab dev":"Tab kế hoạch"}</span><h3>${esc(title)}</h3><div class="say">${esc(say)}</div></div><dl><dt>Claude làm</dt><dd>${code(does)}</dd><dt>Bạn nhận</dt><dd>${code(get)}</dd><dt>Bạn quyết</dt><dd class="you">${code(you)}</dd></dl></div>`).join("");
+const exHtml=a=>a.map(([_n,tab,title,say,does,get,you],i)=>{const n=i+1;return `<div class="step ${tab}"><div class="no">${esc(n)}</div><div><span class="tab">${tab==="dev"?"Tab dev":"Tab kế hoạch"}</span><h3>${esc(title)}</h3><div class="say">${esc(say)}</div></div><dl><dt>Claude làm</dt><dd>${code(does)}</dd><dt>Bạn nhận</dt><dd>${code(get)}</dd><dt>Bạn quyết</dt><dd class="you">${code(you)}</dd></dl></div>`}).join("");
 document.getElementById("ex").innerHTML=exHtml(ex);
 document.getElementById("ex2").innerHTML=exHtml(ex2);
 const flow=[
@@ -372,12 +374,13 @@ const roles=[
  ["Bảo mật","#c0392b",1,"Threat model, rà control ASVS, tuân thủ, abuse case; duyệt story `sensitive`","`bmad:threat-model` · `bmad:cybersec` · `security.level` · xử lý secret, lỗ hổng, S-n bị gác","Mức ASVS, rủi ro chấp nhận (có người ký), ký phần bảo mật PR cuối"],
  ["PO / BA","#4fb3e8",0,"Yêu cầu, nghiệp vụ, hành trình người dùng, câu hỏi mở","`bmad:prd` / `bmad:tech-spec` · `bmad:journeys` · `bmad:bpm` · `bmad:research` · `bmad:cq` · `bmad:correct-course`","Phạm vi, ưu tiên, duyệt hành trình (kịch bản nghiệm thu), CQ nghiệp vụ"],
  ["Tech lead","#10223a",0,"Kiến trúc, chia story, xếp wave, bàn giao, rút bài học","`bmad:architecture` · `bmad:epics-and-stories` · `bmad:parallel-plan` · `bmad:readiness-check` · `bmad:handoff` · `bmad:retrospective`","ADR, phạm vi file mỗi story, duyệt kế hoạch chạy, merge PR cuối"],
- ["UX / UI","#8e44ad",0,"Kiểm kê giao diện có sẵn, thiết kế phần mới theo đó","`bmad:ux` Adopt → `current-ui.md`, Create → `DESIGN.md`, `EXPERIENCE.md`","Token, component mới (qua CQ)"],
+ ["UX / UI","#8e44ad",0,"Kiểm kê giao diện có sẵn; vẽ wireframe đơn giản để cả nhóm hiểu và quyết làm hay không; thiết kế phần mới theo đó","`bmad:ux`: hỏi nguồn giao diện (có sẵn / nơi khác / chưa có) và mức (Sketch hoặc Full). Adopt → `current-ui.md`; Sketch → `EXPERIENCE.md` + `wireframe.html`; Full → thêm `DESIGN.md`","Token, component mới (qua CQ); duyệt wireframe và quyết Go / No-go cùng PO"],
  ["Dev","#2e7d32",0,"Chạy dev trong tab dev; tự tay đi thử các tour cuối epic; code tay thì chỉ sửa trong Owned Scope","`/dev-runner:run` · `:continue` · `:finish` · `:fix` · `:sync`","OK cho push và mở PR; xác nhận đã đi thử"]];
 document.getElementById("roles").innerHTML=roles.map(([n,c,k,what,cmd,dec])=>`<div class="role${k?" key":""}" style="--c:${c}"><h3><i></i>${esc(n)}</h3><dl><dt>Làm gì</dt><dd>${code(what)}</dd><dt>Lệnh</dt><dd>${code(cmd)}</dd><dt>Quyết định</dt><dd>${code(dec)}</dd></dl></div>`).join("");
 
 const cases=[
  ["Thêm task giữa chừng","“thêm story cho epic N: …” → `bmad:parallel-plan` → `bmad:handoff`, rồi `/dev-runner:continue` và trả lời “ok” cho story mới","kế hoạch → dev"],
+ ["Muốn xem giao diện trước khi quyết làm","`bmad:ux`, chọn Sketch: ra wireframe đơn giản và `wireframe.html` để bấm thử, rồi chốt Go / No-go. Go thì nâng lên Full","kế hoạch"],
  ["Yêu cầu thay đổi","`bmad:correct-course`, rồi như dòng trên","kế hoạch"],
  ["Có bug","Đang chạy: `/dev-runner:fix <mô tả>`. Chưa rõ nguyên nhân: `bmad:investigate`","dev / kế hoạch"],
  ["PR cuối báo conflict","`/dev-runner:sync`; PR vào nhánh khác thì `/dev-runner:sync develop`","dev"],
@@ -406,7 +409,7 @@ const checks=[
 document.getElementById("check").innerHTML=checks.map((t,i)=>`<label for="c${i}"><input type="checkbox" id="c${i}"><span>${code(t)}</span></label>`).join("");
 
 const cmds=[
- ["/bmad:init","Bắt đầu dự án"],["/bmad:next","Không biết bước tiếp"],["bmad:journeys","Viết hành trình người dùng"],["bmad:cq","Có câu hỏi cần chốt"],["bmad:handoff","Sẵn sàng giao dev"],
+ ["/bmad:init","Bắt đầu dự án"],["/bmad:next","Không biết bước tiếp"],["bmad:journeys","Viết hành trình người dùng"],["bmad:ux","Xem thử giao diện: Sketch (wireframe) hoặc Full"],["bmad:cq","Có câu hỏi cần chốt"],["bmad:handoff","Sẵn sàng giao dev"],
  ["/dev-runner:run","Chạy cả epic"],["/dev-runner:continue","Chạy tiếp, duyệt story mới"],["/dev-runner:status","Xem thẻ dừng, tiến độ, log"],["/dev-runner:finish","Từ báo cáo tới PR"],
  ["/dev-runner:sync [nhánh]","Đồng bộ main hoặc nhánh chỉ định"],["/dev-runner:pr-fix <số PR>","Sửa theo comment review"],["/dev-runner:bugs","Soi bug trước PR"],["/dev-runner:fix <mô tả>","Sửa một bug cụ thể"],["bmad:report","Mô tả PR, comment task"]];
 document.getElementById("cmds").innerHTML=cmds.map(([c,u])=>`<tr><td data-l="Lệnh"><code>${esc(c)}</code></td><td data-l="Dùng khi">${esc(u)}</td></tr>`).join("");
