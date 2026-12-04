@@ -1,0 +1,79 @@
+<!doctype html>
+<!-- PLANNING ARTIFACT — a throwaway wireframe for review and go / no-go.
+     Not application code: the dev tool must not copy, import or reuse any of it.
+     One self-contained file: no JavaScript, no external requests, grey boxes only. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{PROJECT_NAME}} — wireframe</title>
+<style>
+  :root { --bg:#f4f4f5; --box:#fff; --line:#a1a1aa; --ink:#27272a; --mute:#71717a; --hit:#e4e4e7; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#18181b; --box:#27272a; --line:#71717a; --ink:#f4f4f5; --mute:#a1a1aa; --hit:#3f3f46; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,sans-serif; }
+  header, main { max-width:960px; margin:0 auto; padding:16px; }
+  header h1 { font-size:20px; margin:0 0 4px; }
+  header p, .note { color:var(--mute); font-size:14px; margin:0; }
+  nav { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+  nav a, .go { border:1px solid var(--line); background:var(--box); color:var(--ink);
+               padding:6px 12px; border-radius:6px; text-decoration:none; font-size:14px; }
+  nav a:hover, .go:hover { background:var(--hit); }
+  .screen { background:var(--box); border:2px solid var(--line); border-radius:8px;
+            padding:16px; margin:24px 0; scroll-margin-top:16px; }
+  .screen > h2 { font-size:16px; margin:0 0 4px; }
+  .states { display:flex; gap:8px; margin:12px 0; flex-wrap:wrap; }
+  .states a { font-size:13px; border:1px dashed var(--line); padding:2px 10px; border-radius:99px;
+              color:var(--ink); text-decoration:none; }
+  .state { display:none; }
+  .state:target, .screen:not(:has(.state:target)) .state:first-of-type { display:block; }
+  .box { border:1px solid var(--line); border-radius:6px; padding:12px; margin:8px 0; }
+  .box.dash { border-style:dashed; color:var(--mute); }
+  .row { display:flex; gap:8px; flex-wrap:wrap; } .row > * { flex:1 1 140px; }
+  .btn { display:inline-block; border:1px solid var(--ink); border-radius:6px; padding:6px 14px; font-size:14px; }
+  .input { border:1px solid var(--line); border-radius:4px; padding:8px; color:var(--mute); }
+  .table { width:100%; border-collapse:collapse; font-size:14px; }
+  .table th, .table td { border:1px solid var(--line); padding:6px 8px; text-align:left; }
+  .ref { font-size:12px; color:var(--mute); margin-top:8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>{{PROJECT_NAME}} — wireframe</h1>
+  <p>Grey-box sketch for review. Click a screen below; click a state chip to see Empty / Error.
+     Source of truth: EXPERIENCE.md · {{DATE}} · {{VERSION}}</p>
+  <nav>
+    <a href="#s1">{{SCREEN_1_NAME}}</a>
+    <!-- one link per screen, in journey order -->
+  </nav>
+</header>
+<main>
+
+  <!-- ===== One <section class="screen"> per key screen. Ids: s1, s2 … states: s1-default, s1-empty, s1-error ===== -->
+  <section class="screen" id="s1">
+    <h2>{{SCREEN_1_NAME}}</h2>
+    <p class="note">{{SCREEN_1_PURPOSE}} · Journey: {{JOURNEY_NAME}} · FR: {{FR_IDS}}</p>
+    <div class="states">
+      <a href="#s1-default">Default</a><a href="#s1-empty">Empty</a><a href="#s1-error">Error</a>
+    </div>
+
+    <div class="state" id="s1-default">
+      <div class="box">{{HEADER / NAV}}</div>
+      <div class="row">
+        <div class="box">{{LIST / FORM / CONTENT}}</div>
+        <div class="box">{{SIDE PANEL}}</div>
+      </div>
+      <span class="btn">{{PRIMARY ACTION}}</span>
+      <a class="go" href="#s2">→ {{NEXT_SCREEN_NAME}}</a>
+    </div>
+    <div class="state" id="s1-empty"><div class="box dash">{{WHAT THE USER SEES WITH NO DATA + the action to take}}</div></div>
+    <div class="state" id="s1-error"><div class="box dash">{{WHAT WENT WRONG + how to recover}}</div></div>
+
+    <p class="ref">Reference screen: {{EXISTING_SCREEN_OR_NONE}}</p>
+  </section>
+
+</main>
+</body>
+</html>
