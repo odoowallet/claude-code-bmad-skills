@@ -24,6 +24,7 @@ invisible, so the tab looked done while agents were still writing files.
   background or not) and one line when each finishes. It never ends a turn silently while
   background agents run.
 - The process guide and the user guide explain who orchestrates and how to check.
+- Config template: `dev_runner.sync_base` (`before-pr` | `after-pr`, dev-runner 0.8.0).
 
 ## [0.35.0] — 2026-12-03
 

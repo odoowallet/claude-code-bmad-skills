@@ -1,5 +1,19 @@
 # Changelog — dev-runner
 
+## [0.8.0] — 2026-12-04
+
+### Added: open the PR first, sync the target branch while it is in review
+- `dev_runner.sync_base: after-pr` changes the order of the end of a run. The PR opens without
+  syncing its target (for example `develop`) first: no sync at the start, and none before the
+  final tests. The reviewer can start at once.
+  - The card's next step is then `sync-base`: `sync --from <target>`, resolve conflicts with
+    review, re-run the affected tests, publish.
+  - The PR updates itself. "Sync with develop" stays under Missing until it is done.
+  - The default stays `before-pr`.
+- Commits added after the PR opened (a sync, a fix) are published to it automatically, in
+  both `pr` and `merged` modes.
+- A sync from the PR's target after the PR opened is recorded (`finish.base_synced`).
+
 ## [0.7.0] — 2026-12-03
 
 ### Added: tours of the user journeys and the developer's own walkthrough

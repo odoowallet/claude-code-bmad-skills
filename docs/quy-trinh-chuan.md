@@ -112,6 +112,8 @@ Sau báo cáo, `dev-runner` đi tiếp tới PR theo `dev_runner.finish`:
 
 Nhánh và đích của PR lấy theo bàn giao của **từng epic**, nên sang epic khác không phải sửa config. Muốn đổi riêng cho một lượt chạy, nói lúc duyệt kế hoạch.
 
+Muốn **mở PR sớm để có người review**, rồi mới làm phần dính tới nhánh đích (đồng bộ `develop`, gỡ xung đột, test lại): đặt `dev_runner.sync_base: after-pr`. Plugin mở PR trước, trong lúc chờ review thì đồng bộ `develop`, test lại, push. PR tự cập nhật.
+
 Mỗi lần dừng, plugin in **một thẻ** cố định thay vì để bạn phải hỏi "còn thiếu gì":
 
 ```

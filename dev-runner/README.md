@@ -98,6 +98,7 @@ dev_runner:
   auto_fix_bugs: false  # true = fix critical / high bug-hunt findings without asking
   sync_main: true       # merge main in at the start and before the final tests
   sync_from: ""         # sync from this branch instead, e.g. develop
+  sync_base: before-pr  # after-pr = open the PR for review first, then sync the target, re-test, update the PR
   post_pr_replies: false  # true = pr-fix may post the drafted replies after your OK
   walkthrough: before-merge  # your hands-on walkthrough of the tours: before-merge | before-pr | off
   finish: pr            # report | pr (one OK → push + open the PR) | merged (… until the PR is merged)

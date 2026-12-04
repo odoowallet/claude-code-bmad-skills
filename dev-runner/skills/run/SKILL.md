@@ -68,7 +68,7 @@ user wants something else for this run only, add `--pr-base <branch>`, `--pr-bra
 `R approve --focused "<cmd>" --e2e "<cmd>" --full "<cmd>"`. From here on do
 not ask the user anything until the end.
 
-Then, when `dev_runner.sync_main` is not `false`, sync once before the first story:
+Then, when `dev_runner.sync_main` is not `false` and `dev_runner.sync_base` is not `after-pr`, sync once before the first story:
 `R sync` (see **Sync with main** below).
 
 ## 2. The loop
@@ -148,7 +148,7 @@ When nothing is running and `R next` is empty. After each step below, record it 
 `R finish-set <step> …` so `R next-step` (and a later `/dev-runner:continue`) knows where the
 run stands:
 
-1. `R sync` (main may have moved), then `R tests final`, then run what it lists in the
+1. `R sync` (main may have moved; skip it with `sync_base: after-pr`, where the sync with the PR's target comes after the PR opens), then `R tests final`, then run what it lists in the
    integration worktree: the E2E targets once (testPolicy.e2e), then the full suite once,
    then any extra final-PR requirement. A failure → **Fix**, then re-run what failed.
    `R finish-set tests pass` (or `fail` while a fix is open).
