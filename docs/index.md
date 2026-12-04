@@ -142,7 +142,7 @@ The plugin ships **20 skills** across four groups:
 
 | Skill | What it does |
 |-------|--------------|
-| `bmad:ux` | Two-document UX contract: `DESIGN.md` (tokens, WCAG AA) + `EXPERIENCE.md` (journeys) |
+| `bmad:ux` | Asks the UI source and depth. Sketch: `EXPERIENCE.md` + clickable `wireframe.html` + go / no-go. Full: adds `DESIGN.md` (tokens, WCAG AA) |
 | `bmad:architecture` | `architecture.md` + ADRs; systematic NFR coverage; semantic-conflict prevention |
 | `bmad:epics-and-stories` | Shards into epics + `{epic}.{story}.{slug}.story.md` compiled-context stories with owned-file scope |
 | `bmad:readiness-check` | PASS / CONCERNS / FAIL gate before handoff |

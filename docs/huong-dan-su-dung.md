@@ -145,7 +145,7 @@ Mọi dự án đi cùng một quy trình; chỉ **điểm vào** là khác nhau
 
 Sau điểm vào, quy trình đi tiếp như sau:
 1. Yêu cầu: `bmad:prd` (hoặc `bmad:tech-spec`).
-2. Giao diện: `bmad:ux`.
+2. Giao diện (nếu có): `bmad:ux`. Plugin hỏi nguồn giao diện và mức làm (Sketch hoặc Full), xem mục 7f.
 3. Kiến trúc: `bmad:architecture`; track Enterprise thêm `bmad:devops`, `bmad:threat-model`, `bmad:cybersec`.
 4. Chia việc: `bmad:epics-and-stories`.
 5. Cổng kiểm tra: `bmad:readiness-check`.
@@ -173,6 +173,8 @@ Chỉnh trong `bmad-output/config.yaml`:
 help:
   nudge: always      # always = sau mỗi lượt | on-change = chỉ khi gợi ý đổi | off = tắt
   skip_ux: false     # true = dự án không có giao diện, không bao giờ gợi ý bmad:ux
+  ux_depth: ask      # ask = bmad:ux hỏi mỗi lần: sketch (wireframe + làm / không làm) hay full (thêm DESIGN.md)
+  ux_wireframe_html: true   # Sketch ghi thêm wireframe.html (bấm thử được, không phải code ứng dụng)
 ```
 
 `bmad:ux` là bước tùy chọn. `bmad:help` chỉ gợi ý nó khi chưa có architecture và chưa có story, và nhận ra cả `DESIGN.md` / `EXPERIENCE.md`. Story cha đã tách (`Status: split`) không bị đếm là "chưa sẵn sàng".
@@ -370,7 +372,7 @@ Mỗi skill tạo tài liệu thường có ba chế độ: **Create** (tạo m�
 | Tóm tắt sản phẩm | `bmad:product-brief` | "Tạo product brief" | `product-brief.md` |
 | Yêu cầu | `bmad:prd` | "Tạo PRD" | `prd.md`, `addendum.md` |
 | Đặc tả gọn | `bmad:tech-spec` | "Viết tech spec" | `tech-spec.md` |
-| Trải nghiệm người dùng | `bmad:ux` | "Thiết kế UX" | `DESIGN.md`, `EXPERIENCE.md` |
+| Trải nghiệm người dùng | `bmad:ux` | "Thiết kế UX", hoặc "xem thử giao diện" | Sketch: `EXPERIENCE.md` + `wireframe.html`. Full: thêm `DESIGN.md` |
 | Kiến trúc | `bmad:architecture` | "Thiết kế kiến trúc" | `architecture.md` kèm ADR |
 | Triển khai | `bmad:devops` | "Lập kế hoạch triển khai" | `devops-plan.md` |
 | Bảo mật | `bmad:threat-model` | "Lập mô hình mối đe dọa" | `threat-model.md` |
@@ -1097,6 +1099,31 @@ Script bỏ qua test, e2e, script và `node_modules`. Nó không build, không c
 `bmad:help` tự nhắc chạy Adopt khi dự án có frontend mà chưa có `current-ui.md`.
 
 ---
+
+## 7f. Xem thử giao diện trước khi quyết làm (`bmad:ux` Sketch)
+
+`bmad:ux` hỏi hai thẻ trước khi viết. Bạn không cần biết trước mình cần loại nào: mỗi thẻ có phương án khuyến nghị đứng đầu, kèm lý do.
+
+**Thẻ 1, giao diện đến từ đâu**
+
+| Nguồn | Điều xảy ra |
+|---|---|
+| Đã có trong code | Chạy Adopt (mục 7e); màn mới bám theo giao diện hiện tại |
+| Thiết kế nơi khác (Figma, ảnh chụp, mockup) | Ghi vào mục *Design sources* của `EXPERIENCE.md`; mô tả theo đó, không vẽ lại; chỉ vẽ wireframe cho màn còn thiếu |
+| Chưa có gì | Tạo từ đầu |
+
+**Thẻ 2, làm tới đâu**
+
+| Mức | Ra gì | Khi nào |
+|---|---|---|
+| **Sketch** | `EXPERIENCE.md` (journey ngắn, wireframe chữ cho từng màn chính với trạng thái Default / Empty / Error) + `wireframe.html` + câu hỏi làm / không làm | Chưa chắc có làm không, cần nhìn thử để quyết |
+| **Full** | `EXPERIENCE.md` + `DESIGN.md` (token, component, WCAG), đủ mọi trạng thái | Đã quyết làm, sắp tạo story |
+
+- Khuyến nghị **Sketch** khi chưa có PRD được duyệt hoặc chưa có quyết định làm; **Full** khi đã có. Chưa rõ thì Sketch, vì nâng lên được.
+- **`wireframe.html`** là một file độc lập, toàn hộp xám, không JavaScript, không gọi ra ngoài. Mở bằng trình duyệt, bấm qua các màn và các chip trạng thái. Dành cho người không đọc được khung chữ (khách hàng, PO, quản lý). Đây là tài liệu để duyệt, **không phải code**: story và công cụ dev không dùng lại nó. Lệch với `EXPERIENCE.md` thì `EXPERIENCE.md` đúng.
+- Sketch kết thúc bằng thẻ **Go / Go kèm chỉnh sửa / No-go**, ghi thành một quyết định có mã D-ID. Chưa Go thì plugin không gợi ý chia story.
+- Go thì **nâng lên Full**: giữ wireframe, thêm các trạng thái còn thiếu và `DESIGN.md`.
+- Cấu hình: `help.ux_depth: ask | sketch | full`, `help.ux_wireframe_html: true | false`.
 
 ## 8. Xử lý tình huống thường gặp
 
