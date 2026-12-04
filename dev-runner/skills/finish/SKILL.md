@@ -48,7 +48,7 @@ card once, then go on with the loop.
 | `bugs` | section 3 step 4, then `R finish-set bugs done` |
 | `report` | section 3 step 5, then `R finish-set report <path>` |
 | `publish-ok` | Show the card (the stop above). After the user's yes, `R publish --yes`. Claude Code asks for permission on that call, and that prompt is the one OK. A no ends the run at the report. |
-| `pr-body` | Write the PR description to the path shown. Its first line is `# <title>`. With the planning plugin installed, follow its `report` skill's PR description and keep it to one screen. Otherwise, build it from the run report: summary, stories, tests, security, UI evidence, follow-ups. Then `R publish`. |
+| `pr-body` | Write the PR description to the path shown. Its first line is `# <title>`. With the planning plugin installed, follow its `report` skill's PR description and keep it to one screen. Otherwise, build it from the run report: summary, stories, tests, security, UI evidence, decisions, follow-ups. Decisions are a record (what was chosen, by whom, why), not a request. Then `R publish`. |
 | `publish`, `push` | `R publish`. New commits after the PR opened (a sync, a fix) go up to the same PR. |
 | `sync-base` | `sync_base: after-pr`: the PR is open and the reviewer can start, so now do the part that needs the target branch. Run `R sync --from <base>`. On conflicts, follow `/dev-runner:sync`: resolver, review, `R sync --commit`. Then run the tests covering what the base changed and the resolved files, then `R publish` to update the PR. |
 | `ci-running` | `R pr-wait`, run in the background. Wait for its notification, then go back to 1. |

@@ -137,7 +137,10 @@ approved.
 ## Files
 
 - `<output>/.local/dev-run/state.json` holds the run state.
-- `report-<date>.md` is the end-of-run report.
+- `report-<date>.md` is the end-of-run report. Its Decisions section records the planning
+  decisions (from `cq-log.md`) the run's stories cite or that apply to every story: the choice, who
+  chose it (you or the AI), why, the other options. Provisional ones are final; nothing to confirm.
+  In plain mode it has no planning ids.
 - `permission-log.jsonl` is the allow_all log.
 
 All three are local and git-ignored through `.git/info/exclude`. `sprint-status.yaml` story

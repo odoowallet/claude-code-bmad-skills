@@ -1,5 +1,16 @@
 # Changelog — dev-runner
 
+## [0.9.0] — 2026-12-04
+
+### Added: a Decisions section in the run report
+- `runner.py report` adds **Decisions**: the planning decisions (`cq-log.md`) the run relies
+  on, meaning those the stories cite, those listed for a story of the run, and global ones. Per decision:
+  the choice, provisional or confirmed, who chose it (you or the AI), the AI's reason, the
+  assumption, the other options and the reversal cost. A still-Open one says so.
+- It is a record. Provisional decisions are final (bmad 0.37.0), so the report never asks to
+  confirm them. In plain mode the ids are dropped.
+- The PR description built from the report carries the decisions too.
+
 ## [0.8.0] — 2026-12-04
 
 ### Added: open the PR first, sync the target branch while it is in review
