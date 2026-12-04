@@ -87,6 +87,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 ROOT = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
 RUNNING = ("running", "review", "fixing", "resolving")
@@ -788,6 +789,15 @@ def cmd_tests(args):
     return 0
 
 
+def lease_info():
+    """(session8, minutes idle) of the tab that last drove this run, from hooks/scripts/run_lease.py; or None."""
+    try:
+        lease = json.load(open(os.path.join(STATE_DIR, "lease.json"), encoding="utf-8"))
+        return str(lease["session"])[:8], max(0, int((time.time() - float(lease["beat"])) // 60))
+    except (OSError, ValueError, KeyError):
+        return None
+
+
 def cmd_status(args):
     st = load()
     ss = st["stories"].values()
@@ -806,6 +816,11 @@ def cmd_status(args):
         return 0
     print(f"{st['project']} · {st['integration']} · updated {st.get('updated', '')}")
     print(line)
+    lease = lease_info()
+    if lease:
+        busy = any(s["status"] in RUNNING for s in st["stories"].values())
+        print(f"driven by tab {lease[0]} · last active {lease[1]} min ago"
+              + (" · work in flight: do not start the run from another tab" if busy and lease[1] < 15 else ""))
     print(f"{'story':8} {'wave':4} {'status':12} {'commit':9} note")
     for s in sorted(ss, key=lambda v: ((v["wave"] or 0), v["short"])):
         print(f"{s['short']:8} {str(s['wave'] or '-'):4} {s['status']:12} {s['sha'][:9]:9} {s['note'][:70]}")
@@ -2207,6 +2222,13 @@ def cmd_hint(_args):
         code = ""
     if left or code not in ("merged", "done-report", ""):
         merged = len(st["stories"]) - len(left)
+        lease = lease_info()
+        busy = any(s["status"] in RUNNING for s in st["stories"].values())
+        if lease and busy and lease[1] < 15:
+            print(f"dev-runner: this run is being driven by another tab (session {lease[0]}, active {lease[1]} min ago) "
+                  "and has work in flight. Agents belong to that tab and this one shows 0 agents. Do not run "
+                  "/dev-runner:run or :continue here yet: use /dev-runner:status to watch it. Continue here only "
+                  "after that tab stops at its card or is closed.")
         print(f"dev-runner: a dev run on {st['integration']} is unfinished ({merged} merged, {len(left)} left, "
               f"next step: {code or '?'}, updated {st.get('updated', '?')}). To go on, the user types "
               "/dev-runner:continue; `runner.py next-step` prints the card (done / missing / next).")

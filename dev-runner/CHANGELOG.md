@@ -1,5 +1,27 @@
 # Changelog — dev-runner
 
+## [0.10.0] — 2026-12-04
+
+### Added: a tab guard, and an automatic hand-over when the context is large
+- **Why.** Agents belong to the tab that started them. A new tab shows "0 agents" and cannot see
+  a run in flight elsewhere, so typing `/dev-runner:run` or `:continue` there could merge and test
+  over the running tab.
+- **Tab guard** (`hooks/scripts/run_lease.py`). The run keeps `<output>/.local/dev-run/lease.json`
+  (which tab, last activity). The tab that drives the run refreshes it on every tool call. When
+  another tab is about to run a state-changing `runner.py` command (`init`, `start`, `set`,
+  `merge`, `approve`, …) while the lease is live and work is in flight, it gets ONE permission
+  question naming the other tab and how long ago it was active. Allow takes the run over; Deny
+  leaves it, and `/dev-runner:status` shows progress. Read-only commands never ask. A tab that
+  stopped at its card with nothing in flight never blocks a new tab.
+- **Where it shows.** `runner.py status` prints `driven by tab … · last active N min ago`; the session
+  hint says so when a new tab opens on a run that is in flight.
+- **Hand-over.** When the conversation passes `dev_runner.context_warn` and nothing is in flight, the
+  Stop hook makes the session hand the run over itself: print the stop card and tell the user to open
+  a new tab and type `/dev-runner:continue`. With work in flight it only says to wait for the card first
+  (the old message told users to open a tab "when the current step ends", which they read as "now").
+- **Config** (`dev_runner:`): `tab_guard: ask | off` (default `ask`), `tab_guard_minutes: 15`,
+  `auto_handoff: true | false` (default `true`).
+
 ## [0.9.0] — 2026-12-04
 
 ### Added: a Decisions section in the run report

@@ -6,7 +6,7 @@ compaction in that transcript (messages, tool calls and results; ~3.5 characters
 token) and, in a session that drives a dev run (it called runner.py), prints ONE
 systemMessage when the estimate crosses dev_runner.context_warn (default 150000 tokens of
 messages), then again only every further 50000. The run state is in files, so a new tab +
-/dev-runner:continue loses nothing. Silent otherwise. Reads files only.
+/dev-runner:continue loses nothing, but only once nothing is in flight. With nothing in flight it hands the run over itself (a Stop `block` that makes the session print the stop card and tell the user to open a new tab; dev_runner.auto_handoff: false keeps it a plain message). Silent otherwise. Reads files only.
 """
 import json
 import os
@@ -64,6 +64,29 @@ def size(path):
     return chars // 3.5, runner
 
 
+def in_flight():
+    """True while a story / fix / sync of the run is in flight (agents are working)."""
+    import glob
+    for c in [os.path.join(ROOT, "bmad-output", "config.yaml")] + sorted(glob.glob(os.path.join(ROOT, "*", "config.yaml"))):
+        try:
+            t = open(c, encoding="utf-8").read()
+        except OSError:
+            continue
+        if "output_folder" not in t:
+            continue
+        m = re.search(r"^\s*output_folder:\s*['\"]?([^'\"#\s]+)", t, re.M)
+        rel = m.group(1).rstrip("/") if m and "{{" not in m.group(1) else "bmad-output"
+        try:
+            st = json.load(open(os.path.join(ROOT, rel, ".local", "dev-run", "state.json"), encoding="utf-8"))
+        except (OSError, ValueError):
+            return False
+        run = ("running", "review", "fixing", "resolving")
+        return (any(x.get("status") in run for x in (st.get("stories") or {}).values())
+                or any(f.get("status") in ("fixing", "resolving") for f in (st.get("fixes") or {}).values())
+                or (st.get("sync") or {}).get("status") in ("conflict", "resolving"))
+    return False
+
+
 def main():
     try:
         data = json.loads(sys.stdin.read() or "{}")
@@ -97,13 +120,26 @@ def main():
     except OSError:
         pass
     k = int(tokens / 1000)
+    if (cfg_val("dev_runner", "auto_handoff") or "true").lower() != "false" and not data.get("stop_hook_active") \
+            and not in_flight():
+        # nothing is running, so this is a safe point: hand the run over now instead of only suggesting it
+        print(json.dumps({"decision": "block", "reason": (
+            f"dev-runner: this session's conversation is about {k}k tokens and nothing is in flight. Hand the run over now, "
+            "in this reply: run `runner.py next-step` and show its card unchanged, then tell the user in ONE short line "
+            "(in languages.communication) to open a new tab, choose Auto and type /dev-runner:continue; the run state is in "
+            "files, so nothing is lost. Do not start new work and do not spawn agents in this tab.")},
+            ensure_ascii=False))
+        return 0
     lang = cfg_val("languages", "communication").lower()
     if lang.startswith(("vietnam", "tiếng việt", "vi")):
         msg = (f"dev-runner: context của phiên này đã khoảng {k}k token (phần hội thoại). Khi xong lượt đang chạy, "
-               "mở tab mới và gõ /dev-runner:continue — trạng thái nằm trong file nên không mất gì, phiên mới gọn và nhanh hơn.")
+               "đợi tới khi thẻ dừng hiện ra hoặc không còn agent chạy, rồi mới mở tab mới và gõ /dev-runner:continue. "
+               "Đừng mở tab mới khi agent còn đang chạy: agent thuộc về tab này, tab mới hiện 0 agents và không thấy chúng. "
+               "Trạng thái nằm trong file nên không mất gì.")
     else:
         msg = (f"dev-runner: this session's conversation is about {k}k tokens. When the current step ends, open a new "
-               "tab and type /dev-runner:continue: the run state is in files, so nothing is lost and the new session is lighter.")
+               "tab and type /dev-runner:continue, but only once the stop card shows or no agent is running: agents belong to this tab "
+               "and a new tab shows 0 agents and cannot see them. The run state is in files, so nothing is lost.")
     print(json.dumps({"systemMessage": msg}, ensure_ascii=False))
     return 0
 

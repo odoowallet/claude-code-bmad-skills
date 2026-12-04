@@ -173,6 +173,7 @@ Không có tiến trình điều phối chạy ngầm. **Chính tab Claude bạn
 | Máy không có công cụ kiểm tra thư viện | Không sao: báo cáo liệt kê thư viện mới để duyệt tay, kèm một dòng gợi ý cài (`pixi add …`). Plugin không tự cài |
 | PR cuối báo conflict | `/dev-runner:sync`; PR vào nhánh khác thì `/dev-runner:sync develop` (hoặc tên nhánh đó) |
 | Có comment review trên PR | `/dev-runner:pr-fix <số PR>`. Comment đòi đổi AC hay quyết định đã chốt thì quay về tab kế hoạch (`bmad:correct-course`) |
+| Mở tab mới mà hộp hỏi "tab khác đang điều khiển run" | Tab cũ vẫn còn agent chạy (tab mới hiện 0 agents vì agent thuộc tab cũ). Chọn **Deny** rồi xem `/dev-runner:status`. Chỉ chọn **Allow** khi tab cũ đã dừng hoặc đã đóng. Muốn tắt: `dev_runner.tab_guard: off` |
 | Bị ngắt (đóng tab, máy ngủ, hết quota) | Mở tab mới, gõ `/dev-runner:continue`. Story đã merge được bỏ qua |
 | Agent hỏi quyền hoài | Kiểm tra chế độ **Auto** dưới ô chat và `dev_runner.allow_all: true` trong config. Vẫn hỏi thì chạy `bmad:preflight --for dev` |
 | Muốn biết agent đã chạy lệnh gì | `/dev-runner:status`, rồi nhờ tóm tắt log |
