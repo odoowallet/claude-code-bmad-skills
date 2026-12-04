@@ -152,6 +152,9 @@ in the story Dev Notes.
   - A project with a UI and stories but no `journeys.md` → CONCERNS ("run bmad:journeys").
   - Journeys present, but neither `evidence.seed` in config.yaml nor a Demo & test data section
     in architecture → CONCERNS ("nobody can walk through the app without data").
+- **Design sources**: `EXPERIENCE.md` has a screen coverage table and a screen is still `missing`
+  → CONCERNS (FAIL when a story builds that screen: "no source and no wireframe to build from").
+  A `DS-n` row whose link or file cannot be reached → CONCERNS.
 - **UI evidence**: a story whose scope or ACs touch a screen but has no `UI affected` line,
   or writes `none` → CONCERNS ("no screenshot evidence will be captured for it").
 - **Security** (every track): a story with no `**Security:**` line → CONCERNS. A story marked

@@ -251,6 +251,13 @@ it belongs to that story's Owned Scope.
   (desktop and mobile widths). The dev tool runs it.
 - A token or component not in `current-ui.md` needs a decided CQ; cite it.
 
+**UI stories when the UI comes from a design source** (`EXPERIENCE.md` has Design sources)
+- **Dev Notes:** cite the source and the frame: `[Source: EXPERIENCE.md#DS-1 · Frame "Orders / list"]`.
+- **Acceptance Criteria:** include one like "matches the source frame `Orders / list` (layout, states, copy)".
+- **Testing:** plan a screenshot comparison against the source image (desktop and mobile
+  widths). The dev tool runs it.
+- A screen whose coverage status is `missing` gets no UI story; say so to the orchestrator.
+
 **Nothing outside mentions BMAD** (`publish.mention_bmad: false`, or `brownfield.publish: export`)
 Add this line at the top of Dev Notes: `Publishing rule: do not mention BMAD, skill names
 (bmad:…), the planning folder or planning ids in code, comments, test / migration names,

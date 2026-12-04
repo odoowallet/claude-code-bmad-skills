@@ -24,9 +24,15 @@
 > Only when the UI comes from elsewhere (Figma, screenshots, a designer's mockup). Describe
 > from these; do not redraw what they show. Delete this block otherwise.
 
-| Source (link or path) | Screens it covers | Date |
-|-----------------------|-------------------|------|
-| {{DESIGN_SOURCE_1}} | {{SCREENS_COVERED_1}} | {{DESIGN_SOURCE_DATE_1}} |
+| Id | Kind (Figma / web / image) | Link or path | Date |
+|----|----------------------------|--------------|------|
+| DS-1 | {{KIND_1}} | {{DESIGN_SOURCE_1}} | {{DESIGN_SOURCE_DATE_1}} |
+
+#### Screen coverage
+
+| Screen | Source (id · frame / node / URL) | FR | Status (from source / drawn / missing) |
+|--------|----------------------------------|----|----------------------------------------|
+| {{SCREEN_1}} | {{DS_ID_AND_FRAME_1}} | {{FR_IDS_1}} | {{STATUS_1}} |
 
 ---
 
