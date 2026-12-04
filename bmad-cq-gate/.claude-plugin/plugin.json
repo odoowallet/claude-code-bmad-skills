@@ -1,8 +1,8 @@
 {
   "name": "bmad-cq-gate",
   "displayName": "BMAD CQ Gate",
-  "version": "0.2.1",
-  "description": "Dev-time companion to bmad: before coding a story, Claude must get the user to decide its Open CQs (provisional or confirmed). Injects context on dev prompts and blocks code edits until the CQs are decided.",
+  "version": "0.3.0",
+  "description": "Dev-time companion to bmad: before coding a story, Claude must get the user to decide its Open CQs from a card of options with the AI recommendation (recorded as provisional, never re-confirmed). Injects context on dev prompts and blocks code edits until the CQs are decided.",
   "author": {
     "name": "Nguyen Xuan Thu",
     "url": "https://github.com/odoowallet"

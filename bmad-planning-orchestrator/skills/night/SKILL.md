@@ -101,7 +101,7 @@ Use TodoWrite with these steps.
    | Tactical | Decide; log a tactical D-ID. Same as by day. |
    | Strategic, reversible | **Rung 1 — FORK:** write both options as complete drafts in `night/forks/<slug>/` (A/B), each with its consequences. Continue on work that does not depend on the choice. |
    | Strategic, one-way, low stakes | **Rung 2 — PROPOSE:** draft on the recommended option; log it as a D-ID with `Status: proposed` and an R-record (`bmad:advisory`) carrying the rejected alternative and how to roll back. Dependent stories stay `backlog`. |
-   | A new question the plan cannot answer (would be a CQ), no floor hit, `cq.preflight: auto` | **AUTO-DECIDE:** raise the CQ and decide it at once via `bmad:cq` Auto-decide (Provisional, best option, `Decided by: AI (auto-preflight)`). Dependent work continues; it shows in the morning under APPROVE THESE. |
+   | A new question the plan cannot answer (would be a CQ), no floor hit, `cq.preflight: auto` | **AUTO-DECIDE:** raise the CQ and decide it at once via `bmad:cq` Auto-decide (Provisional, best option, `Decided by: AI (auto-preflight)`). Dependent work continues; it shows in the morning under DECIDED BY AI OVERNIGHT, as a record (nothing to confirm). |
 | One-way and high stakes, security / data / cost, or contradicts an accepted D-ID or user statement | **Rung 3 — PARK:** raise an Open CQ (`bmad:cq` Raise) and write a ≤10-line brief in `night/parked/<slug>.md` (claim, evidence, cost both ways, recommended call, default if approved). Park the dependent items; move on. |
 
    **Test signals first** (`testing.nightly_ci: true`): triage last night's CI failures
@@ -133,7 +133,7 @@ Triggered by the user's first message (the wake hook says so) or "/wake".
 bash "${CLAUDE_PLUGIN_ROOT}/skills/night/scripts/morning-report.sh"
 ```
 It builds the sections from durable files only (TEST SIGNALS when present · ANSWER THESE ·
-PICK ONE · APPROVE THESE · PROPOSALS · PARKED / TRIPWIRED · NIGHT LEDGER), so it works even if the night's
+PICK ONE · APPROVE THESE · DECIDED BY AI OVERNIGHT · PROPOSALS · PARKED / TRIPWIRED · NIGHT LEDGER), so it works even if the night's
 session died. Then replace the `DAWN NARRATIVE` comment with ≤5 sentences and the one
 item you most believe in, and reconcile section 5 against `night/progress.md`.
 

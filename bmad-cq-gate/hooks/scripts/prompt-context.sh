@@ -22,5 +22,5 @@ cqs=$(blocking_cqs)
 
 echo "CQ gate: before writing any code, resolve these Open CQs with the user (they block the active story):"
 printf '%s\n' "$cqs" | awk -F'|' '{ printf "  - %s: %s (stories: %s)\n", $1, $2, $3 }'
-echo "Step 1: present each CQ's options + recommendation and ask the user to decide (Provisional/Confirmed + review trigger). Step 2: record via bmad:cq (or the cq-gate skill). Step 3: only then implement. Code edits are blocked until then."
+echo "Step 1: show each CQ's decision card (options with pros/cons/reversal cost + the AI's recommended best option and why) and ask the user to pick (AskUserQuestion, recommended first). Record it as Provisional (final, never re-confirmed); the AI writes the assumption and review trigger. Step 2: record via bmad:cq (or the cq-gate skill). Step 3: only then implement. Code edits are blocked until then."
 exit 0

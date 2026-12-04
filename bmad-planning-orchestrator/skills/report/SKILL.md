@@ -77,6 +77,11 @@ Section layouts for both formats are in [REFERENCE.md](REFERENCE.md).
    - the ticks the developer made during the walkthrough;
    - the walkthrough notes from the dev run report.
    A journey with no tour images and no ticks is "not verified".
+   **Decisions.** Epic summaries and PR descriptions add a "Decisions" part
+   for the CQs this work relies on (from `cq-log.md`): the question, the option chosen, who
+   chose it (user or AI), why, and the other options in a few words. It is a record, not a
+   request: never ask the reader to confirm a Provisional decision. In plain mode, write
+   them as sentences without ids.
 5. Show it to the user, then save it under `<output>/reports/`. Mention what is "not
    verified" so the user can chase the evidence.
 6. Ticket line: the real key from `jira-map.md` / the story, else the temporary key with the

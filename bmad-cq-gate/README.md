@@ -9,6 +9,10 @@ touches code, so the gate lives here.
 | UserPromptSubmit | On dev-ish prompts ("implement 2.1", "làm story", "code tiếp"…) tells Claude to decide those CQs with the user **first** |
 | PreToolUse Edit/Write | Blocks code edits while they are Open; planning files stay editable |
 
+Deciding shows one card per CQ: the options with pros, cons and reversal cost, then the AI's
+recommended best option and why. The user only picks; the decision is recorded as
+Provisional and is final. Nothing asks to confirm it later (since 0.3.0).
+
 Active story = `**Status:** in-progress|review` in the stories folder or `sprint-status.yaml`.
 Affected stories = column 4 of the CQ log overview table: story ids (`2.1, 2.3`);
 blank / `all` / `global` = every story; `none` = no story (blocks only in strict mode).

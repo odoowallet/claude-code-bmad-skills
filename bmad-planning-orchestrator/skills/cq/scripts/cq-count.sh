@@ -52,7 +52,7 @@ counts=$(awk '
 set -- $counts
 if [ "$LINE" = true ]; then
   [ "$1" -eq 0 ] && [ "$2" -eq 0 ] && exit 0
-  echo "BMAD CQs: $1 Open, $2 Provisional ($LOG) — Open CQs block ready-for-dev; use bmad:cq to decide/review (cq.preflight: auto lets the AI decide Open CQs provisionally before planning)."
+  echo "BMAD CQs: $1 Open, $2 Provisional ($LOG) — Open CQs block ready-for-dev; use bmad:cq to decide Open ones (Provisional ones are final) (cq.preflight: auto lets the AI decide Open CQs provisionally before planning)."
 else
   printf 'OPEN=%s\nPROVISIONAL=%s\nCONFIRMED=%s\nREVERSED=%s\n' "$1" "$2" "$3" "$4"
 fi
