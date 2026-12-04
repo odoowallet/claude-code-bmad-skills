@@ -19,6 +19,15 @@
 **Platform targets:** {{PLATFORMS}}
 **Design system reference:** `bmad-output/DESIGN.md`
 
+### Design sources
+
+> Only when the UI comes from elsewhere (Figma, screenshots, a designer's mockup). Describe
+> from these; do not redraw what they show. Delete this block otherwise.
+
+| Source (link or path) | Screens it covers | Date |
+|-----------------------|-------------------|------|
+| {{DESIGN_SOURCE_1}} | {{SCREENS_COVERED_1}} | {{DESIGN_SOURCE_DATE_1}} |
+
 ---
 
 ## User Journeys

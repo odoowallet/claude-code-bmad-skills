@@ -4,6 +4,28 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.38.0] — 2026-12-04
+
+### Added: `bmad:ux` asks the source and the depth first
+- **Card 1, the source of the UI**: existing UI in the code (runs Adopt), a design from
+  elsewhere (Figma, screenshots, a mockup: registered as a Design source and not redrawn), or
+  nothing yet. The recommendation is detected from the repo and the user's words.
+- **Card 2, the depth**: **Sketch** or **Full**.
+  - Sketch: `EXPERIENCE.md` only, with short journeys, a simple ASCII wireframe per key screen
+    (Default / Empty / Error) and the main branches. No `DESIGN.md`, no tokens, no WCAG run. It
+    ends with a go / no-go card recorded as a strategic decision; nothing suggests
+    `bmad:epics-and-stories` before a Go.
+  - Full: both documents, as before.
+  - Sketch is recommended while there is no approved PRD or no `go` decision; Full once there
+    is one. **Expand** upgrades a Sketch with a Go to Full.
+- **`wireframe.html`**: a Sketch also writes one self-contained, clickable grey-box page for
+  people who cannot read ASCII (inline CSS, no JavaScript, no external request; screens link
+  by anchor, state chips switch Default / Empty / Error). It is a review artifact, not
+  application code; `EXPERIENCE.md` wins on any difference and the dev tool never reuses it.
+  Template: `skills/ux/templates/wireframe.template.html`.
+- Config: `help.ux_depth: ask | sketch | full` (default `ask`),
+  `help.ux_wireframe_html: true | false` (default `true`).
+
 ## [0.37.0] — 2026-12-04
 
 ### Changed: a provisional decision is final; deciding shows options and the AI recommendation

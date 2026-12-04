@@ -136,6 +136,10 @@ parallel:
 help:
   nudge: always               # always | on-change (only when the recommendation changes) | off
   skip_ux: false              # true = the project has no UI; bmad:help never suggests bmad:ux
+  ux_depth: ask               # ask = bmad:ux asks each time: sketch (ASCII wireframes + go / no-go) or
+                              #   full (+ DESIGN.md). sketch | full = skip the question
+  ux_wireframe_html: true     # a Sketch also writes wireframe.html (clickable grey boxes, no JS, not app
+                              #   code). false = ASCII wireframes in EXPERIENCE.md only
   skip_journeys: false        # true = no user-facing flow (library, batch job); bmad:help never suggests bmad:journeys
   require_review: true        # workflow map: a document is ✓ only after a review PASSed (Validate by
                               #   readiness-auditor, or the readiness gate) and nothing changed since;
