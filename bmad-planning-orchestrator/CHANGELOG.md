@@ -4,6 +4,27 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.39.0] — 2026-12-04
+
+### Added: a guided flow for "Design from elsewhere" (Figma, a web page, screenshots)
+- **Step by step, by choice.** `bmad:ux` card 1 → *Design from elsewhere* now asks: what do you
+  have (Figma, a web page, images, or a mix) → give it (paste the link, give a file or folder
+  path, or attach the images) → it reads the source → shows the **screen coverage** → asks once.
+- **Reading.** Figma through the Figma tools when the connector is authorized (frames, variables for
+  tokens, a screenshot per frame); when it is not, one line says to authorize it in the claude.ai
+  connector settings and offers the fallback of exported PNGs. A public web page is fetched
+  read-only; a page behind a login falls back to screenshots. Images are read and saved to
+  `<output>/design-sources/`.
+- **Coverage.** `EXPERIENCE.md` gets a Design sources table (`DS-n`) and a Screen coverage table
+  (screen · source frame · FR · `from source` / `drawn` / `missing`). Missing screens can be drawn as
+  wireframes or left for later.
+- **Stories follow the source.** The story author cites `DS-n` and the frame in Dev Notes, adds an AC
+  "matches the source frame …" and plans a screenshot comparison against the source image. A `missing`
+  screen gets no UI story.
+- **Gate.** `bmad:readiness-check`: a `missing` screen is CONCERNS (FAIL when a story builds it); an
+  unreachable `DS-n` is CONCERNS.
+- Detail in `skills/ux/REFERENCE.md` (Design from elsewhere — step by step).
+
 ## [0.38.0] — 2026-12-04
 
 ### Added: `bmad:ux` asks the source and the depth first

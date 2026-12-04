@@ -69,7 +69,7 @@ link / screenshot or names Figma → "Design from elsewhere"; neither → "Nothi
 | Source | What happens |
 |--------|--------------|
 | **Existing UI in the code** | Run **Adopt** (`current-ui.md`). New screens reuse its tokens and components and name a reference screen. Then card 2. |
-| **Design from elsewhere** (Figma, screenshots, a designer's mockup) | Register each item in `EXPERIENCE.md` → Design sources (link or path, which screen it covers, date). Describe from it; do not redraw what it already shows. Draw wireframes only for screens it lacks. Then card 2. |
+| **Design from elsewhere** (Figma, a web page, screenshots) | Guided, step by step (pick the kind, give the link or folder, read it, check the screen coverage): [REFERENCE.md → Design from elsewhere](REFERENCE.md#design-from-elsewhere--step-by-step). Describe from the source, never redraw what it shows; draw wireframes only for screens it lacks. Then card 2. |
 | **Nothing yet** | Create from scratch. Then card 2. |
 
 ### Card 2 — how much?
