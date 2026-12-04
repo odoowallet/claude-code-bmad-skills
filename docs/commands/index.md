@@ -55,7 +55,7 @@ The plugin **plans and orchestrates**. It never writes application code, runs te
 
 | Skill | Invocation | Purpose |
 |-------|-----------|---------|
-| [bmad:ux](#bmad:ux) | `/bmad:ux` | UX contract: DESIGN.md + EXPERIENCE.md |
+| [bmad:ux](#bmad:ux) | `/bmad:ux` | UX planning: Sketch (wireframes + go / no-go) or Full (+ DESIGN.md) |
 | [bmad:architecture](#bmad:architecture) | `/bmad:architecture` | System architecture + ADRs |
 | [bmad:epics-and-stories](#bmad:epics-and-stories) | `/bmad:epics-and-stories` | Epics + compiled story context files |
 | [bmad:readiness-check](#bmad:readiness-check) | `/bmad:readiness-check` | PASS / CONCERNS / FAIL gate |
@@ -189,9 +189,11 @@ Lightweight planning document for Quick Flow track (1–15 story scope). Combine
 
 <h3 id="bmad:ux">bmad:ux</h3>
 
-Two-document UX contract (persona: Sally, UX Designer). `DESIGN.md` covers the visual system (design tokens, component specs, WCAG 2.1 AA compliance). `EXPERIENCE.md` covers user journeys and interaction flows. Optional; only run if the project has a UI.
+UX planning (persona: Sally, UX Designer). Optional; only run if the project has a UI. It asks two cards first. **Source of the UI:** existing code (runs Adopt), a design from elsewhere (Figma, screenshots; registered as a design source, not redrawn), or nothing yet. **Depth:** **Sketch** writes `EXPERIENCE.md` (short journeys, simple ASCII wireframes with Default / Empty / Error states) plus a self-contained clickable `wireframe.html` (no JavaScript, review artifact only, not application code) and ends with a go / no-go card recorded as a decision. **Full** writes `EXPERIENCE.md` and `DESIGN.md` (design tokens, component specs, WCAG 2.1 AA). A Sketch with a Go expands to Full.
 
-**Output:** `bmad-output/DESIGN.md`, `bmad-output/EXPERIENCE.md`
+**Output:** `bmad-output/EXPERIENCE.md`; Sketch adds `bmad-output/wireframe.html`; Full adds `bmad-output/DESIGN.md`
+
+**Config:** `help.ux_depth: ask | sketch | full`, `help.ux_wireframe_html: true | false`
 
 **Prerequisite:** `prd.md`
 
@@ -288,7 +290,7 @@ If you used the previous slash-command interface, this table shows the equivalen
 | `/product-brief` | `bmad:product-brief` | Identical purpose; namespaced |
 | `/prd` | `bmad:prd` | Same document shape; no Fibonacci points in output |
 | `/tech-spec` | `bmad:tech-spec` | Now Quick Flow track only |
-| `/create-ux-design` | `bmad:ux` | Now emits two documents: `DESIGN.md` + `EXPERIENCE.md` |
+| `/create-ux-design` | `bmad:ux` | Asks source and depth: Sketch (`EXPERIENCE.md` + `wireframe.html`) or Full (+ `DESIGN.md`) |
 | `/architecture` | `bmad:architecture` | Now explicitly produces ADRs and an FR/NFR coverage matrix |
 | `/solutioning-gate-check` | `bmad:readiness-check` | PASS / CONCERNS / FAIL verdict (same function) |
 | `/sprint-planning` | `bmad:sprint-planning` | No points or velocity; count-based, wave-ordered |

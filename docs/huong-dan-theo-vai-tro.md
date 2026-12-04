@@ -58,7 +58,8 @@ Nhóm nhỏ thì một người có thể kiêm nhiều vai, nhưng mỗi phần
 | Việc | Lệnh | Ra file |
 |---|---|---|
 | Đã có giao diện: kiểm kê trước | `bmad:ux` chế độ Adopt | `current-ui.md` |
-| Thiết kế phần mới | `bmad:ux` Create | `DESIGN.md`, `EXPERIENCE.md` |
+| Xem thử giao diện, chốt làm hay không | `bmad:ux`, chọn **Sketch** | `EXPERIENCE.md`, `wireframe.html` (bấm thử được) |
+| Thiết kế phần mới (đã quyết làm) | `bmad:ux`, chọn **Full** | `DESIGN.md`, `EXPERIENCE.md` |
 
 **Bằng chứng:** mỗi story giao diện có dòng `UI affected` (route, trạng thái, màn hình mẫu). Sau lượt chạy dev, so ảnh *sau* với màn hình mẫu trong `bmad-output/evidence/index.md`.
 
