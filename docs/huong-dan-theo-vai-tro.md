@@ -34,7 +34,7 @@ Nhóm nhỏ thì một người có thể kiêm nhiều vai, nhưng mỗi phần
 | Tìm hiểu thị trường, nghiệp vụ | `bmad:research`, `bmad:product-brief`, `bmad:brainstorm` | `research-report.md`, `product-brief.md` |
 | Vẽ quy trình nghiệp vụ hiện có | `bmad:bpm` | sơ đồ Mermaid kèm nguồn |
 | Viết yêu cầu | `bmad:prd` (tính năng nhỏ: `bmad:tech-spec`) | `prd.md` / `tech-spec.md` |
-| Chốt câu hỏi mở | `bmad:cq` (chốt tạm hoặc chính thức) | `cq-log.md`, `decision-log.md` |
+| Chốt câu hỏi mở | `bmad:cq`: thẻ các phương án kèm đề xuất của AI; chốt tạm là xong, không hỏi lại | `cq-log.md`, `decision-log.md` |
 | Đổi yêu cầu giữa chừng | `bmad:correct-course` | story được sửa, quyết định được ghi lại |
 
 **Quyết định của bạn:** phạm vi, ưu tiên, các CQ về nghiệp vụ, nghiệm thu story.

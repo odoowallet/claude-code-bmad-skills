@@ -138,8 +138,8 @@ Evaluate in order; recommend the first unmet step for the active track.
    complete.** Recommend handing the stories to the external dev tool. Nothing left to
    plan.
 
-Whenever `cq-log.md` has Provisional CQs whose review trigger has been reached (end of an
-epic, before a release, …), mention `bmad:cq` **Review** alongside the recommendation.
+Provisional CQs are final: never suggest confirming or reviewing them. Only Open CQs need
+the user (`bmad:cq` Decide, which shows the options and the AI's recommendation).
 
 **Skipping rules:** Analysis is always optional — never block on it. UX is recommended
 only when the project has a UI. Architecture is skipped for Quick Flow.

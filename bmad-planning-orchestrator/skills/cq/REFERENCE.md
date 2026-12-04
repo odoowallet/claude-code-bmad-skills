@@ -8,7 +8,7 @@
 | Raised by | Skill / persona that raised it (e.g. `bmad:prd`, `bmad:architecture`, story 2.1) |
 | Context | The ambiguity, with `[Source: file#anchor]` citations |
 | Options | 2–3 options, each with pros / cons / reversal cost |
-| Recommendation | Agent's pick + one-line why (most reversible first) |
+| Recommendation | The AI's best option against the plan + why (scoring order in Auto-decide step 4) |
 | Choice | Option chosen by the user |
 | Assumption | What must be true for the choice to be right — the thing Review re-tests |
 | Decided by | `config.yaml → cq.decider` (or the user's name) + date |
@@ -33,7 +33,7 @@ Provisional + High → warn the user and require an isolation note in the story 
 2. Duplicate check: same question already logged → reuse the ID, add the new affected story.
 3. Collect context with citations. Quote the conflicting/missing passage.
 4. Draft 2–3 options. Do not invent options outside the product's stated constraints.
-5. Score reversal cost per option; recommend the most reversible acceptable one.
+5. Score reversal cost per option; recommend the best one (Auto-decide step 4 order).
 6. Write the block + overview row (status Open).
 7. For each affected story: add `- [ ] CQ-NNN — <title> (Open)` under `## Clarifications (CQ)`.
    If the story was `ready-for-dev`, set it back to `backlog` and tell the user.
@@ -60,14 +60,44 @@ Provisional + High → warn the user and require an isolation note in the story 
 6. Reversal cost High → also the isolation note in story Dev Notes (rule 5), as for any
    Provisional + High decision.
 7. Decision changes scope or plan → also route to `bmad:correct-course` before continuing.
-8. Report one table: CQ · choice · why (one line) · reversal cost · review trigger, plus any
-   CQ left Open by a floor. The user can Review / Reverse any of them at any time.
+8. Report one table as a record: CQ · options (A / B / C in a few words) · choice (the AI's
+   recommendation) · why (one line) · reversal cost · review trigger. Show any CQ left Open by
+   a floor as a decision card. Do not ask the user to confirm the table: the decisions stand
+   until the user asks to Reverse one.
+
+## Decision card
+
+Shown by Decide, by the cq-gate, and for every floor CQ. In `languages.communication`:
+
+```
+CQ-007 · How long does a login session last?
+Context: PRD FR-012 says "stay signed in"; NFR-004 asks for bank-grade security.
+
+  A. 30 minutes idle, then sign in again
+     + safe for shared devices   − users sign in more often      reversal: Low
+  B. 7 days, remember this device
+     + smooth for daily users    − a stolen device stays signed in  reversal: Medium
+  C. Never expire
+     + simplest                  − fails NFR-004                  reversal: High
+
+AI recommendation: A — fits NFR-004 and is the cheapest to change later.
+  Assumes: users mostly sign in on shared counter PCs.
+  Recorded as Provisional, review trigger: end of epic 2. No later confirmation needed.
+```
+
+Then AskUserQuestion, one question per CQ (up to 4 per call): the options as choices, the
+recommended one first with "(Recommended)" in its label, each description = the pros / cons
+and reversal cost. The user's free-text "Other" answer is recorded as a new option. Saying
+"final" / "chốt hẳn" makes it Confirmed.
 
 ## Decide — detailed steps
 
-1. Show the block. Offer deeper analysis (brainstorm / multiple perspectives: PM, Architect, Dev, QA).
-2. Ask the user: choice, assumption, Provisional or Confirmed, review trigger (if Provisional).
-3. Provisional + High → warning + isolation requirement.
+1. Show the decision card. Offer deeper analysis (brainstorm / multiple perspectives: PM,
+   Architect, Dev, QA) only when the user wants it.
+2. Ask only the choice (AskUserQuestion as above). Status = Provisional unless the user says
+   final. The AI writes the assumption and a concrete review trigger and shows them in the
+   one-line confirmation of what was recorded.
+3. Provisional + High → warning on the card + isolation requirement.
 4. Update block fields + History line.
 5. Propagate:
    - Business / scope → `prd.md` or `tech-spec.md` (cite `[Source: cq-log.md#CQ-NNN (provisional)]`).
@@ -95,7 +125,10 @@ Provisional + High → warn the user and require an isolation note in the story 
 7. If a story now has no Open CQ and is otherwise complete → tell the user it can return to
    `ready-for-dev` (via `bmad:epics-and-stories` validate).
 
-## Review — detailed steps
+## Review — detailed steps (only when the user asks)
+
+Never offered by a hook, a report, `bmad:help`, a retrospective or a night run. A Provisional
+decision stands without it.
 
 1. Filter Provisional. Sort: trigger reached / overdue → High → Medium → Low.
 2. For each: show assumption, propagated-to list, and any new evidence (changed PRD,
@@ -123,8 +156,8 @@ Provisional + High → warn the user and require an isolation note in the story 
 CQ status — bmad-output/cq-log.md
   Open: N   Provisional: N   Confirmed: N   Reversed: N
   Open:            CQ-004 <title> → blocks 2.1, 2.3
-  Review due:      CQ-001 <title> (trigger: before release v1)
   Blocked stories: 2.1, 2.3
+  Decided (record): CQ-001 <title> → A, 30-min timeout (Provisional, AI) — fits NFR-004
 ```
 
 ## Story section (added to the story template)

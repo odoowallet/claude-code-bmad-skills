@@ -120,9 +120,9 @@ Flag orphan epics (no traceable requirement).
 #### 3c-bis. Clarification Questions (CQ)
 The script counts Open / Provisional CQs (`cq-log.md`) and stories whose
 `## Clarifications (CQ)` still lists an Open item. Open CQ on a story = blocker
-→ route to `bmad:cq`. Provisional CQs pass, but list any whose review trigger
-falls before the first release, and any Provisional + High reversal cost
-without an isolation note in the story Dev Notes, as concerns.
+→ route to `bmad:cq`. Provisional CQs pass and are final (never ask to confirm
+them). The only concern: Provisional + High reversal cost without an isolation note
+in the story Dev Notes.
 
 #### 3c-ter. Decisions, advisories, claims, and threats
 - **D-IDs** (`resources/decision-traceability.md`): every strategic, `accepted` D-ID is cited

@@ -2,7 +2,8 @@
 
 Clarification questions that need a decision. No Lead/BA on this project: the user
 (`cq.decider` in `config.yaml`) decides, often **provisionally**.
-Lifecycle: `Open` → `Provisional` → `Confirmed` | `Reversed`. Managed by `bmad:cq`.
+Lifecycle: `Open` → `Provisional` (final; never re-confirmed) → `Confirmed` | `Reversed` only
+when the user asks. Managed by `bmad:cq`.
 
 ## Overview
 
@@ -26,7 +27,7 @@ Lifecycle: `Open` → `Provisional` → `Confirmed` | `Reversed`. Managed by `bm
 | A | | | | |
 | B | | | | |
 
-- **Recommendation:**
+- **Recommendation:** <option> — <why it is the best against the plan>
 
 ### Decision
 - **Choice:**

@@ -30,8 +30,9 @@ fi
 {
   echo "bmad-cq-gate: code edit blocked — Open CQs must be decided before coding:"
   printf '%s\n' "$cqs" | awk -F'|' '{ printf "  - %s: %s (stories: %s)\n", $1, $2, $3 }'
-  echo "Do this now: for each CQ, show the options + recommendation from the CQ log and ASK the user"
-  echo "to decide (AskUserQuestion if available): choice, Provisional or Confirmed, review trigger."
+  echo "Do this now: for each CQ, show its decision card (options + the AI's recommended best option"
+  echo "and why) and ASK the user to pick (AskUserQuestion if available, recommended first). Record"
+  echo "it as Provisional (final, never re-confirmed); write the assumption and review trigger yourself."
   echo "Never decide for the user. Record it with the bmad:cq workflow (status, decision-log, story"
   echo "citations), then retry this edit. Mark code that depends on a Provisional CQ with ${mark}."
 } >&2

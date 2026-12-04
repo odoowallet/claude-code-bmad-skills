@@ -141,7 +141,8 @@ already `ready-for-dev` or later get a note only; their locked sections are not 
 unless the user asks via `bmad:correct-course`.
 
 ### 7. Route follow-ups
-- Provisional CQs whose trigger fired → recommend `bmad:cq` **Review**.
+- Provisional CQs stand as decided. Name one only when this epic's evidence contradicts its
+  assumption, as a possible `bmad:cq` **Reverse** for the user. Never ask to confirm them.
 - Evidence that the plan itself is wrong (scope, epic order, architecture) →
   recommend `bmad:correct-course`.
 - A defect pattern with unclear cause → recommend `bmad:investigate`.

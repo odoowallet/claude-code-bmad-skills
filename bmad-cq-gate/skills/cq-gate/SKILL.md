@@ -14,11 +14,15 @@ allowed-tools: Read, Edit, Write, Grep, Glob, AskUserQuestion
 1. Read the story file: `## Clarifications (CQ)`; read the CQ log (`paths.cq_log` in the
    BMAD `config.yaml`, default `bmad-output/cq-log.md`).
 2. For every **Open** CQ that lists this story (or no story = global):
-   - Show context, options, reversal cost and the recommendation.
-   - **Ask the user** — one question per CQ (AskUserQuestion when available; recommended
-     option first, labelled "(Recommended)"). Also ask Provisional vs Confirmed and, if
-     Provisional, the review trigger. Batch up to 4 CQs per question card.
+   - Show the **decision card**: the question in one line, every option (A / B / C) with
+     pros, cons and reversal cost, then **AI recommendation**: the best option against the
+     plan, why, and what it assumes. (Format: the planning plugin's `bmad:cq` REFERENCE.md.)
+   - **Ask the user** to pick: one question per CQ (AskUserQuestion when available;
+     recommended option first, labelled "(Recommended)"). Batch up to 4 CQs per card. Ask
+     nothing else: record it as **Provisional**, unless the user says it is final. You write
+     the assumption and a concrete review trigger.
    - Never pick for the user, even if they are away — wait.
+   - A decided CQ (Provisional or Confirmed) is final. Never ask to confirm it again.
 3. Record each decision exactly as the `bmad:cq` Decide step does: CQ block + History,
    overview row, `decision-log.md` entry, story `## Clarifications (CQ)` → resolved,
    citations `[Source: cq-log.md#CQ-NNN (provisional)]` in dependent ACs/Dev Notes.

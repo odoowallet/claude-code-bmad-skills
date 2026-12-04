@@ -4,6 +4,26 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.37.0] — 2026-12-04
+
+### Changed: a provisional decision is final; deciding shows options and the AI recommendation
+- **No re-confirmation.** A CQ decided Provisionally (by the user, or by the AI in
+  `cq.preflight: auto`) stands. Nothing asks the user to confirm it again:
+  - `bmad:help`, the retrospective and night runs no longer nudge a Review. They name a
+    Provisional CQ only when new evidence contradicts its assumption, as a possible Reverse.
+  - `bmad:readiness-check` no longer flags review triggers before the first release. Only
+    Provisional + High cost without an isolation note stays a concern.
+  - The morning report moves AI-decided CQs out of *APPROVE THESE* into a new record section,
+    *DECIDED BY AI OVERNIGHT*.
+  - Review runs only when the user asks; "chốt hẳn" makes a decision Confirmed.
+- **Recorded in reports.** The auto-decide table is a record (CQ · options · choice · why ·
+  reversal cost · review trigger). `bmad:report` adds a Decisions part to epic summaries and PR
+  descriptions: question, choice, who chose, why, other options. Plain mode drops the ids.
+- **Decision card.** Decide shows every option with pros, cons and reversal cost, then the
+  AI's recommended best option, why, and its assumption. The user picks one in an
+  AskUserQuestion card (recommended first) and is asked nothing else: status Provisional, the
+  AI writes the assumption and review trigger. Format in `skills/cq/REFERENCE.md`.
+
 ## [0.36.0] — 2026-12-04
 
 ### Added: see what is running

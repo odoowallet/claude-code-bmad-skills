@@ -155,7 +155,7 @@ Sau điểm vào, quy trình đi tiếp như sau:
 Dùng xuyên suốt: `bmad:cq` cho chỗ chưa rõ, `bmad:elicit` để đào sâu phần còn mỏng, `bmad:correct-course` khi yêu cầu thay đổi.
 
 **Khi có BA:**
-- BA chốt các CQ nghiệp vụ. Không có BA thì bạn chốt tạm, BA xác nhận sau.
+- BA chốt các CQ nghiệp vụ. Không có BA thì bạn (hoặc AI) chốt tạm, và thế là xong: không cần ai xác nhận lại, report ghi lại quyết định.
 - BA duyệt sơ đồ của `bmad:bpm` trước khi chia story.
 - Story trích dẫn tài liệu BA (`[Source: BRD#…]`).
 - BA nhận báo cáo `bmad:report`: từng AC xong, chưa xong hay chưa xác minh.
@@ -421,29 +421,30 @@ Tên file: `{epic}.{story}.{slug}.story.md`, ví dụ `2.1.stripe-integration.st
 Dùng khi yêu cầu mơ hồ, thiếu, mâu thuẫn, hoặc có nhiều phương án khác nhau đáng kể, mà dự án không có Lead hay BA để trả lời. **Quyền quyết định là của bạn.** Claude phân tích và đề xuất; với chế độ tự chốt (mặc định, xem bên dưới), Claude chốt tạm thay bạn và bạn xem lại sau.
 
 ```text
-Open ──chốt──▶ Provisional (chốt tạm) ──review──▶ Confirmed
-  │                   └──đảo ngược──▶ Reversed ─▶ quyết định mới
-  └──chốt hẳn──▶ Confirmed
+Open ──chốt (thẻ lựa chọn)──▶ Provisional (chốt tạm = xong, không hỏi lại)
+  │                          ├──bạn nói "chốt hẳn"──▶ Confirmed
+  │                          └──bạn nói "đảo ngược"──▶ Reversed ─▶ quyết định mới
+  └──bạn nói chốt hẳn ngay──▶ Confirmed
 ```
 
 | Bạn nói | Claude làm |
 |---------|------------|
 | "Raise a CQ về cách tính phí" | Ghi câu hỏi, 2–3 phương án, chi phí đảo ngược và đề xuất |
-| "Chốt CQ-003" | Hỏi lựa chọn, giả định, chốt tạm hay chốt hẳn |
-| "Review provisional CQs" | Rà các quyết định tạm: xác nhận, đảo ngược hoặc gia hạn |
+| "Chốt CQ-003" | Hiện thẻ quyết định: các phương án (ưu, nhược, chi phí đảo ngược) và **đề xuất của AI** kèm lý do. Bạn chỉ chọn một phương án; Claude ghi là chốt tạm, tự viết giả định và điều kiện xem lại |
+| "Review provisional CQs" | Chỉ khi bạn tự yêu cầu: rà các quyết định tạm để chốt hẳn, đảo ngược hoặc gia hạn |
 | "Reverse CQ-003" | Đảo quyết định và liệt kê tài liệu, story bị ảnh hưởng |
 | "CQ status" | Thống kê và liệt kê story đang bị chặn |
 
 Quy tắc cần nhớ:
 
 - Story còn CQ **Open** thì **không** được chuyển sang `ready-for-dev`.
-- **Chốt tạm** là đủ để story đi tiếp. Mỗi quyết định tạm cần một giả định và một **điều kiện xem lại** cụ thể, ví dụ "trước khi release bản 1.0".
+- **Chốt tạm** là đủ để story đi tiếp, và là xong: không ai hỏi bạn xác nhận lại. Quyết định được ghi vào report (bảng sau khi tự chốt, phần Quyết định trong report epic / PR, báo cáo buổi sáng). Mỗi quyết định tạm vẫn có giả định và **điều kiện xem lại** để ghi nhận, ví dụ "trước khi release bản 1.0".
 
 **Tự chốt CQ trước khi lập kế hoạch** (`cq.preflight` trong `config.yaml`):
 
 | Giá trị | Trước `bmad:sprint-planning`, `bmad:parallel-plan` và khi mở chạy đêm |
 |---|---|
-| `auto` (mặc định) | AI chọn phương án tốt nhất và **chốt tạm luôn** mọi CQ đang Open, rồi cho bạn xem bảng: CQ · lựa chọn · lý do · chi phí đảo ngược · điều kiện xem lại. Ban đêm, CQ mới phát sinh cũng được chốt tạm ngay, và sáng ra nằm trong mục *APPROVE THESE*. |
+| `auto` (mặc định) | AI chọn phương án tốt nhất và **chốt tạm luôn** mọi CQ đang Open, rồi ghi lại một bảng: CQ · các phương án · lựa chọn (đề xuất của AI) · lý do · chi phí đảo ngược · điều kiện xem lại. Bảng chỉ để ghi nhận, không cần xác nhận. Ban đêm, CQ mới phát sinh cũng được chốt tạm ngay, và sáng ra nằm trong mục *DECIDED BY AI OVERNIGHT*. |
 | `ask` | Claude hỏi bạn chốt từng CQ |
 | `off` | Bỏ qua bước này |
 
@@ -460,7 +461,7 @@ AI **không tự chốt** (sẽ hỏi bạn; ban đêm thì gác lại) khi:
 - phương án tốt nhất đi ngược một quyết định bạn đã chốt hoặc điều bạn đã nói rõ;
 - câu hỏi cần thông tin chỉ bạn có: giá, hợp đồng, pháp lý, con người, ngày tháng.
 
-Muốn xem lại các quyết định AI đã chốt: nói *"Review provisional CQs"*. Muốn đổi một quyết định: *"Reverse CQ-007"*.
+Không cần làm gì với các quyết định AI đã chốt. Chỉ khi bạn không đồng ý một quyết định thì nói *"Reverse CQ-007"*.
 
 ---
 
