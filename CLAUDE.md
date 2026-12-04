@@ -39,7 +39,7 @@ and merges on purpose, so their "SCOPE VIOLATIONS" are expected.
 .claude-plugin/marketplace.json          # marketplace "bmad-method-harness", one plugin entry → ./bmad-planning-orchestrator
 bmad-planning-orchestrator/
 ├── .claude-plugin/plugin.json           # manifest: name, version, userConfig, hooks path
-├── skills/<skill>/SKILL.md              # 35 auto-discovered, model-invoked skills (+ REFERENCE.md, scripts/, templates/)
+├── skills/<skill>/SKILL.md              # 36 auto-discovered, model-invoked skills (+ REFERENCE.md, scripts/, templates/)
 ├── agents/*.md                          # planning subagents (story-author, epic-scoper, readiness-auditor)
 ├── hooks/hooks.json + scripts/          # SessionStart context, Stop nudge, PreCompact brain flush,
 │                                        #   bmad:night floor/wake/continue (dormant unless a charter is open),

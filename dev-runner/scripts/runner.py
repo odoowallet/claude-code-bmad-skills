@@ -869,6 +869,18 @@ def main_ref(st, branch=None):
     return branch
 
 
+def sync_base_mode():
+    m = (cfg("dev_runner", "sync_base", "before-pr") or "before-pr").lower()
+    return m if m in ("before-pr", "after-pr") else "before-pr"
+
+
+def mark_base_synced(st, src):
+    """sync_base: after-pr — a sync from the PR's target once the PR is open counts as the deferred step."""
+    fin = st.setdefault("finish", {})
+    if fin.get("pr") and src == pr_base(st):
+        fin["base_synced"] = now()
+
+
 def cmd_sync(args):
     st = load()
     d = ensure_worktree(st)
@@ -893,6 +905,7 @@ def cmd_sync(args):
             return 1
         sy.update({"status": "merged", "at": now(), "from": src, "sha": git("rev-parse", "--short", "HEAD", cwd=d).stdout.strip(),
                    "resolved": sy.get("files", [])})
+        mark_base_synced(st, src)
         save(st)
         print(f"synced: {src} merged into {st['integration']} at {sy['sha']} — run the conflict-zone tests for the files resolved")
         return 0
@@ -905,12 +918,14 @@ def cmd_sync(args):
         return 1
     if git("merge-base", "--is-ancestor", ref, st["integration"]).returncode == 0:
         sy.update({"status": "up-to-date", "at": now(), "from": src})
+        mark_base_synced(st, src)
         save(st)
         print(f"{st['integration']} already contains {ref}")
         return 0
     r = git("merge", "--no-ff", "-m", f"merge {src} into {st['integration']}", ref, cwd=d)
     if not r.returncode:
         sy.update({"status": "merged", "at": now(), "from": src, "sha": git("rev-parse", "--short", "HEAD", cwd=d).stdout.strip()})
+        mark_base_synced(st, src)
         save(st)
         print(f"synced cleanly: {ref} merged into {st['integration']} — run the tests covering the files {src} changed")
         return 0
@@ -1760,6 +1775,8 @@ STEP_TEXT = {
     "ci-running": "CI is running: R pr-wait (in the background)",
     "draft": "the PR is a draft: the user marks it ready for review",
     "ready": "ready to merge",
+    "sync-base": "the PR is open for review; now the {base} part: R sync --from {base} (conflicts: resolver + "
+                 "review, R sync --commit), run the tests covering what {base} changed, then R publish to update the PR",
     "walkthrough": "your hands-on walkthrough: start the app, load the demo data, follow each tour in "
                    "{tours} and tick what you see; tell Claude what surprised you, then say it is done "
                    "(R walkthrough shows the start commands)",
@@ -1795,6 +1812,11 @@ def next_step(st, online=True):
         if not v:
             return key, True, done, missing
         done.append(f"{key} {v if key == 'tests' else 'done'}")
+    defer = mode != "report" and sync_base_mode() == "after-pr" and not fin.get("base_synced")
+    if defer:
+        missing.append(f"sync with {pr_base(st)} (after the PR opens: sync_base after-pr)")
+    elif sync_base_mode() == "after-pr":
+        done.append(f"synced with {pr_base(st)}")
     wpend = walk_pending(st)
     if wpend:
         missing.append("your hands-on walkthrough of the tours")
@@ -1809,6 +1831,10 @@ def next_step(st, online=True):
     if not fin.get("pr"):
         return ("pr-body" if fin.get("pushed") == local_sha(st) and not os.path.isfile(PR_BODY) else "publish"), True, done, missing
     done.append(f"PR #{fin['pr']} open")
+    if defer and not fin.get("merged_at"):
+        return "sync-base", True, done, missing
+    if not fin.get("merged_at") and fin.get("pushed") and fin.get("pushed") != local_sha(st):
+        return "publish", True, done, missing   # new commits (a sync, a fix) go up to the open PR
     if fin.get("merged_at"):
         return "merged", False, done, missing
     if not online:
@@ -1835,7 +1861,9 @@ def cmd_next_step(args):
     st = load()
     code, auto, done, missing = next_step(st, online="--offline" not in args)
     s = st.get("finish", {}).get("pr_state") or {}
-    text = STEP_TEXT.get(code) or dict(FINISH_STEPS).get(code) or ("R land — merge the PR (auto_merge is on)" if code == "land" else code)
+    text = STEP_TEXT.get(code) or dict(FINISH_STEPS).get(code)
+    if code == "tests" and sync_base_mode() == "after-pr":
+        text = "final tests WITHOUT syncing {base} first (sync_base: after-pr): R tests final, run what it lists" or ("R land — merge the PR (auto_merge is on)" if code == "land" else code)
     text = text.format(integ=st["integration"], head=pr_head(st), base=pr_base(st), n=s.get("n", ""),
                        tours=os.path.relpath(os.path.join(OUT, "evidence", "tours", "index.md"), ROOT),
                        failing=", ".join(s.get("failing") or []) or "?", body=os.path.relpath(PR_BODY, ROOT))

@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quy trình chuẩn</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a team reference people scan and come back to
+   IDEA a transit line map: two lines (planning tab, dev tab) that meet at the final PR
+   PICTURE the route itself, six stations plus the human stop, drawn large in the first screen
+   COLOUR sky #4fb3e8 band, white, ink #10223a, orange #ff7a1a for what people must do
+   TYPE Outfit 600 + Inter
+   LAYOUT laptop: title + one-line ask over the full-width route; phone: route turns vertical */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e8eef6);--sky:light-dark(#4fb3e8,#163a5c);--skyInk:light-dark(#0b2540,#e8f4fc);--soft:light-dark(#eef6fc,#12233a);--line:light-dark(#d6e2ec,#24384f);--muted:light-dark(#4a5d72,#a8b8c9);--or:#ff7a1a;--orInk:light-dark(#b34a00,#ffa35c);--plan:light-dark(#1f6fb0,#7cc4f0);--dev:light-dark(#10223a,#e8eef6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;font-weight:600;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,4.6vw,50px)}
+h2{font-size:clamp(24px,2.6vw,30px);margin-bottom:14px}
+h3{font-size:18px;margin-bottom:8px}
+p{margin:0 0 12px}
+a{color:var(--plan)}
+code{font:14px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--soft);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.band{padding-block:clamp(28px,4vw,60px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{background:var(--sky);color:var(--skyInk);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + clamp(28px,4vw,56px))}
+.lead{font-size:clamp(17px,1.6vw,20px);max-width:62ch;margin-top:12px}
+.lead b{color:var(--skyInk)}
+.map{margin-top:28px;background:var(--bg);color:var(--ink);border-radius:14px;padding:22px clamp(14px,2vw,28px) 18px}
+.lineName{display:flex;align-items:center;gap:10px;font:600 15px Outfit,sans-serif;margin:4px 0 8px}
+.chip{width:28px;height:8px;border-radius:4px}
+.route{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));position:relative;margin-bottom:18px}
+.route::before{content:"";position:absolute;left:calc(50%/var(--n));right:calc(50%/var(--n));top:19px;height:8px;border-radius:4px;background:var(--c)}
+.st{position:relative;text-align:center;padding:0 6px}
+.dot{width:46px;height:46px;margin:0 auto 8px;border-radius:50%;background:var(--bg);border:7px solid var(--c);display:grid;place-items:center;font:700 16px Outfit,sans-serif;position:relative}
+.st b{display:block;font:600 15px/1.25 Outfit,sans-serif}
+.st span{display:block;font-size:13px;color:var(--muted);line-height:1.35;margin-top:3px}
+.st code{font-size:12.5px}
+.human .dot{background:var(--or);border-color:var(--or);color:#fff}
+.human b{color:var(--orInk)}
+.join{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--muted);border-top:1px dashed var(--line);padding-top:12px}
+.join i{font-style:normal;color:var(--orInk);font-weight:600}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,40px)}
+.panel{border:1px solid var(--line);border-radius:12px;padding:20px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{font:600 14px Outfit,sans-serif;color:var(--muted)}
+td:first-child{font-weight:600}
+pre{background:var(--soft);border-radius:10px;padding:14px 16px;overflow-x:auto;font:13.5px/1.55 ui-monospace,Menlo,monospace;margin:0}
+.rules{counter-reset:r;list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 28px}
+.rules li{counter-increment:r;display:grid;grid-template-columns:34px 1fr;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.rules li::before{content:counter(r);font:700 22px Outfit,sans-serif;color:var(--plan)}
+.rules li.hot::before{color:var(--or)}
+.check label{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.check input{width:20px;height:20px;margin-top:2px;accent-color:var(--or);flex:none}
+.check input:checked+span{color:var(--muted);text-decoration:line-through}
+.alt{background:var(--soft)}
+.tag{display:inline-block;font:600 12.5px Inter,sans-serif;padding:2px 8px;border-radius:20px;background:var(--soft);color:var(--plan);white-space:nowrap}
+.tag.dev{color:var(--dev)}
+footer{color:var(--muted);font-size:14px}
+.roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:16px}
+.role{border:1px solid var(--line);border-radius:12px;padding:18px 18px 14px;background:var(--bg);display:flex;flex-direction:column;gap:8px}
+.role h3{display:flex;align-items:center;gap:10px;margin:0}
+.role h3 i{width:12px;height:12px;border-radius:50%;background:var(--c);flex:none}
+.role dl{margin:0;display:grid;grid-template-columns:5.6em 1fr;gap:6px 10px;font-size:14.5px}
+.role dt{color:var(--muted);font-weight:500}
+.role dd{margin:0}
+.role.key{border-color:var(--or)}
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;counter-reset:f;margin-top:6px}
+.flow li{list-style:none;counter-increment:f;padding:16px 16px 18px 0;border-top:8px solid var(--plan);position:relative}
+.flow li+li{padding-left:16px}
+.flow li.h{border-top-color:var(--or)}
+.flow li::before{content:counter(f);font:700 28px Outfit,sans-serif;color:var(--plan);display:block;margin-bottom:4px}
+.flow li.h::before{color:var(--or)}
+.flow b{display:block;font:600 17px/1.25 Outfit,sans-serif;margin-bottom:4px}
+.flow span{font-size:14.5px;color:var(--muted)}
+.flow ol{margin:0;padding:0}
+.card{background:var(--dev);color:var(--bg);border-radius:12px;padding:16px 18px;font:13.5px/1.6 ui-monospace,Menlo,monospace;overflow-x:auto}
+.card div{white-space:pre}
+.card i{font-style:normal;color:var(--or)}
+.note{font-size:14.5px;color:var(--muted)}
+.ex{display:grid;gap:0;margin-top:18px}
+.step{display:grid;grid-template-columns:64px minmax(0,1.15fr) minmax(0,1fr);gap:8px 22px;padding:18px 0;border-top:1px solid var(--line)}
+.step .no{font:700 30px/1 Outfit,sans-serif;color:var(--plan)}
+.step.dev .no{color:var(--dev)}
+.step h3{margin:0 0 6px}
+.step .tab{display:inline-block;font:600 12.5px Inter,sans-serif;padding:2px 9px;border-radius:20px;margin-bottom:8px;background:color-mix(in srgb,var(--plan) 14%,transparent);color:var(--plan)}
+.step.dev .tab{background:var(--dev);color:var(--bg)}
+.say{background:var(--soft);border-left:4px solid var(--plan);border-radius:6px;padding:10px 12px;font:14px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.step.dev .say{border-left-color:var(--dev)}
+.step dl{margin:0;display:grid;grid-template-columns:6.2em minmax(0,1fr);gap:6px 10px;font-size:14.5px}
+.step dt{color:var(--muted);font-weight:500}
+.step dd{margin:0}
+.step dd.you{color:var(--orInk);font-weight:600}
+.app{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}
+.app.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.stackrow{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.stackrow span{font:600 13.5px Inter,sans-serif;padding:4px 10px;border-radius:20px;border:1px solid var(--line)}
+.app div{border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:14.5px}
+.app b{display:block;font:600 15px Outfit,sans-serif;margin-bottom:4px}
+@media(max-width:1000px){.app.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:860px){.app.four{grid-template-columns:minmax(0,1fr)}.step{grid-template-columns:48px minmax(0,1fr)}.step>dl{grid-column:2}.app{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:860px){.cols,.rules{grid-template-columns:minmax(0,1fr)}.flow{grid-template-columns:repeat(2,minmax(0,1fr))}.flow li:nth-child(3){padding-left:0}}
+@media(max-width:480px){.flow{grid-template-columns:minmax(0,1fr)}.flow li{padding-left:0!important}}
+@media(max-width:640px){
+.route{grid-template-columns:minmax(0,1fr)}
+.route::before{left:22px;right:auto;width:8px;top:20px;bottom:20px;height:auto}
+.st{display:grid;grid-template-columns:46px 1fr;gap:12px;text-align:left;padding:0 0 14px}
+.dot{margin:0}
+table{font-size:13px}th,td{padding:8px 6px}
+.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:3px 0;display:grid;grid-template-columns:7.5em 1fr;gap:10px}.stack td::before{content:attr(data-l);color:var(--muted);font-weight:500}
+}
+@media(prefers-reduced-motion:no-preference){.human .dot{animation:pulse 2.4s ease-in-out infinite}@keyframes pulse{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--or) 25%,transparent)}}}
+</style>
+</head>
+<body>
+<header class="band hero">
+  <div class="wrap">
+    <h1>Lập kế hoạch, chạy dev, rồi mở PR</h1>
+    <p class="lead">Hai tab. <b>bmad</b> lập kế hoạch, <b>dev-runner</b> code, test và đưa tới PR. Người làm bốn việc: chốt quyết định, duyệt hành trình và kế hoạch, <b>tự tay đi thử app</b>, rồi OK cho push và merge PR.</p>
+    <p style="margin-top:10px;font-weight:600">Ví dụ cụ thể, có lệnh gõ nguyên văn: <a href="#vi-du" style="color:var(--skyInk)">app “Sổ thu chi” (nhỏ)</a> · <a href="#cam-do" style="color:var(--skyInk)">phần mềm tiệm cầm đồ (Next.js + Tauri + sidecar)</a></p>
+    <div class="map" aria-label="Sơ đồ quy trình">
+      <div class="lineName"><span class="chip" style="background:var(--plan)"></span>Tab lập kế hoạch · plugin bmad · không nhớ bước thì gõ <code>/bmad:next</code></div>
+      <div class="route" style="--n:6;--c:var(--plan)" id="plan"></div>
+      <div class="lineName"><span class="chip" style="background:var(--dev)"></span>Tab dev · plugin dev-runner · chế độ Auto</div>
+      <div class="route" style="--n:4;--c:var(--dev)" id="dev"></div>
+      <div class="join"><i>Cam</i> = việc của người. Mọi bước khác do Claude làm và ghi lại.</div>
+    </div>
+  </div>
+</header>
+
+<section class="band">
+  <div class="wrap cols">
+    <div>
+      <h2>Một hành trình đi suốt, để người vẫn hiểu sản phẩm</h2>
+      <p>AI viết phần lớn code thì người làm dễ mất hình dung. Cách chữa: 3–7 <b>hành trình người dùng</b> viết bằng lời thường, có người dùng cụ thể và dữ liệu thật. Cùng một hành trình đi qua bốn chặng:</p>
+      <ol class="flow" id="flow"></ol>
+      <p class="note">Ví dụ một hành trình: “Thu ngân bán nhẫn 18K giá 12.500.000đ, khách trả 13.000.000đ tiền mặt → thấy tiền thối 500.000đ, tồn kho còn 2”.</p>
+    </div>
+    <div>
+      <h2>Mỗi lần dừng là một thẻ</h2>
+      <p>Không còn phải hỏi “thiếu gì, làm gì tiếp”. Lúc dừng, lúc mở tab mới và trong <code>/dev-runner:status</code> đều có cùng một thẻ. Gõ <code>/dev-runner:continue</code> là plugin làm đúng bước trên thẻ.</p>
+      <div class="card" aria-label="Ví dụ thẻ dừng"><div>NEXT: <i>walkthrough</i> (stop)  ·  finish: pr</div><div>Done:    6/6 story merged; tests pass; report</div><div>Missing: <i>your hands-on walkthrough</i></div><div>PR:      #45 open · checks 5✓ · review: approved</div><div>Next:    chạy app, nạp dữ liệu mẫu, đi theo tour</div><div>Choose:  continue · stop here</div></div>
+      <p class="note" style="margin-top:12px">Tới PR theo <code>dev_runner.finish</code>: <b>pr</b> (mặc định) hỏi một lần rồi push và mở PR · <b>merged</b> theo tiếp CI, comment review, conflict tới khi merge · <b>report</b> dừng ở báo cáo. Nhánh và đích PR lấy theo bàn giao của từng epic, đổi riêng lúc duyệt.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="vi-du">
+  <div class="wrap">
+    <h2>Ví dụ từ đầu tới cuối: app “Sổ thu chi”</h2>
+    <p style="max-width:72ch">Một app web nhỏ cho một người: ghi khoản thu, khoản chi theo danh mục, xem tổng tháng, sửa và xoá khoản ghi nhầm. Track <b>Quick Flow</b>, khoảng 4 story, xong trong một epic. Ô xám là câu bạn gõ, chép được nguyên văn. Dòng cam là việc bạn phải tự quyết.</p>
+    <div class="app">
+      <div><b>Hành trình 1 · Ghi một khoản chi</b>Số dư 2.000.000đ. Chi 45.000đ “Ăn trưa”, danh mục Ăn uống, hôm nay → số dư 1.955.000đ, khoản chi đứng đầu danh sách.</div>
+      <div><b>Hành trình 2 · Xem tổng tháng 12</b>Thu 15.000.000đ, chi 9.350.000đ → còn 5.650.000đ; Ăn uống chiếm nhiều nhất, 3.200.000đ.</div>
+      <div><b>Hành trình 3 · Sửa khoản ghi nhầm</b>Sửa 450.000đ thành 45.000đ → số dư và tổng tháng tự cập nhật. Xoá thì phải xác nhận.</div>
+    </div>
+    <div class="ex" id="ex"></div>
+    <p class="note" style="margin-top:14px">Quên bước nào thì gõ <code>/bmad:next</code> ở tab kế hoạch, hoặc <code>/dev-runner:status</code> ở tab dev. Câu chữ Claude trả lời có thể khác ví dụ một chút, nhưng thứ tự các bước là như vậy.</p>
+  </div>
+</section>
+
+<section class="band" id="cam-do">
+  <div class="wrap">
+    <h2>Ví dụ lớn hơn: phần mềm tiệm cầm đồ</h2>
+    <p style="max-width:76ch">App desktop cho quầy, 2–3 nhân viên, dữ liệu nằm trên máy. Có tiền và dữ liệu cá nhân (CCCD), nên dùng track <b>BMad Method</b>, soát bảo mật ở mức <code>strict</code>, và chia làm nhiều epic. Khác ví dụ thu chi ở bốn chỗ: có câu hỏi nghiệp vụ người phải chốt, có bước kiến trúc và bảo mật, việc được chia theo từng phần (Next.js, Rust, Python) để chạy song song, và có đi thử trên bản desktop thật.</p>
+    <div class="stackrow"><span>Next.js: giao diện quầy (static export)</span><span>Tauri (Rust): vỏ desktop, SQLite</span><span>Sidecar Python: đọc CCCD, xuất báo cáo Excel</span><span>Sidecar Rust: in biên nhận máy in nhiệt, sao lưu mã hoá</span></div>
+    <div class="app four">
+      <div><b>Hành trình 1 · Nhận cầm</b>Khách Trần Thị B, quét CCCD → tự điền họ tên, số CCCD. Nhẫn vàng 18K 2 chỉ, định giá 9.000.000đ, cho vay 7.000.000đ, lãi 3%/tháng, kỳ hạn 30 ngày → in biên nhận, hợp đồng “Đang cầm”.</div>
+      <div><b>Hành trình 2 · Đóng lãi, gia hạn</b>Ngày 30, khách đóng 210.000đ tiền lãi → hạn mới cộng thêm 30 ngày, in phiếu thu.</div>
+      <div><b>Hành trình 3 · Chuộc đồ</b>Ngày 15, khách trả 7.000.000đ + lãi 15 ngày 105.000đ = 7.105.000đ → hợp đồng “Đã chuộc”, in phiếu, trả nhẫn.</div>
+      <div><b>Hành trình 4 · Quá hạn</b>Quá hạn 10 ngày → danh sách cảnh báo; quản lý duyệt chuyển “Chờ thanh lý”. Thu ngân không làm được bước này.</div>
+    </div>
+    <div class="ex" id="ex2"></div>
+    <p class="note" style="margin-top:14px">Số liệu là ví dụ. Mức lãi và cách tính lãi là quyết định của chủ tiệm, theo quy định hiện hành. Plugin hỏi, không tự chọn.</p>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap cols">
+    <div>
+      <h2>Cài đặt, mỗi máy một lần</h2>
+      <div class="scroll"><table class="stack">
+        <thead><tr><th>Việc</th><th>VS Code</th><th>Terminal</th></tr></thead>
+        <tbody>
+          <tr><td data-l="Việc">Marketplace</td><td data-l="VS Code"><code>/plugins</code> → Marketplaces → thêm <code>odoowallet/claude-code-bmad-skills</code></td><td data-l="Terminal"><code>/plugin marketplace add odoowallet/claude-code-bmad-skills</code></td></tr>
+          <tr><td data-l="Việc">Plugin</td><td data-l="VS Code">Plugins → cài <code>bmad</code> và <code>dev-runner</code>, chọn <b>Install for you</b></td><td data-l="Terminal"><code>/plugin install bmad@bmad-method-harness</code>, rồi <code>/plugin install dev-runner@bmad-method-harness</code></td></tr>
+          <tr><td data-l="Việc">Cập nhật</td><td data-l="VS Code">Marketplaces cập nhật <b>trước</b>, rồi từng plugin, rồi mở tab mới</td><td data-l="Terminal"><code>/plugin marketplace update bmad-method-harness</code></td></tr>
+          <tr><td data-l="Việc">Kiểm tra</td><td data-l="VS Code" colspan="2">Tab mới, gõ <code>/bmad:</code> và <code>/dev-runner:</code>: phải thấy danh sách lệnh của cả hai</td></tr>
+        </tbody>
+      </table></div>
+      <p style="margin-top:12px;font-size:14px;color:var(--muted)">Tùy chọn: <code>bmad-cq-gate</code> bắt chốt câu hỏi mở trước khi code; <code>pixi-env</code> cho dự án dùng pixi.</p>
+    </div>
+    <div>
+      <h2>Thiết lập dự án, một lần</h2>
+      <p>Gõ <code>/bmad:init</code> và chọn track: <span class="tag">Quick Flow</span> tính năng nhỏ, 1–15 story · <span class="tag">BMad Method</span> sản phẩm lớn · <span class="tag">Enterprise</span> có bảo mật, tuân thủ. Dự án có code sẵn: thêm <code>bmad:document-project</code>.</p>
+      <p>Cả nhóm chốt chung trong <code>bmad-output/config.yaml</code>:</p>
+<pre>publish:
+  mention_bmad: false      # code, commit, PR không nhắc tên công cụ
+testing:
+  e2e:
+    scope: affected        # chỉ E2E bị ảnh hưởng
+    when: end-of-epic      # chạy một lần khi hết epic
+security:
+  level: standard          # strict = mọi story soát bảo mật kỹ
+  dep_check: auto          # tự chọn công cụ kiểm tra thư viện; thiếu thì
+                           # chỉ liệt kê để duyệt, không tự cài
+evidence:
+  seed: "pixi run seed-demo"  # nạp dữ liệu mẫu cho tour
+dev_runner:
+  allow_all: true          # không hỏi quyền, trừ sàn an toàn; có log
+  log: true
+  walkthrough: before-merge  # người tự đi thử trước khi merge
+  finish: pr               # report | pr | merged
+  auto_merge: false        # true + finish: merged = tự merge khi
+                           # đã approve và CI xanh
+  test_focused: "pixi run test {paths}"
+  test_full: "pixi run test"</pre>
+      <p style="margin-top:12px">VS Code: Settings → <code>claudeCode.initialPermissionMode</code> = acceptEdits. Khi chạy dev, chọn <b>Auto</b> dưới ô chat.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band alt">
+  <div class="wrap">
+    <h2>Mười hai quy tắc chung</h2>
+    <ol class="rules" id="rules"></ol>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Mỗi vai trò làm gì</h2>
+    <p style="color:var(--muted);max-width:70ch">Nhóm nhỏ thì một người kiêm nhiều vai, nhưng mỗi phần vẫn có người chịu trách nhiệm. Bản đầy đủ: <code>docs/huong-dan-theo-vai-tro.md</code>.</p>
+    <div class="roles" id="roles"></div>
+  </div>
+</section>
+
+<section class="band alt">
+  <div class="wrap">
+    <h2>Gặp tình huống này thì làm gì</h2>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>Tình huống</th><th>Làm gì</th><th>Tab</th></tr></thead>
+      <tbody id="cases"></tbody>
+    </table></div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap cols">
+    <div>
+      <h2>Trước khi mở PR cuối</h2>
+      <div class="check" id="check"></div>
+    </div>
+    <div>
+      <h2>Bảng lệnh nhanh</h2>
+      <div class="scroll"><table class="stack">
+        <thead><tr><th>Lệnh</th><th>Dùng khi</th></tr></thead>
+        <tbody id="cmds"></tbody>
+      </table></div>
+    </div>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="wrap">Bản đầy đủ nằm trong repo: <code>docs/quy-trinh-chuan.md</code>; tra cứu chi tiết ở <code>docs/huong-dan-su-dung.md</code>. Plugin <b>bmad</b> không viết code. Plugin <b>dev-runner</b> chỉ push nhánh tích hợp sau một lần OK, không force push, không deploy, chỉ tự merge PR khi nhóm bật <code>auto_merge</code>.</div>
+</footer>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const code=s=>esc(s).replace(/`([^`]+)`/g,"<code>$1</code>");
+const plan=[
+ ["1","Yêu cầu","`bmad:prd` · Quick Flow: `bmad:tech-spec` · có giao diện: `bmad:ux`"],
+ ["2","Hành trình","`bmad:journeys`: người dùng, dữ liệu thật, từng bước. Người duyệt bằng lời",1],
+ ["3","Kiến trúc","`bmad:architecture`, có mục dữ liệu mẫu · Enterprise thêm `bmad:devops`, `bmad:threat-model`"],
+ ["4","Chia story","`bmad:epics-and-stories`: AC dạng ví dụ, dòng Journey, E2E, Security"],
+ ["5","Cổng kiểm tra","`bmad:readiness-check` phải PASS; hành trình critical thiếu story hay E2E là FAIL"],
+ ["6","Bàn giao","`bmad:sprint-planning` → `bmad:parallel-plan` → `bmad:handoff`"]];
+const dev=[
+ ["7","Chạy dev","`/dev-runner:run`: code, review, merge, test, gỡ xung đột, sửa lỗi, bảo mật, soi bug, chụp tour"],
+ ["✓","Duyệt một lần","Trả lời “ok” cho kế hoạch chạy",1],
+ ["Thử","Tự đi thử","Mở `evidence/tours/`, chạy app, đi từng bước, tick. Kể chỗ bất ngờ",1],
+ ["PR","OK một lần","Plugin push, mở PR, sửa CI và review. Người merge (hoặc `auto_merge`)",1]];
+const ex=[
+ ["1","plan","Khởi tạo dự án","/bmad:init\nApp sổ thu chi cá nhân, web, một người dùng, React + SQLite.",
+  "Hỏi vài câu về quy mô, rồi đề xuất track Quick Flow.","`bmad-output/config.yaml`, `project-context.md`, `decision-log.md`","Trả lời “ok Quick Flow”. Mở `config.yaml`, đặt `languages.communication: vi`."],
+ ["2","plan","Viết yêu cầu kỹ thuật","/bmad:tech-spec\nGhi thu/chi theo danh mục, xem tổng theo tháng, sửa và xoá khoản ghi. Tiền là VND.",
+  "Viết spec. Gặp chỗ chưa rõ thì nêu câu hỏi kèm phương án, ví dụ “một ví hay nhiều ví?”.","`tech-spec.md`, câu hỏi trong `cq-log.md`","Chốt từng câu: “một ví, chỉ VND, chưa cần đăng nhập”."],
+ ["3","plan","Viết hành trình người dùng","/bmad:journeys",
+  "Đề xuất 3 hành trình ở trên, mỗi bước ghi “làm gì → thấy gì → màn hình nào”, kèm dữ liệu thật và các nhánh lỗi.","`journeys.md`","Đọc như người dùng thật. Sửa nếu cần (“thêm nhánh: nhập số âm thì báo lỗi”), rồi trả lời “ok”."],
+ ["4","plan","Chia story","/bmad:epics-and-stories",
+  "Lập epic 1 với 4 story: 1.1 dữ liệu và dữ liệu mẫu, 1.2 ghi khoản (hành trình 1), 1.3 tổng tháng (hành trình 2), 1.4 sửa và xoá (hành trình 3). AC viết dạng ví dụ: “Given số dư 2.000.000đ, when chi 45.000đ, then số dư 1.955.000đ”.","`epics.md`, `stories/1.1…1.4.story.md`","Duyệt danh sách epic trước khi Claude viết từng story."],
+ ["5","plan","Cổng kiểm tra","/bmad:readiness-check",
+  "Opus soát chéo: bước nào của hành trình chưa có story, hành trình nào chưa có E2E, story nào thiếu dòng Security.","PASS, hoặc danh sách cần sửa","CONCERNS hay FAIL thì nói “sửa theo báo cáo”, rồi chạy lại tới khi PASS."],
+ ["6","plan","Xếp wave và bàn giao","/bmad:sprint-planning\n/bmad:parallel-plan\n/bmad:handoff",
+  "Wave 1: 1.1. Wave 2: 1.2 và 1.3 chạy song song. Wave 3: 1.4. Ghi bản bàn giao cho tab dev.","`parallelization-plan.md`, `handoff-manifest.json`","Không cần quyết gì, chỉ đọc lướt."],
+ ["7","dev","Mở tab dev, chạy","/dev-runner:run",
+  "In kế hoạch chạy: các wave, model (code sonnet, review opus), lệnh test, cách chạy app, dòng PR (`integration/next → main`, finish: pr).","Một tin nhắn kế hoạch, chờ bạn OK","Mở tab mới, chọn chế độ Auto dưới ô chat. Kiểm lệnh test và cách chạy app, rồi trả lời “ok” (hoặc “ok, test là npm test”)."],
+ ["8","dev","Chờ chạy hết các wave","(không gõ gì)",
+  "Mỗi sự kiện một dòng: “✓ 1.1 merged · đang chạy 1.2, 1.3”. Tự review, merge, test, gỡ xung đột, sửa lỗi, quét secret, soi bug, chụp tour.","Báo cáo, ảnh trong `evidence/`, tour trong `evidence/tours/`","Bị ngắt (gập máy, hết quota) thì mở tab mới, gõ `/dev-runner:continue`."],
+ ["9","dev","Tự tay đi thử","(thẻ dừng ở walkthrough)\nBước 3 số dư hiện 1955000, thiếu dấu chấm ngăn cách.",
+  "Hiện lệnh chạy app (`npm run dev`), lệnh nạp dữ liệu mẫu (`npm run seed`) và 3 file tour có ảnh từng bước. Ghi lại chỗ bạn thấy lạ, đề xuất sửa.","Ghi chú trong báo cáo, một bản sửa nếu bạn đồng ý","Chạy app, đi theo từng tour, tick từng bước. Lỗi thì nói “ok sửa”. Xong thì nói “đã đi thử xong”."],
+ ["10","dev","Push và mở PR","ok push",
+  "Hỏi quyền đúng một lần cho lần push đầu, rồi push nhánh tích hợp và mở PR với mô tả viết sẵn.","PR #1 trên GitHub","Bấm Allow ở hộp hỏi quyền. Đó là lần OK duy nhất."],
+ ["11","dev","Review và merge","/dev-runner:continue",
+  "CI đỏ hoặc có comment review: sửa trên nhánh fix, opus review, push lên PR, soạn sẵn câu trả lời. Thẻ dừng báo “sẵn sàng merge”.","PR xanh, có approve","Bấm Merge trên GitHub (hoặc bật `auto_merge` để plugin tự merge)."],
+ ["12","plan","Rút kinh nghiệm","/bmad:retrospective",
+  "Tổng kết điều làm tốt, điều vướng, và đưa bài học vào epic sau.","`retrospective-epic-1.md`","Epic sau bắt đầu lại từ bước 3 hoặc 4."]];
+const ex2=[
+ ["1","plan","Khởi tạo","/bmad:init\nPhần mềm quản lý tiệm cầm đồ, app desktop Tauri, giao diện Next.js, sidecar Python (đọc CCCD, xuất báo cáo) và sidecar Rust (in biên nhận, sao lưu mã hoá). SQLite trên máy, 2–3 nhân viên.",
+  "Đề xuất track BMad Method vì có nhiều epic, tiền và dữ liệu cá nhân.","`config.yaml`, `project-context.md`","“ok BMad Method”. Trong `config.yaml` đặt `security.level: strict` và `languages.communication: vi`."],
+ ["2","plan","Yêu cầu sản phẩm","/bmad:prd",
+  "Hỏi từng nhóm chức năng: hợp đồng, lãi, gia hạn, chuộc, thanh lý, báo cáo, phân quyền. Nêu câu hỏi kèm phương án: “lãi tính theo ngày hay theo tháng?”, “làm tròn tới đâu?”, “mức lãi tối đa?”, “ai được duyệt thanh lý?”.","`prd.md`, các câu hỏi trong `cq-log.md`","Chủ tiệm chốt từng câu: “lãi theo ngày, tròn tới 1.000đ, quản lý mới được duyệt thanh lý”. Chưa chắc thì chốt tạm, có ghi điều kiện xem lại."],
+ ["3","plan","Hành trình người dùng","/bmad:journeys",
+  "Đề xuất 4 hành trình ở trên, có người dùng (thu ngân, quản lý), dữ liệu thật và các nhánh lỗi: CCCD mờ, máy in mất kết nối, khách trả thiếu.","`journeys.md`","Đọc như đang đứng quầy. Sửa số liệu cho đúng tiệm mình, rồi “ok”."],
+ ["4","plan","Giao diện","/bmad:ux",
+  "Màn hình quầy: tìm hợp đồng bằng mã hoặc CCCD, phím tắt, khổ in biên nhận 80mm, các trạng thái rỗng, lỗi, đang in.","`DESIGN.md`, `EXPERIENCE.md`","Duyệt bố cục quầy và mẫu biên nhận."],
+ ["5","plan","Kiến trúc","/bmad:architecture",
+  "Các quyết định chính (ADR): Next.js `output: export` chạy trong Tauri; sidecar nói chuyện qua stdin/stdout JSON; tiền lưu số nguyên đồng; lãi tính ở đúng một module; dữ liệu CCCD mã hoá. Mỗi phần một thư mục riêng (`apps/web`, `src-tauri`, `sidecars/ocr-py`, `sidecars/printer-rs`). Mục dữ liệu mẫu: 20 hợp đồng, 3 tài khoản.","`architecture.md`","Lead chốt từng ADR, nhất là nơi tính lãi và cách mã hoá."],
+ ["6","plan","Bảo mật và đóng gói","/bmad:threat-model\n/bmad:devops",
+  "Ai xem được CCCD, log không lộ dữ liệu, bản sao lưu mã hoá, khoá nằm ở đâu. Đóng gói: `tauri build` kèm 2 sidecar, ký số bản cài, cập nhật tự động, máy Windows ở quầy.","`threat-model.md`, `devops-plan.md`","Chốt mức rủi ro chấp nhận được và ai giữ khoá sao lưu."],
+ ["7","plan","Chia story","/bmad:epics-and-stories",
+  "Epic 1 nền tảng (vỏ Tauri, SQLite, dữ liệu mẫu, khung sidecar). Epic 2 nhận cầm. Epic 3 lãi, gia hạn, chuộc. Epic 4 quá hạn, báo cáo. Story đụng tiền hoặc CCCD có `Security: sensitive`, AC bảo mật và test bảo mật. Mỗi story chỉ sở hữu thư mục của nó.","`epics.md`, `stories/*.story.md`","Duyệt danh sách epic. Kiểm AC tiền: “Given vay 7.000.000đ, lãi 3%/tháng, ngày 15, then lãi 105.000đ”."],
+ ["8","plan","Cổng kiểm tra","/bmad:readiness-check",
+  "Opus soát chéo. Story tiền hoặc CCCD thiếu AC bảo mật là FAIL. Hành trình critical (nhận cầm, chuộc) thiếu story hay E2E là FAIL.","PASS, hoặc danh sách cần sửa","“sửa theo báo cáo”, chạy lại tới khi PASS."],
+ ["9","plan","Bàn giao epic 2","/bmad:sprint-planning\n/bmad:parallel-plan\n/bmad:handoff",
+  "Ví dụ wave 1 của epic 2 chạy song song 3 story không đụng file nhau: 2.1 form nhận cầm (Next.js), 2.2 đọc CCCD (Python), 2.3 in biên nhận (Rust). PR của epic đi vào `develop`.","`handoff-manifest.json`","Mỗi lần chỉ bàn giao một epic."],
+ ["10","dev","Chạy dev","/dev-runner:run\nok, test: pnpm test · pixi run pytest · cargo test",
+  "Kế hoạch có app `web` (Next.js, `pnpm dev`, cổng 3000), model, lệnh test của từng phần, và dòng PR (`epic-2 → develop`). Story nhạy cảm được opus review riêng phần bảo mật; mỗi lần merge đều quét secret; cuối epic kiểm thư viện (pnpm, Python, Cargo).","Báo cáo, tour các hành trình nhận cầm","Chế độ Auto. Kiểm lệnh test của cả ba phần rồi “ok”."],
+ ["11","dev","Tự đi thử, trên bản desktop","pnpm tauri dev\nBước 2: CCCD bị chói thì đọc sai năm sinh.",
+  "Tour chụp giao diện Next.js trên trình duyệt với dữ liệu mẫu. Phần cần máy thật (máy in, camera) để bạn tự thử. Ghi chú: lỗi so với AC thì đề xuất sửa, câu hỏi nghiệp vụ thì đưa về tab kế hoạch.","Ghi chú trong báo cáo, bản sửa nếu bạn đồng ý","Chạy bản desktop, quét một CCCD mẫu, in một biên nhận thật, đi hết tour. Xong thì nói “đã đi thử xong”."],
+ ["12","dev","PR vào develop","ok push\n/dev-runner:continue",
+  "Push nhánh epic, mở PR vào `develop`, rồi xử lý CI đỏ và comment review.","PR của epic 2","Bấm Allow một lần. Merge trên GitHub. Với phần mềm có tiền, nên để người merge (`auto_merge: false`)."],
+ ["13","plan","Epic tiếp theo","/bmad:retrospective\n/bmad:handoff",
+  "Rút bài học từ epic 2, rồi bàn giao epic 3. Nhánh và đích PR tự lấy theo bàn giao mới, không phải sửa config.","Bàn giao epic 3","Ở tab dev mở tab mới, gõ `/dev-runner:run` cho epic 3."]];
+const exHtml=a=>a.map(([n,tab,title,say,does,get,you])=>`<div class="step ${tab}"><div class="no">${esc(n)}</div><div><span class="tab">${tab==="dev"?"Tab dev":"Tab kế hoạch"}</span><h3>${esc(title)}</h3><div class="say">${esc(say)}</div></div><dl><dt>Claude làm</dt><dd>${code(does)}</dd><dt>Bạn nhận</dt><dd>${code(get)}</dd><dt>Bạn quyết</dt><dd class="you">${code(you)}</dd></dl></div>`).join("");
+document.getElementById("ex").innerHTML=exHtml(ex);
+document.getElementById("ex2").innerHTML=exHtml(ex2);
+const flow=[
+ ["Kịch bản nghiệm thu","Viết khi lập kế hoạch (`bmad:journeys`). Người duyệt trước khi có code",1],
+ ["Test E2E","Dev viết `e2e/journeys/<tên>.spec.ts` theo đúng từng bước"],
+ ["Tour có ảnh","Hết epic, plugin chạy hành trình trên app thật, chụp ảnh từng bước, mỗi bước một ô tick"],
+ ["Tự tay đi thử","Người chạy app, đi lại tour 20–30 phút. Lỗi thì sửa, chưa rõ thì về tab kế hoạch",1]];
+document.getElementById("flow").innerHTML=flow.map(([t,d,h])=>`<li class="${h?"h":""}"><b>${esc(t)}</b><span>${code(d)}</span></li>`).join("");
+const st=a=>a.map(([n,t,d,h])=>`<div class="st${h?" human":""}"><div class="dot">${esc(n)}</div><div><b>${esc(t)}</b><span>${code(d)}</span></div></div>`).join("");
+document.getElementById("plan").innerHTML=st(plan);
+document.getElementById("dev").innerHTML=st(dev);
+
+const rules=[
+ ["Kế hoạch trước, code sau. Chưa có story `ready-for-dev` thì không code."],
+ ["Không sửa phần đã khóa của story: Acceptance Criteria, Dev Notes, Testing."],
+ ["Quyết định có số hiệu: lựa chọn quan trọng đi qua `bmad:cq`, ghi vào decision log.",1],
+ ["Duyệt một lần. Việc cần quyết được gác lại, không dừng cả lượt chạy.",1],
+ ["Push có kiểm soát: chỉ nhánh tích hợp, sau một lần OK, không force. Người merge PR, trừ khi bật `auto_merge`.",1],
+ ["Model cố định: code dùng sonnet, mọi review dùng opus."],
+ ["Test theo kế hoạch: vùng xung đột sau mỗi merge, E2E khi hết epic, full ở PR cuối."],
+ ["Sửa lỗi đúng gốc. Không sửa test cho xanh, không bỏ test."],
+ ["Bảo mật nằm trong kế hoạch: story đụng đăng nhập, phân quyền, tiền, dữ liệu cá nhân, input ngoài, upload, admin, API công khai thì đánh dấu `Security: sensitive`, kèm AC và test bảo mật. Không commit secret.",1],
+ ["`allow_all` có sàn an toàn: push, `reset --hard`, deploy, `sudo` luôn bị hỏi. Mọi lệnh có log."],
+ ["Tab gọn: hết phase lớn thì mở tab mới. Trạng thái nằm trong file, không mất gì."],
+ ["Người phải hiểu sản phẩm: duyệt hành trình trước khi code, tự tay đi thử cuối mỗi epic. Báo cáo xanh không thay được việc tự dùng app.",1]];
+document.getElementById("rules").innerHTML=rules.map(([t,h])=>`<li class="${h?"hot":""}"><span>${code(t)}</span></li>`).join("");
+
+const roles=[
+ ["QA","#ff7a1a",1,"Cùng PO viết hành trình người dùng; soát AC kiểm được; duyệt Testing, E2E, Security tests; cùng dev đi thử tour","`bmad:journeys` · `testing.e2e`, `final_pr_requirements` · `/dev-runner:bugs` · `/dev-runner:fix` · `bmad:investigate` · `bmad:consolidate` (nợ test)","Chính sách E2E, test bắt buộc ở PR cuối, ký phần test"],
+ ["DevOps","#1f6fb0",1,"Kế hoạch môi trường, CI/CD, secret, rollback; story hạ tầng; CI chạy full test hằng đêm","`bmad:devops` → `devops-plan.md` · `testing.nightly_ci` · `bmad:preflight --for dev`","Deploy, pipeline, cài công cụ kiểm tra thư viện. Agent không bao giờ tự deploy hay push"],
+ ["Bảo mật","#c0392b",1,"Threat model, rà control ASVS, tuân thủ, abuse case; duyệt story `sensitive`","`bmad:threat-model` · `bmad:cybersec` · `security.level` · xử lý secret, lỗ hổng, S-n bị gác","Mức ASVS, rủi ro chấp nhận (có người ký), ký phần bảo mật PR cuối"],
+ ["PO / BA","#4fb3e8",0,"Yêu cầu, nghiệp vụ, hành trình người dùng, câu hỏi mở","`bmad:prd` / `bmad:tech-spec` · `bmad:journeys` · `bmad:bpm` · `bmad:research` · `bmad:cq` · `bmad:correct-course`","Phạm vi, ưu tiên, duyệt hành trình (kịch bản nghiệm thu), CQ nghiệp vụ"],
+ ["Tech lead","#10223a",0,"Kiến trúc, chia story, xếp wave, bàn giao, rút bài học","`bmad:architecture` · `bmad:epics-and-stories` · `bmad:parallel-plan` · `bmad:readiness-check` · `bmad:handoff` · `bmad:retrospective`","ADR, phạm vi file mỗi story, duyệt kế hoạch chạy, merge PR cuối"],
+ ["UX / UI","#8e44ad",0,"Kiểm kê giao diện có sẵn, thiết kế phần mới theo đó","`bmad:ux` Adopt → `current-ui.md`, Create → `DESIGN.md`, `EXPERIENCE.md`","Token, component mới (qua CQ)"],
+ ["Dev","#2e7d32",0,"Chạy dev trong tab dev; tự tay đi thử các tour cuối epic; code tay thì chỉ sửa trong Owned Scope","`/dev-runner:run` · `:continue` · `:finish` · `:fix` · `:sync`","OK cho push và mở PR; xác nhận đã đi thử"]];
+document.getElementById("roles").innerHTML=roles.map(([n,c,k,what,cmd,dec])=>`<div class="role${k?" key":""}" style="--c:${c}"><h3><i></i>${esc(n)}</h3><dl><dt>Làm gì</dt><dd>${code(what)}</dd><dt>Lệnh</dt><dd>${code(cmd)}</dd><dt>Quyết định</dt><dd>${code(dec)}</dd></dl></div>`).join("");
+
+const cases=[
+ ["Thêm task giữa chừng","“thêm story cho epic N: …” → `bmad:parallel-plan` → `bmad:handoff`, rồi `/dev-runner:continue` và trả lời “ok” cho story mới","kế hoạch → dev"],
+ ["Yêu cầu thay đổi","`bmad:correct-course`, rồi như dòng trên","kế hoạch"],
+ ["Có bug","Đang chạy: `/dev-runner:fix <mô tả>`. Chưa rõ nguyên nhân: `bmad:investigate`","dev / kế hoạch"],
+ ["PR cuối báo conflict","`/dev-runner:sync`; PR vào nhánh khác thì `/dev-runner:sync develop`","dev"],
+ ["Có comment review trên PR","PR của lượt chạy: `/dev-runner:continue` (sửa, push lên PR). PR khác: `/dev-runner:pr-fix <số PR>`","dev"],
+ ["Không biết còn thiếu gì","Đọc thẻ dừng (`/dev-runner:status`), rồi `/dev-runner:continue`","dev"],
+ ["Đi thử thấy lạ","Kể cho Claude trong tab dev. Lỗi so với AC: plugin đề xuất sửa. App nên làm gì: mang về `bmad:cq` / `bmad:correct-course`","dev → kế hoạch"],
+ ["PR vào develop hay nhánh khác","Tự lấy theo bàn giao của epic. Muốn đổi riêng lượt này: nói lúc duyệt (“PR vào release/2.1”)","dev"],
+ ["Story bị gác vì “possible secret”","Xóa secret khỏi nhánh, đổi khóa nếu là thật. Báo nhầm thì xác nhận, agent merge với `--skip-secrets`","dev"],
+ ["Máy không có công cụ kiểm tra thư viện","Không sao: báo cáo liệt kê thư viện mới để duyệt, kèm gợi ý cài (`pixi add …`). Plugin không tự cài","dev"],
+ ["Bị ngắt: đóng tab, máy ngủ, hết quota","Tab mới, `/dev-runner:continue`. Story đã merge được bỏ qua","dev"],
+ ["Agent hỏi quyền hoài","Chọn Auto dưới ô chat; bật `dev_runner.allow_all`; vẫn hỏi thì `bmad:preflight --for dev`","dev"],
+ ["Muốn biết agent đã chạy gì","`/dev-runner:status`, rồi nhờ tóm tắt log","dev"],
+ ["Không biết làm gì tiếp","`/bmad:next` hoặc `/dev-runner:status`","cả hai"]];
+document.getElementById("cases").innerHTML=cases.map(([a,b,c])=>`<tr><td data-l="Tình huống">${esc(a)}</td><td data-l="Làm gì">${code(b)}</td><td data-l="Tab"><span class="tag">${esc(c)}</span></td></tr>`).join("");
+
+const checks=[
+ "Báo cáo dev-runner không còn story bị gác, hoặc đã có người quyết",
+ "E2E bị ảnh hưởng và full test trên nhánh tích hợp đều xanh",
+ "Đã `/dev-runner:sync`: chứa `main` mới nhất, không conflict",
+ "Đã `/dev-runner:bugs`; bug critical / high đã sửa hoặc đã quyết",
+ "Bảo mật: quét secret sạch; story nhạy cảm qua lượt soát bảo mật; thư viện không còn lỗ hổng high / critical (hoặc danh sách thư viện mới đã duyệt)",
+ "Đã tự tay đi thử các tour; ghi chú bất ngờ đã sửa hoặc đã chuyển về tab kế hoạch",
+ "Mỗi hành trình bị ảnh hưởng có E2E riêng và đang xanh",
+ "Mô tả PR viết bằng `bmad:report`, đủ mã task thật",
+ "Code, commit, tên nhánh không nhắc công cụ hay mã nội bộ (CQ-, D-…)"];
+document.getElementById("check").innerHTML=checks.map((t,i)=>`<label for="c${i}"><input type="checkbox" id="c${i}"><span>${code(t)}</span></label>`).join("");
+
+const cmds=[
+ ["/bmad:init","Bắt đầu dự án"],["/bmad:next","Không biết bước tiếp"],["bmad:journeys","Viết hành trình người dùng"],["bmad:cq","Có câu hỏi cần chốt"],["bmad:handoff","Sẵn sàng giao dev"],
+ ["/dev-runner:run","Chạy cả epic"],["/dev-runner:continue","Chạy tiếp, duyệt story mới"],["/dev-runner:status","Xem thẻ dừng, tiến độ, log"],["/dev-runner:finish","Từ báo cáo tới PR"],
+ ["/dev-runner:sync [nhánh]","Đồng bộ main hoặc nhánh chỉ định"],["/dev-runner:pr-fix <số PR>","Sửa theo comment review"],["/dev-runner:bugs","Soi bug trước PR"],["/dev-runner:fix <mô tả>","Sửa một bug cụ thể"],["bmad:report","Mô tả PR, comment task"]];
+document.getElementById("cmds").innerHTML=cmds.map(([c,u])=>`<tr><td data-l="Lệnh"><code>${esc(c)}</code></td><td data-l="Dùng khi">${esc(u)}</td></tr>`).join("");
+}
+</script>
+</body>
+</html>

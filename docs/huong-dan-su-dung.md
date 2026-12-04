@@ -662,6 +662,7 @@ Plugin không tự dán và không tự chạy. Nó chỉ soạn sẵn câu lệ
 
 | Lệnh | Dùng khi |
 |---|---|
+| `/bmad:status` | Không biết có gì đang chạy: liệt kê tab, agent, việc, thao tác cuối, còn chạy hay đã xong. Chỉ đọc, gõ ở tab nào cũng được |
 | `/dev-runner:continue` | Bị ngắt (đóng tab, máy ngủ, hết quota), đã trả lời story bị gác, hoặc muốn làm bước ghi trên thẻ dừng. Story đã merge được bỏ qua |
 | `/dev-runner:finish` | Đi từ báo cáo tới PR (và tới khi merge với `finish: merged`) |
 | `/dev-runner:status` | Xem tiến độ: story, bản sửa, kết quả đồng bộ `main` |

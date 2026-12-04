@@ -7,6 +7,8 @@ keywords: "BMAD, dev-runner, quy trình, Claude Code, VS Code"
 
 # Quy trình chuẩn: lập kế hoạch → chạy dev → PR
 
+> Bản trực quan, kèm hai ví dụ từng bước (app sổ thu chi, phần mềm tiệm cầm đồ Next.js + Tauri + sidecar): mở [quy-trinh-chuan.html](quy-trinh-chuan.html) trên trình duyệt.
+
 Tài liệu này dành cho mọi người trong nhóm, kể cả người mới. Làm đúng các bước dưới đây là đủ dùng hằng ngày. Mỗi vai trò (PO/BA, Tech lead, UX, Dev, QA, DevOps, Bảo mật) làm phần nào: xem [Hướng dẫn theo vai trò](huong-dan-theo-vai-tro.md). Khi cần chi tiết, xem [Hướng dẫn sử dụng](huong-dan-su-dung.md).
 
 Có hai plugin, mỗi cái một việc:
@@ -110,6 +112,8 @@ Sau báo cáo, `dev-runner` đi tiếp tới PR theo `dev_runner.finish`:
 
 Nhánh và đích của PR lấy theo bàn giao của **từng epic**, nên sang epic khác không phải sửa config. Muốn đổi riêng cho một lượt chạy, nói lúc duyệt kế hoạch.
 
+Muốn **mở PR sớm để có người review**, rồi mới làm phần dính tới nhánh đích (đồng bộ `develop`, gỡ xung đột, test lại): đặt `dev_runner.sync_base: after-pr`. Plugin mở PR trước, trong lúc chờ review thì đồng bộ `develop`, test lại, push. PR tự cập nhật.
+
 Mỗi lần dừng, plugin in **một thẻ** cố định thay vì để bạn phải hỏi "còn thiếu gì":
 
 ```
@@ -132,6 +136,15 @@ Chọn:      tiếp tục (/dev-runner:continue) · dừng ở đây
 5. Ở tab lập kế hoạch: `bmad:report` viết mô tả PR và comment cho task; `bmad:retrospective` rút bài học cho epic sau.
 
 ---
+
+### Ai điều phối, và làm sao biết có gì đang chạy
+
+Không có tiến trình điều phối chạy ngầm. **Chính tab Claude bạn đang mở là người điều phối.** Nó gọi các agent con (viết story, soát kế hoạch, code, review…), mỗi agent một việc, rồi gom kết quả về.
+
+- Trước khi gọi agent, tab nói một dòng: chạy mấy agent, việc gì, có chạy nền không. Mỗi agent xong thì báo một dòng.
+- Agent **chạy nền** vẫn làm tiếp sau khi tab đã trả lời xong. Lúc đó cuối tab có dòng *"⏳ … agent đang chạy nền …"*.
+- Gõ **`/bmad:status`** (ở tab nào cũng được) để xem từng tab và từng agent: việc gì, model, bắt đầu lúc nào, thao tác cuối, còn chạy hay đã xong. Nếu một agent *im lặng lâu* thì có thể nó đã dừng: quay lại tab đó và nhờ chạy lại bước ấy.
+- Trên VS Code, mỗi agent là một dòng thu gọn (Agent / Task) trong tab đã gọi nó; bấm vào để xem các bước.
 
 ## 4. Mười hai quy tắc chung
 
