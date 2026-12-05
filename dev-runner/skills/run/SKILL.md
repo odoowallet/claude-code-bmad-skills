@@ -195,7 +195,10 @@ run stands:
 
 1. `R sync` (main may have moved; skip it with `sync_base: after-pr`, where the sync with the PR's target comes after the PR opens), then `R tests final`, then do what it lists: `R test e2e` (testPolicy.e2e),
    then `R test full`, then any extra final-PR requirement in the integration worktree. Exit 1 is
-   a failure, 124 a timeout (say so; do not start it again by yourself). A failure → **Fix**, then re-run what failed.
+   a failure, 124 a timeout (say so; do not start it again by yourself). It waits in line when
+   another long test runs on the machine. If the user asks to run tests side by side, and the
+   project has no `dev_runner.test_env`, offer `R test-env detect` (README, "Test runs side by
+   side"). Never raise `test_parallel` without one. A failure → **Fix**, then re-run what failed.
    `R finish-set tests pass` (or `fail` while a fix is open).
 2. **Security**:
    - `R secrets final` scans the whole batch.

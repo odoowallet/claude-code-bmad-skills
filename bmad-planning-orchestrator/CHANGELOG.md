@@ -4,6 +4,13 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.39.1] — 2026-12-05
+
+### Changed
+- `config.yaml` template: `dev_runner.test_env` (commented). It is the isolated test
+  environment template that dev-runner 0.15.0 fills in per run, so several test runs can
+  share one machine.
+
 ## [0.39.0] — 2026-12-04
 
 ### Added: a guided flow for "Design from elsewhere" (Figma, a web page, screenshots)

@@ -117,27 +117,47 @@ def fail_lines(log, limit=15):
     return found[:limit] + ([f"… {len(found) - limit} more in the log"] if len(found) > limit else [])
 
 
-def take_slot(slots, job, say):
+def take_slot(slots, job, say, prepare=None):
+    """(lock, lane, info). The lane is the slot number, so two runs at once never share one.
+    prepare(lane, others) gives this run's isolated environment for that lane, or (None, why)
+    when it would share a database or a port with a run that is going: then it waits."""
     told = None
     while True:
         orphans = sum(1 for j in jobs() if j["state"] == "orphan")
+        why = ""
         for n in range(max(0, slots - orphans)):
             lock = try_lock(path(f"slot-{n}.lock"))
-            if lock:
-                return lock
+            if not lock:
+                continue
+            if not prepare:
+                return lock, n, {}
+            with open(path("lanes.lock"), "a") as guard:   # one lane check at a time on the machine
+                fcntl.flock(guard, fcntl.LOCK_EX)
+                others = [j for j in jobs() if j["state"] != "waiting" and j["pid"] != job["pid"]]
+                info, why = prepare(n, others)
+                if info is not None:
+                    job.update(state="starting", lane=n, isolated=info.get("isolated") or [])
+                    put_job(job)
+                    return lock, n, info
+            lock.close()
         busy = [j for j in jobs() if j["state"] != "waiting" and j["pid"] != job["pid"]]
-        names = ", ".join(j["label"] for j in busy) or "another run"
+        names = ", ".join(j["label"] for j in busy) + why or "another run"
         if names != told:
-            say(f"waiting for a test slot ({slots} on this machine): " + "\n".join(["busy:"] + [describe(j) for j in busy]))
+            say(f"waiting for a test slot ({slots} on this machine): " + "\n".join(
+                (["not with: " + why] if why else []) + ["busy:"] + [describe(j) for j in busy]))
             told = names
         time.sleep(POLL)
 
 
-def execute(command, cwd, log, job, timeout_min, stall_min, say):
+def execute(command, cwd, log, job, timeout_min, stall_min, say, env=None):
     """Run in its own process group; returns the exit code (124 on timeout). Kills only that group."""
     with open(log, "w", encoding="utf-8") as out:
+        if env:
+            out.write(f"# test lane {job.get('lane', 0)}: " + " ".join(f"{k}={v}" for k, v in env.items()) + "\n")
+            out.flush()
         proc = subprocess.Popen(["bash", "-o", "pipefail", "-c", command], cwd=cwd, stdout=out,
-                                stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
+                                stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True,
+                                env={**os.environ, **env} if env else None)
 
     def stop():
         for sig in (signal.SIGTERM, signal.SIGKILL):
@@ -178,12 +198,15 @@ def execute(command, cwd, log, job, timeout_min, stall_min, say):
             signal.signal(s, h)
 
 
-def run(command, cwd, kind, label, log, slots=1, timeout_min=360, stall_min=20, force=False, say=print):
-    """0 pass (run or reused), 1 fail, 124 timeout."""
+def run(command, cwd, kind, label, log, slots=1, timeout_min=360, stall_min=20, force=False, say=print,
+        prepare=None, key_extra="", meta=None):
+    """0 pass (run or reused), 1 fail, 124 timeout. prepare: see take_slot; meta (a dict) gets the
+    lane and the isolated values the run used."""
     log, cwd = os.path.abspath(log), os.path.abspath(cwd)
+    meta = {} if meta is None else meta
     repo = git(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir") or os.path.realpath(cwd)
     head = clean_head(cwd)
-    key = hashlib.sha1("\0".join([os.path.realpath(repo), head or "dirty:" + os.path.realpath(cwd), command])
+    key = hashlib.sha1("\0".join([os.path.realpath(repo), head or "dirty:" + os.path.realpath(cwd), command, key_extra])
                        .encode()).hexdigest()[:16]
     result = path("results", key + ".json")
     job = {"pid": os.getpid(), "pgid": 0, "state": "waiting", "since": time.time(), "kind": kind,
@@ -211,10 +234,15 @@ def run(command, cwd, kind, label, log, slots=1, timeout_min=360, stall_min=20, 
                         for line in fail_lines(r["log"]):
                             say("  " + line)
                     return r["rc"] if r["rc"] in (0, 124) else 1
-            with take_slot(slots, job, say):
+            lock, lane, info = take_slot(slots, job, say, prepare)
+            with lock:
                 os.makedirs(os.path.dirname(log), exist_ok=True)
-                say(f"running: {label} · {command}\nin {cwd}\nlog {log}")
-                rc = execute(command, cwd, log, job, timeout_min, stall_min, say)
+                meta.update(lane=lane, isolated=info.get("isolated") or [])
+                for w in info.get("warn") or []:
+                    say("! " + w)
+                say(f"running: {label} · {command}\nin {cwd}\nlog {log}"
+                    + (f"\nlane {lane}: " + " ".join(info["isolated"]) if info.get("isolated") else ""))
+                rc = execute(command, cwd, log, job, timeout_min, stall_min, say, env=info.get("env"))
                 took = minutes(job["since"])
                 # every outcome is kept: a pass is reused later, any outcome by the runs that waited for it
                 if head and clean_head(cwd) == head:

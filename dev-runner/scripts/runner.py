@@ -65,6 +65,13 @@ plugin (handoff-manifest.json, schema >= 1.5) and keeps the run state in
                                  in ~/.claude/dev-runner.yaml: test_parallel (1), test_timeout_minutes
                                  (360), test_stall_minutes (20)
   runner.py test status          what is running or waiting on this machine
+  runner.py test-env [show|detect|set T|set-cleanup C|cleanup]
+                                 isolated test environments: dev_runner.test_env is KEY=value pairs with
+                                 {run} (this run's name), {lane} (the slot) and {port:N} (N + lane ×
+                                 test_port_step); `R test` fills them in per run, refuses a lane that would
+                                 share a value or a port with a running test, and only then runs more than
+                                 one at a time (test_parallel). detect lists what the project reads, for the
+                                 AI to propose a template; set writes it after the user's OK
   runner.py next-step [--offline]
                                  the stop card: what is done, what is missing, the next step, and
                                  whether the orchestrator goes on by itself or stops for the user
@@ -925,6 +932,188 @@ def tr_mod():
     return testrun
 
 
+# ---------------------------------------------------------------- test isolation (dev_runner.test_env)
+PH = re.compile(r"\{(run|lane|port:(\d+))\}")
+
+
+def run_slug(st):
+    """{run}: this run's integration branch as a safe database / key name (epic-ABC-12 → epic_abc_12)."""
+    return re.sub(r"[^a-z0-9]+", "_", st["integration"].lower()).strip("_")[:40] or "run"
+
+
+def port_step():
+    try:
+        return int(cfg("dev_runner", "test_port_step", "100"))
+    except ValueError:
+        return 100
+
+
+def render_env(st, lane, template=None):
+    """dev_runner.test_env filled in for one lane: ([(KEY, value)], [isolated KEY=value], [ports]).
+    {run} = this run's name, {lane} = the slot number, {port:N} = N + lane × test_port_step."""
+    tpl = cfg("dev_runner", "test_env") if template is None else template
+    pairs, iso, ports = [], [], []
+    for tok in shlex.split(tpl or ""):
+        k, eq, v = tok.partition("=")
+        if not eq or not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", k):
+            raise ValueError(f"not KEY=VALUE: {tok}")
+
+        def sub(m):
+            if m.group(1) == "run":
+                return run_slug(st)
+            if m.group(1) == "lane":
+                return str(lane)
+            ports.append(int(m.group(2)) + lane * port_step())
+            return str(ports[-1])
+        nv = PH.sub(sub, v)
+        if re.search(r"\{[a-z]+(:\d+)?\}", nv):
+            raise ValueError(f"unknown placeholder in {tok} (use {{run}}, {{lane}}, {{port:N}})")
+        pairs.append((k, nv))
+        if nv != v:
+            iso.append(f"{k}={nv}")
+    return pairs, iso, ports
+
+
+def port_owner(port):
+    """(pid, cwd) of the process listening on a local TCP port, or None when it is free."""
+    r = subprocess.run(["lsof", "-nP", f"-tiTCP:{port}", "-sTCP:LISTEN"], capture_output=True, text=True)
+    pid = (r.stdout.split() or [""])[0]
+    if not pid:
+        return None
+    c = subprocess.run(["lsof", "-a", "-p", pid, "-d", "cwd", "-Fn"], capture_output=True, text=True)
+    return pid, next((ln[1:] for ln in c.stdout.splitlines() if ln.startswith("n")), "")
+
+
+def lane_prepare(st, cwd):
+    """testrun's prepare(lane, others): this run's environment for that lane, or (None, why)."""
+    def prepare(lane, others):
+        pairs, iso, ports = render_env(st, lane)
+        mine = set(iso)
+        for j in others:
+            same = mine & set(j.get("isolated") or [])
+            if same:
+                return None, f"{', '.join(sorted(same))} is in use by {j['label']}"
+        warn = []
+        for p in ports:
+            own = port_owner(p)
+            if not own:
+                continue
+            pid, where = own
+            mine_dir = where and os.path.realpath(where).startswith(os.path.realpath(cwd))
+            if where and not mine_dir and any(os.path.realpath(where).startswith(os.path.realpath(j["cwd"])) for j in others):
+                return None, f"port {p} is held by another test run's process {pid} ({where})"
+            if not mine_dir:
+                warn.append(f"port {p} is already in use by process {pid} ({where or 'unknown folder'}): "
+                            "the tests may reach it instead of their own server")
+        return {"env": dict(pairs), "isolated": sorted(mine), "warn": warn}, ""
+    return prepare
+
+
+ENV_FILES = ("scripts/*.sh", "*.sh", "Makefile", "justfile", "Taskfile.yml", "package.json", "*/package.json",
+             "pixi.toml", "pyproject.toml", "pytest.ini", "setup.cfg", "tox.ini", "docker-compose*.yml",
+             "compose*.yml", "*/playwright.config.*", "playwright.config.*", "*/cypress.config.*", "cypress.config.*",
+             ".env.example", ".env.test*", "*/.env.example", "*/.env.test*", "config/database.yml",
+             "phpunit.xml*", "*/settings*.py", "*.conf", "*/jest.config.*", "jest.config.*", "*/vitest.config.*")
+ENV_NAME = r"[A-Z][A-Z0-9_]*(?:DB|DATABASE|PORT|HOST|URL|REDIS|MONGO|SCHEMA|PREFIX|BUCKET|INDEX|PROJECT_NAME)[A-Z0-9_]*"
+ENV_READ = re.compile(r"\$\{(" + ENV_NAME + r")[:}-]|process\.env\.(" + ENV_NAME + r")|(?:getenv|environ(?:\.get)?)\(?\[?\s*['\"]("
+                      + ENV_NAME + r")['\"]|ENV\[['\"](" + ENV_NAME + r")['\"]\]|env\(['\"](" + ENV_NAME + r")['\"]")
+
+
+def config_path():
+    return next((c for c in [os.path.join(ROOT, "bmad-output", "config.yaml")] + sorted(glob.glob(os.path.join(ROOT, "*", "config.yaml")))
+                 if os.path.isfile(c) and "output_folder" in read_text(c)), "")
+
+
+def cmd_test_env(args):
+    """Isolated test environments per run: show the template filled in, find what the project reads
+    (for the AI to propose a template), write the template after the user's OK, or print the cleanup."""
+    global CFG
+    sub = args[0] if args else "show"
+    st = load() if os.path.isfile(STATE) else {"integration": cfg("dev_runner", "pr_branch") or "integration/next"}
+    if sub == "detect":
+        hits, seen = [], set()
+        for pat in ENV_FILES:
+            for f in sorted(glob.glob(os.path.join(ROOT, pat))):
+                if f in seen or not os.path.isfile(f) or os.path.getsize(f) > 400_000 \
+                        or re.search(r"(?i)prod|deploy|backup|restore|release", os.path.relpath(f, ROOT)):
+                    continue   # production / operations files: not what a test run reads
+                seen.add(f)
+                for i, ln in enumerate(read_text(f).splitlines(), 1):
+                    for m in ENV_READ.finditer(ln):
+                        hits.append((os.path.relpath(f, ROOT), i, next(g for g in m.groups() if g), ln.strip()[:120]))
+        names = {}
+        for f, i, n, _ in hits:
+            names.setdefault(n, []).append(f"{f}:{i}")
+        print(f"Variables the test setup reads ({len(names)}), with where:" if names else
+              "No database / port / URL variable found in the usual test files.")
+        for n in sorted(names):
+            print(f"  {n:28} {', '.join(names[n][:4])}" + (f" (+{len(names[n]) - 4})" if len(names[n]) > 4 else ""))
+        print("\nNext (the AI, once per project):\n"
+              "  1. read the files above and the test commands (config.yaml dev_runner.test_*), and find every\n"
+              "     resource two runs at once would share: database / schema names, ports, cache index or key\n"
+              "     prefix, queue / bucket / index names, the compose project name;\n"
+              "  2. propose ONE template: KEY=value pairs with {run} (this run's name: databases, prefixes),\n"
+              "     {lane} (slot number: cache index) and {port:N} (N + lane × test_port_step);\n"
+              "  3. list the names the project hard-codes (they ignore the variables): those are a project\n"
+              "     fix (a story or `runner.py fix`), never edited from here;\n"
+              "  4. on the user's OK: `runner.py test-env set '<template>'`, and optionally\n"
+              "     `runner.py test-env set-cleanup '<command that drops {run} test databases>'`.")
+        return 0
+    if sub in ("set", "set-cleanup"):
+        if len(args) < 2:
+            print(f"usage: runner.py test-env {sub} '<template>'")
+            return 1
+        val = args[1].strip()
+        if '"' in val or " #" in val or val.startswith("'") or val.endswith("'"):
+            print("refused: the template may not hold double quotes, start or end with a quote, or hold ' #'")
+            return 1
+        try:
+            if sub == "set":
+                render_env(st, 0, val)
+            elif "{run}" not in val:
+                raise ValueError("the cleanup must name {run}, so it can only drop this run's own resources")
+        except ValueError as e:
+            print(f"refused: {e}")
+            return 1
+        path = config_path()
+        if not path:
+            print("no planning config.yaml in this project (bmad:init writes one)")
+            return 1
+        key = "test_env" if sub == "set" else "test_env_cleanup"
+        CFG = set_key_in_section(read_text(path), "dev_runner", key, f'"{val}"',
+                                 "per-run test isolation (runner.py test-env)")
+        open(path, "w", encoding="utf-8").write(CFG)
+        print(f"dev_runner.{key} written to {os.path.relpath(path, ROOT)}")
+        sub = "show"
+    if sub == "cleanup":
+        c = cfg("dev_runner", "test_env_cleanup")
+        if not c or "{run}" not in c:
+            print("no dev_runner.test_env_cleanup naming {run}: nothing to drop")
+            return 0
+        print("Drop this run's own test resources (a project command; run it once the PR is merged):\n  "
+              + c.replace("{run}", run_slug(st)))
+        return 0
+    tpl = cfg("dev_runner", "test_env")
+    if not tpl:
+        print("dev_runner.test_env: not set — every test run uses the project's defaults, one run at a time on this "
+              "machine.\n`runner.py test-env detect` lists what the project reads, to propose one.")
+        return 0
+    slots = max(1, int(number("test_parallel", 1)))
+    print(f"dev_runner.test_env: {tpl}\n{{run}} = {run_slug(st)} · lanes: {slots} (test_parallel in ~/.claude/dev-runner.yaml)"
+          f" · port step {port_step()}")
+    for lane in range(max(2, slots)):
+        try:
+            pairs, iso, ports = render_env(st, lane, tpl)
+        except ValueError as e:
+            print(f"not valid: {e}")
+            return 1
+        busy = [f"{p} (process {o[0]}, {o[1] or '?'})" for p in ports for o in [port_owner(p)] if o]
+        print(f"  lane {lane}: " + " ".join(f"{k}={v}" for k, v in pairs) + (f"\n          ports in use now: {', '.join(busy)}" if busy else ""))
+    if cfg("dev_runner", "test_env_cleanup"):
+        print("cleanup: " + cfg("dev_runner", "test_env_cleanup").replace("{run}", run_slug(st)))
+    return 0
+
+
 def cmd_test(args):
     testrun = tr_mod()
     kind = args[0] if args else ""
@@ -962,18 +1151,32 @@ def cmd_test(args):
     if not os.path.isdir(d):
         print(f"no integration worktree yet: {os.path.relpath(d, ROOT)}")
         return 1
+    tpl = cfg("dev_runner", "test_env")
+    try:
+        render_env(st, 0, tpl)
+    except ValueError as e:
+        print(f"dev_runner.test_env is not valid: {e}")
+        return 1
+    slots = max(1, int(number("test_parallel", 1)))
+    if slots > 1 and not tpl:
+        print(f"test_parallel is {slots}, but this project has no dev_runner.test_env: its runs take slot 0 only, "
+              "one at a time (`runner.py test-env detect` sets one up)")
+        slots = 1
     for name, cmd_line in steps:
         log = os.path.join(STATE_DIR, "test-logs", f"{name}-{time.strftime('%Y%m%d-%H%M%S')}.log")
+        meta = {}
         rc = testrun.run(cmd_line, d, name, f"{name} · {st['project']} · {st['integration']}", log,
-                         slots=max(1, int(number("test_parallel", 1))),
+                         slots=slots,
                          timeout_min=number("test_timeout_minutes", 360),
                          stall_min=number("test_stall_minutes", 20), force="--force" in args,
-                         say=lambda m: print(m, flush=True))
+                         say=lambda m: print(m, flush=True),
+                         prepare=lane_prepare(st, d) if tpl else None, key_extra=tpl, meta=meta)
         cur = load()   # a long run: other commands may have saved the state meanwhile
         cur.setdefault("finish", {}).setdefault("test_results", {})[name] = {
             "result": "pass" if rc == 0 else ("timeout" if rc == 124 else "fail"),
             "sha": git("rev-parse", "--short", "HEAD", cwd=d).stdout.strip(),
-            "command": cmd_line, "at": now(), "log": os.path.relpath(log, ROOT)}
+            "command": cmd_line, "at": now(), "log": os.path.relpath(log, ROOT),
+            **({"lane": meta.get("lane", 0), "isolated": meta.get("isolated", [])} if tpl else {})}
         save(cur)
         if rc:
             return rc
@@ -1480,6 +1683,9 @@ def cmd_cleanup(_args):
             git("worktree", "remove", d)
             gone.append(name)
     print("removed: " + (", ".join(gone) or "nothing") + " (branches are kept)")
+    c = cfg("dev_runner", "test_env_cleanup")
+    if c and "{run}" in c and st.get("finish", {}).get("merged_at"):
+        print("this run's own test resources can go now: " + c.replace("{run}", run_slug(st)))
     return 0
 
 
@@ -2568,7 +2774,7 @@ def main(argv):
             "pr-set": cmd_pr_set, "pr-replies": cmd_pr_replies, "allow-all": cmd_allow_all,
             "evidence": cmd_evidence, "fix-review": cmd_fix_review, "finish-set": cmd_finish_set,
             "publish": cmd_publish, "pr-draft": cmd_pr_draft, "pr-state": cmd_pr_state, "pr-wait": cmd_pr_wait, "land": cmd_land,
-            "next-step": cmd_next_step, "test": cmd_test, "pr-config": cmd_pr_config, "walkthrough": cmd_walkthrough}
+            "next-step": cmd_next_step, "test": cmd_test, "test-env": cmd_test_env, "pr-config": cmd_pr_config, "walkthrough": cmd_walkthrough}
     if argv[0] not in cmds:
         print(__doc__)
         return 1
