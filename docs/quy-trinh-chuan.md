@@ -169,7 +169,7 @@ Không có tiến trình điều phối chạy ngầm. **Chính tab Claude bạn
 | Thêm task giữa chừng | Tab kế hoạch: *"thêm story cho epic N: …"* → `bmad:parallel-plan` → `bmad:handoff`. Tab dev: `/dev-runner:continue`, rồi trả lời "ok" cho riêng story mới |
 | Muốn xem giao diện trước khi quyết làm | `bmad:ux`, chọn **Sketch**: ra wireframe đơn giản và `wireframe.html` để bấm thử, rồi chốt Go / No-go. Go thì nâng lên Full. `wireframe.html` chỉ để xem xét, dev không dùng lại nó làm code |
 | Yêu cầu thay đổi | `bmad:correct-course`, rồi như dòng trên |
-| Có bug | Đang chạy: `/dev-runner:fix <mô tả>`. Chưa rõ nguyên nhân: `bmad:investigate` |
+| Có bug | Đang chạy: `/dev-runner:fix <mô tả>`. Chưa rõ nguyên nhân: `bmad:investigate`. Chi tiết: [Hướng dẫn sửa bug](huong-dan-sua-bug.md) |
 | Story bị gác vì "possible secret" | Xóa secret khỏi nhánh, đổi khóa nếu là khóa thật. Nếu báo nhầm, xác nhận rồi bảo agent merge với `--skip-secrets` |
 | Ảnh chụp sai port hay sai cách chạy app | Sửa một lần: nhờ Claude *"app fe-admin chạy ở port 3005"*. Lệnh tương ứng là `runner.py evidence set fe-admin url http://localhost:3005`, chỉ lưu trên máy bạn |
 | Máy không có công cụ kiểm tra thư viện | Không sao: báo cáo liệt kê thư viện mới để duyệt tay, kèm một dòng gợi ý cài (`pixi add …`). Plugin không tự cài |

@@ -382,7 +382,7 @@ const cases=[
  ["Thêm task giữa chừng","“thêm story cho epic N: …” → `bmad:parallel-plan` → `bmad:handoff`, rồi `/dev-runner:continue` và trả lời “ok” cho story mới","kế hoạch → dev"],
  ["Muốn xem giao diện trước khi quyết làm","`bmad:ux`, chọn Sketch: ra wireframe đơn giản và `wireframe.html` để bấm thử, rồi chốt Go / No-go. Go thì nâng lên Full","kế hoạch"],
  ["Yêu cầu thay đổi","`bmad:correct-course`, rồi như dòng trên","kế hoạch"],
- ["Có bug","Đang chạy: `/dev-runner:fix <mô tả>`. Chưa rõ nguyên nhân: `bmad:investigate`","dev / kế hoạch"],
+ ["Có bug","Đang chạy: `/dev-runner:fix <mô tả>`. Chưa rõ nguyên nhân: `bmad:investigate`. Có tài liệu QA mô tả bug: ghi đường dẫn file vào lệnh `/dev-runner:fix`. Chi tiết: `docs/huong-dan-sua-bug.md`","dev / kế hoạch"],
  ["PR cuối báo conflict","`/dev-runner:sync`; PR vào nhánh khác thì `/dev-runner:sync develop`","dev"],
  ["Có comment review trên PR","PR của lượt chạy: `/dev-runner:continue` (sửa, push lên PR). PR khác: `/dev-runner:pr-fix <số PR>`","dev"],
  ["Không biết còn thiếu gì","Đọc thẻ dừng (`/dev-runner:status`), rồi `/dev-runner:continue`","dev"],
