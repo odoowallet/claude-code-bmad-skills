@@ -66,6 +66,10 @@ plugin (handoff-manifest.json, schema >= 1.5) and keeps the run state in
                                  whether the orchestrator goes on by itself or stops for the user
   runner.py finish-set tests|security|evidence|bugs|report VALUE
                                  record a finish step (tests: pass|fail; others: done|skip|<path>)
+  runner.py pr-draft [--force]   write <output>/.local/dev-run/pr-body.md from what the run gathered:
+                                 each story's PR notes (its developer's report), review verdicts, fixes,
+                                 test results, security, screenshots, decisions; gaps are marked
+                                 `<!-- TODO … -->` and `publish` refuses while one is left
   runner.py publish [--yes] [--title T] [--body-file F]
                                  dev_runner.finish pr|merged: push the integration branch (never forced;
                                  as dev_runner.pr_branch) and open the PR → dev_runner.pr_base when there
@@ -257,6 +261,7 @@ def cmd_init(_args):
             "status": prev.get("status", "queued"), "sha": prev.get("sha", ""),
             "note": prev.get("note", ""), "rounds": prev.get("rounds", 0),
             "resolves": prev.get("resolves", 0),
+            "pr": prev.get("pr", {}), "review": prev.get("review", ""),
             "security": story_security(s),
             "ui": story_ui(s),
             "journeys": story_journeys(s),
@@ -436,6 +441,29 @@ def read_text(p):
         return ""
 
 
+PR_KEYS = ("change", "why", "risk", "check", "fix", "cause")
+
+
+def pr_notes(path):
+    """The `## PR notes` section of an agent report, as {key: text}. The agent writes it while the
+    change is fresh, so the PR description is assembled from it at the end instead of re-read from
+    the diff."""
+    m = re.search(r"^#+\s*PR notes\s*$([\s\S]*?)(?=^#+\s|\Z)", read_text(path), re.M | re.I)
+    out = {}
+    for ln in (m.group(1).splitlines() if m else []):
+        mm = re.match(r"^\s*[-*]\s*\**\s*([A-Za-z]+)\s*\**\s*:\s*\**\s*(.+?)\s*$", ln)
+        if mm and mm.group(1).lower() in PR_KEYS:
+            out[mm.group(1).lower()] = mm.group(2)[:400]
+    return out
+
+
+def verdict(path):
+    """PASS / BLOCKING from the first line of a reviewer report, or ''."""
+    first = next((ln.strip() for ln in read_text(path).splitlines() if ln.strip()), "")
+    m = re.match(r"^\W*(PASS|BLOCKING)\b", first)
+    return m.group(1) if m else ""
+
+
 def sensitive(st, s):
     return st.get("security", {}).get("level") == "strict" or s.get("security") == "sensitive"
 
@@ -577,6 +605,18 @@ def find(st, sid):
 
 BRIEFS = os.path.join(STATE_DIR, "briefs")
 REPORTS = os.path.join(STATE_DIR, "reports")
+PR_NOTES_DEV = """End the report with a `## PR notes` section, written now while the change is fresh: the PR
+description is put together from it and nobody re-reads the diff for it later. Plain words for a
+reviewer, one line each, no planning ids or planning-tool names:
+- Change: what the user or the caller gets now
+- Why: the reason, from the story
+- Risk: what could break, or "none"
+- Check: how a reviewer sees it work (a command, a screen, a request)
+After a review fix, rewrite these lines so they describe the final change."""
+PR_NOTES_FIX = """End the report with a `## PR notes` section, plain words, one line each, no planning ids:
+- Fix: what works now that did not
+- Cause: the root cause
+- Check: the test that proves it"""
 REPLY = ("\n\nREPORT: write your full report (everything the reply format above asks for) to\n  {report}\n"
          "with the Write tool. Then reply to the orchestrator in AT MOST 5 lines:\n"
          "  line 1: DONE | PASS | BLOCKING | NEEDS-DECISION | FAILED, plus one short reason;\n"
@@ -620,7 +660,8 @@ no bare python3 / node / npx in a pixi project: use `pixi run …`.
 Commit on your branch with a plain message describing the change.
 Needs a human decision (migration, money, public contract, env / prod, unclear AC)? Stop and reply
   `NEEDS-DECISION: <10 lines max>`.
-Reply format: branch, commit SHA, files changed, test command + result, anything unverified.""")
+Reply format: branch, commit SHA, files changed, test command + result, anything unverified.
+""" + PR_NOTES_DEV)
     if sensitive(st, s):
         text += "\n\n" + ("""SECURITY — this story is sensitive. Implement and test every security AC in the story, and:
 - check authorization on every new endpoint / action server-side: another user's id must be refused;
@@ -747,9 +788,13 @@ def cmd_merge(args):
     if s.get("resolves"):
         s["note"] = "merge conflict resolved on " + s["branch"]
     s["sha"] = git("rev-parse", "--short", "HEAD", cwd=d).stdout.strip()
+    notes = pr_notes(os.path.join(REPORTS, f"{s['short']}-developer.md"))
+    s["pr"] = notes or s.get("pr") or {}
+    s["review"] = verdict(os.path.join(REPORTS, f"{s['short']}-reviewer.md")) or s.get("review", "")
     save(st)
     sprint_status(sid, "merged")
-    print(f"merged {s['short']} into {st['integration']} at {s['sha']}")
+    print(f"merged {s['short']} into {st['integration']} at {s['sha']}"
+          + ("" if s["pr"] else " (no PR notes in the developer report: `runner.py pr-draft` will mark the gap)"))
     return cmd_tests([sid])
 
 
@@ -863,6 +908,12 @@ def cmd_test(args):
                          timeout_min=number("test_timeout_minutes", 360),
                          stall_min=number("test_stall_minutes", 20), force="--force" in args,
                          say=lambda m: print(m, flush=True))
+        cur = load()   # a long run: other commands may have saved the state meanwhile
+        cur.setdefault("finish", {}).setdefault("test_results", {})[name] = {
+            "result": "pass" if rc == 0 else ("timeout" if rc == 124 else "fail"),
+            "sha": git("rev-parse", "--short", "HEAD", cwd=d).stdout.strip(),
+            "command": cmd_line, "at": now(), "log": os.path.relpath(log, ROOT)}
+        save(cur)
         if rc:
             return rc
     return 0
@@ -961,7 +1012,7 @@ def cmd_report(_args):
           for x in st.get("pending") or []],
         *[f"- fix `{n}`: {f.get('note') or f.get('status')}" for n, f in st.get("fixes", {}).items()
           if f.get("status") in ("parked", "failed")], "",
-        "## Tests", "", "- E2E: _fill in from the final run_", "- Full suite: _fill in from the final run_", "",
+        "## Tests", "", *test_lines(st, "_fill in from the final run_"), "",
         "## Next", "",
         (f"Review `{st['integration']}`, push it and open the PR `{st['integration']} → {pr_base(st)}` yourself."
          if finish_mode() == "report" else
@@ -971,6 +1022,112 @@ def cmd_report(_args):
     os.makedirs(STATE_DIR, exist_ok=True)
     open(path, "w", encoding="utf-8").write(text)
     print(os.path.relpath(path, ROOT))
+    return 0
+
+
+TODO = "<!-- TODO"
+
+
+def test_lines(st, missing):
+    """Final test results recorded by `runner.py test` (build, E2E, full suite)."""
+    tr = st.get("finish", {}).get("test_results") or {}
+    head = git("rev-parse", "--short", st["integration"]).stdout.strip() if st.get("integration") else ""
+    e2e = (st.get("testPolicy") or {}).get("e2e") or {}
+    e2e_planned = bool((st.get("commands") or {}).get("e2e") or cfg("dev_runner", "test_e2e")) and \
+        (e2e.get("scope") == "full" or bool(e2e.get("targets")))
+    out = []
+    for key, label in (("build", "Build"), ("e2e", "E2E"), ("full", "Full suite")):
+        r = tr.get(key)
+        if r:
+            old = head and r["sha"] and not (head.startswith(r["sha"]) or r["sha"].startswith(head))
+            out.append(f"- {label}: **{r['result']}** on {r['sha']} (`{r['command']}`, {r['at']})"
+                       + (f" {TODO}: ran on an earlier commit than {head}; run it again or say what changed since -->" if old else ""))
+        elif key == "e2e" and not e2e_planned:
+            out.append(f"- {label}: not planned for this change")
+        elif key != "build":
+            out.append(f"- {label}: {missing}")
+    return out
+
+
+def cmd_pr_draft(args):
+    """Write pr-body.md from what the run gathered while it ran: each story's PR notes (written by
+    its developer while the change was fresh), review verdicts, fixes, test results, security,
+    evidence, decisions. The orchestrator fills the marked gaps and trims; it re-reads no diff."""
+    st = load()
+    if os.path.isfile(PR_BODY) and "--force" not in args:
+        print(f"{os.path.relpath(PR_BODY, ROOT)} exists: edit it, or `runner.py pr-draft --force` to rebuild it")
+        return 1
+    plain = plain_mode()
+    ss = sorted((s for s in st["stories"].values() if s["status"] == "merged"),
+                key=lambda s: ((s["wave"] or 0), s["short"]))
+    title = ss[0]["title"] if len(ss) == 1 else f"{st['project'] or 'Changes'}: {len(ss)} changes"
+    out = [f"# {title}", "", "## Summary", "",
+           f"{TODO}: one to three sentences: what this PR gives the user, from the changes below -->", "",
+           "## Changes", ""]
+    gaps = []
+    for s in ss:
+        n = s.get("pr") or {}
+        out.append(f"### {s['short']} {s['title']}")
+        if not n.get("change"):
+            gaps.append(s["short"])
+            out.append(f"{TODO}: what changed and why; from {os.path.relpath(os.path.join(REPORTS, s['short'] + '-developer.md'), ROOT)} -->")
+        else:
+            out.append(f"- {n['change']}")
+        if n.get("why"):
+            out.append(f"- Why: {n['why']}")
+        if n.get("risk") and n["risk"].strip(" .").lower() not in ("none", "no", "n/a", "-"):
+            out.append(f"- Risk: {n['risk']}")
+        if n.get("check"):
+            out.append(f"- How to check: {n['check']}")
+        rv = s.get("review") or "PASS"
+        out.append(f"- Review: {rv}" + (f" after {s['rounds']} fix round(s)" if s.get("rounds") else "")
+                   + ("; a merge conflict was resolved and reviewed" if s.get("resolves") else ""))
+        out.append("")
+    fixes = [(k, f) for k, f in st.get("fixes", {}).items() if f.get("status") == "merged"]
+    if fixes:
+        out += ["## Fixes", ""]
+        for k, f in fixes:
+            n = f.get("pr") or {}
+            out.append(f"- {n.get('fix') or f.get('test') or f.get('bug') or k}"
+                       + (f" (cause: {n['cause']})" if n.get("cause") else "")
+                       + (f" — check: {n['check']}" if n.get("check") else ""))
+        out.append("")
+    tl = test_lines(st, f"{TODO}: result of the final run -->")
+    out += ["## Tests", "", *tl, ""]
+    sec = st.get("security", {})
+    fin_scan = (sec.get("secrets") or {}).get("final")
+    deps = sec.get("deps") or {}
+    out += ["## Security", "",
+            "- Secret scan of the whole change: " + (("clean" if not fin_scan.get("high") else "FINDINGS") if fin_scan else "not run"),
+            "- Dependencies: " + ((f"{deps.get('changes', 0)} changed line(s), checked with "
+                                    + (", ".join(deps.get("tools") or []) or "a manual review")) if deps else "not checked"), ""]
+    ev = st.get("evidence") or {}
+    if ev.get("shots"):
+        got = ev["shots"] - ev.get("missing", 0)
+        out += ["## Screenshots", "", f"- {got} of {ev['shots']} before / after screenshot(s)"
+                + ("" if plain else f": `{OUT_REL}/evidence/index.md`"), ""]
+    dec = [ln for ln in decision_lines(st) if not ln.startswith("- none")]
+    if dec:
+        out += ["## Decisions this relies on", "", *dec, ""]
+    follow = [f"- {s['short']} {s['title']}: not in this PR ({s['note'] or s['status']})" for s in st["stories"].values()
+              if s["status"] in ("parked", "failed", "test-failed")]
+    follow += [f"- {f.get('test') or f.get('bug') or k}: not fixed ({f.get('note') or f.get('status')})"
+               for k, f in st.get("fixes", {}).items() if f.get("status") in ("parked", "failed")]
+    follow += [f"- {n['text']}" for n in (st.get("walkthrough") or {}).get("notes", []) if n.get("kind") in ("bug", "question")]
+    if follow:
+        out += ["## Follow-ups", "", *follow, ""]
+    text = "\n".join(out)
+    os.makedirs(STATE_DIR, exist_ok=True)
+    open(PR_BODY, "w", encoding="utf-8").write(text)
+    todo = text.count(TODO)
+    bad = leaks(re.sub(re.escape(TODO) + r"[\s\S]*?-->", "", text), pr_base(st))   # gaps are replaced anyway
+    print(f"wrote {os.path.relpath(PR_BODY, ROOT)}: {len(ss)} change(s), {len(fixes)} fix(es)")
+    if gaps:
+        print(f"stories without PR notes: {', '.join(gaps)} — fill those from their developer report only")
+    print(f"{todo} gap(s) marked `{TODO} … -->`: fill each, keep it to one screen, then `runner.py publish`"
+          if todo else "no gap: read it once, trim, then `runner.py publish`")
+    if bad:
+        print(f"remove before publishing: {', '.join(bad[:8])}")
     return 0
 
 
@@ -1154,6 +1311,7 @@ Problem: {what or 'see the request'}
 2. Find the root cause; fix the code, never weaken or skip the test.
 3. Re-run the reproducing test and the tests around the change. Commit on {fx['branch']}. Never push.
 Reply format: root cause, files changed, tests and result, anything unsure — or NEEDS-DECISION.
+{PR_NOTES_FIX}
 Then: `runner.py fix-review {name}` and the reviewer → PASS: `runner.py merge-fix {name}`.""")
     return 0
 
@@ -1200,7 +1358,8 @@ def cmd_merge_fix(args):
         save(st)
         print(f"CONFLICT merging {fx['branch']} — parked")
         return 3
-    fx.update({"status": "merged", "sha": git("rev-parse", "--short", "HEAD", cwd=d).stdout.strip()})
+    fx.update({"status": "merged", "sha": git("rev-parse", "--short", "HEAD", cwd=d).stdout.strip(),
+               "pr": pr_notes(os.path.join(REPORTS, f"fix-{name}-fixer.md")) or fx.get("pr") or {}})
     if fx.get("pr") and fx.get("item"):
         for it in st.get("prs", {}).get(str(fx["pr"]), {}).get("items", []):
             if str(it["k"]) in str(fx["item"]).split(","):
@@ -1559,7 +1718,7 @@ FINISH_STEPS = (("tests", "final tests (R sync, R tests final, run what it lists
                 ("security", "final security (R secrets final, R deps)"),
                 ("evidence", "UI evidence (R evidence plan → evidence agent → R evidence index)"),
                 ("bugs", "bug hunt (skills/bugs)"),
-                ("report", "run report (R report, fill in its Tests section)"))
+                ("report", "run report (R report; its Tests section comes from R test)"))
 PR_BODY = os.path.join(STATE_DIR, "pr-body.md")
 
 
@@ -1730,6 +1889,9 @@ def cmd_publish(args):
             save(st)
             return 6
         body = open(body_file, encoding="utf-8").read()
+        if TODO in body:
+            print(f"refused: {os.path.relpath(body_file, ROOT)} still has {body.count(TODO)} `{TODO} … -->` gap(s): fill them first")
+            return 1
         title = args[args.index("--title") + 1] if "--title" in args else ""
         m = re.match(r"^#\s+(.+)\n+", body)
         if m:
@@ -1947,7 +2109,7 @@ STEP_TEXT = {
     "done-report": "the run is done: the user pushes and opens the PR (dev_runner.finish: report)",
     "publish-ok": "R publish --yes: Claude Code asks permission (the one OK) to push {integ} as {head} and open the PR → {base}",
     "publish": "R publish (push the new commits; open the PR if there is none)",
-    "pr-body": "write the PR description to {body}, then R publish",
+    "pr-body": "R pr-draft builds {body} from the notes gathered during the run; fill its gaps, trim it, then R publish",
     "merged": "PR merged — R cleanup; the run is complete",
     "closed": "the PR was closed without a merge — ask the user",
     "conflict": "the PR conflicts with {base}: R sync --from {base}, resolver, R sync --commit, R publish",
@@ -2343,7 +2505,7 @@ def main(argv):
             "cleanup": cmd_cleanup, "secrets": cmd_secrets, "deps": cmd_deps, "pr": cmd_pr,
             "pr-set": cmd_pr_set, "pr-replies": cmd_pr_replies, "allow-all": cmd_allow_all,
             "evidence": cmd_evidence, "fix-review": cmd_fix_review, "finish-set": cmd_finish_set,
-            "publish": cmd_publish, "pr-state": cmd_pr_state, "pr-wait": cmd_pr_wait, "land": cmd_land,
+            "publish": cmd_publish, "pr-draft": cmd_pr_draft, "pr-state": cmd_pr_state, "pr-wait": cmd_pr_wait, "land": cmd_land,
             "next-step": cmd_next_step, "test": cmd_test, "pr-config": cmd_pr_config, "walkthrough": cmd_walkthrough}
     if argv[0] not in cmds:
         print(__doc__)
