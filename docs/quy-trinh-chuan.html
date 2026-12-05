@@ -126,7 +126,7 @@ table{font-size:13px}th,td{padding:8px 6px}
     <p class="lead">Hai tab. <b>bmad</b> lập kế hoạch, <b>dev-runner</b> code, test và đưa tới PR. Người làm bốn việc: chốt quyết định, duyệt hành trình và kế hoạch, <b>tự tay đi thử app</b>, rồi OK cho push và merge PR.</p>
     <p style="margin-top:10px;font-weight:600">Ví dụ cụ thể, có lệnh gõ nguyên văn: <a href="#vi-du" style="color:var(--skyInk)">app “Sổ thu chi” (nhỏ)</a> · <a href="#cam-do" style="color:var(--skyInk)">phần mềm tiệm cầm đồ (Next.js + Tauri + sidecar)</a></p>
     <p style="margin-top:6px">Chạy qua đêm không dừng: <a href="chay-dem.html" style="color:var(--skyInk)">Chạy qua đêm — quy trình và cách chạy hiệu quả</a></p>
-    <nav class="pages" aria-label="Các trang hướng dẫn"><a href="quy-trinh-chuan.html" aria-current="page"><span>Quy trình chuẩn</span></a><a href="huong-dan-su-dung.html"><span>Hướng dẫn sử dụng</span></a><a href="huong-dan-theo-vai-tro.html"><span>Theo vai trò</span></a><a href="huong-dan-du-an-co-san.html"><span>Dự án có sẵn</span></a><a href="chay-dem.html"><span>Chạy qua đêm</span></a></nav>
+    <nav class="pages" aria-label="Các trang hướng dẫn"><a href="quy-trinh-chuan.html" aria-current="page"><span>Quy trình chuẩn</span></a><a href="huong-dan-su-dung.html"><span>Hướng dẫn sử dụng</span></a><a href="huong-dan-theo-vai-tro.html"><span>Theo vai trò</span></a><a href="huong-dan-du-an-co-san.html"><span>Dự án có sẵn</span></a><a href="huong-dan-sua-bug.html"><span>Sửa bug</span></a><a href="chay-dem.html"><span>Chạy qua đêm</span></a></nav>
     <div class="map" aria-label="Sơ đồ quy trình">
       <div class="lineName"><span class="chip" style="background:var(--plan)"></span>Tab lập kế hoạch · plugin bmad · không nhớ bước thì gõ <code>/bmad:next</code></div>
       <div class="route" style="--n:6;--c:var(--plan)" id="plan"></div>
@@ -416,7 +416,7 @@ const cases=[
  ["Thêm task giữa chừng","“thêm story cho epic N: …” → `bmad:parallel-plan` → `bmad:handoff`, rồi `/dev-runner:continue` và trả lời “ok” cho story mới","kế hoạch → dev"],
  ["Muốn xem giao diện trước khi quyết làm","`bmad:ux`, chọn Sketch: ra wireframe đơn giản và `wireframe.html` để bấm thử, rồi chốt Go / No-go. Go thì nâng lên Full","kế hoạch"],
  ["Yêu cầu thay đổi","`bmad:correct-course`, rồi như dòng trên","kế hoạch"],
- ["Có bug","Đang chạy: `/dev-runner:fix <mô tả>`. Chưa rõ nguyên nhân: `bmad:investigate`","dev / kế hoạch"],
+ ["Có bug","Đang chạy: `/dev-runner:fix <mô tả>`. Chưa rõ nguyên nhân: `bmad:investigate`. Có tài liệu QA mô tả bug: ghi đường dẫn file vào lệnh `/dev-runner:fix`. Chi tiết: trang Sửa bug","dev / kế hoạch"],
  ["PR cuối báo conflict","`/dev-runner:sync`; PR vào nhánh khác thì `/dev-runner:sync develop`","dev"],
  ["Có comment review trên PR","PR của lượt chạy: `/dev-runner:continue` (sửa, push lên PR). PR khác: `/dev-runner:pr-fix <số PR>`","dev"],
  ["Không biết còn thiếu gì","Đọc thẻ dừng (`/dev-runner:status`), rồi `/dev-runner:continue`","dev"],
