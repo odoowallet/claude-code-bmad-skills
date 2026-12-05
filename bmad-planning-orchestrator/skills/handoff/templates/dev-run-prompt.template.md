@@ -47,6 +47,9 @@ not paste it.
    `--no-ff`. On a merge conflict, abort, park the story, and go on.
 6. After each merge, run only the conflict-zone tests that testPolicy lists for that wave.
    End-to-end tests: {{e2e_step}}
+   If testPolicy lists test targets, run at the end the ones the stories' verifyOn need. One
+   that cannot run here goes in the report and the PR as not verified, with its manual steps;
+   never use a cheaper target in its place.
    The full test suite runs once, at the end, on `{{integration_branch}}`.
    At the end, also check the dependencies added or changed in this run with the project's
    own audit tool if it has one; otherwise list them in the report. Install nothing.

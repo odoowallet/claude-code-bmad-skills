@@ -64,6 +64,10 @@ plugin (handoff-manifest.json, schema >= 1.5) and keeps the run state in
                                  on the same commit and command is reused (testrun.py). Machine settings
                                  in ~/.claude/dev-runner.yaml: test_parallel (1), test_timeout_minutes
                                  (360), test_stall_minutes (20)
+  runner.py test targets|target N  run the test targets (testPolicy.targets) that the merged stories'
+                                 Verify on ACs need; one with no command or a failing check is recorded
+                                 as unverified (listed in the PR, never a failure, never replaced by a
+                                 cheaper target)
   runner.py test status          what is running or waiting on this machine
   runner.py test-env [show|detect|set T|set-cleanup C|cleanup]
                                  isolated test environments: dev_runner.test_env is KEY=value pairs with
@@ -276,6 +280,7 @@ def cmd_init(_args):
             "security": story_security(s),
             "ui": story_ui(s),
             "journeys": story_journeys(s),
+            "verify": story_verify(s),
         }
         if st["status"] != "merged" and is_merged(st["branch"], integ):
             st["status"] = "merged"
@@ -297,7 +302,7 @@ def cmd_init(_args):
         "models": {"implement": mp.get("implement") or {"model": "sonnet", "effort": "medium"},
                    "review": mp.get("review") or {"model": "opus", "effort": "medium"}},
         "testPolicy": {"finalPrRequirements": tp.get("finalPrRequirements", ["full test suite"]),
-                       "e2e": tp.get("e2e") or {}, "zones": {str(k): v for k, v in zones.items()}},
+                       "e2e": tp.get("e2e") or {}, "targets": tp.get("targets") or [], "zones": {str(k): v for k, v in zones.items()}},
         "commands": old.get("commands") or {"focused": cfg("dev_runner", "test_focused"),
                                             "e2e": cfg("dev_runner", "test_e2e"),
                                             "full": cfg("dev_runner", "test_full"),
@@ -346,6 +351,19 @@ def story_ui(s):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import evidence
     return evidence.parse_ui(read_text(os.path.join(ROOT, s.get("storyFilePath", ""))))
+
+
+def story_verify(s):
+    """ACs that need a test target: manifest `verifyOn` (1.9) or the story file's Verify on line."""
+    if s.get("verifyOn") is not None:
+        return s["verifyOn"]
+    m = re.search(r"^\s*[-*]\s*\*\*Verify on:\*\*\s*(.+)$", read_text(os.path.join(ROOT, s.get("storyFilePath", ""))), re.M)
+    out = []
+    for v in re.finditer(r"`([\w-]+)`\s*AC\s*([\w,\s]+?)\s*(?:—|–|-{1,2})\s*(.*?)(?=\s*;\s*`[\w-]+`\s*AC\b|$)",
+                         m.group(1) if m else ""):
+        out.append({"target": v.group(1), "acs": [a.strip() for a in v.group(2).split(",") if a.strip()],
+                    "steps": v.group(3).strip()})
+    return out
 
 
 def story_journeys(s):
@@ -452,7 +470,7 @@ def read_text(p):
         return ""
 
 
-PR_KEYS = ("change", "why", "risk", "check", "fix", "cause")
+PR_KEYS = ("change", "why", "risk", "check", "fix", "cause", "targets")
 
 
 def pr_notes(path):
@@ -465,6 +483,17 @@ def pr_notes(path):
         mm = re.match(r"^\s*[-*]\s*\**\s*([A-Za-z]+)\s*\**\s*:\s*\**\s*(.+?)\s*$", ln)
         if mm and mm.group(1).lower() in PR_KEYS:
             out[mm.group(1).lower()] = mm.group(2)[:400]
+    return out
+
+
+def target_tests(s):
+    """{target: {AC}} the developer wrote an automated test for, from the PR notes line
+    `Targets: emulator AC 2, 3 → integration_test/scan_test.dart; device AC 4 → manual`."""
+    out = {}
+    for part in re.split(r";\s*(?=`?[\w-]+`?\s+AC\b)", (s.get("pr") or {}).get("targets", "")):
+        m = re.match(r"^\s*`?([\w-]+)`?\s+AC\s*([\w,\s]+?)\s*(?:→|->|:)\s*(.+)$", part)
+        if m and not re.match(r"(?i)^\W*(manual|none|n/?a|-)\W*$", m.group(3)):
+            out.setdefault(m.group(1), set()).update(a.strip() for a in m.group(2).split(",") if a.strip())
     return out
 
 
@@ -524,6 +553,15 @@ def cmd_plan(_args):
             row.append(f"{s['short']}[{s['status']}]" + (f"(needs {deps})" if deps else "") + (" !" + s["risk"] if s["risk"] in ("critical", "high") else ""))
         print(f"  Wave {w}: " + "  ".join(row))
     print(f"Models: implement {im.get('model')}/{im.get('effort')} · review {rv.get('model')}/{rv.get('effort')}")
+    needs = target_needs(st, merged_only=False)
+    if needs:
+        print("Test targets (the approval covers these commands; one that cannot run here is listed in the PR as "
+              "not verified):")
+        for name, rows in needs.items():
+            t = target_def(st, name)
+            print(f"  {name}: " + (f"`{t['run']}`" if t.get("run") else "no command, a person checks it")
+                  + (f" · available when `{t['check']}` passes" if t.get("check") else "")
+                  + " · " + "; ".join(need_text(r) for r in rows))
     ui_st = [s for s in ss.values() if s.get("ui")]
     if ui_st and cfg("evidence", "ui", "auto").lower() != "off":
         apps = detected_apps(st)
@@ -673,6 +711,15 @@ Needs a human decision (migration, money, public contract, env / prod, unclear A
   `NEEDS-DECISION: <10 lines max>`.
 Reply format: branch, commit SHA, files changed, test command + result, anything unverified.
 """ + PR_NOTES_DEV)
+    auto = [v for v in s.get("verify") or [] if target_def(st, v.get("target", "")).get("run")]
+    if auto:
+        text += "\n\nTEST TARGETS — these ACs need more than the normal tests. For each, write an automated test in the\n" \
+                "place that target's command runs, and do NOT run it (the runner does, at the end):\n" + "\n".join(
+                    f"- {v['target']} (`{target_def(st, v['target'])['run']}`): AC " + ", ".join(str(a) for a in v.get("acs") or [])
+                    for v in auto) + \
+                "\nAdd to your PR notes: `- Targets: <target> AC <n, n> → <test file>; …` (`→ manual` when no test is\n" \
+                "possible, with the reason in your report). Never change app code or project setup only so that a\n" \
+                "test runs somewhere easier (e.g. adding web support to a mobile app)."
     if sensitive(st, s):
         text += "\n\n" + ("""SECURITY — this story is sensitive. Implement and test every security AC in the story, and:
 - check authorization on every new endpoint / action server-side: another user's id must be refused;
@@ -683,6 +730,17 @@ Reply format: branch, commit SHA, files changed, test command + result, anything
     emit_brief(s["short"], "developer", text)
     print(f"(model {im.get('model')}, effort {im.get('effort')})")
     return 0
+
+
+def target_review(st, s):
+    auto = [v for v in s.get("verify") or [] if target_def(st, v.get("target", "")).get("run")]
+    if not auto:
+        return ""
+    return ("Test targets: each of these ACs needs an automated test written for that target (they run at the end,\n"
+            "not in this review). A missing one, or one that does not assert the AC, is BLOCKING; so is app code or\n"
+            "project setup changed only to make a test run on an easier target:\n"
+            + "\n".join(f"- {v['target']}: AC " + ", ".join(str(a) for a in v.get("acs") or []) for v in auto)
+            + "\nThe developer's PR notes must list them: `- Targets: <target> AC <n> → <test file>`.\n")
 
 
 def review_brief(st, sid, s):
@@ -698,7 +756,7 @@ Branch: {s['branch']} — diff: `git diff {st['integration']}...{s['branch']}` (
 Focus: {'conflict resolution (both sides kept, no markers)' if kind == 'resolve' else 'the story'}{' + SECURITY PASS (story is sensitive)' if sensitive(st, s) else ''}
 Files outside the Owned Scope: {', '.join(outside) or 'none'}
 Secret scan lines to confirm are not real secrets: {'; '.join(checks) or 'none'}
-Reply format: PASS or BLOCKING, then numbered findings `file:line — what — fix`."""
+{target_review(st, s)}Reply format: PASS or BLOCKING, then numbered findings `file:line — what — fix`."""
     emit_brief(s["short"], "reviewer", text)
     print(f"(model {rv.get('model')}, effort {rv.get('effort')})")
     return 0
@@ -837,6 +895,8 @@ def cmd_tests(args):
             else:
                 print("  1. E2E: no targets listed by the stories — skip")
         print("  2. Full suite once — `runner.py test full` (never the command by hand)")
+        if target_needs(st, merged_only=True):
+            print("  3. Test targets — `runner.py test targets` (unverified ones go into the PR; they do not block it)")
         for r in tp.get("finalPrRequirements") or []:
             if "full test suite" not in r:
                 print(f"  +  {r}")
@@ -1114,6 +1174,149 @@ def cmd_test_env(args):
     return 0
 
 
+# ---------------------------------------------------------------- test targets (testPolicy.targets)
+def target_def(st, name):
+    return next((t for t in st["testPolicy"].get("targets") or [] if t.get("name") == name), {})
+
+
+def target_needs(st, merged_only=True):
+    """{target: [(story, [AC], steps)]} from the stories' Verify on entries."""
+    out = {}
+    for s in sorted(st["stories"].values(), key=lambda v: v["short"]):
+        if merged_only and s["status"] != "merged":
+            continue
+        for v in s.get("verify") or []:
+            if v.get("target"):
+                out.setdefault(v["target"], []).append((s["short"], v.get("acs") or [], v.get("steps", "")))
+    return out
+
+
+def need_text(row):
+    story, acs, _ = row
+    return story + (" AC " + ", ".join(str(a) for a in acs) if acs else "")
+
+
+def floor_hit(cmd_line):
+    """This script is auto-approved, so the commands it runs must pass the same safety floor."""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks", "scripts"))
+    import allow_all
+    return next((why for rx, why in allow_all.FLOOR_BASH if re.search(rx, cmd_line)), "") \
+        or ("posting to GitHub (gh api write)" if allow_all.gh_api_write(cmd_line) else "")
+
+
+def run_targets(st, only, force):
+    """Run each target the merged stories need. Unavailable is not a failure: it is recorded."""
+    testrun = tr_mod()
+    needs = target_needs(st)
+    if only:
+        if only not in needs:
+            print(f"no merged story needs the target `{only}`")
+            return 0
+        needs = {only: needs[only]}
+    if not needs:
+        print("no test target is needed by the merged stories")
+        return 0
+    for name in needs:
+        t = target_def(st, name)
+        for c in (t.get("check"), t.get("run")):
+            if c and floor_hit(c):
+                print(f"refused: the command of target {name} holds {floor_hit(c)}")
+                return 1
+    d = st["worktree"]
+    if not os.path.isdir(d):
+        print(f"no integration worktree yet: {os.path.relpath(d, ROOT)}")
+        return 1
+    tpl = cfg("dev_runner", "test_env")
+    try:
+        render_env(st, 0, tpl)
+    except ValueError as e:
+        print(f"dev_runner.test_env is not valid: {e}")
+        return 1
+    slots = max(1, int(number("test_parallel", 1))) if tpl else 1
+    worst = 0
+    for name in needs:
+        t = target_def(st, name)
+        command, check, why, log, rc = t.get("run", ""), t.get("check", ""), "", "", None
+        if not t:
+            why = "the plan does not define this target"
+        elif not command:
+            why = "no automated command"
+        elif check:
+            try:
+                ok = subprocess.run(["bash", "-o", "pipefail", "-c", check], cwd=d, stdout=subprocess.DEVNULL,
+                                    stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, timeout=60).returncode == 0
+            except subprocess.TimeoutExpired:
+                ok = False
+            if not ok:
+                why = f"not available on this machine (`{check}` failed)"
+        if not why:
+            log = os.path.join(STATE_DIR, "test-logs",
+                               f"target-{re.sub(r'[^A-Za-z0-9_-]+', '-', name)}-{time.strftime('%Y%m%d-%H%M%S')}.log")
+            lanes = lane_prepare(st, d) if tpl else None
+
+            def prepare(lane, others, name=name, lanes=lanes):
+                # one run per target at a time: there is usually one emulator / device farm slot
+                mark = f"target={name}"
+                if any(mark in (j.get("isolated") or []) for j in others):
+                    return None, f"{mark} is in use"
+                info, no = lanes(lane, others)
+                if info is not None:
+                    info["isolated"] = info["isolated"] + [mark]
+                return info, no
+            rc = testrun.run(command, d, name, f"{name} · {st['project']} · {st['integration']}", log, slots=slots,
+                             timeout_min=number("test_timeout_minutes", 360),
+                             stall_min=number("test_stall_minutes", 20), force=force,
+                             say=lambda m: print(m, flush=True), prepare=prepare if tpl else None, key_extra=tpl)
+        result = "unverified" if why else ("pass" if rc == 0 else ("timeout" if rc == 124 else "fail"))
+        cur = load()
+        cur.setdefault("finish", {}).setdefault("test_results", {})["target:" + name] = {
+            "result": result, "why": why, "sha": git("rev-parse", "--short", "HEAD", cwd=d).stdout.strip(),
+            "command": command, "at": now(), "log": os.path.relpath(log, ROOT) if log else ""}
+        save(cur)
+        print(f"target {name}: {result}" + (f" — {why}" if why else ""))
+        if rc:
+            worst = 1 if rc != 124 or worst == 1 else 124
+    return worst
+
+
+def target_lines(st, missing):
+    """(Tests lines, Not verified lines) for the targets the merged stories need."""
+    tr = st.get("finish", {}).get("test_results") or {}
+    head = git("rev-parse", "--short", st["integration"]).stdout.strip() if st.get("integration") else ""
+    ran, unverified = [], []
+    for name, rows in target_needs(st).items():
+        t, r = target_def(st, name), tr.get("target:" + name)
+        covers = "; ".join(need_text(x) for x in rows)
+        if r and r["result"] != "unverified":
+            # a pass only proves the ACs a test was written for
+            tested, untested = [], []
+            for story, acs, steps in rows:
+                have = target_tests(st["stories"][find(st, story)]).get(name, set())
+                ok = [a for a in acs if str(a) in have]
+                no = [a for a in acs if str(a) not in have] if acs else ([] if have else ["?"])
+                if ok or (not acs and have):
+                    tested.append((story, ok, steps))
+                if no:
+                    untested.append((story, [a for a in no if a != "?"], steps))
+            for x in untested:
+                unverified.append(f"- [ ] **{name}** — {need_text(x)}: no test was written for it on this target."
+                                  + (f" Check by hand — {x[2]}" if x[2] else ""))
+            if not tested:
+                continue
+            covers = "; ".join(need_text(x) for x in tested)
+        if not r:
+            ran.append(f"- On {name} ({covers}): {missing}")
+        elif r["result"] == "unverified":
+            steps = "; ".join(f"{x[0]}: {x[2]}" for x in rows if x[2])
+            unverified.append(f"- [ ] **{name}** — {covers}: {r['why']}." + (f" Check by hand — {steps}" if steps else ""))
+        else:
+            old = head and r["sha"] and not (head.startswith(r["sha"]) or r["sha"].startswith(head))
+            ran.append(f"- On {name}: **{r['result']}** on {r['sha']} (`{r['command']}`) — covers {covers}"
+                       + (f"; does not prove: {t['notProves']}" if t.get("notProves") else "")
+                       + (f" {TODO}: ran on an earlier commit than {head}; run it again or say what changed since -->" if old else ""))
+    return ran, unverified
+
+
 def cmd_test(args):
     testrun = tr_mod()
     kind = args[0] if args else ""
@@ -1121,8 +1324,10 @@ def cmd_test(args):
         live = testrun.jobs()
         print("\n".join(testrun.describe(j) for j in live) or "no long test run on this machine")
         return 0
+    if kind == "targets" or (kind == "target" and len(args) > 1):
+        return run_targets(load(), args[1] if kind == "target" else "", "--force" in args)
     if kind not in ("full", "e2e"):
-        print("usage: runner.py test full|e2e [--force] | test status")
+        print("usage: runner.py test full|e2e|targets|target NAME [--force] | test status")
         return 1
     st = load()
     c, e2e = st["commands"], (st["testPolicy"].get("e2e") or {})
@@ -1236,6 +1441,7 @@ def cmd_report(_args):
         rows.append(f"| {s['short']} {s['title']} | `{s['branch']}` | {s['sha']} | {s['status']} | {s['note']} |")
     merged = [s["short"] for s in ss.values() if s["status"] == "merged"]
     parked = [f"- **{s['short']}**: {s['note']}" for s in ss.values() if s["status"] in ("parked", "failed", "test-failed")]
+    tgt = target_lines(st, "_not run: `runner.py test targets`_")
     text = "\n".join([
         f"# Dev run report — {st['project']}", "",
         f"{now()} · integration branch `{st['integration']}` (local)", "",
@@ -1277,7 +1483,9 @@ def cmd_report(_args):
         *[f"- fix `{n}`: {f.get('note') or f.get('status')}" for n, f in st.get("fixes", {}).items()
           if f.get("status") in ("parked", "failed")], "",
         "## Tests", "", *([merge_test_line(st)] if merge_test_line(st) else []),
-        *test_lines(st, "_fill in from the final run_"), "",
+        *test_lines(st, "_fill in from the final run_"),
+        *tgt[0], "",
+        *(["## Not verified", "", *tgt[1], ""] if tgt[1] else []),
         "## Next", "",
         (f"Review `{st['integration']}`, push it and open the PR `{st['integration']} → {pr_base(st)}` yourself."
          if finish_mode() == "report" else
@@ -1358,7 +1566,10 @@ def cmd_pr_draft(args):
                        + (f" — check: {n['check']}" if n.get("check") else ""))
         out.append("")
     tl = test_lines(st, f"{TODO}: result of the final run -->")
-    out += ["## Tests", "", *([merge_test_line(st)] if merge_test_line(st) else []), *tl, ""]
+    ran, unverified = target_lines(st, f"{TODO}: run `runner.py test targets` -->")
+    out += ["## Tests", "", *([merge_test_line(st)] if merge_test_line(st) else []), *tl, *ran, ""]
+    if unverified:
+        out += ["## Not verified", "", "These acceptance criteria were not tested by this run:", "", *unverified, ""]
     sec = st.get("security", {})
     fin_scan = (sec.get("secrets") or {}).get("final")
     deps = sec.get("deps") or {}

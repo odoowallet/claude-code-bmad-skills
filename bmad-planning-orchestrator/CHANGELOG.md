@@ -4,6 +4,15 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.40.0] — 2026-12-06
+
+### Added: test targets, planned per acceptance criterion (handoff schema 1.9)
+- `testing.targets` in config.yaml: where ACs that need more than the normal tests are verified
+  (for example headless → web → emulator → device), cheapest first. `bmad:epics-and-stories`
+  proposes them once and writes them on your OK.
+- Stories get a Testing › **Verify on** line; the handoff emits `testPolicy.targets` and
+  `verifyOn`. Planning only: nothing is run.
+
 ## [0.39.1] — 2026-12-05
 
 ### Changed

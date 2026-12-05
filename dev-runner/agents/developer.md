@@ -49,6 +49,13 @@ so stay strictly inside your story's Owned File/Module Scope.
 
 ## Rules
 
+- ACs listed under the story's **Verify on** need that test target (an emulator, a real
+  device…). When the brief gives the target a command, write an automated test for each of
+  those ACs where that command runs, but do not run it: the runner does at the end. List them
+  in your PR notes as `- Targets: emulator AC 2, 3 → integration_test/scan_test.dart; device AC 4 → manual`.
+  An AC without a test there is reported in the PR as not verified. Never change app code or
+  project setup only so a test runs somewhere easier (for example adding web support to a
+  mobile app).
 - A command that can take over a minute gets a `description` naming the test and the story or
   fix (`Tests, story 2.1, returns package`). Never detach it with `&` or `nohup`.
 - One command per shell call: no `cd … &&`, no `;` chains around writes. Use `git -C <dir>`

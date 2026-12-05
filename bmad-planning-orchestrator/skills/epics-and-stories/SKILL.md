@@ -120,6 +120,9 @@ vs. completion rate. See [REFERENCE.md](REFERENCE.md) for the split heuristics.
 8. **Log + hand off** — append decisions to `decision-log.md`; tell the user which stories are
    `ready-for-dev` and hand off to the external dev tool. Do NOT implement.
 
+**Test targets.** A project whose ACs can need an emulator, simulator, browser build or device
+(mobile, desktop, embedded…) plans where each is verified: see REFERENCE.md "Test targets".
+
 ## Workflow — Update / Validate
 
 - **Update:** locate the file by ID, edit non-locked sections freely. Changing a LOCKED
@@ -127,7 +130,7 @@ vs. completion rate. See [REFERENCE.md](REFERENCE.md) for the split heuristics.
   Re-run the scope-conflict check if Owned Scope changed.
 - **Validate:** for each story confirm all required sections exist, every Task cites an AC,
   Dev Notes carry source citations, Owned Scope is non-empty and conflict-free, the size
-  check passes, Testing has a Dev run line, and status is legal. Report a checklist of pass/fail — do not edit unless asked.
+  check passes, Testing has a Dev run line, every Verify on target is a name in `testing.targets`, and status is legal. Report a checklist of pass/fail — do not edit unless asked.
 
 ## Status Lifecycle
 

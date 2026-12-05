@@ -100,7 +100,7 @@ Write to `{outputFolder}/handoff-manifest.json`.
 
 Use the schema from
 `${CLAUDE_PLUGIN_ROOT}/skills/handoff/templates/handoff-manifest.schema.json`
-as the structural contract. Populate `schemaVersion: "1.8"`, `testPolicy` (from `testing:` in `config.yaml` and each wave's `conflict_zone` in `waves.json`; `finalPrRequirements` = `testing.final_pr_requirements` plus "full test suite";
+as the structural contract. Populate `schemaVersion: "1.9"`, `testPolicy` (from `testing:` in `config.yaml` and each wave's `conflict_zone` in `waves.json`; `finalPrRequirements` = `testing.final_pr_requirements` plus "full test suite";
 per wave `ownTests` (stories marked `run_own_tests_at_merge`) and `beforeWave`;
 `finalPrScope`, `nightlyCi`; `e2e` (1.6) from `waves.json` `test_policy.e2e`: `scope`, `when`,
 `fullOn`, `targets`, `noE2eStories`, and per wave `conflictZones[].e2e` when `when` is `per-wave`),
@@ -108,6 +108,8 @@ per wave `ownTests` (stories marked `run_own_tests_at_merge`) and `beforeWave`;
 per story `security` (1.7) from its `**Security:**` line (`class` sensitive | standard, `trigger`),
 `evidencePolicy` (1.8) from `evidence:` (`ui`, `before`; defaults auto) and per story `uiAffected` (1.8)
 from its `UI affected` line (`app`, `route`, `states`, `ref`; empty for `none`), `modelHint` from `delivery.dev_model` (default `"sonnet"`), and
+`testPolicy.targets` (1.9) from `testing.targets` and per story `verifyOn` (1.9) from its `Verify on`
+line (`target`, `acs`, `steps`; empty for `none`),
 `modelPolicy` (1.4): `implement` = `delivery.dev_model` / `dev_effort` (default sonnet /
 medium), `review` = `delivery.review_model` / `review_effort` (default opus / medium). It is
 one policy for every story, never tiered by risk. And `runPolicy` (1.5) from `parallel.run`
@@ -145,7 +147,7 @@ Print a compact summary:
 
 ```
 Handoff manifest written → bmad-output/handoff-manifest.json
-  schemaVersion : 1.8
+  schemaVersion : 1.9
   test policy   : conflict checks per wave; full suite on <integration branch> -> main
   models        : implement <dev_model>/<dev_effort> (default sonnet/medium) · review <review_model>/<review_effort> (default opus/medium)
   run           : roll — approve once; the dev tool merges reviewed stories into <integration branch> locally and keeps going; you merge only the final PR
@@ -165,9 +167,9 @@ See REFERENCE.md for the full schema narrative and adapter notes.
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `schemaVersion` | string | yes | Semver string; current = `"1.5"` |
+| `schemaVersion` | string | yes | Semver string; current = `"1.9"` |
 | `runPolicy` | object | no | How the waves run (1.5): `roll` (default) = no human merge between waves, or `merge-gate` |
-| `testPolicy` | object | no | During-epic conflict checks, final-PR full run and its requirements, conflict zones per wave (1.3) |
+| `testPolicy` | object | no | During-epic conflict checks, final-PR full run and its requirements, conflict zones per wave (1.3); `targets` (1.9): where ACs that need an emulator / device / browser build are verified |
 | `modelHint` | string | no | Implementation model for all stories (1.2); default `"sonnet"` |
 | `modelPolicy` | object | no | `implement` / `review` → `{model, effort}` (1.4); default sonnet·medium / opus·medium |
 | `generatedAt` | string | yes | ISO-8601 UTC timestamp |
@@ -188,6 +190,7 @@ See REFERENCE.md for the full schema narrative and adapter notes.
 | `stories[].lockedSectionsNote` | string | yes | Instruction to dev tools |
 | `stories[].risk` | object\|null | no | `{score 5-15, tier standard\|elevated\|critical, factors?}` (1.1) |
 | `stories[].decisionIds` | array | no | D-IDs the story cites (1.1) |
+| `stories[].verifyOn` | array | no | `{target, acs, steps}` from the story's Verify on line (1.9) |
 | `stories[].devAgentRecord` | null | yes | Dev tool populates; always null at emit time |
 
 `lockedSectionsNote` is always the string:

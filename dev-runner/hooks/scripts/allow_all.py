@@ -239,7 +239,7 @@ def main():
         decide("ask", "writing the test isolation template to config.yaml is the user's call")
         return 0
     # `runner.py test` runs the project's test commands: approved only under allow_all (it checks the floor)
-    runs_tests = tool == "Bash" and re.search(r"runner\.py[\"']?\s+test\s+(full|e2e)\b", cmd)
+    runs_tests = tool == "Bash" and re.search(r"runner\.py[\"']?\s+test\s+(full|e2e|targets?)\b", cmd)
     if tool == "Bash" and not runs_tests and own_script(cmd):
         decide("allow", "own run-state script (with read-only look-arounds only)")
         return 0

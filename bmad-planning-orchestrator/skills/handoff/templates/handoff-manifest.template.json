@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "1.8",
+  "schemaVersion": "1.9",
   "generatedAt": "2026-06-19T14:30:00Z",
   "projectName": "acme-commerce",
   "outputFolder": "bmad-output",
@@ -33,6 +33,7 @@
       "targets": ["e2e/users/signup.spec.ts", "route:/settings/profile"],
       "noE2eStories": ["1.1"]
     },
+    "targets": [],
     "conflictZones": [
       { "wave": 1, "paths": [], "modules": [], "sharedSurfaces": [] },
       { "wave": 2, "paths": ["src/db/migrations/"], "modules": [], "sharedSurfaces": ["users table schema"] }
@@ -64,6 +65,7 @@
       "risk": { "score": 7, "tier": "standard" },
       "security": { "class": "standard" },
       "uiAffected": [],
+      "verifyOn": [],
       "decisionIds": [],
       "devAgentRecord": null
     },
