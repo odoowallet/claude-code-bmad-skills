@@ -55,6 +55,9 @@ FLOOR_BASH = [
     (r"\b(npm|pnpm|yarn)\s+publish\b", "package publish"),
     (r"\bgh\s+(pr|issue)\s+(create|merge|comment|review|edit|close|reopen|ready|lock|delete)\b", "posting to GitHub (gh pr / issue write)"),
     (r"\bgh\s+release\b", "gh release"),
+    (r"\bgh\s+(repo|secret|variable|workflow|run|label|gist|ssh-key|gpg-key|cache|ruleset|project|org)\s+"
+     r"(?!(view|list|ls|status|watch|download|clone)\b)[a-z]", "GitHub write (gh repo / secret / workflow / run …)"),
+    (r"\brm\b[^;&|\n]*\s-[a-zA-Z]*[rR][^;&|\n]*(\s|/)\.git(\s|/|$)", "deleting .git"),
 ]
 
 
@@ -229,7 +232,12 @@ def main():
     if tool == "Bash" and re.search(r"runner\.py\"?\s+publish\b[^\n]*--yes", cmd):
         decide("ask", "first push of this run and the PR: this prompt is the user's one OK")
         return 0
-    if tool == "Bash" and own_script(cmd):
+    if tool == "Bash" and re.search(r"runner\.py[\"']?\s+allow-all\s+on\b", cmd):
+        decide("ask", "turning allow_all on is the user's own call")
+        return 0
+    # `runner.py test` runs the project's test commands: approved only under allow_all (it checks the floor)
+    runs_tests = tool == "Bash" and re.search(r"runner\.py[\"']?\s+test\s+(full|e2e)\b", cmd)
+    if tool == "Bash" and not runs_tests and own_script(cmd):
         decide("allow", "own run-state script (with read-only look-arounds only)")
         return 0
     if tool == "Bash" and cmd:

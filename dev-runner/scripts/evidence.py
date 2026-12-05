@@ -280,7 +280,7 @@ def parse_journeys(text):
         steps = [{"n": int(r.group(1)), "do": r.group(2).strip(), "expect": r.group(3).strip(),
                   "screen": r.group(4).strip().strip("`")}
                  for r in re.finditer(r"^\|\s*(\d+)\s*\|([^|]*)\|([^|]*)\|([^|]*)\|", body, re.M)]
-        out.append({"id": jid, "title": title, "slug": field("Slug") or slug(title), "persona": field("Persona"),
+        out.append({"id": jid, "title": title, "slug": slug(field("Slug") or title), "persona": field("Persona"),
                     "goal": field("Goal"), "priority": (field("Priority") or "important").split()[0].lower(),
                     "start": field("Start"), "data": field("Data"), "done": field("Done when"), "steps": steps,
                     "branches": [{"id": b[0], "name": b[1].strip(), "text": b[2].strip()}

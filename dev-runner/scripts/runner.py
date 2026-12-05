@@ -8,7 +8,7 @@ plugin (handoff-manifest.json, schema >= 1.5) and keeps the run state in
 <output>/.local/dev-run/state.json (local, git-ignored).
 
   runner.py init                 load / resume the run; print the plan summary
-  runner.py approve [--focused CMD] [--e2e CMD] [--full CMD]
+  runner.py approve [--focused CMD] [--e2e CMD] [--full CMD] [--build CMD]
                                  record the user's one approval and the test commands
   runner.py next                 JSON: stories that may start now (deps merged, free slots)
   runner.py brief ID             the developer agent's brief for one story
@@ -54,6 +54,13 @@ plugin (handoff-manifest.json, schema >= 1.5) and keeps the run state in
                                  dependencies to review when no tool is available
   runner.py scope ID             files the branch changed outside the story's Owned Scope
   runner.py tests ID|final       what to test after a merge / at the end, with commands
+  runner.py test full|e2e [--force]
+                                 run the final suite in the integration worktree: build first
+                                 (dev_runner.test_build), one long run at a time on the machine, a pass
+                                 on the same commit and command is reused (testrun.py). Machine settings
+                                 in ~/.claude/dev-runner.yaml: test_parallel (1), test_timeout_minutes
+                                 (360), test_stall_minutes (20)
+  runner.py test status          what is running or waiting on this machine
   runner.py next-step [--offline]
                                  the stop card: what is done, what is missing, the next step, and
                                  whether the orchestrator goes on by itself or stops for the user
@@ -85,6 +92,7 @@ import glob
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import time
@@ -276,7 +284,8 @@ def cmd_init(_args):
                        "e2e": tp.get("e2e") or {}, "zones": {str(k): v for k, v in zones.items()}},
         "commands": old.get("commands") or {"focused": cfg("dev_runner", "test_focused"),
                                             "e2e": cfg("dev_runner", "test_e2e"),
-                                            "full": cfg("dev_runner", "test_full")},
+                                            "full": cfg("dev_runner", "test_full"),
+                                            "build": cfg("dev_runner", "test_build")},
         "approved": old.get("approved", False), "started": old.get("started", now()),
         "fixes": old.get("fixes", {}), "sync": old.get("sync", {}),
         "finish": old.get("finish", {}), "prs": old.get("prs", {}), "pr_settings": old.get("pr_settings", {}),
@@ -517,7 +526,7 @@ def cmd_plan(_args):
 
 def cmd_approve(args):
     st = load()
-    for k in ("focused", "e2e", "full"):
+    for k in ("focused", "e2e", "full", "build"):
         if f"--{k}" in args:
             st["commands"][k] = args[args.index(f"--{k}") + 1]
     take_pr_flags(st, args)
@@ -710,9 +719,17 @@ def cmd_merge(args):
             return 4
         save(st)
     d = ensure_worktree(st)
+    why = merge_blocked(d)
+    if why:
+        print(f"not merged ({s['short']} stays {s['status']}): {why}")
+        return 1
     r = git("merge", "--no-ff", "-m", f"merge story {s['short']} (wave {s['wave']})", s["branch"], cwd=d)
     if r.returncode:
         files = git("diff", "--name-only", "--diff-filter=U", cwd=d).stdout.split()
+        if not files:   # git refused for another reason: nothing to resolve, so not a conflict
+            git("merge", "--abort", cwd=d)
+            print(f"merge of {s['short']} failed: {(r.stderr or r.stdout).strip()[-300:]}")
+            return 1
         git("merge", "--abort", cwd=d)
         note = "merge conflict" + (": " + ", ".join(files[:5]) if files else "")
         if s.get("resolves", 0) < fix_attempts():
@@ -758,12 +775,12 @@ def cmd_tests(args):
         if e2e and e2e.get("when", "end-of-epic") in ("end-of-epic", "final-pr"):
             tg = e2e.get("targets") or []
             if e2e.get("scope") == "full" or tg == "full suite":
-                print("  1. E2E: the whole E2E suite" + (f" — {c['e2e']}" if c.get("e2e") else ""))
+                print("  1. E2E: the whole E2E suite — `runner.py test e2e`")
             elif tg:
-                print("  1. E2E, only: " + " ".join(tg) + (f" — with {c['e2e']}" if c.get("e2e") else ""))
+                print("  1. E2E, only: " + " ".join(tg) + " — `runner.py test e2e`")
             else:
                 print("  1. E2E: no targets listed by the stories — skip")
-        print("  2. Full suite once" + (f": {c['full']}" if c.get("full") else ""))
+        print("  2. Full suite once — `runner.py test full` (never the command by hand)")
         for r in tp.get("finalPrRequirements") or []:
             if "full test suite" not in r:
                 print(f"  +  {r}")
@@ -786,6 +803,68 @@ def cmd_tests(args):
     print("  failing → `runner.py set " + s["short"] + " test-failed --note '<test>'`, then "
           "`runner.py fix test-" + s["short"].replace(".", "-") + " --story " + s["short"] + " --test '<test>'` and the fixer "
           "agent; dependents wait until the fix is merged")
+    return 0
+
+
+def number(key, default):
+    try:
+        return float(user_val(key) or default)
+    except ValueError:
+        return float(default)
+
+
+def tr_mod():
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import testrun
+    return testrun
+
+
+def cmd_test(args):
+    testrun = tr_mod()
+    kind = args[0] if args else ""
+    if kind == "status":
+        live = testrun.jobs()
+        print("\n".join(testrun.describe(j) for j in live) or "no long test run on this machine")
+        return 0
+    if kind not in ("full", "e2e"):
+        print("usage: runner.py test full|e2e [--force] | test status")
+        return 1
+    st = load()
+    c, e2e = st["commands"], (st["testPolicy"].get("e2e") or {})
+    command = c.get(kind) or cfg("dev_runner", f"test_{kind}")
+    if not command:
+        print(f"no {kind} command: `runner.py approve --{kind} …` records it")
+        return 1
+    targets = e2e.get("targets") or []
+    if kind == "e2e" and e2e.get("scope") != "full" and isinstance(targets, list):
+        if not targets:
+            print("no E2E targets listed by the stories: nothing to run")
+            return 0
+        command += " " + " ".join(shlex.quote(t) for t in targets)
+    steps = [("build", c.get("build") or cfg("dev_runner", "test_build"))] if kind == "full" else []
+    steps = [s for s in steps if s[1]] + [(kind, command)]
+    # this script is auto-approved, so the commands it runs must pass the same safety floor
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks", "scripts"))
+    import allow_all
+    for _, cmd_line in steps:
+        hit = next((why for rx, why in allow_all.FLOOR_BASH if re.search(rx, cmd_line)), "") \
+            or ("posting to GitHub (gh api write)" if allow_all.gh_api_write(cmd_line) else "")
+        if hit:
+            print(f"refused: the test command holds {hit}")
+            return 1
+    d = st["worktree"]
+    if not os.path.isdir(d):
+        print(f"no integration worktree yet: {os.path.relpath(d, ROOT)}")
+        return 1
+    for name, cmd_line in steps:
+        log = os.path.join(STATE_DIR, "test-logs", f"{name}-{time.strftime('%Y%m%d-%H%M%S')}.log")
+        rc = testrun.run(cmd_line, d, name, f"{name} · {st['project']} · {st['integration']}", log,
+                         slots=max(1, int(number("test_parallel", 1))),
+                         timeout_min=number("test_timeout_minutes", 360),
+                         stall_min=number("test_stall_minutes", 20), force="--force" in args,
+                         say=lambda m: print(m, flush=True))
+        if rc:
+            return rc
     return 0
 
 
@@ -828,6 +907,8 @@ def cmd_status(args):
         print(f"fix {n:22} {f.get('status', ''):12} {f.get('sha', '')[:9]:9} {(f.get('test') or f.get('bug') or '')[:50]} {f.get('note', '')[:30]}")
     if st.get("sync"):
         print(f"sync with {st['main']}: {st['sync'].get('status')} ({st['sync'].get('at', '')})")
+    for j in tr_mod().jobs():
+        print("test " + tr_mod().describe(j))
     return 0
 
 
@@ -1058,7 +1139,7 @@ def cmd_fix(args):
     add_worktree(d, "fix/" + name, base)
     fx.update({"branch": "fix/" + name, "dir": os.path.relpath(d, ROOT), "status": "fixing", "into": base,
                "pr": opt("--pr") or fx.get("pr", ""), "item": opt("--item") or fx.get("item", ""),
-               "story": opt("--story"), "test": opt("--test") or fx.get("test", ""),
+               "story": opt("--story") or fx.get("story", ""), "test": opt("--test") or fx.get("test", ""),
                "bug": opt("--bug") or fx.get("bug", ""), "attempts": fx.get("attempts", 0) + 1,
                "note": fx.get("note", ""), "sha": fx.get("sha", "")})
     st["fixes"][name] = fx
@@ -1107,6 +1188,10 @@ def cmd_merge_fix(args):
     into = fx.get("into") or st["integration"]
     d = ensure_worktree(st) if into == st["integration"] else branch_worktree(into)
     label = fx.get("test") or fx.get("bug") or name
+    why = merge_blocked(d)
+    if why:
+        print(f"not merged (fix {name}): {why}")
+        return 1
     r = git("merge", "--no-ff", "-m", f"fix: {label[:60]}", fx["branch"], cwd=d)
     if r.returncode:
         files = unmerged(d)
@@ -1228,7 +1313,7 @@ def scan_diff(rng):
 def cmd_secrets(args):
     st = load()
     if args[0] == "final":
-        rng, label = f"{main_ref(st)}...{st['integration']}", "batch"
+        rng, label = f"{main_ref(st)}...{st['integration']}", "final"   # publish checks this key
     else:
         sid = find(st, args[0])
         rng, label = f"{st['integration']}...{st['stories'][sid]['branch']}", st["stories"][sid]["short"]
@@ -1879,7 +1964,18 @@ STEP_TEXT = {
                    "{tours} and tick what you see; tell Claude what surprised you, then say it is done "
                    "(R walkthrough shows the start commands)",
     "wait-review": "waiting for a reviewer's approval",
+    "land": "R land — merge the PR (auto_merge is on)",
 }
+
+
+def merge_blocked(d):
+    """Why a merge must not start in worktree d: another merge (a sync) is in progress there, or
+    tracked files are modified. A failed merge is then aborted, which would throw that work away."""
+    if git("rev-parse", "--verify", "--quiet", "MERGE_HEAD", cwd=d).returncode == 0:
+        return "a merge (sync) is in progress in the integration worktree: finish it (`runner.py sync --commit` / `--abort`) first"
+    if git("status", "--porcelain", "--untracked-files=no", cwd=d).stdout.strip():
+        return "the integration worktree has uncommitted changes to tracked files: commit or restore them first"
+    return ""
 
 
 def next_step(st, online=True):
@@ -1961,8 +2057,8 @@ def cmd_next_step(args):
     s = st.get("finish", {}).get("pr_state") or {}
     text = STEP_TEXT.get(code) or dict(FINISH_STEPS).get(code)
     if code == "tests" and sync_base_mode() == "after-pr":
-        text = "final tests WITHOUT syncing {base} first (sync_base: after-pr): R tests final, run what it lists" or ("R land — merge the PR (auto_merge is on)" if code == "land" else code)
-    text = text.format(integ=st["integration"], head=pr_head(st), base=pr_base(st), n=s.get("n", ""),
+        text = "final tests WITHOUT syncing {base} first (sync_base: after-pr): R tests final, run what it lists"
+    text = (text or code).format(integ=st["integration"], head=pr_head(st), base=pr_base(st), n=s.get("n", ""),
                        tours=os.path.relpath(os.path.join(OUT, "evidence", "tours", "index.md"), ROOT),
                        failing=", ".join(s.get("failing") or []) or "?", body=os.path.relpath(PR_BODY, ROOT))
     print(f"NEXT: {code} ({'go on' if auto else 'stop — show the card'}) · finish: {finish_mode()}")
@@ -2248,7 +2344,7 @@ def main(argv):
             "pr-set": cmd_pr_set, "pr-replies": cmd_pr_replies, "allow-all": cmd_allow_all,
             "evidence": cmd_evidence, "fix-review": cmd_fix_review, "finish-set": cmd_finish_set,
             "publish": cmd_publish, "pr-state": cmd_pr_state, "pr-wait": cmd_pr_wait, "land": cmd_land,
-            "next-step": cmd_next_step, "pr-config": cmd_pr_config, "walkthrough": cmd_walkthrough}
+            "next-step": cmd_next_step, "test": cmd_test, "pr-config": cmd_pr_config, "walkthrough": cmd_walkthrough}
     if argv[0] not in cmds:
         print(__doc__)
         return 1
