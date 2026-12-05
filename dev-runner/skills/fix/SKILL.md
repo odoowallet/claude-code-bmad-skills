@@ -26,6 +26,8 @@ them. Commands, paths, branch names and commit messages stay as they are.
 - Spawn every agent with the `agent prompt:` line `R` printed: `Read your brief at <file>`.
   Never paste a brief's text into the prompt.
 
+Long commands follow "Long commands" in `${CLAUDE_PLUGIN_ROOT}/skills/run/SKILL.md`: a clear `description`, `run_in_background`, no `&`.
+
 `R` = `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/runner.py"`.
 
 Write every `R …` out in full, as its own shell call (for example `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/runner.py" next`). No shell function or alias for it and nothing chained after it except read-only look-arounds (`git log`, `git worktree list | grep …`): the permission hook approves it in exactly those forms.

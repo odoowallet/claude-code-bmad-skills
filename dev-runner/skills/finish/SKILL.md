@@ -21,6 +21,8 @@ branch names and commit messages stay as they are.
 **Keep this session's context small.** Write one progress line per event. Spawn agents with
 the `agent prompt:` line `R` printed and never paste a brief.
 
+Long commands follow "Long commands" in `${CLAUDE_PLUGIN_ROOT}/skills/run/SKILL.md`: a clear `description`, `run_in_background`, no `&`.
+
 `R` = `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/runner.py"`.
 Write every `R …` out in full, as its own shell call. Do not use a function or alias, and do
 not chain anything after it.

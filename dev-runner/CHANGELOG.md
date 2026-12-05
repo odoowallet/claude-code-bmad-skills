@@ -1,5 +1,15 @@
 # Changelog — dev-runner
 
+## [0.11.1] — 2026-12-05
+
+### Fixed: long background commands have readable names
+- **Why.** A full test run showed in the task list as raw shell text (`S=/private/tmp/…`), so
+  nobody could tell what had been running for hours.
+- `run` has a **Long commands** section: a plain `description` (what, which epic or story,
+  where), `run_in_background` instead of `&` / `nohup`, one line before it starts (with the
+  log), and no second full suite in the same worktree. `sync`, `fix`, `finish` and the
+  developer, fixer and resolver agents follow it.
+
 ## [0.11.0] — 2026-12-05
 
 ### Changed: an approved run is decided, runs to the end and asks nothing more

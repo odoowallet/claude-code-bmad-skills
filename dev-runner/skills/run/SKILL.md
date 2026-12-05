@@ -58,6 +58,21 @@ Once the plan is approved, **everything is decided**. Run on, without stopping, 
 - One epic = one PR: the integration branch of this handoff goes to its target in one PR. Stories
   are never pushed or opened as PRs of their own.
 
+## Long commands (tests, builds, `R pr-wait`)
+
+The person sees only a task's name and its running time, so both must make sense.
+
+- Give every shell call that can take over a minute a `description` that says what, which
+  epic or story, and where: `Full test suite, epic ABC-12, backend`. In the conversation's
+  language.
+- Run it with `run_in_background: true` on the call itself. Never detach it with `&`, `nohup`
+  or `( … ) &`, and never start the command with variable assignments such as `S=/tmp/…`: the
+  task then shows as raw shell text, and its end is not reported.
+- Before it starts, write one line: what runs, why, the log file, and roughly how long when an
+  earlier run tells you.
+- Before starting a full suite, check that the same one is not already running in that
+  worktree. If it is, wait for it instead of starting a second one.
+
 ## 0. Before anything
 
 - Run `R init`. It reads `<output>/handoff-manifest.json`, resumes any earlier run, and
