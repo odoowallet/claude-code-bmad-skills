@@ -659,7 +659,7 @@ Plugin không tự dán và không tự chạy. Nó chỉ soạn sẵn câu lệ
    - **soi bug**: agent **bug-hunter (opus)** đọc toàn bộ thay đổi của epic, tìm bug **giữa các story** mà review từng story không thấy;
    - in **báo cáo**: bảng story, xung đột đã gỡ, bản sửa, bug tìm được, câu hỏi của story bị gác, kết quả test.
 5. **Tự tay đi thử:** mỗi hành trình bị ảnh hưởng (`journeys.md`) có một tour trong `bmad-output/evidence/tours/`, mỗi bước có ảnh và một ô tick. Thẻ dừng ở `walkthrough` tới khi bạn đi thử xong (`dev_runner.walkthrough`: `before-merge` mặc định, `before-pr`, `off`).
-6. **Tới PR** (`dev_runner.finish`): mặc định `pr`, plugin hiện thẻ dừng và hỏi một lần OK, rồi push nhánh tích hợp (không force) và mở PR. Với `merged`, plugin còn sửa CI đỏ, comment review, conflict cho tới khi PR được merge; tự merge chỉ khi bật `auto_merge: true`. Với `report`, bạn tự push.
+6. **Tới PR** (`dev_runner.finish`): mặc định `pr`, plugin không hỏi thêm: lần duyệt kế hoạch đã gồm push và mở PR, chỉ còn một hộp hỏi quyền của Claude Code lúc push (lần OK duy nhất), rồi push nhánh tích hợp (không force) và mở PR. Với `merged`, plugin còn sửa CI đỏ, comment review, conflict cho tới khi PR được merge; tự merge chỉ khi bật `auto_merge: true`. Với `report`, bạn tự push.
 
 **Các lệnh khác:**
 

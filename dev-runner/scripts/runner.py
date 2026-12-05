@@ -1860,7 +1860,7 @@ STEP_TEXT = {
     "conflicts": "resolve each conflict: R resolve ID + resolver agent",
     "fix-tests": "a final test failed: R fix + fixer agent, merge-fix, run it again",
     "done-report": "the run is done: the user pushes and opens the PR (dev_runner.finish: report)",
-    "publish-ok": "the one OK: R publish --yes pushes {integ} as {head} and opens the PR → {base}",
+    "publish-ok": "R publish --yes: Claude Code asks permission (the one OK) to push {integ} as {head} and open the PR → {base}",
     "publish": "R publish (push the new commits; open the PR if there is none)",
     "pr-body": "write the PR description to {body}, then R publish",
     "merged": "PR merged — R cleanup; the run is complete",
@@ -1925,7 +1925,7 @@ def next_step(st, online=True):
     if mode == "report":
         return "done-report", False, done, missing
     if not fin.get("publish_ok"):
-        return "publish-ok", False, done, missing
+        return "publish-ok", True, done, missing   # go on: R publish --yes raises the permission prompt, the one OK
     if not fin.get("pr"):
         return ("pr-body" if fin.get("pushed") == local_sha(st) and not os.path.isfile(PR_BODY) else "publish"), True, done, missing
     done.append(f"PR #{fin['pr']} open")

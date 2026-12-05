@@ -41,7 +41,7 @@ dev-side companion of the `bmad` planning plugin: `bmad` plans and writes
    - a report.
 
    Then **finish** (`dev_runner.finish`):
-   - `pr` (default): a card asks your one OK, then the runner pushes the integration branch
+   - `pr` (default): no card and no extra question: the runner pushes behind Claude Code's one permission prompt (that prompt is the one OK, already named in the approval) and pushes the integration branch
      (never forced) and opens the PR with a written description;
    - `merged`: it also handles CI failures, review comments and conflicts with the base
      until the PR is merged, by you, or by itself with `auto_merge: true`;

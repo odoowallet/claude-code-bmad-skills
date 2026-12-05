@@ -31,6 +31,11 @@ them. Commands, paths, branch names and commit messages stay as they are.
 
 Write every `R …` out in full, as its own shell call (for example `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/runner.py" next`). No shell function or alias for it and nothing chained after it except read-only look-arounds (`git log`, `git worktree list | grep …`): the permission hook approves it in exactly those forms.
 
+**Run to the end.** Follow the section "Run to the end" of `${CLAUDE_PLUGIN_ROOT}/skills/run/SKILL.md`
+as if it were written here: an approved run is decided, so do not ask the user to confirm the
+next step, its order or anything already recorded. Read `R next-step`, do what it says, read it
+again, and stop only at the points that section lists.
+
 0. **Another tab may be driving this run.** Agents belong to the tab that started them; this tab
    shows 0 agents. If `R init` triggers a permission question saying another tab drives the run, or
    `R status` prints `driven by tab … · work in flight`, tell the user in one line and let them decide

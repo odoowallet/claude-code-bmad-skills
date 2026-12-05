@@ -108,7 +108,7 @@ Sau báo cáo, `dev-runner` đi tiếp tới PR theo `dev_runner.finish`:
 | `finish` | Đi tới đâu |
 |---|---|
 | `report` | Dừng ở báo cáo. Bạn tự push và mở PR. |
-| `pr` (mặc định) | Hiện **thẻ dừng** và hỏi **một lần OK**. Sau đó tự push nhánh tích hợp (không force) và mở PR kèm mô tả viết sẵn. |
+| `pr` (mặc định) | Không hỏi thêm: lần duyệt kế hoạch đã gồm push và mở PR, nên chỉ còn **một hộp hỏi quyền** của Claude Code lúc push (đó là lần OK duy nhất). Sau đó tự push nhánh tích hợp (không force) và mở PR kèm mô tả viết sẵn. |
 | `merged` | Như `pr`, rồi tự sửa CI đỏ, comment review, conflict với nhánh đích, push tiếp cho tới khi PR được merge. Bạn bấm merge; hoặc bật `auto_merge: true` để nó tự merge khi đã approve và CI xanh. |
 
 Nhánh và đích của PR lấy theo bàn giao của **từng epic**, nên sang epic khác không phải sửa config. Muốn đổi riêng cho một lượt chạy, nói lúc duyệt kế hoạch.
@@ -153,7 +153,7 @@ Không có tiến trình điều phối chạy ngầm. **Chính tab Claude bạn
 2. **Không sửa phần đã khóa của story**: Acceptance Criteria, Dev Notes, Testing. Muốn đổi thì quay lại tab lập kế hoạch.
 3. **Quyết định có số hiệu.** Mọi lựa chọn quan trọng đi qua `bmad:cq` và được ghi vào decision log.
 4. **Duyệt một lần.** Sau khi trả lời "ok", không ai can thiệp giữa các wave. Việc cần quyết được gác lại chứ không dừng cả lượt chạy.
-5. **Push có kiểm soát.** Công cụ chỉ push nhánh tích hợp của lượt chạy sau một lần OK, không bao giờ force push, không deploy. Merge PR cuối là việc của người, trừ khi nhóm bật `auto_merge`.
+5. **Push có kiểm soát.** Công cụ chỉ push nhánh tích hợp của lượt chạy sau lần OK duy nhất (hộp hỏi quyền lúc push), không bao giờ force push, không deploy. Merge PR cuối là việc của người, trừ khi nhóm bật `auto_merge`.
 6. **Model cố định:** code dùng sonnet, mọi review dùng opus. Không đổi model vì story "khó".
 7. **Test theo kế hoạch:** sau mỗi merge chỉ chạy test vùng xung đột; E2E bị ảnh hưởng chạy khi hết epic; full test chạy ở PR cuối.
 8. **Sửa lỗi phải đúng gốc.** Không sửa test cho xanh, không bỏ qua test.

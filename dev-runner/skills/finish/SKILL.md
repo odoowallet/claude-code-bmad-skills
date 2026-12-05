@@ -2,7 +2,7 @@
 name: finish
 description: |
   Take a finished dev run to its PR and, with dev_runner.finish: merged, until the PR is
-  merged: one OK to push the integration branch and open the PR, then CI failures, review
+  merged: pushes the integration branch and opens the PR behind Claude Code's one permission prompt (the one OK), then CI failures, review
   comments, conflicts with the base branch and new commits are handled and pushed. Every stop
   shows one card: done, missing, next step, continue or stop. Merges the PR only with
   dev_runner.auto_merge: true. Started by /dev-runner:run and /dev-runner:continue at the end
@@ -47,7 +47,7 @@ card once, then go on with the loop.
 | `evidence` | section 3 step 3, then `R finish-set evidence done` (or `skip` when it cannot run) |
 | `bugs` | section 3 step 4, then `R finish-set bugs done` |
 | `report` | section 3 step 5, then `R finish-set report <path>` |
-| `publish-ok` | Show the card (the stop above). After the user's yes, `R publish --yes`. Claude Code asks for permission on that call, and that prompt is the one OK. A no ends the run at the report. |
+| `publish-ok` | Go on: `R publish --yes`. Do not ask the user first and do not show a card; the approval already said the push and the PR are part of it. Claude Code asks for permission on that call, and that prompt is the one OK. If the user denies it, say in one line that the run ended at the report and the user pushes, then end the turn. Do not retry the call. |
 | `pr-body` | Write the PR description to the path shown. Its first line is `# <title>`. With the planning plugin installed, follow its `report` skill's PR description and keep it to one screen. Otherwise, build it from the run report: summary, stories, tests, security, UI evidence, decisions, follow-ups. Decisions are a record (what was chosen, by whom, why), not a request. Then `R publish`. |
 | `publish`, `push` | `R publish`. New commits after the PR opened (a sync, a fix) go up to the same PR. |
 | `sync-base` | `sync_base: after-pr`: the PR is open and the reviewer can start, so now do the part that needs the target branch. Run `R sync --from <base>`. On conflicts, follow `/dev-runner:sync`: resolver, review, `R sync --commit`. Then run the tests covering what the base changed and the resolved files, then `R publish` to update the PR. |
@@ -66,6 +66,10 @@ card once, then go on with the loop.
 implement = developer or fixer (sonnet), every review = reviewer (opus).
 
 ## Rules
+
+- **One epic = one PR.** The run's integration branch goes to its target in a single PR. Stories
+  are merged into it locally and never get a PR of their own. After the approval nothing else is
+  asked: go through the table above to the end, stopping only on the cards that are `stop`.
 
 - **Push only through `R publish`.** It pushes the run's integration branch to its configured
   name and is never forced. By default that name comes from the handoff of this epic (see

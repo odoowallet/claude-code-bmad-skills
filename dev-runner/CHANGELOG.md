@@ -1,5 +1,24 @@
 # Changelog — dev-runner
 
+## [0.11.0] — 2026-12-05
+
+### Changed: an approved run is decided, runs to the end and asks nothing more
+- **Why.** Runs kept stopping to ask again: whether to go on, in which order to do the final
+  steps, and a card that asked the push OK in a second turn right before Claude Code's own
+  permission prompt for the same push.
+- **"Run to the end"** is now its own section at the top of `run` (and `continue` points to it). After the
+  approval everything is decided: no "shall I continue", no confirming the order of steps or a
+  choice the plan, `config.yaml` or a recorded decision already makes. It overrides any softer
+  wording below it. The run reads `R next-step` after each step and goes on; it may stop only
+  for a parked story (last), the walkthrough, the push permission prompt, the ready PR, and
+  quota or tab hand-over.
+- **One OK, not two.** The approval message now says it covers the push and ONE PR. The
+  `publish-ok` step is `go on`: the run calls `R publish --yes` directly, and Claude Code's permission
+  prompt (the safety floor, unchanged) is the one OK. Denying it ends the run at the report; the
+  run does not retry.
+- **One epic = one PR**, written into `run` and `finish`: stories are merged into the integration
+  branch locally and never pushed or opened as PRs of their own.
+
 ## [0.10.0] — 2026-12-04
 
 ### Added: a tab guard, and an automatic hand-over when the context is large
