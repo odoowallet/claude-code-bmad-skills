@@ -95,6 +95,10 @@ dev_runner:
   test_e2e: ""          # e.g. "pixi run e2e"
   test_full: ""         # e.g. "pixi run test"
   test_build: ""        # compile / type check that runs before the full suite, e.g. "go vet ./..."
+  test_env: ""          # isolated test environments, e.g. "TEST_DB=app_{run}_test API_PORT={port:8092} REDIS_DB={lane}"
+                        #   {run} = this run's name, {lane} = the slot, {port:N} = N + lane × test_port_step
+  test_env_cleanup: ""  # drops this run's own test resources once the PR is merged; must name {run}
+  test_port_step: 100   # port offset between lanes
   fix_attempts: 1       # automatic tries for a conflict or a failing test before parking
   auto_fix_bugs: false  # true = fix critical / high bug-hunt findings without asking
   sync_main: true       # merge main in at the start and before the final tests
@@ -109,6 +113,24 @@ dev_runner:
   auto_merge: false     # finish: merged only — merge when approved (or no review needed) and green
   merge_method: merge   # merge | squash | rebase
 ```
+
+**Test runs side by side.** `R test full|e2e` runs one long test at a time on the machine,
+across projects and tabs. To let several run at once, each run needs its own databases,
+ports and cache, or two epics would migrate and truncate the same database:
+
+1. `runner.py test-env detect` lists the variables the project's test setup reads. The AI
+   reads those files once, proposes a template, and lists names the project hard-codes. Those
+   are a project fix (a story or `runner.py fix`), never edited by the plugin.
+2. `runner.py test-env set '<template>'` writes `dev_runner.test_env` after your OK.
+   `runner.py test-env` shows it filled in for each lane.
+3. Set `test_parallel: 2` (or more) in `~/.claude/dev-runner.yaml`.
+
+`R test` fills the template in per run: `{run}` keeps each epic's databases apart, and
+`{lane}` / `{port:N}` keep the runs that go at the same time apart. It waits instead of
+starting when a value would match a running test, or when a port is held by another run's
+process. It warns about any other process on a port. A project without `test_env` keeps
+using slot 0 only, one run at a time. Only runs started through `R test` are isolated: the
+tests after each merge use the project's defaults.
 
 **On for the whole machine.** `runner.py allow-all on --machine` (or the
 `~/.claude/dev-runner.yaml` file with `allow_all: true`) turns allow_all on for every project.

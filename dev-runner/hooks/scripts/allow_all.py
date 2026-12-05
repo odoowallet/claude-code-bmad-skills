@@ -235,6 +235,9 @@ def main():
     if tool == "Bash" and re.search(r"runner\.py[\"']?\s+allow-all\s+on\b", cmd):
         decide("ask", "turning allow_all on is the user's own call")
         return 0
+    if tool == "Bash" and re.search(r"runner\.py[\"']?\s+test-env\s+set(-cleanup)?\b", cmd):
+        decide("ask", "writing the test isolation template to config.yaml is the user's call")
+        return 0
     # `runner.py test` runs the project's test commands: approved only under allow_all (it checks the floor)
     runs_tests = tool == "Bash" and re.search(r"runner\.py[\"']?\s+test\s+(full|e2e)\b", cmd)
     if tool == "Bash" and not runs_tests and own_script(cmd):

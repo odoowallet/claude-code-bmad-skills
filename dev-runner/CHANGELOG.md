@@ -1,5 +1,33 @@
 # Changelog — dev-runner
 
+## [0.15.0] — 2026-12-05
+
+### Added: isolated test environments, so test runs can go side by side
+- **Why.** Long test runs waited for each other, even on a strong machine. Two epics shared one
+  database, its ports and its cache, so running them together broke migrations ("dirty
+  database version") and could point tests at the other epic's server.
+- `dev_runner.test_env` is a template of KEY=value pairs. `{run}` is this run's name (keeps each
+  epic's databases apart), `{lane}` is the slot number, and `{port:N}` is N + lane ×
+  `test_port_step` (the lane and port values keep runs that go at the same time apart).
+  `R test full|e2e` fills the template in and passes the values to the test command. It writes
+  them at the top of the log and records them with the result. It works with any database or
+  stack: database / schema names, ports, cache index or key prefix, bucket / index names, a
+  compose project name.
+- The checks run before a lane starts. A lane that would share a value with a running test,
+  or a port held by another run's process, waits instead of starting. Any other process on a
+  port gives a warning.
+- `test_parallel` > 1 now applies only to projects with a `test_env`. A project without one
+  keeps using slot 0, one run at a time.
+- New `R test-env`:
+  - `show` (each lane filled in, with the ports in use);
+  - `detect` (the variables the test setup reads, with file:line, for the AI to propose a
+    template once per project; hard-coded names are listed as a project fix);
+  - `set` / `set-cleanup` (write to config.yaml; the permission hook always asks);
+  - `cleanup` (the command that drops this run's own resources; it must name `{run}`).
+    `R cleanup` prints it after the PR is merged.
+- Limit: only runs through `R test` are isolated. The tests after each merge use the project's
+  defaults.
+
 ## [0.14.0] — 2026-12-05
 
 ### Added: test results after each merge are recorded
