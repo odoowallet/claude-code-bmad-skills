@@ -29,7 +29,7 @@ import time
 ROOT = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
 RUNNING = ("running", "review", "fixing", "resolving")
 DRIVING = ("init", "start", "set", "merge", "approve", "resolve", "fix", "merge-fix", "fix-set",
-           "sync", "publish", "land", "finish-set", "pr-set", "pr-config", "walkthrough")
+           "sync", "publish", "land", "finish-set", "pr-set", "pr-config", "walkthrough", "tested")
 CALL = re.compile(r"runner\.py[\"']?\s+(" + "|".join(DRIVING) + r")\b")
 
 
