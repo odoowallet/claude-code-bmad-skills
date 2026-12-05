@@ -139,7 +139,9 @@ Repeat until `R next` prints `[]` and no agent is running:
 4. **Reviewer finished:**
    - `PASS` → `R merge <id>`. It merges `--no-ff` into the integration branch in its own
      worktree and prints the tests to run. Run them: `cd` into the integration worktree,
-     one command per call, then `cd` back to the project root.
+     one command per call, then `cd` back to the project root. Record the result with
+     `R tested <id> pass --command "<what ran>"`, so the PR can say which tests passed.
+     When the wave has no conflict zone, `R merge` records the clean merge itself.
    - Exit 3 with `CONFLICT … Next: runner.py resolve` → **Resolve** below. Exit 3 with
      `parked` → the resolve attempt is used up; go on.
    - Exit 4 `SECRET` → the story is parked before merge. Go on; the report lists it for the
@@ -163,13 +165,14 @@ resolve branch. On BLOCKING or `NEEDS-DECISION`, run `R set <id> parked --note "
 
 ### Fix (failing test)
 
-`R set <id> test-failed --note "<test>"`, then
-`R fix test-<id> --story <id> --test "<test>"`. It prepares `.worktrees/fix-test-<id>` and
+`R tested <id> fail --command "<what ran>" --test "<test>"` (it records the failure and
+marks the story test-failed), then `R fix test-<id> --story <id> --test "<test>"`. It prepares `.worktrees/fix-test-<id>` and
 writes the fixer brief. Spawn `subagent_type: "dev-runner:fixer"` (implement model / effort,
 background) with its prompt line. When it is done, run `R fix-review test-<id>` and spawn the
 reviewer with that prompt line. On
 PASS, run `R merge-fix test-<id>`: the story becomes merged again and its dependents start.
-Re-run the failing test in the integration worktree. Still failing, or BLOCKING twice:
+Re-run the failing test in the integration worktree and record it with `R tested <id> pass|fail …`.
+Still failing, or BLOCKING twice:
 `R fix-set test-<id> parked --note "…"` and go on. A test that fails at the end (E2E / full)
 gets the same flow without `--story`.
 

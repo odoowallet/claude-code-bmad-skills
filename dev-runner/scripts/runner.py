@@ -53,7 +53,11 @@ plugin (handoff-manifest.json, schema >= 1.5) and keeps the run state in
                                  (security.dep_check: auto detects it), or the list of new / changed
                                  dependencies to review when no tool is available
   runner.py scope ID             files the branch changed outside the story's Owned Scope
-  runner.py tests ID|final       what to test after a merge / at the end, with commands
+  runner.py tests ID|final       what to test after a merge / at the end, with commands (a wave with no
+                                 conflict zone is recorded as a clean merge)
+  runner.py tested ID pass|fail --command CMD [--test T]
+                                 record the tests run after a merge (or after its fix); fail also marks
+                                 the story test-failed. The PR description and the report count them
   runner.py test full|e2e [--force]
                                  run the final suite in the integration worktree: build first
                                  (dev_runner.test_build), one long run at a time on the machine, a pass
@@ -261,7 +265,7 @@ def cmd_init(_args):
             "status": prev.get("status", "queued"), "sha": prev.get("sha", ""),
             "note": prev.get("note", ""), "rounds": prev.get("rounds", 0),
             "resolves": prev.get("resolves", 0),
-            "pr": prev.get("pr", {}), "review": prev.get("review", ""),
+            "pr": prev.get("pr", {}), "review": prev.get("review", ""), "tests": prev.get("tests", []),
             "security": story_security(s),
             "ui": story_ui(s),
             "journeys": story_journeys(s),
@@ -835,20 +839,77 @@ def cmd_tests(args):
     s = st["stories"][sid]
     z = tp["zones"].get(str(s["wave"]), {})
     paths = z.get("paths", []) + z.get("modules", [])
+    own = sid in (z.get("ownTests") or []) or s["short"] in (z.get("ownTests") or [])
+    wave_e2e = e2e.get("when") == "per-wave" and z.get("e2e")
+    if not (paths or z.get("sharedSurfaces") or own or wave_e2e):
+        print(f"Tests after merging {s['short']}: no conflict zone for this wave — the clean merge is the check (recorded)")
+        record_test(st, sid, "merge-clean", "")
+        save(st)
+        return 0
     print(f"Tests after merging {s['short']}, in {d} (cd there first, one command per call):")
     if paths or z.get("sharedSurfaces"):
         print("  conflict zone: tests covering " + ", ".join(paths + z.get("sharedSurfaces", []))
               + (f" — with {c['focused']}" if c.get("focused") else ""))
-    else:
-        print("  conflict zone: none for this wave — merge-clean check only")
-    if sid in (z.get("ownTests") or []) or s["short"] in (z.get("ownTests") or []):
+    if own:
         print("  own tests: this story's own tests too (foundation / critical)")
-    if e2e.get("when") == "per-wave" and z.get("e2e"):
+    if wave_e2e:
         print("  E2E (per-wave): " + " ".join(z["e2e"]))
-    print("  failing → `runner.py set " + s["short"] + " test-failed --note '<test>'`, then "
+    print(f"  then record it: `runner.py tested {s['short']} pass --command '<what you ran>'`")
+    print(f"  failing → `runner.py tested {s['short']} fail --command '<what you ran>' --test '<test>'`, then "
           "`runner.py fix test-" + s["short"].replace(".", "-") + " --story " + s["short"] + " --test '<test>'` and the fixer "
           "agent; dependents wait until the fix is merged")
     return 0
+
+
+def record_test(st, sid, result, command, test=""):
+    """One test record on a story: what ran after its merge (or after its fix), on which commit."""
+    st["stories"][sid].setdefault("tests", []).append({
+        "result": result, "command": command, "test": test, "at": now(),
+        "sha": git("rev-parse", "--short", st["integration"]).stdout.strip()})
+
+
+def cmd_tested(args):
+    """Record the result of the tests run after a merge (or after a fix of a failing one)."""
+    st = load()
+    sid = find(st, args[0])
+    s = st["stories"][sid]
+    result = args[1]
+    if result not in ("pass", "fail"):
+        print("usage: runner.py tested ID pass|fail --command CMD [--test T]")
+        return 1
+    opt = lambda k: args[args.index(k) + 1] if k in args and args.index(k) + 1 < len(args) else ""
+    if not opt("--command"):
+        print("--command is required: the exact test command that ran")
+        return 1
+    record_test(st, sid, result, opt("--command"), opt("--test"))
+    if result == "fail":
+        s["status"], s["note"] = "test-failed", opt("--test") or opt("--command")
+    save(st)
+    if result == "fail":
+        sprint_status(sid, "test-failed")
+    print(f"{s['short']}: tests {result} on {s['tests'][-1]['sha']}")
+    return 0
+
+
+def merge_test_line(st):
+    """One line on the tests after each merge, from the records `runner.py tested` / `merge` kept."""
+    ss = [s for s in st["stories"].values() if s["status"] == "merged"]
+    if not ss:
+        return ""
+    last = {s["short"]: (s.get("tests") or [{}])[-1].get("result", "") for s in ss}
+    passed = [k for k, v in last.items() if v == "pass"]
+    clean = [k for k, v in last.items() if v == "merge-clean"]
+    none = sorted(k for k, v in last.items() if not v)
+    failed_once = sorted(s["short"] for s in ss if any(t.get("result") == "fail" for t in s.get("tests") or []))
+    bad = sorted(k for k, v in last.items() if v == "fail")
+    parts = [f"{len(passed)} pass"] + ([f"{len(clean)} clean merge only (no shared area)"] if clean else [])
+    if failed_once:
+        parts.append("failed then fixed: " + ", ".join(k for k in failed_once if k not in bad))
+    if bad:
+        parts.append("last run failed: " + ", ".join(bad))
+    if none:
+        parts.append("not recorded: " + ", ".join(none))
+    return f"- After each merge ({len(ss)} stories): " + "; ".join(p for p in parts if not p.endswith(": "))
 
 
 def number(key, default):
@@ -1012,7 +1073,8 @@ def cmd_report(_args):
           for x in st.get("pending") or []],
         *[f"- fix `{n}`: {f.get('note') or f.get('status')}" for n, f in st.get("fixes", {}).items()
           if f.get("status") in ("parked", "failed")], "",
-        "## Tests", "", *test_lines(st, "_fill in from the final run_"), "",
+        "## Tests", "", *([merge_test_line(st)] if merge_test_line(st) else []),
+        *test_lines(st, "_fill in from the final run_"), "",
         "## Next", "",
         (f"Review `{st['integration']}`, push it and open the PR `{st['integration']} → {pr_base(st)}` yourself."
          if finish_mode() == "report" else
@@ -1093,7 +1155,7 @@ def cmd_pr_draft(args):
                        + (f" — check: {n['check']}" if n.get("check") else ""))
         out.append("")
     tl = test_lines(st, f"{TODO}: result of the final run -->")
-    out += ["## Tests", "", *tl, ""]
+    out += ["## Tests", "", *([merge_test_line(st)] if merge_test_line(st) else []), *tl, ""]
     sec = st.get("security", {})
     fin_scan = (sec.get("secrets") or {}).get("final")
     deps = sec.get("deps") or {}
@@ -2499,7 +2561,7 @@ def main(argv):
         return 0 if argv else 1
     cmds = {"init": cmd_init, "plan": cmd_plan, "approve": cmd_approve, "next": cmd_next,
             "brief": cmd_brief, "start": lambda a: cmd_set(a, "running"), "set": cmd_set,
-            "merge": cmd_merge, "scope": cmd_scope, "tests": cmd_tests, "status": cmd_status,
+            "merge": cmd_merge, "scope": cmd_scope, "tests": cmd_tests, "tested": cmd_tested, "status": cmd_status,
             "report": cmd_report, "hint": cmd_hint, "resolve": cmd_resolve, "sync": cmd_sync,
             "fix": cmd_fix, "merge-fix": cmd_merge_fix, "fix-set": cmd_fix_set, "bugs": cmd_bugs,
             "cleanup": cmd_cleanup, "secrets": cmd_secrets, "deps": cmd_deps, "pr": cmd_pr,
@@ -2516,7 +2578,7 @@ def main(argv):
     if argv[0] == "pr-set" and len(argv) < 4:
         print("usage: runner.py pr-set N K STATUS")
         return 1
-    if argv[0] in ("set", "fix-set") and len(argv) < 3:
+    if argv[0] in ("set", "fix-set", "tested") and len(argv) < 3:
         print(f"usage: runner.py {argv[0]} ID …")
         return 1
     return cmds[argv[0]](argv[1:])

@@ -1,5 +1,19 @@
 # Changelog — dev-runner
 
+## [0.14.0] — 2026-12-05
+
+### Added: test results after each merge are recorded
+- **Why.** The tests after each merge ran from the orchestrator's shell. Only a failure left a
+  trace, so the PR could not say which tests had passed.
+- New `R tested <id> pass|fail --command "<what ran>" [--test T]` records the command, the
+  integration commit and the result on the story. `fail` also marks the story
+  `test-failed`, which replaces `R set … test-failed`. The test re-run after a fix is
+  recorded the same way.
+- When a wave has no conflict zone, `R merge` records the clean merge itself.
+- `R pr-draft` and the run report show one line based on the records, for example "After each
+  merge (3 stories): 2 pass; 1 clean merge only; failed then fixed: 1.2". A story with no
+  record is listed as "not recorded" and is never counted as a pass.
+
 ## [0.13.0] — 2026-12-05
 
 ### Added: the PR description is gathered during the run, not written at the end
