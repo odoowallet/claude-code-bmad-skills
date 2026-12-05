@@ -791,6 +791,17 @@ Cách plugin lập danh sách E2E:
 
 Story nền (wave 1) và story rủi ro cao vẫn chạy test của chính nó, kể cả E2E, ngay khi merge (`own_tests_at_merge`). Nếu dự án hoặc SDD bắt buộc E2E ở chỗ khác (`final_pr_requirements`) thì quy định đó được ưu tiên.
 
+#### Test target: emulator, bản web, thiết bị thật
+
+Có AC mà test thường không chứng minh được, ví dụ app Flutter cần emulator để kiểm quyền camera. Plugin xử lý như sau:
+
+1. **Một lần cho mỗi dự án.** `bmad:epics-and-stories` đọc dự án và đề xuất các mức test, từ rẻ đến đắt, ví dụ `headless` → `web` → `emulator` → `device`. Mỗi mức có lệnh chạy (`run`), lệnh kiểm máy có chạy được không (`check`), và ghi rõ nó chứng minh được gì, không chứng minh được gì. Bạn OK thì nó ghi vào `testing.targets`.
+2. **Mỗi story.** AC nào cần thì có dòng **Verify on** trong mục Testing, gán mức rẻ nhất mà vẫn chứng minh được, kèm bước kiểm tay. AC đụng tới phần native không bao giờ được gán cho bản web.
+3. **Lúc dev.** Developer viết test cho các AC đó (không chạy) và ghi vào PR notes. Reviewer chặn nếu thiếu test.
+4. **Cuối run.** `runner.py test targets` chạy các mức cần dùng. AC chưa kiểm được (máy không có emulator, phải kiểm tay, hoặc chưa có test) **không chặn PR**: PR vẫn mở, kèm mục **Not verified** dạng checklist để người kiểm tay.
+
+Không bao giờ chạy bản web thay cho emulator, và không sửa app chỉ để test chạy được. Muốn app hỗ trợ web thì làm một story riêng.
+
 Nếu wave vẫn dừng hay agent vẫn hỏi quyền hoài, chạy `bmad:preflight --for dev` trong dự án. Nó chỉ báo, không sửa gì:
 - lệnh runner nào bắt wave sau chờ người merge vào epic branch (vd. chỉ chế độ đêm mới merge tạm);
 - agent nào hay lệnh nào chọn model khác chính sách;

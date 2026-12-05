@@ -199,6 +199,9 @@ run stands:
    another long test runs on the machine. If the user asks to run tests side by side, and the
    project has no `dev_runner.test_env`, offer `R test-env detect` (README, "Test runs side by
    side"). Never raise `test_parallel` without one. A failure → **Fix**, then re-run what failed.
+   Then, when `R tests final` lists test targets, `R test targets`. A target it records as
+   `unverified` is not a failure: go on, it is listed in the PR for a person to check. Never run
+   a cheaper target in its place, and never change the app so that it runs somewhere else.
    `R finish-set tests pass` (or `fail` while a fix is open).
 2. **Security**:
    - `R secrets final` scans the whole batch.

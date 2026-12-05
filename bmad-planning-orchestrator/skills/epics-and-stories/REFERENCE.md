@@ -200,3 +200,25 @@ A thin index, not a context object. Per epic: ID + title, goal, in-scope require
 (cited to `prd.md`), ordered story list (`{epic}.{story}` + slug + one-line intent), and
 cross-epic Blocked-by/Blocks links. Update it whenever stories are added, split, or reordered
 so it stays the authoritative map. See `templates/epic.template.md`.
+
+## Test targets (where an AC is verified)
+
+For projects where the normal tests cannot prove every AC: mobile, desktop, embedded, browser
+extensions and the like.
+
+1. **Once per project**, when `testing.targets` is empty: read the project (read-only) and
+   propose targets, cheapest first, each with `name`, `run` (empty = a person checks it),
+   `check` (exits 0 when the machine can run it; it only looks, e.g. `adb devices | grep -w device`,
+   never starts an emulator or a server, and must finish within a minute), `proves`, `notProves`. Show them as one card.
+   On the user's OK write them to config.yaml and log a decision (D-ID). Never decide it for
+   the user, and never overnight.
+   Flutter, for example: `headless` (`flutter test`) → `web` (browser build; only if the
+   project already supports web) → `emulator` (native plugins, permissions, deep links) →
+   `device` (camera, push, Bluetooth, payments; no `run`).
+2. **Per story**, give each AC the cheapest target that can prove it. An AC that touches native
+   or platform behaviour never goes to a cheaper stand-in. Write the Testing › **Verify on**
+   line only for ACs the normal tests do not cover, with the manual steps in one line. The dev
+   side writes an automated test for each such AC on a target that has a `run` command; an AC
+   with no test there is listed in the PR as not verified, never counted as passed.
+3. Adding platform support so that tests run more easily is a story of its own, not a side
+   effect of testing.

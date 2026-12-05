@@ -1,5 +1,23 @@
 # Changelog — dev-runner
 
+## [0.16.0] — 2026-12-06
+
+### Added: test targets (emulator, browser, device) with a "Not verified" list
+- Reads `testPolicy.targets` and each story's `verifyOn` (handoff schema 1.9). The run plan
+  shows the target commands before the approval.
+- `R test targets` (or `R test target NAME`) runs the targets the merged stories need. They pass
+  the same safety floor as other test commands, and are approved without a prompt only under
+  allow_all.
+- A target with no command, or whose `check` fails, is recorded as unverified. It does not block
+  the PR: the PR description and the report get a **Not verified** checklist with the manual steps.
+- A cheaper target is never run in its place, and developers do not add platform support only to
+  make a test run.
+- A target's pass proves only the ACs a test was written for. The developer writes that test (it
+  does not run it) and lists it in a `Targets:` PR note; the reviewer blocks a missing one. An AC
+  with no test on its target goes to **Not verified**, never into the pass.
+- An older manifest without `verifyOn` falls back to the story file's Verify on line.
+- `check` only looks (60 s limit, no pipes held), so a check that starts something cannot hang it.
+
 ## [0.15.0] — 2026-12-05
 
 ### Added: isolated test environments, so test runs can go side by side

@@ -15,7 +15,7 @@
   "properties": {
     "schemaVersion": {
       "type": "string",
-      "description": "Semantic version of this manifest schema. Current stable: '1.8'. Consumers should reject manifests with a higher major version than they support.",
+      "description": "Semantic version of this manifest schema. Current stable: '1.9'. Consumers should reject manifests with a higher major version than they support.",
       "pattern": "^\\d+\\.\\d+(\\.\\d+)?$",
       "examples": [
         "1.0"
@@ -68,6 +68,22 @@
           "examples": [
             "integration/next -> main"
           ]
+        },
+        "targets": {
+          "type": "array",
+          "description": "Optional (added in 1.9). From testing.targets, cheapest first. The dev tool runs each target the merged stories need; one with no run command or a failing check is reported as not verified. It does not block the PR and no other target stands in for it.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name"],
+            "properties": {
+              "name": { "type": "string" },
+              "run": { "type": "string", "description": "empty = a person checks it" },
+              "check": { "type": "string", "description": "exits 0 when this machine can run the target" },
+              "proves": { "type": "string" },
+              "notProves": { "type": "string" }
+            }
+          }
         },
         "finalPrRequirements": {
           "type": "array",
@@ -563,6 +579,20 @@
             "trigger": {
               "type": "string",
               "description": "auth / permissions, money, personal data, external input, file upload, admin, public API, secrets / crypto"
+            }
+          }
+        },
+        "verifyOn": {
+          "type": "array",
+          "description": "Optional (added in 1.9). From the story's Verify on line: ACs that need a test target.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["target"],
+            "properties": {
+              "target": { "type": "string" },
+              "acs": { "type": "array", "items": { "type": ["integer", "string"] } },
+              "steps": { "type": "string", "description": "manual check, one line, no planning ids" }
             }
           }
         },

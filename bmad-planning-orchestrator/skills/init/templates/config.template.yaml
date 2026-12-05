@@ -94,6 +94,12 @@ testing:
                                  # final-pr    = only inside the final PR run
     full_on: "final-pr"          # where the WHOLE E2E suite runs: final-pr | nightly (with nightly_ci) | never
                                  #   a project / SDD rule that mandates E2E elsewhere wins (final_pr_requirements)
+  targets: []                    # where ACs that need more than the normal tests are verified, cheapest
+                                 #   first. Proposed by bmad:epics-and-stories, written on your OK. Each:
+                                 #   {name: emulator, run: "<command>", check: "<exits 0 when available>",
+                                 #    proves: "native plugins", notProves: "camera, push"}
+                                 #   run: "" = a person checks it. Unavailable targets never block the PR:
+                                 #   it lists them as Not verified
   final_pr_requirements: []      # what the final PR must pass, copied from the project / SDD with source,
                                  #   e.g. "full test suite (CONTRIBUTING.md)", "e2e smoke (.specify/memory/constitution.md §III)"
 

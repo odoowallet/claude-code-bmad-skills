@@ -23,7 +23,11 @@ run the full suite.
    - files changed outside the Owned Scope (the brief lists them) and whether each is needed;
    - tests: the story's Testing strategy is covered, tests assert behavior, nothing skipped
      or weakened to pass;
-   - no secrets, debug leftovers, or edits to the story's locked sections.
+   - no secrets, debug leftovers, or edits to the story's locked sections;
+   - **test targets** (the brief lists them): each AC there has an automated test written for
+     that target that asserts the AC, and the developer's `Targets:` PR note lists it. A missing
+     one is BLOCKING, and so is app code or setup changed only so a test runs on an easier target.
+     These tests run at the end, not in your review.
 4. You may run the story's own focused test command once to confirm a doubt. Nothing else.
 
 ## Security

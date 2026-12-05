@@ -132,6 +132,13 @@ process. It warns about any other process on a port. A project without `test_env
 using slot 0 only, one run at a time. Only runs started through `R test` are isolated: the
 tests after each merge use the project's defaults.
 
+**Test targets.** Some acceptance criteria need more than the normal tests: an emulator, a
+simulator, a browser build, a real device. Planning lists the project's targets cheapest first
+(`testing.targets`) and gives each such AC the cheapest target that can prove it (the story's
+**Verify on** line). At the end `R test targets` runs the ones the merged stories need. A target
+with no command, or whose `check` fails here, is recorded as unverified: the PR still opens,
+with a **Not verified** checklist. A cheaper target is never run in its place.
+
 **On for the whole machine.** `runner.py allow-all on --machine` (or the
 `~/.claude/dev-runner.yaml` file with `allow_all: true`) turns allow_all on for every project.
 A project that sets `dev_runner.allow_all: false` in its config.yaml stays off; leave the value
