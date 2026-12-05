@@ -1,5 +1,23 @@
 # Changelog — dev-runner
 
+## [0.13.0] — 2026-12-05
+
+### Added: the PR description is gathered during the run, not written at the end
+- **Why.** Every run ends in a PR. Writing its description at the end meant reading the
+  reports, stories and diffs again, which cost tokens and lost the "why" that was known when
+  the code was written.
+- Developer reports end with `## PR notes` (Change / Why / Risk / Check), fixer reports with
+  Fix / Cause / Check. These are plain words written while the change is fresh. After a
+  review fix the developer rewrites them.
+- `R merge` and `R merge-fix` copy those notes and the review verdict into the run state.
+  `R test full|e2e` records each result (pass / fail / timeout, commit, command).
+- New `R pr-draft` writes `pr-body.md` from the state: changes per story, fixes, tests,
+  security, screenshots, decisions and follow-ups. A missing part is marked
+  `<!-- TODO … -->`, and so is a test that ran on an earlier commit. It also lists planning
+  ids to remove. The `pr-body` step now only fills those gaps and trims the text.
+- `R publish` refuses a PR description that still has a `<!-- TODO` gap.
+- The run report's Tests section is filled from the recorded results.
+
 ## [0.12.0] — 2026-12-05
 
 ### Added: `R test full|e2e`, long test runs that cannot pile up

@@ -36,7 +36,16 @@ so stay strictly inside your story's Owned File/Module Scope.
 5. **Commit** on your branch with a plain message that describes the change. If the project
    keeps planning ids or tool names out of commits, follow that.
 6. **Report contents**: branch, commit SHA, files changed, test command and
-   result, anything unverified or risky.
+   result, anything unverified or risky. End it with a `## PR notes` section, written now
+   while the change is fresh. The PR description is put together from it at the end, and
+   nobody re-reads the diff for it. Plain words for a reviewer, one line each, no planning ids
+   or planning-tool names:
+   - `Change:` what the user or the caller gets now
+   - `Why:` the reason, from the story
+   - `Risk:` what could break, or `none`
+   - `Check:` how a reviewer sees it work (a command, a screen, a request)
+
+   After a review fix, rewrite these lines so they describe the final change.
 
 ## Rules
 

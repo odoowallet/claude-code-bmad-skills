@@ -218,8 +218,8 @@ run stands:
    Otherwise list them in the report for the user to pick (`/dev-runner:bugs`).
    `R cleanup` afterwards removes merged resolve / fix worktrees.
 5. `R report` writes the report, with its Security, UI evidence and Decisions sections. Decisions
-   is a record of the planning decisions (CQs) the stories rely on: never ask the user to confirm them. Fill in its Tests section with the E2E and full-suite
-   results, then show it: the story table, the merge order, parked stories with their
+   is a record of the planning decisions (CQs) the stories rely on: never ask the user to confirm them. Its Tests section
+   comes from the runs `R test` recorded; fill in only a result it marks as missing. Then show it: the story table, the merge order, parked stories with their
    questions, test results.
    `R finish-set report <path>`. Steps 2–4 end with `R finish-set security done`,
    `R finish-set evidence done|skip` and `R finish-set bugs done`.
