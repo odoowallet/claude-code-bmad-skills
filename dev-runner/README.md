@@ -94,6 +94,7 @@ dev_runner:
   test_focused: ""      # e.g. "pixi run test {paths}" — asked once at approval when empty
   test_e2e: ""          # e.g. "pixi run e2e"
   test_full: ""         # e.g. "pixi run test"
+  test_build: ""        # compile / type check that runs before the full suite, e.g. "go vet ./..."
   fix_attempts: 1       # automatic tries for a conflict or a failing test before parking
   auto_fix_bugs: false  # true = fix critical / high bug-hunt findings without asking
   sync_main: true       # merge main in at the start and before the final tests

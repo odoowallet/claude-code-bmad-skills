@@ -1,5 +1,50 @@
 # Changelog — dev-runner
 
+## [0.12.0] — 2026-12-05
+
+### Added: `R test full|e2e`, long test runs that cannot pile up
+- **Why.** Several full suites ran at once, two of them for the same epic, sharing one machine
+  and database for hours; a package that did not build was only seen in the log.
+- One long run at a time on the machine, across projects and tabs; the rest wait in line.
+  A pass on the same commit and command (clean worktree) is reused, not run again.
+- `dev_runner.test_build` (or `approve --build`) runs first and stops the run when it fails.
+- Total time limit (360 min) that stops only the run's own processes; a warning after 20 min
+  without output; failing lines are printed at the end. `R test status` and `R status` show
+  what runs and what waits. Machine settings in `~/.claude/dev-runner.yaml`: `test_parallel`,
+  `test_timeout_minutes`, `test_stall_minutes`.
+- Limit: only runs started through `R test`. A command typed by hand, or a tab on an older
+  plugin, is not seen.
+- A run that waited for the same run (same commit, same command) takes its result, pass or
+  fail, instead of running it again. Untracked files do not count as changes.
+- `R test` runs project commands, so the permission hook approves it only with allow_all on.
+  With allow_all off it gets the normal prompt.
+
+### Fixed (review of the Python helpers)
+- **The final secret scan never blocked the push.** `R secrets final` stored its result under
+  `batch` and `R publish` read `final`. Both use `final` now.
+- **`R next-step` crashed on the `land` step** (finish: merged + auto_merge: true): the step
+  had no text.
+- **A story or fix merge during a sync conflict threw the sync away.** The failed merge was
+  followed by `git merge --abort`, which aborted the resolver's staged sync. `R merge` and
+  `R merge-fix` now refuse while a merge is in progress or tracked files are modified, and a
+  merge git refuses for another reason is no longer reported as a conflict.
+- **`runner.py allow-all on` was approved without a prompt**, so a session could turn
+  allow_all on by itself. The hook now always asks.
+- Safety floor: GitHub writes through `gh repo / secret / variable / workflow / run / label …`
+  (not only `gh pr / issue / api`), and `rm -r` of `.git`.
+- `R fix` kept no story link on a second attempt. A journey's `Slug` is cleaned before it
+  becomes a file name.
+
+## [0.11.1] — 2026-12-05
+
+### Fixed: long background commands have readable names
+- **Why.** A full test run showed in the task list as raw shell text (`S=/private/tmp/…`), so
+  nobody could tell what had been running for hours.
+- `run` has a **Long commands** section: a plain `description` (what, which epic or story,
+  where), `run_in_background` instead of `&` / `nohup`, one line before it starts (with the
+  log), and no second full suite in the same worktree. `sync`, `fix`, `finish` and the
+  developer, fixer and resolver agents follow it.
+
 ## [0.11.0] — 2026-12-05
 
 ### Changed: an approved run is decided, runs to the end and asks nothing more

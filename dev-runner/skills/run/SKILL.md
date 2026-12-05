@@ -58,6 +58,24 @@ Once the plan is approved, **everything is decided**. Run on, without stopping, 
 - One epic = one PR: the integration branch of this handoff goes to its target in one PR. Stories
   are never pushed or opened as PRs of their own.
 
+## Long commands (tests, builds, `R pr-wait`)
+
+The person sees only a task's name and its running time, so both must make sense.
+
+- Give every shell call that can take over a minute a `description` that says what, which
+  epic or story, and where: `Full test suite, epic ABC-12, backend`. In the conversation's
+  language.
+- Run it with `run_in_background: true` on the call itself. Never detach it with `&`, `nohup`
+  or `( … ) &`, and never start the command with variable assignments such as `S=/tmp/…`: the
+  task then shows as raw shell text, and its end is not reported.
+- Before it starts, write one line: what runs, why, the log file, and roughly how long when an
+  earlier run tells you.
+- The final E2E and full suite go through `R test e2e` / `R test full`, in the background,
+  never as the raw command. It runs one long run at a time on the machine (the others wait
+  in line), reuses a pass on the same commit, builds first when `dev_runner.test_build` is
+  set, and keeps the log. `R test status` shows what is running or waiting. Never stop a run
+  this session did not start.
+
 ## 0. Before anything
 
 - Run `R init`. It reads `<output>/handoff-manifest.json`, resumes any earlier run, and
@@ -172,9 +190,9 @@ When nothing is running and `R next` is empty. After each step below, record it 
 `R finish-set <step> …` so `R next-step` (and a later `/dev-runner:continue`) knows where the
 run stands:
 
-1. `R sync` (main may have moved; skip it with `sync_base: after-pr`, where the sync with the PR's target comes after the PR opens), then `R tests final`, then run what it lists in the
-   integration worktree: the E2E targets once (testPolicy.e2e), then the full suite once,
-   then any extra final-PR requirement. A failure → **Fix**, then re-run what failed.
+1. `R sync` (main may have moved; skip it with `sync_base: after-pr`, where the sync with the PR's target comes after the PR opens), then `R tests final`, then do what it lists: `R test e2e` (testPolicy.e2e),
+   then `R test full`, then any extra final-PR requirement in the integration worktree. Exit 1 is
+   a failure, 124 a timeout (say so; do not start it again by yourself). A failure → **Fix**, then re-run what failed.
    `R finish-set tests pass` (or `fail` while a fix is open).
 2. **Security**:
    - `R secrets final` scans the whole batch.

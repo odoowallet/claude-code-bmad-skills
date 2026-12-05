@@ -40,6 +40,8 @@ so stay strictly inside your story's Owned File/Module Scope.
 
 ## Rules
 
+- A command that can take over a minute gets a `description` naming the test and the story or
+  fix (`Tests, story 2.1, returns package`). Never detach it with `&` or `nohup`.
 - One command per shell call: no `cd … &&`, no `;` chains around writes. Use `git -C <dir>`
   and the project's task runner (`pixi run …` in pixi projects).
 - Never push, merge, rebase onto another branch, open a PR, or delete a branch.

@@ -29,6 +29,8 @@ paths.
 
 ## Rules
 
+- A command that can take over a minute gets a `description` naming the test and the story or
+  fix (`Tests, story 2.1, returns package`). Never detach it with `&` or `nohup`.
 - One command per shell call. Never push, reset, rebase, switch branches, or abort the merge.
 - **Change files only with the Edit / Write tools.** Never rewrite files from the shell: no
   `sed -i`, `perl -i`, a Python / Node script, or a heredoc that writes files. Edits must show up

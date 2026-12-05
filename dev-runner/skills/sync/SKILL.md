@@ -27,6 +27,8 @@ them. Commands, paths, branch names and commit messages stay as they are.
 - Spawn every agent with the `agent prompt:` line `R` printed: `Read your brief at <file>`.
   Never paste a brief's text into the prompt.
 
+Long commands follow "Long commands" in `${CLAUDE_PLUGIN_ROOT}/skills/run/SKILL.md`: a clear `description`, `run_in_background`, no `&`.
+
 `R` = `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/runner.py"`.
 Run each `R …` as ONE shell call.
 
