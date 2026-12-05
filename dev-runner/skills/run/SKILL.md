@@ -5,9 +5,10 @@ description: |
   developer agent (sonnet) per story in its own worktree, an opus review, a local --no-ff
   merge into the integration branch, conflict-zone tests after each merge, E2E and the full
   suite once at the end. Merge conflicts are resolved, failing tests are root-caused and
-  fixed, main is synced in, and an opus bug hunt runs before the report. The user approves ONCE; the run never stops between waves, never
-  asks mid-run (stories needing a decision are parked). Then /dev-runner:finish takes it to the
-  PR after one OK (dev_runner.finish: pr, the default), or until the PR is merged (merged).
+  fixed, main is synced in, and an opus bug hunt runs before the report. The user approves ONCE and that approval settles everything; the run never stops between waves, never
+  asks mid-run (stories needing a decision are parked) and goes on by itself to the PR. Then
+  /dev-runner:finish pushes behind Claude Code's one permission prompt (dev_runner.finish: pr, the
+  default), or follows the PR until it is merged (merged). One epic = one PR.
   Started only by the user typing /dev-runner:run.
 disable-model-invocation: true
 allowed-tools: Bash, Read, Edit, Agent, SendMessage
@@ -36,6 +37,27 @@ Run each `R …` as ONE shell call. Keep your own messages short.
 
 Write every `R …` out in full, as its own shell call (for example `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/runner.py" next`). No shell function or alias for it and nothing chained after it except read-only look-arounds (`git log`, `git worktree list | grep …`): the permission hook approves it in exactly those forms.
 
+## Run to the end (overrides every softer wording below)
+
+Once the plan is approved, **everything is decided**. Run on, without stopping, to the PR.
+
+- Do not ask the user anything, do not ask "shall I continue", do not ask to confirm an
+  order of steps, a choice the plan or `config.yaml` already makes, or a decision already
+  recorded (a CQ, a D-ID). If a rule here and a habit disagree, this section wins.
+- After every step read `R next-step`: its first line says `go on` or `stop`. `go on` → do
+  that step and read it again. Never write a plan of the remaining steps and wait for an answer;
+  the card is the plan.
+- Do not wait "for a go-ahead" between steps. Waiting is only for background agents and
+  `R pr-wait`, and you wake on their notification.
+- Stop ONLY at these points, each one a card or a single question:
+  1. a story is parked, and only after everything else that can run has run;
+  2. the walkthrough, when `dev_runner.walkthrough` needs the person's hands;
+  3. Claude Code's permission prompt on `R publish --yes` (the one OK to push, see section 1);
+  4. the PR is ready and the user merges it (or `auto_merge` merges it);
+  5. the quota ran out or the tab must be handed over (`/dev-runner:continue`).
+- One epic = one PR: the integration branch of this handoff goes to its target in one PR. Stories
+  are never pushed or opened as PRs of their own.
+
 ## 0. Before anything
 
 - Run `R init`. It reads `<output>/handoff-manifest.json`, resumes any earlier run, and
@@ -61,7 +83,9 @@ wrong value: ask in the same message and record the answer with
 `R evidence set <app> start|url|login "<value>"`. If a test command shows `?`,
 read the project's own task runner (pixi.toml tasks, package.json scripts, Makefile,
 CLAUDE.md) and propose `focused`, `e2e`, `full` commands in the same message. Ask for ONE
-OK. The plan's `PR:` line shows where the PR goes for this epic: the branch and target come
+OK, and say in the same message that this OK also covers pushing the integration branch (never
+forced) and opening ONE PR for the epic; Claude Code still raises one permission prompt for the
+push, and that prompt is the same OK, not a second question. The plan's `PR:` line shows where the PR goes for this epic: the branch and target come
 from the handoff, and a remote branch with the same name in another case is reused. When the
 user wants something else for this run only, add `--pr-base <branch>`, `--pr-branch <name>` or
 `--finish report|pr|merged` to the approval. The next epic's handoff starts fresh. On the OK:
@@ -182,7 +206,7 @@ run stands:
    `R finish-set report <path>`. Steps 2–4 end with `R finish-set security done`,
    `R finish-set evidence done|skip` and `R finish-set bugs done`.
 6. **Finish**: follow `${CLAUDE_PLUGIN_ROOT}/skills/finish/SKILL.md`. It shows the card from
-   `R next-step` and, with `dev_runner.finish: pr` (the default), asks the one OK to push and
+   `R next-step` and, with `dev_runner.finish: pr` (the default), runs `R publish --yes` (Claude Code's permission prompt is the one OK) to push and
    open the PR. With `merged` it then handles CI failures, review comments and conflicts until
    the PR is merged (by the user, or by `R land` with `auto_merge: true`). With `report` it
    ends here: the user pushes. Parked stories stay on the card under Missing.
