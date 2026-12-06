@@ -1,5 +1,13 @@
 # Changelog — dev-runner
 
+## [0.16.1] — 2026-12-06
+
+### Changed: UI evidence spends fewer tokens
+- The evidence agent never opens a screenshot, installs and runs Playwright with quiet flags
+  (`--loglevel=error`, `--reporter=line --quiet`), reads an API cut short for real ids, and on a
+  failure re-runs that one test instead of reading logs. Command output was where the tokens went,
+  not the screenshots. Same screenshots, same report.
+
 ## [0.16.0] — 2026-12-06
 
 ### Added: test targets (emulator, browser, device) with a "Not verified" list
