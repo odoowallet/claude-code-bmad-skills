@@ -4,6 +4,19 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.40.1] — 2026-12-06
+
+### Fixed: Windows (Git Bash)
+- `.gitattributes` pins LF line endings: with Git's default `core.autocrlf=true` the scripts were
+  checked out with CRLF and every hook failed (`$'\r': command not found`).
+- Night floor, auto-allow: Windows paths (`C:\…`, `C:/…`, `/c/…`, any case) are recognised, so
+  planning files inside the output folder are no longer blocked / prompted at night; the plugin's
+  own scripts are recognised by their `C:/…` root too.
+- PowerShell: the publish guard now checks it; the night floor blocks it while a charter is open
+  (its rules read bash syntax). Session start tells Claude to use the Bash tool on Windows.
+- `py.sh` also finds the `py -3` launcher; `workflow_map.py` runs Git Bash, never WSL's bash.
+- README / troubleshooting: what Windows needs (Git for Windows, Python 3.8+).
+
 ## [0.40.0] — 2026-12-06
 
 ### Added: test targets, planned per acceptance criterion (handoff schema 1.9)

@@ -123,6 +123,12 @@ bmad-planning-orchestrator/
   open" instruction gives both: `claude --permission-mode auto` / Shift+Tab (CLI) and the mode
   indicator under the prompt box (VS Code; it ignores the project's `defaultMode` and CLI
   flags). Scripts detect the extension with `CLAUDE_CODE_ENTRYPOINT=claude-vscode`.
+- **Windows runs the same scripts in Git Bash.** Keep scripts LF (`.gitattributes`), never
+  assume `/`-only paths (hook JSON gives `C:\…`; compare via `norm_path` in `lib-night.sh` /
+  `npath` in `allow_all.py`), run bash from Python via `bash_exe()` (never a bare `"bash"`:
+  Windows finds WSL's bash first), no `fcntl` / `os.kill(pid, 0)` / `killpg` / `SIGHUP`
+  without a Windows path (`os.kill(pid, 0)` KILLS the process there). A PreToolUse guard on
+  `Bash` also matches `PowerShell`, and fails closed or stays out of auto-approval for it.
 - **SKILL.md ≤ ~5K tokens**, overflow into `REFERENCE.md`. Every `SKILL.md` ends
   with the BMAD attribution footer.
 

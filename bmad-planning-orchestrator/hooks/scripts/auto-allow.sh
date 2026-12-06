@@ -57,7 +57,7 @@ case "$tool" in
     c=$(printf '%s' "$cmd" | sed -E 's/^[[:space:]]+//')
 
     # this plugin's own scripts
-    ROOTRE='"?(\$\{CLAUDE_PLUGIN_ROOT\}|\$CLAUDE_PLUGIN_ROOT|'"$(printf '%s' "$PLUGIN_ROOT" | sed 's/[][\.*^$/]/\\&/g')"')/'
+    ROOTRE='"?('"$(plugin_root_re)"')/'   # ${CLAUDE_PLUGIN_ROOT}, the absolute root (Windows: also C:/…)
     if printf '%s' "$c" | grep -qE "^(bash|sh)[[:space:]]+${ROOTRE}"; then
       case "$c" in *'..'*) exit 0 ;; esac
       # the python wrapper may only run a plugin script, never inline code or a foreign file

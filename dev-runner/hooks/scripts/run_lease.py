@@ -120,7 +120,7 @@ def main(mode):
     except ValueError:
         ttl = 900.0
     mine = lease.get("session") == sid
-    cmd = (data.get("tool_input") or {}).get("command", "") if data.get("tool_name") == "Bash" else ""
+    cmd = (data.get("tool_input") or {}).get("command", "") if data.get("tool_name") in ("Bash", "PowerShell") else ""
     drives = bool(CALL.search(cmd))
 
     if mode == "post":

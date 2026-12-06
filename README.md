@@ -48,6 +48,13 @@ no `npx`, no copying into `~/.claude`. Updates flow through the marketplace.
 
 **Local development:** `claude --plugin-dir ./bmad-planning-orchestrator`
 
+**Windows:** install [Git for Windows](https://git-scm.com/download/win) (it brings Git Bash)
+and Python 3.8+ (`python`, `python3` or the `py` launcher). The hooks and helper scripts are
+bash: Claude Code runs them in Git Bash, and without Git Bash it falls back to PowerShell,
+where they cannot run. If Git Bash is installed somewhere unusual, set
+`CLAUDE_CODE_GIT_BASH_PATH` (e.g. `C:\Program Files\Git\bin\bash.exe`) in your settings `env`.
+Native Windows and WSL both work; see [Troubleshooting › Windows](docs/troubleshooting.md#windows).
+
 ---
 
 ## What you get
