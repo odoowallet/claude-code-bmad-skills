@@ -54,7 +54,8 @@ Once the plan is approved, **everything is decided**. Run on, without stopping, 
   2. the walkthrough, when `dev_runner.walkthrough` needs the person's hands;
   3. Claude Code's permission prompt on `R publish --yes` (the one OK to push, see section 1);
   4. the PR is ready and the user merges it (or `auto_merge` merges it);
-  5. the quota ran out or the tab must be handed over (`/dev-runner:continue`).
+  5. the quota ran out or the tab must be handed over (`/dev-runner:continue`; the `handoff`
+     card, only once nothing is in flight: see step 6 of the loop).
 - One epic = one PR: the integration branch of this handoff goes to its target in one PR. Stories
   are never pushed or opened as PRs of their own.
 
@@ -153,6 +154,12 @@ Repeat until `R next` prints `[]` and no agent is running:
    - `BLOCKING` after one fix round → `R set <id> parked --note "review failed twice: <top finding>"`.
 5. After every event print the progress line (`R set` and `R merge` print it) and go to 1.
    A slot that frees starts the next story at once. Do not wait for the rest of a wave.
+6. **Hand-over pending** (`R next` prints `[]` with `hand-over pending`, or the progress line
+   says `hand-over`): this tab's conversation got large. Start no new story. Finish what is in
+   flight here (developer → review → merge → tests, and their fixes and resolves), because agents
+   belong to this tab and a new tab cannot see them. When nothing is in flight, `R next-step`
+   shows the `handoff` card: show it, tell the user in one line to open a new tab, choose Auto
+   and type `/dev-runner:continue`, and stop.
 
 ### Resolve (merge conflict)
 
