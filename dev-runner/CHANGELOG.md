@@ -1,5 +1,17 @@
 # Changelog — dev-runner
 
+## [0.16.2] — 2026-12-06
+
+### Fixed: Windows (Git Bash)
+- Test runs (`runner.py test full|e2e`) work on Windows: msvcrt locks instead of `fcntl`, a
+  process check that no longer KILLS the process (`os.kill(pid, 0)` terminates it on Windows),
+  `taskkill /T` instead of process groups, no `SIGHUP`.
+- Test commands run in Git Bash, never WSL's `System32\bash.exe` (Windows finds that one first).
+- allow_all: paths compared case-insensitively with `/`, so edits inside the project are no
+  longer floored as "outside the project". PowerShell gets the floor (git push still asks) but is
+  never auto-approved; the tab guard covers it too. Session start says to use the Bash tool.
+- `py.sh` also finds the `py -3` launcher.
+
 ## [0.16.1] — 2026-12-06
 
 ### Changed: UI evidence spends fewer tokens

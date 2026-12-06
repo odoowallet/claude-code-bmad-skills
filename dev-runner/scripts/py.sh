@@ -10,7 +10,7 @@
 #   2. the project's pixi environment (pixi.toml, or pyproject.toml with [tool.pixi]):
 #      the python already in .pixi/envs/<env>/ (env = $PIXI_ENVIRONMENT_NAME or default).
 #      Used directly, so no `pixi install` / lock update is triggered.
-#   3. python3 (or python) on PATH, version >= 3.8
+#   3. python3 (or python) on PATH, version >= 3.8; on Windows also the `py -3` launcher
 # Calling it through `bash` keeps it clear of the pixi-env guard (no bare `python3`).
 # None found → exit 127 with the fix; in a pixi project the fix is always
 # `pixi add python` in the project, never a separate install.
@@ -42,6 +42,11 @@ for p in python3 python; do
     run "$p" -I "$@"
   fi
 done
+
+# Windows: the Python launcher (python3 / python may be missing or the Microsoft Store stub)
+if command -v py >/dev/null 2>&1 && py -3 -I -c 'import sys; sys.exit(sys.version_info < (3, 8))' >/dev/null 2>&1; then
+  run py -3 -I "$@"
+fi
 
 if [ -n "$manifest" ]; then
   echo "dev-runner: no Python found. Install it with pixi in this project: \`pixi add python\` (then \`pixi install\`). Do not install Python separately." >&2

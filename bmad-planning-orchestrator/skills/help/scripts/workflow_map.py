@@ -26,7 +26,23 @@ PLUGIN = os.path.realpath(os.path.join(HERE, "..", "..", ".."))
 ROOT = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
 
 
+def bash_exe():
+    """Windows: Git Bash, never WSL's System32\\bash.exe (CreateProcess searches System32 first)."""
+    if os.name != "nt":
+        return "bash"
+    import shutil
+    pf = [os.environ.get(k) for k in ("ProgramW6432", "ProgramFiles", "ProgramFiles(x86)")]
+    cands = [os.environ.get("CLAUDE_CODE_GIT_BASH_PATH"), shutil.which("bash")]
+    cands += [os.path.join(b, "Git", "bin", "bash.exe") for b in pf if b]
+    for c in cands:
+        if c and os.path.isfile(c) and "\\system32\\" not in c.lower().replace("/", "\\"):
+            return c
+    return "bash"
+
+
 def run(args):
+    if args and args[0] == "bash":
+        args = [bash_exe()] + list(args[1:])
     r = subprocess.run(args, capture_output=True, text=True, cwd=ROOT,
                        env=dict(os.environ, CLAUDE_PROJECT_DIR=ROOT))
     return r.stdout

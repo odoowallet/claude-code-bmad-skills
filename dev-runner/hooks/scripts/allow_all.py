@@ -26,14 +26,27 @@ Floor (always asks):
   gh api with a write method or fields, except a GraphQL query that is not a mutation),
   edits outside the project or the temp folder, edits of .git/ and .claude/settings*.json.
 Deny / ask rules in the user's settings still win over this hook.
+Windows: paths are compared case-insensitively with / separators. PowerShell commands only get
+the floor (an "ask" when they hit it); they are never auto-approved, because the checks read
+bash syntax: dev runs use the Bash tool (Git Bash).
 """
 import datetime
 import json
 import os
 import re
 import sys
+import tempfile
 
 ROOT = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
+
+
+def npath(p):
+    """Absolute, resolved path for comparisons; on Windows lower-case with / separators."""
+    p = os.path.realpath(os.path.expanduser(p))
+    return os.path.normcase(p).replace("\\", "/") if os.name == "nt" else p
+
+
+ROOT_N = npath(ROOT)
 PLUGIN = os.path.realpath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 FLOOR_BASH = [
@@ -107,7 +120,8 @@ def where(data, subject):
     """The worktree a call runs in and its branch (story/…, fix/…, resolve/…), for the log.
     Only paths under .claude/worktrees/ or .worktrees/ are looked up (one cheap git call)."""
     import subprocess
-    for cand in (subject if subject.startswith("/") else "", data.get("cwd") or ""):
+    for cand in (subject if os.path.isabs(subject) else "", data.get("cwd") or ""):
+        cand = cand.replace("\\", "/")
         m = re.match(r"^(.*?/(?:\.claude/worktrees|\.worktrees)/[^/]+)", cand)
         if m:
             wt = m.group(1)
@@ -205,11 +219,11 @@ def inside(path, base):
 
 
 def edit_floor(path):
-    p = os.path.realpath(os.path.expanduser(path))
-    tmps = [os.path.realpath(t) for t in ("/tmp", os.environ.get("TMPDIR", "/tmp"))]
-    if not (inside(p, ROOT) or any(inside(p, t) for t in tmps)):
+    p = npath(path)
+    tmps = [npath(t) for t in ("/tmp", os.environ.get("TMPDIR", "/tmp"), tempfile.gettempdir())]
+    if not (inside(p, ROOT_N) or any(inside(p, t) for t in tmps)):
         return "edit outside the project"
-    rel = os.path.relpath(p, ROOT)
+    rel = p[len(ROOT_N):].lstrip("/") if inside(p, ROOT_N) else p
     if rel == ".git" or rel.startswith(".git/") or "/.git/" in "/" + rel:
         return "edit inside .git/"
     if re.match(r"^\.claude/settings(\.local)?\.json$", rel):
@@ -228,14 +242,15 @@ def main():
         return 0
     tool = data.get("tool_name", "")
     ti = data.get("tool_input") or {}
-    cmd = ti.get("command", "") if tool == "Bash" else ""
-    if tool == "Bash" and re.search(r"runner\.py\"?\s+publish\b[^\n]*--yes", cmd):
+    shell = tool in ("Bash", "PowerShell")
+    cmd = ti.get("command", "") if shell else ""
+    if shell and re.search(r"runner\.py\"?\s+publish\b[^\n]*--yes", cmd):
         decide("ask", "first push of this run and the PR: this prompt is the user's one OK")
         return 0
-    if tool == "Bash" and re.search(r"runner\.py[\"']?\s+allow-all\s+on\b", cmd):
+    if shell and re.search(r"runner\.py[\"']?\s+allow-all\s+on\b", cmd):
         decide("ask", "turning allow_all on is the user's own call")
         return 0
-    if tool == "Bash" and re.search(r"runner\.py[\"']?\s+test-env\s+set(-cleanup)?\b", cmd):
+    if shell and re.search(r"runner\.py[\"']?\s+test-env\s+set(-cleanup)?\b", cmd):
         decide("ask", "writing the test isolation template to config.yaml is the user's call")
         return 0
     # `runner.py test` runs the project's test commands: approved only under allow_all (it checks the floor)
@@ -252,11 +267,13 @@ def main():
     if not on:
         return 0
 
-    if tool == "Bash":
+    if shell:
         subject = cmd
         hit = next((why for rx, why in FLOOR_BASH if re.search(rx, cmd)), "")
         if not hit and gh_api_write(cmd):
             hit = "posting to GitHub (gh api write)"
+        if tool == "PowerShell" and not hit:
+            return 0  # never auto-approved: the normal permission flow decides
     elif tool in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
         subject = ti.get("file_path") or ti.get("notebook_path") or ""
         hit = edit_floor(subject) if subject else ""
@@ -265,9 +282,9 @@ def main():
         hit = ""
     elif tool in ("Read", "Glob", "Grep"):
         subject = ti.get("file_path") or ti.get("path") or ""
-        if not subject or inside(os.path.realpath(os.path.expanduser(subject)), ROOT):
+        if not subject or inside(npath(subject), ROOT_N):
             return 0  # reads inside the project never prompt; no need to log them
-        hit = "reading a credentials folder" if SECRET_READ.search(subject) else ""
+        hit = "reading a credentials folder" if SECRET_READ.search(subject.replace("\\", "/")) else ""
     else:
         return 0
 

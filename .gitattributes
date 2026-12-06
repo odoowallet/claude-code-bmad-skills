@@ -1,0 +1,13 @@
+# Keep LF line endings on every platform. Git for Windows defaults to core.autocrlf=true,
+# which would check scripts out with CRLF; bash then fails with "$'\r': command not found"
+# and every hook of the plugins breaks.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.woff binary
+*.woff2 binary

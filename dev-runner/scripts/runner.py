@@ -1243,7 +1243,7 @@ def run_targets(st, only, force):
             why = "no automated command"
         elif check:
             try:
-                ok = subprocess.run(["bash", "-o", "pipefail", "-c", check], cwd=d, stdout=subprocess.DEVNULL,
+                ok = subprocess.run([tr_mod().bash_exe(), "-o", "pipefail", "-c", check], cwd=d, stdout=subprocess.DEVNULL,
                                     stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, timeout=60).returncode == 0
             except subprocess.TimeoutExpired:
                 ok = False
@@ -2950,6 +2950,10 @@ def cmd_hint(_args):
                                              " under ~/.claude/dev-runner/logs/."))
     if not CFG:
         return 0
+    if os.name == "nt":
+        print("dev-runner Windows: drive the run with the Bash tool (Git Bash), not PowerShell — runner.py, "
+              "the developer agents' git and the test commands are bash, and allow_all never auto-approves "
+              "PowerShell (it only applies the safety floor to it).")
     if not os.path.isfile(STATE):
         return 0
     st = load()

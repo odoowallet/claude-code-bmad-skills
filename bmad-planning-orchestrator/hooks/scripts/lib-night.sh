@@ -89,18 +89,60 @@ night_state() {
   return 0
 }
 
+# Windows (Git Bash / MSYS / Cygwin): paths arrive as C:\x\y, C:/x/y or /c/x/y and the file
+# system is case-insensitive. norm_path makes them comparable there; elsewhere it is a no-op.
+case "$(uname -s 2>/dev/null)" in MINGW*|MSYS*|CYGWIN*) IS_WIN=1 ;; *) IS_WIN=0 ;; esac
+norm_path() {
+  if [ "$IS_WIN" = 1 ]; then
+    printf '%s' "$1" | sed -E 's#\\#/#g; s#^/cygdrive/([A-Za-z])/#\1:/#; s#^/([A-Za-z])/#\1:/#; s#/+#/#g; s#(.)/$#\1#' \
+      | tr '[:upper:]' '[:lower:]'
+  else
+    printf '%s' "$1"
+  fi
+}
+
+# true when PATH (absolute or relative to ROOT) is absolute
+is_abs() {
+  case "$1" in /*) return 0 ;; esac
+  [ "$IS_WIN" = 1 ] && case "$1" in [A-Za-z]:[\\/]*|\\\\*) return 0 ;; esac
+  return 1
+}
+
 # true when PATH (absolute or relative to ROOT) is inside ROOT/OUT
 in_output() {
-  local p="$1"
-  case "$p" in /*) ;; *) p="$ROOT/$p" ;; esac
+  local p r o
+  p=$(norm_path "$1"); r=$(norm_path "$ROOT"); o=$(norm_path "$OUT")
+  is_abs "$p" || p="$r/$p"
   case "$p" in *"/../"*|*"/.."|"..") return 1 ;; esac
-  case "$p" in "$ROOT/$OUT"/*) return 0 ;; esac
+  case "$p" in "$r/$o"/*) return 0 ;; esac
   return 1
+}
+
+# ERE matching this plugin's root as a command may write it: ${CLAUDE_PLUGIN_ROOT},
+# $CLAUDE_PLUGIN_ROOT, or the absolute path (on Windows also as C:/… and C:\…)
+plugin_root_re() {
+  local d forms f re
+  d=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/../.." && pwd)
+  forms="$d"
+  if [ "$IS_WIN" = 1 ]; then
+    f=$(cd "$d" && pwd -W 2>/dev/null)
+    [ -n "$f" ] && forms="$forms
+$f
+$(printf '%s' "$f" | sed 's#/#\\#g')"
+  fi
+  re='\$\{CLAUDE_PLUGIN_ROOT\}|\$CLAUDE_PLUGIN_ROOT'
+  while IFS= read -r f; do
+    [ -n "$f" ] && re="$re|$(printf '%s' "$f" | sed 's/[][\.*^$/()+?{}|]/\\&/g')"
+  done <<EOF
+$forms
+EOF
+  printf '%s' "$re"
 }
 
 # true for night-mode control files the agent must not touch while the floor is armed
 is_night_control() {
-  case "$1" in
+  local p; p=$(norm_path "$1")
+  case "$p" in
     *"/night/.active"|*"/night/.human-wake"|*"/night/.stop-state"|*"/night/charter-"*|*"/config.yaml") return 0 ;;
   esac
   return 1

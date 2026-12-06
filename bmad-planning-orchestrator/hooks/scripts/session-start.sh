@@ -45,6 +45,11 @@ if [ "${CLAUDE_CODE_ENTRYPOINT:-}" = "claude-vscode" ]; then
   echo "BMAD surface: VS Code extension. When telling the user how to do something, use the extension's UI, not CLI flags: permission mode = the mode indicator under the prompt box (Manual / Edit automatically / Plan / Auto; the project defaultMode is ignored, claudeCode.initialPermissionMode sets the default); a new session = Command Palette › Open in New Tab; plugins = /plugins; permissions = / menu › Customize › Permissions; a long or night run = keep the VS Code window and that Claude tab open. Never tell them to run \`claude --…\` unless they use a terminal."
 fi
 
+# Windows (hooks run in Git Bash there): the scripts are bash and the guards read bash syntax
+case "$(uname -s 2>/dev/null)" in MINGW*|MSYS*|CYGWIN*)
+  echo "BMAD Windows: run the plugin's scripts and git with the Bash tool (Git Bash), not PowerShell — they are bash scripts and the plugin's guards only read bash syntax (PowerShell is blocked while a night charter is open). Paths may be written C:/… with forward slashes." ;;
+esac
+
 # publish.mention_bmad: false (or brownfield.publish: export): nothing that leaves the machine names BMAD
 CFG_YAML="${OUTPUT_FOLDER}/config.yaml"
 if [ -f "$CFG_YAML" ]; then

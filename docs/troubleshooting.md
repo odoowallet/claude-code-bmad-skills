@@ -208,6 +208,32 @@ claude --plugin-dir ./bmad-planning-orchestrator
 
 ---
 
+## Windows
+
+The hooks and helper scripts are bash and Python. On native Windows they need:
+
+- **Git for Windows (Git Bash).** Claude Code runs hook commands in Git Bash. Without it, it
+  uses PowerShell and every hook fails. Installed in an unusual place? Set
+  `CLAUDE_CODE_GIT_BASH_PATH` in the `env` of your settings, e.g.
+  `"CLAUDE_CODE_GIT_BASH_PATH": "C:\\Program Files\\Git\\bin\\bash.exe"`.
+- **Python 3.8+** as `python3`, `python` or the `py` launcher. The Microsoft Store stub does
+  not count; set `BMAD_PYTHON` to a real interpreter if needed. In a pixi project the
+  project's pixi env is used.
+
+**Symptom: `$'\r': command not found` or `syntax error near unexpected token` from a hook.**
+The scripts were checked out with Windows line endings (Git's `core.autocrlf=true`). The repo
+now pins LF in `.gitattributes`; update the marketplace (`/plugin marketplace update`) and
+reinstall the plugin so the scripts are checked out again.
+
+**Use the Bash tool, not PowerShell.** The plugins tell Claude this at session start. Their
+guards (night floor, publish guard, dev-runner allow_all) read bash syntax: the night floor
+blocks PowerShell while a charter is open, and dev-runner's allow_all never auto-approves
+PowerShell (it still turns a floor hit such as `git push` into a prompt).
+
+**WSL** works like Linux: run Claude Code inside WSL and nothing above applies.
+
+---
+
 ## Workflow & Artifact Issues
 
 ### "No workspace found" or Missing Artifacts

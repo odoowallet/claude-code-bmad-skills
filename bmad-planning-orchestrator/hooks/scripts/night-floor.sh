@@ -48,7 +48,7 @@ case "$tool" in
     case "$path" in *handoff-manifest.json) deny "handoff manifests are emitted in the morning, not at night" ;; esac
     if [ "$tool" = "Write" ]; then
       new=$(printf '%s' "$input" | json_str content | count_ready)
-      abs="$path"; case "$abs" in /*) ;; *) abs="$ROOT/$abs" ;; esac
+      abs="$path"; is_abs "$abs" || abs="$ROOT/$abs"
       old=0; [ -f "$abs" ] && old=$(count_ready < "$abs")
       [ "${new:-0}" -gt "${old:-0}" ] && deny "moving a story to ready-for-dev is a morning (human) gate"
     elif [ "$tool" = "Edit" ]; then
@@ -84,7 +84,7 @@ case "$tool" in
     chk "${S}(python[0-9.]*|node|deno|ruby|perl|php|osascript|lua|Rscript)[[:space:]]+-[ceE]" && deny "inline interpreter code"
     # interpreters / shells may only run this plugin's own scripts
     if chk "${S}(bash|sh|zsh|python[0-9.]*|node|ruby|perl)[[:space:]]+[^-]"; then
-      chk '(CLAUDE_PLUGIN_ROOT|bmad-planning-orchestrator/(scripts|skills|hooks)/)' \
+      chk "($(plugin_root_re)|bmad-planning-orchestrator)[/\\\\](scripts|skills|hooks)[/\\\\]" \
         || deny "only the plugin's own planning scripts may run at night"
     fi
     # redirects and in-place edits must stay inside the output folder
@@ -105,6 +105,10 @@ case "$tool" in
       done
     fi
     exit 0
+    ;;
+  PowerShell)
+    # Windows: the rules above read bash syntax, so PowerShell is not checked; fail closed.
+    deny "PowerShell is not allowed while a night charter is open; run planning scripts with the Bash tool (Git Bash)"
     ;;
 esac
 exit 0
