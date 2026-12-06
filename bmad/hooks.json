@@ -1,0 +1,38 @@
+{
+  "bmad": {
+    "enabled": true,
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "bash ./hooks/agy/run.sh SessionStart",
+        "timeout": 10
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "bash ./hooks/agy/run.sh PreInvocation",
+        "timeout": 20
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "edit_file|run_command|write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ./hooks/agy/run.sh PreToolUse",
+            "timeout": 25
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "bash ./hooks/agy/run.sh Stop",
+        "timeout": 30
+      }
+    ]
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "dev-runner": {
+    "enabled": true,
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "bash ./hooks/agy/run.sh SessionStart",
+        "timeout": 15
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "edit_file|read_file|run_command|search_web|write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ./hooks/agy/run.sh PreToolUse",
+            "timeout": 25
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ./hooks/agy/run.sh PostToolUse",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

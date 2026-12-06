@@ -1,0 +1,261 @@
+# BMAD Planning & Orchestrator — Project Configuration
+# Generated: {{TIMESTAMP}}
+# Single source of truth: other planning skills read paths and track from here.
+
+bmad_version: "6.x"
+
+project:
+  name: "{{PROJECT_NAME}}"
+  # Scale-adaptive track (never a numbered level):
+  #   quick-flow   = 1-15 stories, tech-spec only
+  #   bmad-method  = 10-50+ stories, PRD + Architecture (+ optional UX)
+  #   enterprise   = 30+ stories, + Security planning + DevOps planning
+  track: "{{PROJECT_TRACK}}"
+  created: "{{TIMESTAMP}}"
+
+paths:
+  output_folder: "{{OUTPUT_FOLDER}}"
+  stories_folder: "{{OUTPUT_FOLDER}}/stories"
+  decision_log: "{{OUTPUT_FOLDER}}/decision-log.md"
+  project_context: "{{OUTPUT_FOLDER}}/project-context.md"
+  cq_log: "{{OUTPUT_FOLDER}}/cq-log.md"
+  project_brain: "{{OUTPUT_FOLDER}}/project-brain.md"
+  advisory_log: "{{OUTPUT_FOLDER}}/advisory-log.md"
+  lessons_learned: "{{OUTPUT_FOLDER}}/lessons-learned.md"
+
+# Clarification questions (bmad:cq). No Lead/BA: the user decides, often provisionally —
+# or delegates the first (Provisional) call to the AI with preflight: auto.
+cq:
+  decider: "user"        # name recorded in "Decided by" / decision-log "Made by"
+  gate_mode: "story"     # bmad-cq-gate companion: story (block Open CQs of the active story) | strict (any Open CQ)
+  preflight: "auto"      # before sprint-planning, parallel-plan, and night runs:
+                         #   auto = the AI picks the best option and decides Open CQs Provisionally
+                         #          (asks you only if it would contradict your decisions or needs facts only you have)
+                         #   ask  = run Decide with you for each Open CQ · off = skip
+
+languages:
+  communication: "English"
+  document_output: "English"
+
+# Existing project: protect what is already there (see resources/brownfield-guide.md).
+# Zones are declared here; the conventions of the legacy zone are recorded in
+# project-documentation.md ("Existing Artifact Conventions").
+# Paths are a file or directory, optionally ending in /**.
+# What leaves this machine (code, commits, branch names, PRs, exported docs).
+publish:
+  mention_bmad: true          # false = nothing that leaves the machine may mention BMAD: the output
+                              #   folder stays local (.git/info/exclude), stories tell the dev tool
+                              #   to keep BMAD, the planning folder and skill names out of code,
+                              #   comments, test / migration names, commits, branches and PR text,
+                              #   and the publish guard blocks a commit / branch / PR that does.
+                              #   brownfield.publish: export implies false.
+
+brownfield:
+  enabled: false
+  legacy_code: []        # e.g. ["src/**"]
+  legacy_docs: []        # e.g. ["specs/**", "plans/**", "tasks/**"]
+  new_code: []           # carve-outs for new modules; win over legacy
+  legacy_docs_mode: protect   # protect = SDD docs stay a separate world | adopt = bmad:adopt-sdd
+                              #   brings them under the BMAD plan (content stays read-only)
+  sdd_writeback: false        # adopt only: write story status back to the SDD task markers
+  publish: commit             # commit = the BMAD workspace may be committed (default)
+                              # export = the BMAD workspace stays local (.git/info/exclude) and
+                              #   bmad:adopt-sdd Export writes what the team needs into the
+                              #   project's own locations and formats; a guard blocks leaks
+  export_docs_dir: "docs"     # export: business-process maps → <dir>/business-processes/,
+                              #   threat model → <dir>/security/threat-model.md
+
+# Test policy (planned here, executed by the dev tool — this plugin never runs tests).
+testing:
+  during_epic: "conflict"        # after each wave merges: run ONLY tests covering the wave's
+                                 #   conflict zone (paths / shared modules it shares with earlier
+                                 #   waves, plus shared surfaces: API, schema, events, config).
+                                 #   No per-story full runs, no full suite mid-epic.
+  full_suite: "final-pr"         # final-pr = full suite + project/SDD-required checks run once, on the
+                                 #   final PR (integration branch -> main) when every story is done
+                                 # per-wave = legacy: integration/wave-N -> main after every wave
+  integration_branch: "integration/next"   # final-pr: every wave merges here; wave N+1 branches from it
+                                 #   (final_pr_scope: epic → integration/epic-<N>, one per epic)
+  final_pr_scope: "epic"         # epic = one integration branch + final PR per epic (smaller, easier to fix)
+                                 # release = per group of epics you name · all = every ready story in one batch
+  own_tests_at_merge: ["wave-1", "critical"]  # these stories ALSO run their own tests when merged:
+                                 #   wave-1 = foundation stories, critical = risk score 12-15; [] = none
+  sync_main_each_wave: true      # merge main into the integration branch before each wave; keep merge
+                                 #   commits (no squash) so a failing final PR can be bisected to a wave
+  nightly_ci: false              # true = CI runs the full suite on the integration branch every night
+                                 #   (warning only, never blocks); bmad:night triages failures each morning
+  nightly_ci_workflow: "nightly-full-suite"   # CI workflow name bmad:night reads (gh run list/view, read-only)
+  e2e:                           # end-to-end tests: slow and flaky, so planned separately
+    scope: "affected"            # affected = only the specs / routes stories list (Testing › E2E affected)
+                                 # epic     = those plus every spec in the same folders (whole feature flow)
+                                 # full     = the project's whole E2E suite
+    when: "end-of-epic"          # end-of-epic = once, after the batch's last wave merged, before the final PR
+                                 # per-wave    = after each wave merge, that wave's list only (slower)
+                                 # final-pr    = only inside the final PR run
+    full_on: "final-pr"          # where the WHOLE E2E suite runs: final-pr | nightly (with nightly_ci) | never
+                                 #   a project / SDD rule that mandates E2E elsewhere wins (final_pr_requirements)
+  targets: []                    # where ACs that need more than the normal tests are verified, cheapest
+                                 #   first. Proposed by bmad:epics-and-stories, written on your OK. Each:
+                                 #   {name: emulator, run: "<command>", check: "<exits 0 when available>",
+                                 #    proves: "native plugins", notProves: "camera, push"}
+                                 #   run: "" = a person checks it. Unavailable targets never block the PR:
+                                 #   it lists them as Not verified
+  final_pr_requirements: []      # what the final PR must pass, copied from the project / SDD with source,
+                                 #   e.g. "full test suite (CONTRIBUTING.md)", "e2e smoke (.specify/memory/constitution.md §III)"
+
+# Consolidation (bmad:consolidate): plan the cleanup of migrations and tests that pile up over
+# sprints. Planning only: the dev tool does the cleanup and writes before/after reports.
+consolidate:
+  every_epics: 1                 # bmad:help suggests a Scan after this many epics are done since the
+                                 #   last consolidation plan; 0 = never suggest
+  migration_dirs: []             # empty = auto-detect (migrations/, db/migrate/, alembic/versions/, ...)
+  test_dirs: []                  # empty = auto-detect (tests/, __tests__/, *.test.ts, *_spec.rb, ...)
+  migration_threshold: 50        # more migration files than this = baseline squash candidate (M5)
+  table_change_threshold: 4      # one table changed in this many migrations = squash candidate (M3)
+  prerelease_squash: true        # parallel-plan adds "collapse this batch's unreleased migrations"
+                                 #   to the final-PR checklist (bmad:consolidate Pre-release)
+  legacy: false                  # brownfield protect mode: include the legacy zone (needs a decided CQ)
+
+# Reports (bmad:report): evidence-based, paste-ready task / epic / wave / PR / release text.
+report:
+  format: "markdown"          # markdown (GitHub PR) | jira (Jira wiki markup) | both
+  language: ""                # empty = languages.document_output
+# Tickets: temporary keys let waves run before real Jira keys exist (jira-map.md).
+tickets:
+  system: "jira"              # jira | none (no ticket system: reports use story titles)
+  temp_prefix: "TMP"          # **Ticket:** TMP-2.1 until the real key is in jira-map.md
+  import_label: "planned"     # label on issues in the Jira CSV import file (tickets.py csv)
+
+# Parallel planning (bmad:parallel-plan, hotspot-check.py)
+parallel:
+  hotspot_min: 3              # a path in this many stories' Owned Scope is a hotspot: decouple it with
+                              #   a small foundation story instead of chaining the stories
+  run: roll                   # roll = approve the plan once; the dev tool merges each reviewed story into
+                              #   the integration branch itself (local, no push) and starts every story
+                              #   whose dependencies are merged there — waves never wait for a human merge.
+                              #   merge-gate = stop after each wave until a human merges it (handoff runPolicy)
+                              #   live agents at once = the plugin setting maxParallel (default 3)
+
+# Next-step nudge (bmad:help router). After each Claude turn the user sees one line
+# "BMAD next: /bmad:<skill> — why"; Claude also gets it, so a reply that finishes a planning
+# step ends with the next step.
+help:
+  nudge: always               # always | on-change (only when the recommendation changes) | off
+  skip_ux: false              # true = the project has no UI; bmad:help never suggests bmad:ux
+  ux_depth: ask               # ask = bmad:ux asks each time: sketch (ASCII wireframes + go / no-go) or
+                              #   full (+ DESIGN.md). sketch | full = skip the question
+  ux_wireframe_html: true     # a Sketch also writes wireframe.html (clickable grey boxes, no JS, not app
+                              #   code). false = ASCII wireframes in EXPERIENCE.md only
+  skip_journeys: false        # true = no user-facing flow (library, batch job); bmad:help never suggests bmad:journeys
+  require_review: true        # workflow map: a document is ✓ only after a review PASSed (Validate by
+                              #   readiness-auditor, or the readiness gate) and nothing changed since;
+                              #   ◐ = made, not reviewed. false = ✓ as soon as the file exists
+
+# Permission prompts (bmad:preflight). The auto-allow hook approves ONLY the plugin's own
+# safe actions: edits inside the output folder, the plugin's own scripts (single command;
+# not the few that write outside the output folder), and read-only git / gh. Everything
+# else still prompts; deny / ask rules, the night floor and the publish guard still win.
+permissions:
+  auto_allow_planning: true   # false = every action goes through the normal permission prompts
+  auto_setup: true            # at session start, create / complete .claude/settings.local.json
+                              #   (local, git-ignored): defaultMode acceptEdits when no settings
+                              #   file sets a mode, plus read-only allow rules. Never removes or
+                              #   changes existing entries; never bypassPermissions. false = off
+
+# Security, planned into every track (not only Enterprise). Planning marks stories and plans the
+# checks; the dev side (dev-runner) runs them. No pentest, no scanning of running systems.
+security:
+  level: "standard"           # standard = stories marked Security: sensitive get security ACs, tests and a
+                              #   security-focused review; every story gets the automatic secret scan
+                              # strict   = every story is treated as sensitive (fintech, health, ...)
+  dep_check: "auto"           # dependency vulnerability check at the end of an epic:
+                              #   auto = detect the project's tool (npm/pnpm/yarn/composer audit, govulncheck,
+                              #          pip-audit, cargo audit, bundle audit, osv-scanner); missing tool =
+                              #          list new / changed dependencies for review + a one-line install hint
+                              #   "<command>" = this exact command · osv-online = query the public OSV
+                              #   service (sends dependency names out; opt-in) · off
+
+# UI evidence: before / after screenshots of every screen a story lists under "UI affected",
+# captured by dev-runner with the project's own Playwright (or Cypress) at the end of a batch.
+# How to run each app (start command, URL / port, login state, viewports) is DETECTED from the
+# project (playwright / cypress / vite config, package.json and pixi tasks, .env PORT, .auth
+# files) and shown in the run plan for one confirmation; set these only to override detection.
+evidence:
+  ui: "auto"                  # auto | off
+  before: "auto"              # auto = also shoot the base branch for a before / after pair | off
+  # start: ""                 # override: command that starts the app (single-app repos)
+  # url: ""                   # override: base URL, e.g. http://localhost:3001
+  # login: ""                 # override: Playwright storageState file (never a password)
+  seed: ""                    # command that loads the demo data the journeys use (e.g. "pixi run seed-demo");
+                              #   run before the tours and shown on the walkthrough card
+
+# Dev side — read by the dev-runner companion plugin (/dev-runner:run), never by planning.
+dev_runner:
+  allow_all:                  # empty = follow the machine (~/.claude/dev-runner.yaml); true = approve
+                              #   every tool call here without a prompt, except the safety floor (git push,
+                              #   reset --hard, deploy, sudo, rm -r outside the project, edits outside it /
+                              #   in .git/); false = always off here, even when the machine says true.
+  log: true                   # log every allow_all decision to <output>/.local/dev-run/permission-log.jsonl
+  test_focused: ""            # e.g. "pixi run test {paths}" — empty: asked once when the run is approved
+  test_e2e: ""                # e.g. "pixi run e2e"
+  test_full: ""               # e.g. "pixi run test"
+  test_env: ""                # isolated test environments, so several test runs can share the machine:
+                              #   KEY=value pairs with {run} (this run's name), {lane} (the slot) and
+                              #   {port:N}, e.g. "TEST_DB=app_{run}_test API_PORT={port:8092} REDIS_DB={lane}"
+                              #   (/dev-runner: runner.py test-env detect proposes one)
+  fix_attempts: 1             # automatic tries (resolve a merge conflict, fix a failing test) before parking
+  auto_fix_bugs: false        # true = /dev-runner:bugs fixes critical / high findings without asking
+  sync_main: true             # merge main into the integration branch at the start and before the final tests
+  sync_from: ""               # branch to sync from instead of the final PR's target, e.g. "develop"
+  sync_base: before-pr        # when to merge the PR's target (e.g. develop) in: before-pr = before the final tests
+                              #   and the PR; after-pr = open the PR first for review, then sync, re-test, update it
+  context_warn: 150000        # tokens of conversation after which a dev-run tab suggests a fresh tab
+                              #   + /dev-runner:continue (0 = never)
+  post_pr_replies: false      # /dev-runner:pr-fix drafts replies; true = it may post them after your OK
+                              #   (every post still asks for permission)
+  walkthrough: before-merge   # your hands-on walkthrough of the tours (evidence/tours/): before-merge = the PR
+                              #   may open, but it is not "ready" until you have walked through; before-pr;
+                              #   off. A run that changed no screen and no journey skips it.
+  finish: pr                  # how far a run goes after its report: report = stop there (you push);
+                              #   pr = one OK, then push the integration branch and open the PR;
+                              #   merged = also fix CI / review comments / conflicts until the PR is merged
+  pr_base: ""                 # leave empty: each epic's handoff names its PR target (e.g. develop);
+                              #   set only to force one target for every epic
+  pr_branch: ""               # leave empty: the handoff's integration branch, spelled like an existing
+                              #   remote branch (epic-abc-1 → epic-ABC-1); one run: approve --pr-branch
+  pr_draft: false             # open the PR as a draft
+  auto_merge: false           # with finish: merged — merge the PR when it is approved (or needs no
+                              #   review), every check is green and no thread is open
+  merge_method: merge         # merge | squash | rebase (for auto_merge)
+
+# Night mode (bmad:night): unattended PLANNING overnight behind a floor (plan only, inside the
+# output folder; nothing becomes ready-for-dev until the morning). OFF by default.
+night:
+  enabled: false
+  initiative: "queue-only"   # queue-only | planning (when the queue runs out, pick planning work:
+                             #   audits, elicitation, claim decay, CQ/advisory reviews)
+
+# Delivery is COUNT-BASED: track stories remaining / completion rate.
+# No story points, no velocity, no burndown.
+delivery:
+  metric: "count-based"
+  story_sizing: "one agent session (~2-8h, one dev-day max); split if larger"
+  # see also parallel.hotspot_min: shared files that serialise stories
+  story_limits:                  # scripts/story_size_check.py flags a story above any of these
+    max_endpoints: 8             #   routes / endpoints / handlers / screens in one story
+    max_owned_paths: 10          #   paths in Owned File/Module Scope
+    max_acs: 7                   #   numbered Acceptance Criteria
+    max_words: 4000              #   story length (the story is compiled to ~8K tokens)
+  dev_model: "sonnet"     # model for every IMPLEMENTATION agent (handoff modelHint)
+  dev_effort: "medium"    # its reasoning effort (handoff modelPolicy.implement.effort)
+  review_model: "opus"    # model for EVERY review of implemented work, incl. the re-review of a fix
+  review_effort: "medium"
+                      # One policy for all stories: no per-story tiering by risk. A risky story
+                      # gets a stricter review checklist, never a bigger dev model.
+                      # A fork always runs on the main session's model: implement with a named
+                      # dev agent (its frontmatter sets model + effort), not a fork.
+# Models for the plugin itself (frontmatter, effort: medium everywhere):
+#   - Run the session on sonnet. Skills declare no model, so they inherit it and the prompt
+#     cache is never broken by a model switch.
+#   - Review / Validate runs on opus inside the readiness-auditor subagent (own context);
+#     bmad:readiness-check runs as an opus fork. story-author and epic-scoper use sonnet.

@@ -1,0 +1,32 @@
+{
+  "name": "bmad",
+  "displayName": "BMAD Planning & Orchestrator",
+  "description": "A Claude Code planning & orchestration harness for the BMAD Method by the BMAD Code Organization (https://github.com/bmad-code-org/BMAD-METHOD). Facilitates the BMAD planning lifecycle — brainstorm, research, product brief, SPEC, PRD, UX, architecture, epics & stories — then orchestrates conflict-free, dependency-ordered PARALLEL workstreams and hands ready-for-dev stories off to your dev tools. It plans and orchestrates; it never writes the code.",
+  "version": "0.41.0",
+  "author": {
+    "name": "AJ Geddes",
+    "url": "https://github.com/aj-geddes/claude-code-bmad-skills"
+  },
+  "homepage": "https://aj-geddes.github.io/claude-code-bmad-skills",
+  "repository": "https://github.com/aj-geddes/claude-code-bmad-skills",
+  "license": "MIT",
+  "keywords": [
+    "bmad",
+    "bmad-method",
+    "bmad-code-org",
+    "planning",
+    "orchestration",
+    "roadmap",
+    "prd",
+    "architecture",
+    "epics",
+    "user-stories",
+    "parallel-workstreams",
+    "context-engineering",
+    "agile",
+    "traceability",
+    "threat-model",
+    "retrospective",
+    "night-mode"
+  ]
+}

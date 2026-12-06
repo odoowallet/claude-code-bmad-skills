@@ -1,0 +1,91 @@
+{
+  "plugin": "pixi-env",
+  "prefixes": [
+    "bmad-cq-gate",
+    "dev-runner",
+    "pixi-env",
+    "bmad"
+  ],
+  "names": {
+    "bmad:adopt-sdd": "bmad-adopt-sdd",
+    "bmad:advisory": "bmad-advisory",
+    "bmad:architecture": "bmad-architecture",
+    "bmad:bpm": "bmad-bpm",
+    "bmad:brainstorm": "bmad-brainstorm",
+    "bmad:builder": "bmad-builder",
+    "bmad:consolidate": "bmad-consolidate",
+    "bmad:correct-course": "bmad-correct-course",
+    "bmad:cq": "bmad-cq",
+    "bmad:cybersec": "bmad-cybersec",
+    "bmad:devops": "bmad-devops",
+    "bmad:document-project": "bmad-document-project",
+    "bmad:elicit": "bmad-elicit",
+    "bmad:epics-and-stories": "bmad-epics-and-stories",
+    "bmad:handoff": "bmad-handoff",
+    "bmad:help": "bmad-help",
+    "bmad:init": "bmad-init",
+    "bmad:investigate": "bmad-investigate",
+    "bmad:journeys": "bmad-journeys",
+    "bmad:next": "bmad-next",
+    "bmad:night": "bmad-night",
+    "bmad:parallel-plan": "bmad-parallel-plan",
+    "bmad:prd": "bmad-prd",
+    "bmad:preflight": "bmad-preflight",
+    "bmad:prfaq": "bmad-prfaq",
+    "bmad:product-brief": "bmad-product-brief",
+    "bmad:readiness-check": "bmad-readiness-check",
+    "bmad:report": "bmad-report",
+    "bmad:research": "bmad-research",
+    "bmad:retrospective": "bmad-retrospective",
+    "bmad:spec": "bmad-spec",
+    "bmad:sprint-planning": "bmad-sprint-planning",
+    "bmad:status": "bmad-status",
+    "bmad:tech-spec": "bmad-tech-spec",
+    "bmad:threat-model": "bmad-threat-model",
+    "bmad:ux": "bmad-ux",
+    "bmad:epic-scoper": "bmad-epic-scoper",
+    "bmad:readiness-auditor": "bmad-readiness-auditor",
+    "bmad:story-author": "bmad-story-author",
+    "dev-runner:bugs": "dev-runner-bugs",
+    "dev-runner:continue": "dev-runner-continue",
+    "dev-runner:finish": "dev-runner-finish",
+    "dev-runner:fix": "dev-runner-fix",
+    "dev-runner:pr-fix": "dev-runner-pr-fix",
+    "dev-runner:run": "dev-runner-run",
+    "dev-runner:status": "dev-runner-status",
+    "dev-runner:sync": "dev-runner-sync",
+    "dev-runner:bug-hunter": "dev-runner-bug-hunter",
+    "dev-runner:developer": "dev-runner-developer",
+    "dev-runner:evidence": "dev-runner-evidence",
+    "dev-runner:fixer": "dev-runner-fixer",
+    "dev-runner:resolver": "dev-runner-resolver",
+    "dev-runner:reviewer": "dev-runner-reviewer",
+    "bmad-cq-gate:cq-gate": "cq-gate",
+    "pixi-env:pixi-env": "pixi-env"
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/session-start.sh\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/pixi-guard.sh\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

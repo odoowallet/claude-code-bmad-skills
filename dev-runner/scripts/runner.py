@@ -1,0 +1,3010 @@
+#!/usr/bin/env python3
+"""dev-runner — state, queue, merge and test lists for a rolling wave run.
+
+The skills (/dev-runner:run, :continue, :status, :finish) call this script; the script never
+spawns agents. It pushes only the run's integration branch, never forced, and only after the
+user's one OK (`publish --yes`); it merges the PR only with dev_runner.auto_merge: true (`land`). It reads the handoff manifest written by the planning
+plugin (handoff-manifest.json, schema >= 1.5) and keeps the run state in
+<output>/.local/dev-run/state.json (local, git-ignored).
+
+  runner.py init                 load / resume the run; print the plan summary
+  runner.py approve [--focused CMD] [--e2e CMD] [--full CMD] [--build CMD]
+                                 record the user's one approval and the test commands
+  runner.py next                 JSON: stories that may start now (deps merged, free slots)
+  runner.py brief ID             the developer agent's brief for one story
+  runner.py start ID             mark a story running (sprint-status: in-progress)
+  runner.py set ID STATUS [--sha SHA] [--note TEXT]
+                                 STATUS: running review fixing parked failed queued test-failed
+  runner.py merge ID             merge the story branch into the integration branch (--no-ff,
+                                 in its own worktree); conflict -> abort, status `conflict`
+                                 (or parked once fix_attempts are used), exit 3
+  runner.py resolve ID           conflict: worktree .worktrees/resolve-ID on branch resolve/ID from
+                                 the story branch, with the integration branch merged in and the
+                                 conflicts left for the resolver agent
+  runner.py sync [--commit|--abort]
+                                 merge the main branch (origin/<main> after a fetch) into the
+                                 integration branch; conflicts are left staged-for-resolution in its
+                                 worktree; --commit after the review passes, --abort to give up
+  runner.py fix NAME [--story ID] [--test T] [--bug TEXT]
+                                 worktree .worktrees/fix-NAME on branch fix/NAME from the
+                                 integration branch, for the fixer agent
+  runner.py merge-fix NAME       merge fix/NAME into the integration branch (--no-ff)
+  runner.py fix-set NAME STATUS [--note TEXT]
+  runner.py bugs                 the range, files and stories the bug hunter reviews
+  runner.py cleanup              remove merged resolve-* / fix-* worktrees (branches are kept)
+  runner.py pr N                 read PR N's open review threads, reviews and comments (gh, read-only)
+                                 into the run state; prints them numbered with file:line
+  runner.py pr-set N K STATUS [--note T] [--reply T]
+                                 triage item K: fix | question | disagree | done | skip
+  runner.py pr-replies N         draft replies for PR N into <output>/.local/dev-run/pr-N-replies.md
+                                 (posting them is the user's call: dev_runner.post_pr_replies)
+  runner.py allow-all on|off|status [--machine]
+                                 turn allow_all on / off for this project (config.yaml dev_runner:) or,
+                                 with --machine, for every project (~/.claude/dev-runner.yaml); a
+                                 project's own setting wins over the machine-wide one
+  runner.py evidence detect|plan|index|set APP KEY VALUE
+                                 UI evidence: detect how each front-end app runs (start, URL, login,
+                                 viewports); list the before / after screenshots of every merged
+                                 story's UI affected screens and prepare the base worktree; build
+                                 <output>/evidence/index.md from the images that exist
+  runner.py secrets ID|final     scan the added lines of a story branch (or main...integration)
+                                 for secrets; exit 4 on a high-confidence hit (merge runs it too)
+  runner.py deps                 dependency check for the batch: the project's audit tool
+                                 (security.dep_check: auto detects it), or the list of new / changed
+                                 dependencies to review when no tool is available
+  runner.py scope ID             files the branch changed outside the story's Owned Scope
+  runner.py tests ID|final       what to test after a merge / at the end, with commands (a wave with no
+                                 conflict zone is recorded as a clean merge)
+  runner.py tested ID pass|fail --command CMD [--test T]
+                                 record the tests run after a merge (or after its fix); fail also marks
+                                 the story test-failed. The PR description and the report count them
+  runner.py test full|e2e [--force]
+                                 run the final suite in the integration worktree: build first
+                                 (dev_runner.test_build), one long run at a time on the machine, a pass
+                                 on the same commit and command is reused (testrun.py). Machine settings
+                                 in ~/.claude/dev-runner.yaml: test_parallel (1), test_timeout_minutes
+                                 (360), test_stall_minutes (20)
+  runner.py test targets|target N  run the test targets (testPolicy.targets) that the merged stories'
+                                 Verify on ACs need; one with no command or a failing check is recorded
+                                 as unverified (listed in the PR, never a failure, never replaced by a
+                                 cheaper target)
+  runner.py test status          what is running or waiting on this machine
+  runner.py test-env [show|detect|set T|set-cleanup C|cleanup]
+                                 isolated test environments: dev_runner.test_env is KEY=value pairs with
+                                 {run} (this run's name), {lane} (the slot) and {port:N} (N + lane ×
+                                 test_port_step); `R test` fills them in per run, refuses a lane that would
+                                 share a value or a port with a running test, and only then runs more than
+                                 one at a time (test_parallel). detect lists what the project reads, for the
+                                 AI to propose a template; set writes it after the user's OK
+  runner.py next-step [--offline]
+                                 the stop card: what is done, what is missing, the next step, and
+                                 whether the orchestrator goes on by itself or stops for the user
+  runner.py finish-set tests|security|evidence|bugs|report VALUE
+                                 record a finish step (tests: pass|fail; others: done|skip|<path>)
+  runner.py pr-draft [--force]   write <output>/.local/dev-run/pr-body.md from what the run gathered:
+                                 each story's PR notes (its developer's report), review verdicts, fixes,
+                                 test results, security, screenshots, decisions; gaps are marked
+                                 `<!-- TODO … -->` and `publish` refuses while one is left
+  runner.py publish [--yes] [--title T] [--body-file F]
+                                 dev_runner.finish pr|merged: push the integration branch (never forced;
+                                 as dev_runner.pr_branch) and open the PR → dev_runner.pr_base when there
+                                 is none (body: <output>/.local/dev-run/pr-body.md). --yes records the
+                                 user's one OK; the permission hook always asks for that call
+  runner.py pr-config [--pr-base B] [--pr-branch NAME] [--finish report|pr|merged]
+                                 this run's PR settings (also accepted by `approve`); without flags it
+                                 shows them and where each comes from: this run > config.yaml > handoff
+  runner.py walkthrough [status|note TEXT [--kind bug|question|ok]|done|skip --reason TEXT]
+                                 the developer's own hands-on walkthrough of the tours (evidence/tours/):
+                                 start commands, demo data, ticks per tour, notes; the card stops on it
+                                 (dev_runner.walkthrough: before-merge | before-pr | off)
+  runner.py pr-state [N]         the PR's checks, reviews, open threads and the next action (gh, read-only)
+  runner.py pr-wait [--minutes M] wait while the PR's checks run, then print its state
+  runner.py land                 merge the PR (finish: merged + auto_merge: true; approved or no review
+                                 required, checks green, no open thread, head = what we pushed)
+  runner.py status [--line]      progress table or one line
+  runner.py report               write the end-of-run report; print its path
+
+Exit codes: 0 ok, 1 usage / missing input, 3 merge conflict.
+"""
+import datetime
+import glob
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+import time
+
+ROOT = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
+RUNNING = ("running", "review", "fixing", "resolving")
+DONE = ("merged",)
+SPRINT = {"running": "in-progress", "merged": "review", "parked": "ready-for-dev",
+          "queued": "ready-for-dev", "done": "done"}
+
+
+# ---------------------------------------------------------------- config / paths
+def cfg_text():
+    for c in [os.path.join(ROOT, "bmad-output", "config.yaml")] + sorted(glob.glob(os.path.join(ROOT, "*", "config.yaml"))):
+        try:
+            t = open(c, encoding="utf-8").read()
+        except OSError:
+            continue
+        if "output_folder" in t:
+            return t
+    return ""
+
+
+CFG = cfg_text()
+
+
+def cfg(section, key, default=""):
+    inside = False
+    for line in CFG.splitlines():
+        if re.match(r"^[^\s#]", line):
+            inside = line.split(":", 1)[0].strip() == section
+            continue
+        m = re.match(r"^\s+" + re.escape(key) + r":\s*(.*)$", line)
+        if inside and m:
+            v = re.sub(r"(^|\s+)#.*$", "", m.group(1)).strip().strip("\"'")
+            return v if v and "{{" not in v else default
+    return default
+
+
+def out_dir():
+    m = re.search(r"^\s*output_folder:\s*['\"]?([^'\"#\s]+)", CFG, re.M)
+    rel = m.group(1).rstrip("/") if m and "{{" not in m.group(1) else "bmad-output"
+    return os.path.join(ROOT, rel), rel
+
+
+OUT, OUT_REL = out_dir()
+STATE_DIR = os.path.join(OUT, ".local", "dev-run")
+STATE = os.path.join(STATE_DIR, "state.json")
+MANIFEST = os.path.join(OUT, "handoff-manifest.json")
+
+
+def git(*args, cwd=None, check=False):
+    r = subprocess.run(["git", "-C", cwd or ROOT] + list(args), capture_output=True, text=True)
+    if check and r.returncode:
+        raise SystemExit(f"git {' '.join(args)} failed: {r.stderr.strip()}")
+    return r
+
+
+def exclude_any(pattern):
+    """An unanchored .git/info/exclude pattern (matches in every folder and worktree)."""
+    r = git("rev-parse", "--git-common-dir")
+    if r.returncode:
+        return
+    gd = r.stdout.strip()
+    path = os.path.join(gd if os.path.isabs(gd) else os.path.join(ROOT, gd), "info", "exclude")
+    cur = open(path, encoding="utf-8").read() if os.path.isfile(path) else ""
+    if pattern not in cur.split("\n"):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(("\n" if cur and not cur.endswith("\n") else "") + pattern + "\n")
+
+
+def exclude(rel):
+    """Keep a local path out of git status (.git/info/exclude), never committed."""
+    r = git("rev-parse", "--git-common-dir")
+    if r.returncode:
+        return
+    gd = r.stdout.strip()
+    path = os.path.join(gd if os.path.isabs(gd) else os.path.join(ROOT, gd), "info", "exclude")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    cur = open(path, encoding="utf-8").read() if os.path.isfile(path) else ""
+    line = "/" + rel.strip("/") + "/"
+    if line not in cur.split("\n"):
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(("\n" if cur and not cur.endswith("\n") else "") + line + "\n")
+
+
+# ---------------------------------------------------------------- state
+def now():
+    return datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
+
+
+RUN_PR = {}   # this run's own PR settings (set at approval / `pr-config`), loaded with the state
+
+
+def load():
+    if not os.path.isfile(STATE):
+        raise SystemExit("no run yet: run `runner.py init` (the /dev-runner:run skill does it)")
+    st = json.load(open(STATE, encoding="utf-8"))
+    RUN_PR.clear()
+    RUN_PR.update(st.get("pr_settings") or {})
+    return st
+
+
+def save(st):
+    os.makedirs(STATE_DIR, exist_ok=True)
+    st["updated"] = now()
+    tmp = STATE + ".tmp"
+    json.dump(st, open(tmp, "w", encoding="utf-8"), indent=2, ensure_ascii=False)
+    os.replace(tmp, STATE)
+
+
+def short(sid):
+    m = re.match(r"^(\d+)\.(\d+)", sid)
+    return f"{m.group(1)}.{m.group(2)}" if m else sid
+
+
+def branch_for(sid):
+    m = re.match(r"^(\d+)\.(\d+)(?:\.(.+))?$", sid)
+    if not m:
+        return "story/" + re.sub(r"[^A-Za-z0-9._-]+", "-", sid)
+    return f"story/{m.group(1)}.{m.group(2)}" + (f"-{m.group(3)}" if m.group(3) else "")
+
+
+def int_dir(branch):
+    return os.path.join(ROOT, ".worktrees", re.sub(r"[^A-Za-z0-9._-]+", "-", branch))
+
+
+def branch_exists(b):
+    return git("rev-parse", "--verify", "--quiet", "refs/heads/" + b).returncode == 0
+
+
+def is_merged(b, into):
+    return branch_exists(b) and branch_exists(into) and \
+        git("merge-base", "--is-ancestor", b, into).returncode == 0
+
+
+# ---------------------------------------------------------------- commands
+def cmd_init(_args):
+    if not os.path.isfile(MANIFEST):
+        print(f"missing {OUT_REL}/handoff-manifest.json — in the planning session run "
+              "bmad:parallel-plan, then bmad:handoff")
+        return 1
+    m = json.load(open(MANIFEST, encoding="utf-8"))
+    ver = str(m.get("schemaVersion", "1.0"))
+    rp, tp, mp = m.get("runPolicy") or {}, m.get("testPolicy") or {}, m.get("modelPolicy") or {}
+    integ = rp.get("integrationBranch") or tp.get("integrationBranch") or "integration/next"
+    main_branch = (tp.get("finalPr") or "").split("->")[-1].strip() or "main"
+    old = json.load(open(STATE, encoding="utf-8")) if os.path.isfile(STATE) else {}
+    if old and old.get("integration") != integ:
+        os.replace(STATE, STATE.replace(".json", f".prev-{datetime.date.today()}.json"))
+        old = {}
+    olds = old.get("stories", {})
+    stories = {}
+    for s in m.get("stories", []):
+        sid = s["id"]
+        prev = olds.get(sid, {})
+        st = {
+            "short": short(sid), "title": s.get("title", ""), "file": s.get("storyFilePath", ""),
+            "wave": s.get("wave"), "deps": s.get("dependencies", []), "scope": s.get("ownedScope", []),
+            "risk": (s.get("risk") or {}).get("tier", ""), "branch": prev.get("branch") or branch_for(sid),
+            "status": prev.get("status", "queued"), "sha": prev.get("sha", ""),
+            "note": prev.get("note", ""), "rounds": prev.get("rounds", 0),
+            "resolves": prev.get("resolves", 0),
+            "pr": prev.get("pr", {}), "review": prev.get("review", ""), "tests": prev.get("tests", []),
+            "security": story_security(s),
+            "ui": story_ui(s),
+            "journeys": story_journeys(s),
+            "verify": story_verify(s),
+        }
+        if st["status"] != "merged" and is_merged(st["branch"], integ):
+            st["status"] = "merged"
+        elif st["status"] in RUNNING:
+            # the agent is gone after a restart: commits on the branch -> review again, else start over
+            ahead = branch_exists(st["branch"]) and git("rev-list", "--count", f"{integ}..{st['branch']}").stdout.strip() not in ("", "0")
+            st["status"] = "review" if ahead else "queued"
+            st["note"] = "resumed after a restart"
+        stories[sid] = st
+    # stories added to the manifest after the user's approval wait for their own OK
+    approved_ids = old.get("approved_ids") or (list(olds) if old.get("approved") else [])
+    pending = [sid for sid in stories if old.get("approved") and sid not in approved_ids
+               and stories[sid]["status"] != "merged"]
+    zones = {z.get("wave"): z for z in tp.get("conflictZones", [])}
+    st = {
+        "schemaVersion": ver, "project": m.get("projectName", ""), "integration": integ,
+        "base": main_branch, "main": main_branch, "worktree": int_dir(integ),
+        "maxParallel": int(rp.get("maxParallel") or 3), "mode": rp.get("mode", "roll"),
+        "models": {"implement": mp.get("implement") or {"model": "sonnet", "effort": "medium"},
+                   "review": mp.get("review") or {"model": "opus", "effort": "medium"}},
+        "testPolicy": {"finalPrRequirements": tp.get("finalPrRequirements", ["full test suite"]),
+                       "e2e": tp.get("e2e") or {}, "targets": tp.get("targets") or [], "zones": {str(k): v for k, v in zones.items()}},
+        "commands": old.get("commands") or {"focused": cfg("dev_runner", "test_focused"),
+                                            "e2e": cfg("dev_runner", "test_e2e"),
+                                            "full": cfg("dev_runner", "test_full"),
+                                            "build": cfg("dev_runner", "test_build")},
+        "approved": old.get("approved", False), "started": old.get("started", now()),
+        "fixes": old.get("fixes", {}), "sync": old.get("sync", {}),
+        "finish": old.get("finish", {}), "prs": old.get("prs", {}), "pr_settings": old.get("pr_settings", {}),
+        "walkthrough": old.get("walkthrough", {"status": "pending", "notes": []}), "evidence": old.get("evidence", {}),
+        "approved_ids": approved_ids, "pending": pending,
+        "security": {"level": (m.get("securityPolicy") or {}).get("level") or cfg("security", "level", "standard"),
+                     "depCheck": (m.get("securityPolicy") or {}).get("depCheck") or cfg("security", "dep_check", "auto"),
+                     "secrets": old.get("security", {}).get("secrets", {}),
+                     "deps": old.get("security", {}).get("deps", {})},
+        "stories": stories,
+    }
+    save(st)
+    exclude(os.path.join(OUT_REL, ".local"))
+    exclude(".worktrees")
+    if float(re.match(r"\d+\.\d+", ver).group(0) if re.match(r"\d+\.\d+", ver) else 0) < 1.5:
+        print(f"! handoff schema {ver} has no runPolicy: re-run bmad:handoff for the full policy; "
+              "using roll / maxParallel 3")
+    return cmd_plan(None)
+
+
+def story_security(s):
+    """`sensitive` / `standard` from the manifest (1.7), else from the story file's Security line."""
+    sec = s.get("security") or {}
+    if sec.get("class"):
+        return sec["class"]
+    path = os.path.join(ROOT, s.get("storyFilePath", ""))
+    try:
+        for line in open(path, encoding="utf-8").read().splitlines()[:60]:
+            mm = re.match(r"^\*\*Security:\*\*\s*(sensitive|standard)", line.strip(), re.I)
+            if mm:
+                return mm.group(1).lower()
+    except OSError:
+        pass
+    return "unknown"
+
+
+def story_ui(s):
+    """Screens from the manifest (1.8 uiAffected) or the story file's UI affected line."""
+    if s.get("uiAffected") is not None:
+        return [{"app": u.get("app", ""), "route": u["route"], "states": u.get("states") or ["default"],
+                 "ref": u.get("ref", "")} for u in s["uiAffected"] if u.get("route")]
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import evidence
+    return evidence.parse_ui(read_text(os.path.join(ROOT, s.get("storyFilePath", ""))))
+
+
+def story_verify(s):
+    """ACs that need a test target: manifest `verifyOn` (1.9) or the story file's Verify on line."""
+    if s.get("verifyOn") is not None:
+        return s["verifyOn"]
+    m = re.search(r"^\s*[-*]\s*\*\*Verify on:\*\*\s*(.+)$", read_text(os.path.join(ROOT, s.get("storyFilePath", ""))), re.M)
+    out = []
+    for v in re.finditer(r"`([\w-]+)`\s*AC\s*([\w,\s]+?)\s*(?:—|–|-{1,2})\s*(.*?)(?=\s*;\s*`[\w-]+`\s*AC\b|$)",
+                         m.group(1) if m else ""):
+        out.append({"target": v.group(1), "acs": [a.strip() for a in v.group(2).split(",") if a.strip()],
+                    "steps": v.group(3).strip()})
+    return out
+
+
+def story_journeys(s):
+    """The journey steps a story makes work: manifest `journeys` or the story file's Journey line."""
+    if s.get("journeys") is not None:
+        return {j["id"]: j.get("steps") or [] for j in s["journeys"] if j.get("id")}
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import evidence
+    return evidence.parse_journey_refs(read_text(os.path.join(ROOT, s.get("storyFilePath", ""))))
+
+
+def cq_log_path():
+    for p in (cfg("paths", "cq_log"), os.path.join(OUT_REL, "cq-log.md")):
+        if p and os.path.isfile(os.path.join(ROOT, p)):
+            return os.path.join(ROOT, p)
+    return ""
+
+
+def parse_cqs(text):
+    """CQ blocks of cq-log.md (bmad:cq format; the commented template block is skipped)."""
+    text = re.sub(r"<!--[\s\S]*?-->", "", text)
+    affected = {}
+    for m in re.finditer(r"^\|\s*(CQ-\d+)\s*\|[^|]*\|[^|]*\|([^|]*)\|", text, re.M):
+        affected[m.group(1)] = m.group(2).strip()
+    out = []
+    for m in re.finditer(r"^## (CQ-\d+):?\s*(.*?)\s*$([\s\S]*?)(?=^## CQ-\d+|\Z)", text, re.M):
+        body = m.group(3)
+
+        def field(name):
+            f = re.search(r"^- \*\*" + name + r":\*\*[ \t]*(.*)$", body, re.M)
+            return f.group(1).strip() if f else ""
+        opts = [(o.group(1), o.group(2).strip()) for o in
+                re.finditer(r"^\|\s*([A-Z])\s*\|\s*([^|]+?)\s*\|", body, re.M) if o.group(2).strip()]
+        out.append({"id": m.group(1), "title": m.group(2), "status": field("Status"),
+                    "choice": field("Choice"), "assumption": field("Assumption"),
+                    "recommendation": field("Recommendation"), "by": field("Decided by"),
+                    "cost": field("Reversal cost"), "options": opts,
+                    "affected": affected.get(m.group(1), "")})
+    return out
+
+
+def run_decisions(st):
+    """The CQs this run's stories rely on: cited in a story file, or global in the log."""
+    path = cq_log_path()
+    if not path:
+        return []
+    shorts = {s["short"] for s in st["stories"].values()}
+    cited = set()
+    for s in st["stories"].values():
+        cited |= set(re.findall(r"\bCQ-\d+\b", read_text(os.path.join(ROOT, s.get("file", "")))))
+    keep = []
+    for c in parse_cqs(read_text(path)):
+        aff = {a.strip() for a in re.split(r"[,;\s]+", c["affected"]) if a.strip()}
+        glob_ = not aff or aff & {"all", "global"}
+        if c["id"] in cited or aff & shorts or (glob_ and "none" not in aff):
+            keep.append(c)
+    return keep
+
+
+def decision_lines(st):
+    """Report part: a record of the decisions the run relied on. Never asks to confirm them."""
+    plain = plain_mode()
+    out = []
+    for c in run_decisions(st):
+        name = c["title"] if plain else f"{c['id']} {c['title']}"
+        status = c["status"].lower() or "open"
+        if status.startswith("open"):
+            out.append(f"- **{name}** — still open: answer it in the planning tab before relying on it.")
+            continue
+        if status.startswith("reversed"):
+            continue
+        by = "AI" if "ai" in c["by"].lower() else "you"
+        line = f"- **{name}** — {c['choice'] or '(choice not written)'} ({status}, chosen by {by})"
+        why = re.split(r"\s+[—-]\s+", c["recommendation"], 1)[-1] if c["recommendation"] else ""
+        if why:
+            line += f". Why: {why}"
+        if c["assumption"]:
+            line += f". Assumes: {c['assumption']}"
+        others = [f"{k}. {v}" for k, v in c["options"] if not c["choice"].startswith((k + ".", k + " ", k + ")", v))]
+        if others:
+            label = "Other options" if len(others) < len(c["options"]) else "Options considered"
+            line += f". {label}: {'; '.join(others)}"
+        if c["cost"]:
+            line += f". Reversal cost: {c['cost']}"
+        out.append(line + ".")
+    if plain:
+        out = [re.sub(r"\b(CQ|D|R|L)-\d{3}\b", "", l).replace("  ", " ") for l in out]
+    return out or ["- none: no planning decision is cited by these stories"]
+
+
+def run_journeys(st):
+    """The journeys (from <output>/journeys.md) that this run's merged stories touch."""
+    path = os.path.join(OUT, "journeys.md")
+    if not os.path.isfile(path):
+        return []
+    ids = {jid for s in st["stories"].values() if s["status"] == "merged" for jid in (s.get("journeys") or {})}
+    return [j for j in ev_mod().parse_journeys(read_text(path)) if j["id"] in ids]
+
+
+def read_text(p):
+    try:
+        return open(p, encoding="utf-8").read()
+    except OSError:
+        return ""
+
+
+PR_KEYS = ("change", "why", "risk", "check", "fix", "cause", "targets")
+
+
+def pr_notes(path):
+    """The `## PR notes` section of an agent report, as {key: text}. The agent writes it while the
+    change is fresh, so the PR description is assembled from it at the end instead of re-read from
+    the diff."""
+    m = re.search(r"^#+\s*PR notes\s*$([\s\S]*?)(?=^#+\s|\Z)", read_text(path), re.M | re.I)
+    out = {}
+    for ln in (m.group(1).splitlines() if m else []):
+        mm = re.match(r"^\s*[-*]\s*\**\s*([A-Za-z]+)\s*\**\s*:\s*\**\s*(.+?)\s*$", ln)
+        if mm and mm.group(1).lower() in PR_KEYS:
+            out[mm.group(1).lower()] = mm.group(2)[:400]
+    return out
+
+
+def target_tests(s):
+    """{target: {AC}} the developer wrote an automated test for, from the PR notes line
+    `Targets: emulator AC 2, 3 → integration_test/scan_test.dart; device AC 4 → manual`."""
+    out = {}
+    for part in re.split(r";\s*(?=`?[\w-]+`?\s+AC\b)", (s.get("pr") or {}).get("targets", "")):
+        m = re.match(r"^\s*`?([\w-]+)`?\s+AC\s*([\w,\s]+?)\s*(?:→|->|:)\s*(.+)$", part)
+        if m and not re.match(r"(?i)^\W*(manual|none|n/?a|-)\W*$", m.group(3)):
+            out.setdefault(m.group(1), set()).update(a.strip() for a in m.group(2).split(",") if a.strip())
+    return out
+
+
+def verdict(path):
+    """PASS / BLOCKING from the first line of a reviewer report, or ''."""
+    first = next((ln.strip() for ln in read_text(path).splitlines() if ln.strip()), "")
+    m = re.match(r"^\W*(PASS|BLOCKING)\b", first)
+    return m.group(1) if m else ""
+
+
+def sensitive(st, s):
+    return st.get("security", {}).get("level") == "strict" or s.get("security") == "sensitive"
+
+
+def deps_ok(st, s):
+    for d in s["deps"]:
+        dep = st["stories"].get(d)
+        if dep is None:
+            dep = next((v for k, v in st["stories"].items() if v["short"] == short(d)), None)
+        if dep is not None and dep["status"] != "merged":
+            return False
+    return True
+
+
+def talk_lang():
+    v = cfg("languages", "communication") if CFG else ""
+    return "" if v.lower() in ("", "english", "en") else v
+
+
+def cmd_plan(_args):
+    st = load()
+    if talk_lang():
+        print(f"Language: talk to the user in {talk_lang()} (languages.communication) — translate this output when you relay it; "
+              "agents' replies to you may stay in English")
+    ss = st["stories"]
+    waves = {}
+    for sid, s in ss.items():
+        waves.setdefault(s["wave"] or 0, []).append(s)
+    im, rv = st["models"]["implement"], st["models"]["review"]
+    e2e = st["testPolicy"]["e2e"]
+    print(f"Run: {st['project']} · {len(ss)} stories · {len(waves)} waves · up to {st['maxParallel']} agents at once")
+    fm = finish_mode()
+    print(f"Integration branch: {st['integration']} (" + ("local, never pushed" if fm == "report" else
+          f"pushed as {pr_head(st)} after your one OK") + f") · worktree {os.path.relpath(st['worktree'], ROOT)}")
+    print("Finish: " + {"report": "stop at the report; you push and open the PR",
+                        "pr": f"after the report, one OK → push and open the PR → {pr_base(st)}; then stop with the next step",
+                        "merged": f"after the report, one OK → push, open the PR → {pr_base(st)}, fix CI / review comments, "
+                                  + ("merge it when approved and green" if cfg("dev_runner", "auto_merge", "false").lower() == "true"
+                                     else "until it is ready; you merge it")}[fm]
+          + "  (dev_runner.finish)")
+    if fm != "report":
+        print("  " + pr_line(st) + " — to change it for this run only, add --pr-base / --pr-branch / --finish to the approval")
+    for w in sorted(waves, key=lambda x: (x is None, x)):
+        row = []
+        for s in sorted(waves[w], key=lambda v: v["short"]):
+            deps = ",".join(short(d) for d in s["deps"])
+            row.append(f"{s['short']}[{s['status']}]" + (f"(needs {deps})" if deps else "") + (" !" + s["risk"] if s["risk"] in ("critical", "high") else ""))
+        print(f"  Wave {w}: " + "  ".join(row))
+    print(f"Models: implement {im.get('model')}/{im.get('effort')} · review {rv.get('model')}/{rv.get('effort')}")
+    needs = target_needs(st, merged_only=False)
+    if needs:
+        print("Test targets (the approval covers these commands; one that cannot run here is listed in the PR as "
+              "not verified):")
+        for name, rows in needs.items():
+            t = target_def(st, name)
+            print(f"  {name}: " + (f"`{t['run']}`" if t.get("run") else "no command, a person checks it")
+                  + (f" · available when `{t['check']}` passes" if t.get("check") else "")
+                  + " · " + "; ".join(need_text(r) for r in rows))
+    ui_st = [s for s in ss.values() if s.get("ui")]
+    if ui_st and cfg("evidence", "ui", "auto").lower() != "off":
+        apps = detected_apps(st)
+        n = sum(len(s["ui"]) for s in ui_st)
+        print(f"UI evidence: {n} screen(s) in {len(ui_st)} stor(ies), before/after screenshots at the end. Apps "
+              "(detected — confirm with the plan, or fix with `runner.py evidence set APP KEY VALUE`):")
+        for a in apps or []:
+            print(f"  {a['app'] or '.'}: start `{a['start'] or '?'}` · {a['url'] or 'URL ?'} · {a['tool'] or 'no Playwright/Cypress'}"
+                  f" · login {a['login'] or a['auth_setup'] or 'none found'} · {', '.join(v['name'] for v in a['viewports'])}"
+                  f"  [{'; '.join(a['sources']) or 'nothing detected'}]")
+        if not apps:
+            print("  no front-end app detected — ask the user how to start it, then `runner.py evidence set . start '<cmd>'`")
+    sec = st.get("security", {})
+    sens = [s["short"] for s in ss.values() if sensitive(st, s)]
+    unk = [s["short"] for s in ss.values() if s.get("security") == "unknown"]
+    print(f"Security: level {sec.get('level', 'standard')} · sensitive: {', '.join(sens) or 'none'} · secret scan on every merge"
+          f" · dependency check {sec.get('depCheck', 'auto')} at the end"
+          + (f" · ! no Security line: {', '.join(unk)} (re-run bmad:epics-and-stories)" if unk else ""))
+    print("Tests: conflict-zone tests after each merge · E2E "
+          + (f"{e2e.get('scope', 'affected')} at {e2e.get('when', 'end-of-epic')} ({len(e2e.get('targets') or [])} targets)" if e2e else "per the project")
+          + " · full suite once at the end")
+    c = st["commands"]
+    print("Commands: focused=" + (c.get("focused") or "?") + " · e2e=" + (c.get("e2e") or "?") + " · full=" + (c.get("full") or "?"))
+    if not all(c.get(k) for k in ("focused", "full")):
+        print("! test commands unknown: ask the user once (with the plan approval), then `runner.py approve --focused … --full …`")
+    pend = st.get("pending") or []
+    if pend:
+        print(f"NEW since the approval ({len(pend)}) — they do not start until the user OKs them:")
+        for sid in pend:
+            s = ss[sid]
+            deps = ",".join(short(d) for d in s["deps"]) or "none"
+            print(f"  + {s['short']} {s['title']} · wave {s['wave']} · needs {deps} · scope {', '.join(s['scope'][:4])}"
+                  + (" …" if len(s["scope"]) > 4 else "") + (f" · risk {s['risk']}" if s["risk"] else ""))
+        print("→ show these to the user and ask ONE question; on OK `runner.py approve`; the rest keeps running meanwhile")
+    print("approved: " + ("yes" + (f" (except {len(pend)} new)" if pend else "") if st["approved"]
+                          else "NO — show this plan and wait for the user's one OK"))
+    return 0
+
+
+def cmd_approve(args):
+    st = load()
+    for k in ("focused", "e2e", "full", "build"):
+        if f"--{k}" in args:
+            st["commands"][k] = args[args.index(f"--{k}") + 1]
+    take_pr_flags(st, args)
+    st["approved"] = True
+    st["approved_ids"] = list(st["stories"])
+    added, st["pending"] = st.get("pending") or [], []
+    save(st)
+    if added:
+        print("approved the new stories: " + ", ".join(st["stories"][s]["short"] for s in added))
+    print("approved — run every wave back to back; do not ask the user again until the end")
+    print(pr_line(st))
+    return 0
+
+
+def cmd_next(_args):
+    st = load()
+    if not st["approved"]:
+        print("[]")
+        print("not approved yet", file=sys.stderr)
+        return 0
+    ss = st["stories"]
+    busy = sum(1 for s in ss.values() if s["status"] in RUNNING)
+    free = max(0, st["maxParallel"] - busy)
+    pend = set(st.get("pending") or [])
+    ready = [sid for sid, s in sorted(ss.items(), key=lambda kv: (kv[1]["wave"] or 0, kv[1]["short"]))
+             if s["status"] == "queued" and sid not in pend and deps_ok(st, s)]
+    if pend:
+        print(f"{len(pend)} new stor(ies) wait for the user's OK (`runner.py plan` lists them)", file=sys.stderr)
+    out = [{"id": sid, "short": ss[sid]["short"], "branch": ss[sid]["branch"], "wave": ss[sid]["wave"],
+            "storyFile": ss[sid]["file"]} for sid in ready[:free]]
+    print(json.dumps(out, ensure_ascii=False))
+    left = [s for s in ss.values() if s["status"] in ("queued",) + RUNNING]
+    if not out and not busy:
+        print("queue empty — `runner.py next-step` says what comes next (final tests, report, PR)" if not left else
+              "nothing can start: the remaining stories wait on parked / failed ones — finish with the report",
+              file=sys.stderr)
+    return 0
+
+
+def find(st, sid):
+    if sid in st["stories"]:
+        return sid
+    for k, v in st["stories"].items():
+        if v["short"] == sid:
+            return k
+    raise SystemExit(f"unknown story {sid}")
+
+
+BRIEFS = os.path.join(STATE_DIR, "briefs")
+REPORTS = os.path.join(STATE_DIR, "reports")
+PR_NOTES_DEV = """End the report with a `## PR notes` section, written now while the change is fresh: the PR
+description is put together from it and nobody re-reads the diff for it later. Plain words for a
+reviewer, one line each, no planning ids or planning-tool names:
+- Change: what the user or the caller gets now
+- Why: the reason, from the story
+- Risk: what could break, or "none"
+- Check: how a reviewer sees it work (a command, a screen, a request)
+After a review fix, rewrite these lines so they describe the final change."""
+PR_NOTES_FIX = """End the report with a `## PR notes` section, plain words, one line each, no planning ids:
+- Fix: what works now that did not
+- Cause: the root cause
+- Check: the test that proves it"""
+REPLY = ("\n\nREPORT: write your full report (everything the reply format above asks for) to\n  {report}\n"
+         "with the Write tool. Then reply to the orchestrator in AT MOST 5 lines:\n"
+         "  line 1: DONE | PASS | BLOCKING | NEEDS-DECISION | FAILED, plus one short reason;\n"
+         "  then the commit SHA (if any), and the report path. No other text, no recap.")
+
+
+def emit_brief(name, role, text):
+    """Write a brief to a file and print only its path (the agent reads it), the report path and any
+    'Then:' line meant for the orchestrator. Keeps briefs out of the orchestrator's context twice."""
+    os.makedirs(BRIEFS, exist_ok=True)
+    os.makedirs(REPORTS, exist_ok=True)
+    exclude(os.path.join(OUT_REL, ".local"))
+    report = os.path.join(REPORTS, f"{name}-{role}.md")
+    path = os.path.join(BRIEFS, f"{name}-{role}.md")
+    then = [ln for ln in text.splitlines() if ln.startswith("Then:")]
+    body = "\n".join(ln for ln in text.splitlines() if not ln.startswith("Then:"))
+    open(path, "w", encoding="utf-8").write(body + REPLY.format(report=report) + "\n")
+    print(f"brief {os.path.relpath(path, ROOT)} · report {os.path.relpath(report, ROOT)}")
+    print(f"agent prompt: Read your brief at {path} and follow it.")
+    for ln in then:
+        print(ln)
+
+
+def cmd_brief(args):
+    st = load()
+    sid = find(st, args[0])
+    s = st["stories"][sid]
+    im = st["models"]["implement"]
+    if "--role" in args and args[args.index("--role") + 1] == "reviewer":
+        return review_brief(st, sid, s)
+    text = (f"""Story {s['short']} — {s['title']}
+Story file (your full brief, read it first): {s['file']}
+Branch: create it as your first command — `git switch -c {s['branch']} {st['integration']}`
+  (if it already exists: `git switch {s['branch']}`). Never touch any other branch.
+Owned scope (change only these): {', '.join(s['scope']) or 'see story file'}
+Do not edit the story's Acceptance Criteria, Dev Notes or Testing sections.
+Run only this story's tests: the story's Testing › Dev run line{(' — e.g. ' + st['commands']['focused']) if st['commands'].get('focused') else ''}.
+One command per shell call (no `cd … &&`, no `;` chains around writes). Never push, merge or open a PR.
+Change files only with the Edit / Write tools (no `sed -i`, no Python / Node scripts rewriting files);
+no bare python3 / node / npx in a pixi project: use `pixi run …`.
+Commit on your branch with a plain message describing the change.
+Needs a human decision (migration, money, public contract, env / prod, unclear AC)? Stop and reply
+  `NEEDS-DECISION: <10 lines max>`.
+Reply format: branch, commit SHA, files changed, test command + result, anything unverified.
+""" + PR_NOTES_DEV)
+    auto = [v for v in s.get("verify") or [] if target_def(st, v.get("target", "")).get("run")]
+    if auto:
+        text += "\n\nTEST TARGETS — these ACs need more than the normal tests. For each, write an automated test in the\n" \
+                "place that target's command runs, and do NOT run it (the runner does, at the end):\n" + "\n".join(
+                    f"- {v['target']} (`{target_def(st, v['target'])['run']}`): AC " + ", ".join(str(a) for a in v.get("acs") or [])
+                    for v in auto) + \
+                "\nAdd to your PR notes: `- Targets: <target> AC <n, n> → <test file>; …` (`→ manual` when no test is\n" \
+                "possible, with the reason in your report). Never change app code or project setup only so that a\n" \
+                "test runs somewhere easier (e.g. adding web support to a mobile app)."
+    if sensitive(st, s):
+        text += "\n\n" + ("""SECURITY — this story is sensitive. Implement and test every security AC in the story, and:
+- check authorization on every new endpoint / action server-side: another user's id must be refused;
+- validate and bound all external input; use parameterized queries, never string-built SQL / shell;
+- no secret, token, password or personal data in code, logs, error messages or test fixtures
+  (read them from env / config); fail closed on errors;
+- write the story's Security tests and run them with the focused tests.""")
+    emit_brief(s["short"], "developer", text)
+    print(f"(model {im.get('model')}, effort {im.get('effort')})")
+    return 0
+
+
+def target_review(st, s):
+    auto = [v for v in s.get("verify") or [] if target_def(st, v.get("target", "")).get("run")]
+    if not auto:
+        return ""
+    return ("Test targets: each of these ACs needs an automated test written for that target (they run at the end,\n"
+            "not in this review). A missing one, or one that does not assert the AC, is BLOCKING; so is app code or\n"
+            "project setup changed only to make a test run on an easier target:\n"
+            + "\n".join(f"- {v['target']}: AC " + ", ".join(str(a) for a in v.get("acs") or []) for v in auto)
+            + "\nThe developer's PR notes must list them: `- Targets: <target> AC <n> → <test file>`.\n")
+
+
+def review_brief(st, sid, s):
+    rv = st["models"]["review"]
+    changed = git("diff", "--name-only", f"{st['integration']}...{s['branch']}").stdout.split()
+    scope = [p.rstrip("/") for p in s["scope"]]
+    outside = [f for f in changed if not any(f == p or f.startswith(p + "/") for p in scope) and not f.startswith(OUT_REL + "/")]
+    checks = (st.get("security", {}).get("secrets", {}).get(s["short"]) or {}).get("medium") or []
+    kind = "resolve" if s["branch"].startswith("resolve/") else "story"
+    text = f"""Review story {s['short']} — {s['title']}
+Story file: {s['file']}
+Branch: {s['branch']} — diff: `git diff {st['integration']}...{s['branch']}` ({len(changed)} files)
+Focus: {'conflict resolution (both sides kept, no markers)' if kind == 'resolve' else 'the story'}{' + SECURITY PASS (story is sensitive)' if sensitive(st, s) else ''}
+Files outside the Owned Scope: {', '.join(outside) or 'none'}
+Secret scan lines to confirm are not real secrets: {'; '.join(checks) or 'none'}
+{target_review(st, s)}Reply format: PASS or BLOCKING, then numbered findings `file:line — what — fix`."""
+    emit_brief(s["short"], "reviewer", text)
+    print(f"(model {rv.get('model')}, effort {rv.get('effort')})")
+    return 0
+
+
+def sprint_status(sid, status):
+    path = os.path.join(OUT, "sprint-status.yaml")
+    new = SPRINT.get(status)
+    if not new or not os.path.isfile(path):
+        return
+    lines = open(path, encoding="utf-8").read().split("\n")
+    for i, line in enumerate(lines):
+        if re.match(r"^\s*-\s*id:\s*['\"]?" + re.escape(sid) + r"['\"]?\s*$", line):
+            for j in range(i + 1, min(i + 15, len(lines))):
+                if re.match(r"^\s*-\s*id:", lines[j]):
+                    break
+                m = re.match(r"^(\s*status:\s*)(\S+)(.*)$", lines[j])
+                if m:
+                    lines[j] = m.group(1) + new + m.group(3)
+                    open(path, "w", encoding="utf-8").write("\n".join(lines))
+                    return
+
+
+def cmd_set(args, status=None):
+    st = load()
+    sid = find(st, args[0])
+    status = status or args[1]
+    s = st["stories"][sid]
+    s["status"] = status
+    if "--sha" in args:
+        s["sha"] = args[args.index("--sha") + 1]
+    if "--note" in args:
+        s["note"] = args[args.index("--note") + 1]
+    if status == "fixing":
+        s["rounds"] += 1
+    save(st)
+    sprint_status(sid, status)
+    print(f"{s['short']} → {status}" + (f" ({s['note']})" if s.get("note") and "--note" in args else ""))
+    return cmd_status(["--line"])
+
+
+def ensure_worktree(st):
+    d, b = st["worktree"], st["integration"]
+    if os.path.isdir(d):
+        return d
+    if branch_exists(b):
+        git("worktree", "add", d, b, check=True)
+    else:
+        git("worktree", "add", "-b", b, d, st["base"], check=True)
+    return d
+
+
+def cmd_merge(args):
+    st = load()
+    sid = find(st, args[0])
+    s = st["stories"][sid]
+    if not branch_exists(s["branch"]):
+        print(f"branch {s['branch']} does not exist")
+        return 1
+    if "--skip-secrets" not in args:
+        high, med = scan_diff(f"{st['integration']}...{s['branch']}")
+        st.setdefault("security", {}).setdefault("secrets", {})[s["short"]] = {"high": high, "medium": med, "at": now()}
+        if high:
+            s["status"], s["note"] = "parked", "possible secret: " + "; ".join(high[:3])
+            save(st)
+            sprint_status(sid, "parked")
+            print(f"SECRET — {s['short']} parked before merge: " + "; ".join(high[:5])
+                  + ". Remove it from the branch (rotate it if real); the user may confirm a false positive, "
+                  "then `runner.py merge " + s["short"] + " --skip-secrets`")
+            return 4
+        save(st)
+    d = ensure_worktree(st)
+    why = merge_blocked(d)
+    if why:
+        print(f"not merged ({s['short']} stays {s['status']}): {why}")
+        return 1
+    r = git("merge", "--no-ff", "-m", f"merge story {s['short']} (wave {s['wave']})", s["branch"], cwd=d)
+    if r.returncode:
+        files = git("diff", "--name-only", "--diff-filter=U", cwd=d).stdout.split()
+        if not files:   # git refused for another reason: nothing to resolve, so not a conflict
+            git("merge", "--abort", cwd=d)
+            print(f"merge of {s['short']} failed: {(r.stderr or r.stdout).strip()[-300:]}")
+            return 1
+        git("merge", "--abort", cwd=d)
+        note = "merge conflict" + (": " + ", ".join(files[:5]) if files else "")
+        if s.get("resolves", 0) < fix_attempts():
+            s["status"], s["note"] = "conflict", note
+            save(st)
+            print(f"CONFLICT — {s['short']} ({note}). Next: `runner.py resolve {s['short']}`, then the "
+                  "resolver agent, the reviewer, and `runner.py merge` again")
+        else:
+            s["status"], s["note"] = "parked", note + " (resolve attempt used)"
+            save(st)
+            sprint_status(sid, "parked")
+            print(f"CONFLICT — {s['short']} parked ({s['note']}); go on with the others")
+        return 3
+    s["status"] = "merged"
+    if s.get("resolves"):
+        s["note"] = "merge conflict resolved on " + s["branch"]
+    s["sha"] = git("rev-parse", "--short", "HEAD", cwd=d).stdout.strip()
+    notes = pr_notes(os.path.join(REPORTS, f"{s['short']}-developer.md"))
+    s["pr"] = notes or s.get("pr") or {}
+    s["review"] = verdict(os.path.join(REPORTS, f"{s['short']}-reviewer.md")) or s.get("review", "")
+    save(st)
+    sprint_status(sid, "merged")
+    print(f"merged {s['short']} into {st['integration']} at {s['sha']}"
+          + ("" if s["pr"] else " (no PR notes in the developer report: `runner.py pr-draft` will mark the gap)"))
+    return cmd_tests([sid])
+
+
+def cmd_scope(args):
+    st = load()
+    sid = find(st, args[0])
+    s = st["stories"][sid]
+    changed = git("diff", "--name-only", f"{st['integration']}...{s['branch']}").stdout.split()
+    scope = [p.rstrip("/") for p in s["scope"]]
+    outside = [f for f in changed if not any(f == p or f.startswith(p + "/") for p in scope)
+               and not f.startswith(OUT_REL + "/")]
+    print(json.dumps({"changed": len(changed), "outside_scope": outside}, ensure_ascii=False))
+    return 0
+
+
+def cmd_tests(args):
+    st = load()
+    c, tp = st["commands"], st["testPolicy"]
+    e2e = tp.get("e2e") or {}
+    d = os.path.relpath(st["worktree"], ROOT)
+    if args and args[0] == "final":
+        print(f"Final tests, in {d} (cd there first, one command per call):")
+        if e2e and e2e.get("when", "end-of-epic") in ("end-of-epic", "final-pr"):
+            tg = e2e.get("targets") or []
+            if e2e.get("scope") == "full" or tg == "full suite":
+                print("  1. E2E: the whole E2E suite — `runner.py test e2e`")
+            elif tg:
+                print("  1. E2E, only: " + " ".join(tg) + " — `runner.py test e2e`")
+            else:
+                print("  1. E2E: no targets listed by the stories — skip")
+        print("  2. Full suite once — `runner.py test full` (never the command by hand)")
+        if target_needs(st, merged_only=True):
+            print("  3. Test targets — `runner.py test targets` (unverified ones go into the PR; they do not block it)")
+        for r in tp.get("finalPrRequirements") or []:
+            if "full test suite" not in r:
+                print(f"  +  {r}")
+        print("Then `runner.py report`. Never push or open the PR: the user does.")
+        return 0
+    sid = find(st, args[0])
+    s = st["stories"][sid]
+    z = tp["zones"].get(str(s["wave"]), {})
+    paths = z.get("paths", []) + z.get("modules", [])
+    own = sid in (z.get("ownTests") or []) or s["short"] in (z.get("ownTests") or [])
+    wave_e2e = e2e.get("when") == "per-wave" and z.get("e2e")
+    if not (paths or z.get("sharedSurfaces") or own or wave_e2e):
+        print(f"Tests after merging {s['short']}: no conflict zone for this wave — the clean merge is the check (recorded)")
+        record_test(st, sid, "merge-clean", "")
+        save(st)
+        return 0
+    print(f"Tests after merging {s['short']}, in {d} (cd there first, one command per call):")
+    if paths or z.get("sharedSurfaces"):
+        print("  conflict zone: tests covering " + ", ".join(paths + z.get("sharedSurfaces", []))
+              + (f" — with {c['focused']}" if c.get("focused") else ""))
+    if own:
+        print("  own tests: this story's own tests too (foundation / critical)")
+    if wave_e2e:
+        print("  E2E (per-wave): " + " ".join(z["e2e"]))
+    print(f"  then record it: `runner.py tested {s['short']} pass --command '<what you ran>'`")
+    print(f"  failing → `runner.py tested {s['short']} fail --command '<what you ran>' --test '<test>'`, then "
+          "`runner.py fix test-" + s["short"].replace(".", "-") + " --story " + s["short"] + " --test '<test>'` and the fixer "
+          "agent; dependents wait until the fix is merged")
+    return 0
+
+
+def record_test(st, sid, result, command, test=""):
+    """One test record on a story: what ran after its merge (or after its fix), on which commit."""
+    st["stories"][sid].setdefault("tests", []).append({
+        "result": result, "command": command, "test": test, "at": now(),
+        "sha": git("rev-parse", "--short", st["integration"]).stdout.strip()})
+
+
+def cmd_tested(args):
+    """Record the result of the tests run after a merge (or after a fix of a failing one)."""
+    st = load()
+    sid = find(st, args[0])
+    s = st["stories"][sid]
+    result = args[1]
+    if result not in ("pass", "fail"):
+        print("usage: runner.py tested ID pass|fail --command CMD [--test T]")
+        return 1
+    opt = lambda k: args[args.index(k) + 1] if k in args and args.index(k) + 1 < len(args) else ""
+    if not opt("--command"):
+        print("--command is required: the exact test command that ran")
+        return 1
+    record_test(st, sid, result, opt("--command"), opt("--test"))
+    if result == "fail":
+        s["status"], s["note"] = "test-failed", opt("--test") or opt("--command")
+    save(st)
+    if result == "fail":
+        sprint_status(sid, "test-failed")
+    print(f"{s['short']}: tests {result} on {s['tests'][-1]['sha']}")
+    return 0
+
+
+def merge_test_line(st):
+    """One line on the tests after each merge, from the records `runner.py tested` / `merge` kept."""
+    ss = [s for s in st["stories"].values() if s["status"] == "merged"]
+    if not ss:
+        return ""
+    last = {s["short"]: (s.get("tests") or [{}])[-1].get("result", "") for s in ss}
+    passed = [k for k, v in last.items() if v == "pass"]
+    clean = [k for k, v in last.items() if v == "merge-clean"]
+    none = sorted(k for k, v in last.items() if not v)
+    failed_once = sorted(s["short"] for s in ss if any(t.get("result") == "fail" for t in s.get("tests") or []))
+    bad = sorted(k for k, v in last.items() if v == "fail")
+    parts = [f"{len(passed)} pass"] + ([f"{len(clean)} clean merge only (no shared area)"] if clean else [])
+    if failed_once:
+        parts.append("failed then fixed: " + ", ".join(k for k in failed_once if k not in bad))
+    if bad:
+        parts.append("last run failed: " + ", ".join(bad))
+    if none:
+        parts.append("not recorded: " + ", ".join(none))
+    return f"- After each merge ({len(ss)} stories): " + "; ".join(p for p in parts if not p.endswith(": "))
+
+
+def number(key, default):
+    try:
+        return float(user_val(key) or default)
+    except ValueError:
+        return float(default)
+
+
+def tr_mod():
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import testrun
+    return testrun
+
+
+# ---------------------------------------------------------------- test isolation (dev_runner.test_env)
+PH = re.compile(r"\{(run|lane|port:(\d+))\}")
+
+
+def run_slug(st):
+    """{run}: this run's integration branch as a safe database / key name (epic-ABC-12 → epic_abc_12)."""
+    return re.sub(r"[^a-z0-9]+", "_", st["integration"].lower()).strip("_")[:40] or "run"
+
+
+def port_step():
+    try:
+        return int(cfg("dev_runner", "test_port_step", "100"))
+    except ValueError:
+        return 100
+
+
+def render_env(st, lane, template=None):
+    """dev_runner.test_env filled in for one lane: ([(KEY, value)], [isolated KEY=value], [ports]).
+    {run} = this run's name, {lane} = the slot number, {port:N} = N + lane × test_port_step."""
+    tpl = cfg("dev_runner", "test_env") if template is None else template
+    pairs, iso, ports = [], [], []
+    for tok in shlex.split(tpl or ""):
+        k, eq, v = tok.partition("=")
+        if not eq or not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", k):
+            raise ValueError(f"not KEY=VALUE: {tok}")
+
+        def sub(m):
+            if m.group(1) == "run":
+                return run_slug(st)
+            if m.group(1) == "lane":
+                return str(lane)
+            ports.append(int(m.group(2)) + lane * port_step())
+            return str(ports[-1])
+        nv = PH.sub(sub, v)
+        if re.search(r"\{[a-z]+(:\d+)?\}", nv):
+            raise ValueError(f"unknown placeholder in {tok} (use {{run}}, {{lane}}, {{port:N}})")
+        pairs.append((k, nv))
+        if nv != v:
+            iso.append(f"{k}={nv}")
+    return pairs, iso, ports
+
+
+def port_owner(port):
+    """(pid, cwd) of the process listening on a local TCP port, or None when it is free."""
+    r = subprocess.run(["lsof", "-nP", f"-tiTCP:{port}", "-sTCP:LISTEN"], capture_output=True, text=True)
+    pid = (r.stdout.split() or [""])[0]
+    if not pid:
+        return None
+    c = subprocess.run(["lsof", "-a", "-p", pid, "-d", "cwd", "-Fn"], capture_output=True, text=True)
+    return pid, next((ln[1:] for ln in c.stdout.splitlines() if ln.startswith("n")), "")
+
+
+def lane_prepare(st, cwd):
+    """testrun's prepare(lane, others): this run's environment for that lane, or (None, why)."""
+    def prepare(lane, others):
+        pairs, iso, ports = render_env(st, lane)
+        mine = set(iso)
+        for j in others:
+            same = mine & set(j.get("isolated") or [])
+            if same:
+                return None, f"{', '.join(sorted(same))} is in use by {j['label']}"
+        warn = []
+        for p in ports:
+            own = port_owner(p)
+            if not own:
+                continue
+            pid, where = own
+            mine_dir = where and os.path.realpath(where).startswith(os.path.realpath(cwd))
+            if where and not mine_dir and any(os.path.realpath(where).startswith(os.path.realpath(j["cwd"])) for j in others):
+                return None, f"port {p} is held by another test run's process {pid} ({where})"
+            if not mine_dir:
+                warn.append(f"port {p} is already in use by process {pid} ({where or 'unknown folder'}): "
+                            "the tests may reach it instead of their own server")
+        return {"env": dict(pairs), "isolated": sorted(mine), "warn": warn}, ""
+    return prepare
+
+
+ENV_FILES = ("scripts/*.sh", "*.sh", "Makefile", "justfile", "Taskfile.yml", "package.json", "*/package.json",
+             "pixi.toml", "pyproject.toml", "pytest.ini", "setup.cfg", "tox.ini", "docker-compose*.yml",
+             "compose*.yml", "*/playwright.config.*", "playwright.config.*", "*/cypress.config.*", "cypress.config.*",
+             ".env.example", ".env.test*", "*/.env.example", "*/.env.test*", "config/database.yml",
+             "phpunit.xml*", "*/settings*.py", "*.conf", "*/jest.config.*", "jest.config.*", "*/vitest.config.*")
+ENV_NAME = r"[A-Z][A-Z0-9_]*(?:DB|DATABASE|PORT|HOST|URL|REDIS|MONGO|SCHEMA|PREFIX|BUCKET|INDEX|PROJECT_NAME)[A-Z0-9_]*"
+ENV_READ = re.compile(r"\$\{(" + ENV_NAME + r")[:}-]|process\.env\.(" + ENV_NAME + r")|(?:getenv|environ(?:\.get)?)\(?\[?\s*['\"]("
+                      + ENV_NAME + r")['\"]|ENV\[['\"](" + ENV_NAME + r")['\"]\]|env\(['\"](" + ENV_NAME + r")['\"]")
+
+
+def config_path():
+    return next((c for c in [os.path.join(ROOT, "bmad-output", "config.yaml")] + sorted(glob.glob(os.path.join(ROOT, "*", "config.yaml")))
+                 if os.path.isfile(c) and "output_folder" in read_text(c)), "")
+
+
+def cmd_test_env(args):
+    """Isolated test environments per run: show the template filled in, find what the project reads
+    (for the AI to propose a template), write the template after the user's OK, or print the cleanup."""
+    global CFG
+    sub = args[0] if args else "show"
+    st = load() if os.path.isfile(STATE) else {"integration": cfg("dev_runner", "pr_branch") or "integration/next"}
+    if sub == "detect":
+        hits, seen = [], set()
+        for pat in ENV_FILES:
+            for f in sorted(glob.glob(os.path.join(ROOT, pat))):
+                if f in seen or not os.path.isfile(f) or os.path.getsize(f) > 400_000 \
+                        or re.search(r"(?i)prod|deploy|backup|restore|release", os.path.relpath(f, ROOT)):
+                    continue   # production / operations files: not what a test run reads
+                seen.add(f)
+                for i, ln in enumerate(read_text(f).splitlines(), 1):
+                    for m in ENV_READ.finditer(ln):
+                        hits.append((os.path.relpath(f, ROOT), i, next(g for g in m.groups() if g), ln.strip()[:120]))
+        names = {}
+        for f, i, n, _ in hits:
+            names.setdefault(n, []).append(f"{f}:{i}")
+        print(f"Variables the test setup reads ({len(names)}), with where:" if names else
+              "No database / port / URL variable found in the usual test files.")
+        for n in sorted(names):
+            print(f"  {n:28} {', '.join(names[n][:4])}" + (f" (+{len(names[n]) - 4})" if len(names[n]) > 4 else ""))
+        print("\nNext (the AI, once per project):\n"
+              "  1. read the files above and the test commands (config.yaml dev_runner.test_*), and find every\n"
+              "     resource two runs at once would share: database / schema names, ports, cache index or key\n"
+              "     prefix, queue / bucket / index names, the compose project name;\n"
+              "  2. propose ONE template: KEY=value pairs with {run} (this run's name: databases, prefixes),\n"
+              "     {lane} (slot number: cache index) and {port:N} (N + lane × test_port_step);\n"
+              "  3. list the names the project hard-codes (they ignore the variables): those are a project\n"
+              "     fix (a story or `runner.py fix`), never edited from here;\n"
+              "  4. on the user's OK: `runner.py test-env set '<template>'`, and optionally\n"
+              "     `runner.py test-env set-cleanup '<command that drops {run} test databases>'`.")
+        return 0
+    if sub in ("set", "set-cleanup"):
+        if len(args) < 2:
+            print(f"usage: runner.py test-env {sub} '<template>'")
+            return 1
+        val = args[1].strip()
+        if '"' in val or " #" in val or val.startswith("'") or val.endswith("'"):
+            print("refused: the template may not hold double quotes, start or end with a quote, or hold ' #'")
+            return 1
+        try:
+            if sub == "set":
+                render_env(st, 0, val)
+            elif "{run}" not in val:
+                raise ValueError("the cleanup must name {run}, so it can only drop this run's own resources")
+        except ValueError as e:
+            print(f"refused: {e}")
+            return 1
+        path = config_path()
+        if not path:
+            print("no planning config.yaml in this project (bmad:init writes one)")
+            return 1
+        key = "test_env" if sub == "set" else "test_env_cleanup"
+        CFG = set_key_in_section(read_text(path), "dev_runner", key, f'"{val}"',
+                                 "per-run test isolation (runner.py test-env)")
+        open(path, "w", encoding="utf-8").write(CFG)
+        print(f"dev_runner.{key} written to {os.path.relpath(path, ROOT)}")
+        sub = "show"
+    if sub == "cleanup":
+        c = cfg("dev_runner", "test_env_cleanup")
+        if not c or "{run}" not in c:
+            print("no dev_runner.test_env_cleanup naming {run}: nothing to drop")
+            return 0
+        print("Drop this run's own test resources (a project command; run it once the PR is merged):\n  "
+              + c.replace("{run}", run_slug(st)))
+        return 0
+    tpl = cfg("dev_runner", "test_env")
+    if not tpl:
+        print("dev_runner.test_env: not set — every test run uses the project's defaults, one run at a time on this "
+              "machine.\n`runner.py test-env detect` lists what the project reads, to propose one.")
+        return 0
+    slots = max(1, int(number("test_parallel", 1)))
+    print(f"dev_runner.test_env: {tpl}\n{{run}} = {run_slug(st)} · lanes: {slots} (test_parallel in ~/.claude/dev-runner.yaml)"
+          f" · port step {port_step()}")
+    for lane in range(max(2, slots)):
+        try:
+            pairs, iso, ports = render_env(st, lane, tpl)
+        except ValueError as e:
+            print(f"not valid: {e}")
+            return 1
+        busy = [f"{p} (process {o[0]}, {o[1] or '?'})" for p in ports for o in [port_owner(p)] if o]
+        print(f"  lane {lane}: " + " ".join(f"{k}={v}" for k, v in pairs) + (f"\n          ports in use now: {', '.join(busy)}" if busy else ""))
+    if cfg("dev_runner", "test_env_cleanup"):
+        print("cleanup: " + cfg("dev_runner", "test_env_cleanup").replace("{run}", run_slug(st)))
+    return 0
+
+
+# ---------------------------------------------------------------- test targets (testPolicy.targets)
+def target_def(st, name):
+    return next((t for t in st["testPolicy"].get("targets") or [] if t.get("name") == name), {})
+
+
+def target_needs(st, merged_only=True):
+    """{target: [(story, [AC], steps)]} from the stories' Verify on entries."""
+    out = {}
+    for s in sorted(st["stories"].values(), key=lambda v: v["short"]):
+        if merged_only and s["status"] != "merged":
+            continue
+        for v in s.get("verify") or []:
+            if v.get("target"):
+                out.setdefault(v["target"], []).append((s["short"], v.get("acs") or [], v.get("steps", "")))
+    return out
+
+
+def need_text(row):
+    story, acs, _ = row
+    return story + (" AC " + ", ".join(str(a) for a in acs) if acs else "")
+
+
+def floor_hit(cmd_line):
+    """This script is auto-approved, so the commands it runs must pass the same safety floor."""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks", "scripts"))
+    import allow_all
+    return next((why for rx, why in allow_all.FLOOR_BASH if re.search(rx, cmd_line)), "") \
+        or ("posting to GitHub (gh api write)" if allow_all.gh_api_write(cmd_line) else "")
+
+
+def run_targets(st, only, force):
+    """Run each target the merged stories need. Unavailable is not a failure: it is recorded."""
+    testrun = tr_mod()
+    needs = target_needs(st)
+    if only:
+        if only not in needs:
+            print(f"no merged story needs the target `{only}`")
+            return 0
+        needs = {only: needs[only]}
+    if not needs:
+        print("no test target is needed by the merged stories")
+        return 0
+    for name in needs:
+        t = target_def(st, name)
+        for c in (t.get("check"), t.get("run")):
+            if c and floor_hit(c):
+                print(f"refused: the command of target {name} holds {floor_hit(c)}")
+                return 1
+    d = st["worktree"]
+    if not os.path.isdir(d):
+        print(f"no integration worktree yet: {os.path.relpath(d, ROOT)}")
+        return 1
+    tpl = cfg("dev_runner", "test_env")
+    try:
+        render_env(st, 0, tpl)
+    except ValueError as e:
+        print(f"dev_runner.test_env is not valid: {e}")
+        return 1
+    slots = max(1, int(number("test_parallel", 1))) if tpl else 1
+    worst = 0
+    for name in needs:
+        t = target_def(st, name)
+        command, check, why, log, rc = t.get("run", ""), t.get("check", ""), "", "", None
+        if not t:
+            why = "the plan does not define this target"
+        elif not command:
+            why = "no automated command"
+        elif check:
+            try:
+                ok = subprocess.run([tr_mod().bash_exe(), "-o", "pipefail", "-c", check], cwd=d, stdout=subprocess.DEVNULL,
+                                    stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, timeout=60).returncode == 0
+            except subprocess.TimeoutExpired:
+                ok = False
+            if not ok:
+                why = f"not available on this machine (`{check}` failed)"
+        if not why:
+            log = os.path.join(STATE_DIR, "test-logs",
+                               f"target-{re.sub(r'[^A-Za-z0-9_-]+', '-', name)}-{time.strftime('%Y%m%d-%H%M%S')}.log")
+            lanes = lane_prepare(st, d) if tpl else None
+
+            def prepare(lane, others, name=name, lanes=lanes):
+                # one run per target at a time: there is usually one emulator / device farm slot
+                mark = f"target={name}"
+                if any(mark in (j.get("isolated") or []) for j in others):
+                    return None, f"{mark} is in use"
+                info, no = lanes(lane, others)
+                if info is not None:
+                    info["isolated"] = info["isolated"] + [mark]
+                return info, no
+            rc = testrun.run(command, d, name, f"{name} · {st['project']} · {st['integration']}", log, slots=slots,
+                             timeout_min=number("test_timeout_minutes", 360),
+                             stall_min=number("test_stall_minutes", 20), force=force,
+                             say=lambda m: print(m, flush=True), prepare=prepare if tpl else None, key_extra=tpl)
+        result = "unverified" if why else ("pass" if rc == 0 else ("timeout" if rc == 124 else "fail"))
+        cur = load()
+        cur.setdefault("finish", {}).setdefault("test_results", {})["target:" + name] = {
+            "result": result, "why": why, "sha": git("rev-parse", "--short", "HEAD", cwd=d).stdout.strip(),
+            "command": command, "at": now(), "log": os.path.relpath(log, ROOT) if log else ""}
+        save(cur)
+        print(f"target {name}: {result}" + (f" — {why}" if why else ""))
+        if rc:
+            worst = 1 if rc != 124 or worst == 1 else 124
+    return worst
+
+
+def target_lines(st, missing):
+    """(Tests lines, Not verified lines) for the targets the merged stories need."""
+    tr = st.get("finish", {}).get("test_results") or {}
+    head = git("rev-parse", "--short", st["integration"]).stdout.strip() if st.get("integration") else ""
+    ran, unverified = [], []
+    for name, rows in target_needs(st).items():
+        t, r = target_def(st, name), tr.get("target:" + name)
+        covers = "; ".join(need_text(x) for x in rows)
+        if r and r["result"] != "unverified":
+            # a pass only proves the ACs a test was written for
+            tested, untested = [], []
+            for story, acs, steps in rows:
+                have = target_tests(st["stories"][find(st, story)]).get(name, set())
+                ok = [a for a in acs if str(a) in have]
+                no = [a for a in acs if str(a) not in have] if acs else ([] if have else ["?"])
+                if ok or (not acs and have):
+                    tested.append((story, ok, steps))
+                if no:
+                    untested.append((story, [a for a in no if a != "?"], steps))
+            for x in untested:
+                unverified.append(f"- [ ] **{name}** — {need_text(x)}: no test was written for it on this target."
+                                  + (f" Check by hand — {x[2]}" if x[2] else ""))
+            if not tested:
+                continue
+            covers = "; ".join(need_text(x) for x in tested)
+        if not r:
+            ran.append(f"- On {name} ({covers}): {missing}")
+        elif r["result"] == "unverified":
+            steps = "; ".join(f"{x[0]}: {x[2]}" for x in rows if x[2])
+            unverified.append(f"- [ ] **{name}** — {covers}: {r['why']}." + (f" Check by hand — {steps}" if steps else ""))
+        else:
+            old = head and r["sha"] and not (head.startswith(r["sha"]) or r["sha"].startswith(head))
+            ran.append(f"- On {name}: **{r['result']}** on {r['sha']} (`{r['command']}`) — covers {covers}"
+                       + (f"; does not prove: {t['notProves']}" if t.get("notProves") else "")
+                       + (f" {TODO}: ran on an earlier commit than {head}; run it again or say what changed since -->" if old else ""))
+    return ran, unverified
+
+
+def cmd_test(args):
+    testrun = tr_mod()
+    kind = args[0] if args else ""
+    if kind == "status":
+        live = testrun.jobs()
+        print("\n".join(testrun.describe(j) for j in live) or "no long test run on this machine")
+        return 0
+    if kind == "targets" or (kind == "target" and len(args) > 1):
+        return run_targets(load(), args[1] if kind == "target" else "", "--force" in args)
+    if kind not in ("full", "e2e"):
+        print("usage: runner.py test full|e2e|targets|target NAME [--force] | test status")
+        return 1
+    st = load()
+    c, e2e = st["commands"], (st["testPolicy"].get("e2e") or {})
+    command = c.get(kind) or cfg("dev_runner", f"test_{kind}")
+    if not command:
+        print(f"no {kind} command: `runner.py approve --{kind} …` records it")
+        return 1
+    targets = e2e.get("targets") or []
+    if kind == "e2e" and e2e.get("scope") != "full" and isinstance(targets, list):
+        if not targets:
+            print("no E2E targets listed by the stories: nothing to run")
+            return 0
+        command += " " + " ".join(shlex.quote(t) for t in targets)
+    steps = [("build", c.get("build") or cfg("dev_runner", "test_build"))] if kind == "full" else []
+    steps = [s for s in steps if s[1]] + [(kind, command)]
+    # this script is auto-approved, so the commands it runs must pass the same safety floor
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks", "scripts"))
+    import allow_all
+    for _, cmd_line in steps:
+        hit = next((why for rx, why in allow_all.FLOOR_BASH if re.search(rx, cmd_line)), "") \
+            or ("posting to GitHub (gh api write)" if allow_all.gh_api_write(cmd_line) else "")
+        if hit:
+            print(f"refused: the test command holds {hit}")
+            return 1
+    d = st["worktree"]
+    if not os.path.isdir(d):
+        print(f"no integration worktree yet: {os.path.relpath(d, ROOT)}")
+        return 1
+    tpl = cfg("dev_runner", "test_env")
+    try:
+        render_env(st, 0, tpl)
+    except ValueError as e:
+        print(f"dev_runner.test_env is not valid: {e}")
+        return 1
+    slots = max(1, int(number("test_parallel", 1)))
+    if slots > 1 and not tpl:
+        print(f"test_parallel is {slots}, but this project has no dev_runner.test_env: its runs take slot 0 only, "
+              "one at a time (`runner.py test-env detect` sets one up)")
+        slots = 1
+    for name, cmd_line in steps:
+        log = os.path.join(STATE_DIR, "test-logs", f"{name}-{time.strftime('%Y%m%d-%H%M%S')}.log")
+        meta = {}
+        rc = testrun.run(cmd_line, d, name, f"{name} · {st['project']} · {st['integration']}", log,
+                         slots=slots,
+                         timeout_min=number("test_timeout_minutes", 360),
+                         stall_min=number("test_stall_minutes", 20), force="--force" in args,
+                         say=lambda m: print(m, flush=True),
+                         prepare=lane_prepare(st, d) if tpl else None, key_extra=tpl, meta=meta)
+        cur = load()   # a long run: other commands may have saved the state meanwhile
+        cur.setdefault("finish", {}).setdefault("test_results", {})[name] = {
+            "result": "pass" if rc == 0 else ("timeout" if rc == 124 else "fail"),
+            "sha": git("rev-parse", "--short", "HEAD", cwd=d).stdout.strip(),
+            "command": cmd_line, "at": now(), "log": os.path.relpath(log, ROOT),
+            **({"lane": meta.get("lane", 0), "isolated": meta.get("isolated", [])} if tpl else {})}
+        save(cur)
+        if rc:
+            return rc
+    return 0
+
+
+def lease_info():
+    """(session8, minutes idle) of the tab that last drove this run, from hooks/scripts/run_lease.py; or None."""
+    try:
+        lease = json.load(open(os.path.join(STATE_DIR, "lease.json"), encoding="utf-8"))
+        return str(lease["session"])[:8], max(0, int((time.time() - float(lease["beat"])) // 60))
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def cmd_status(args):
+    st = load()
+    ss = st["stories"].values()
+    count = {}
+    for s in ss:
+        count[s["status"]] = count.get(s["status"], 0) + 1
+    running = [s["short"] for s in ss if s["status"] in RUNNING]
+    line = (f"✓ {count.get('merged', 0)} merged · running: {', '.join(running) or '—'} · "
+            f"{count.get('queued', 0)} queued · {count.get('parked', 0)} parked · "
+            f"{count.get('failed', 0) + count.get('test-failed', 0)} failed"
+            + (f" · {count.get('conflict', 0)} in conflict" if count.get("conflict") else "")
+            + (f" · fixes {sum(1 for f in st.get('fixes', {}).values() if f.get('status') == 'merged')}"
+               f"/{len(st.get('fixes', {}))} merged" if st.get("fixes") else ""))
+    if "--line" in args:
+        print(line)
+        return 0
+    print(f"{st['project']} · {st['integration']} · updated {st.get('updated', '')}")
+    print(line)
+    lease = lease_info()
+    if lease:
+        busy = any(s["status"] in RUNNING for s in st["stories"].values())
+        print(f"driven by tab {lease[0]} · last active {lease[1]} min ago"
+              + (" · work in flight: do not start the run from another tab" if busy and lease[1] < 15 else ""))
+    print(f"{'story':8} {'wave':4} {'status':12} {'commit':9} note")
+    for s in sorted(ss, key=lambda v: ((v["wave"] or 0), v["short"])):
+        print(f"{s['short']:8} {str(s['wave'] or '-'):4} {s['status']:12} {s['sha'][:9]:9} {s['note'][:70]}")
+    for n, f in st.get("fixes", {}).items():
+        print(f"fix {n:22} {f.get('status', ''):12} {f.get('sha', '')[:9]:9} {(f.get('test') or f.get('bug') or '')[:50]} {f.get('note', '')[:30]}")
+    if st.get("sync"):
+        print(f"sync with {st['main']}: {st['sync'].get('status')} ({st['sync'].get('at', '')})")
+    for j in tr_mod().jobs():
+        print("test " + tr_mod().describe(j))
+    return 0
+
+
+def cmd_report(_args):
+    st = load()
+    ss = st["stories"]
+    path = os.path.join(STATE_DIR, f"report-{datetime.date.today()}.md")
+    rows = ["| Story | Branch | Commit | Status | Note |", "|---|---|---|---|---|"]
+    for sid, s in sorted(ss.items(), key=lambda kv: ((kv[1]["wave"] or 0), kv[1]["short"])):
+        rows.append(f"| {s['short']} {s['title']} | `{s['branch']}` | {s['sha']} | {s['status']} | {s['note']} |")
+    merged = [s["short"] for s in ss.values() if s["status"] == "merged"]
+    parked = [f"- **{s['short']}**: {s['note']}" for s in ss.values() if s["status"] in ("parked", "failed", "test-failed")]
+    tgt = target_lines(st, "_not run: `runner.py test targets`_")
+    text = "\n".join([
+        f"# Dev run report — {st['project']}", "",
+        f"{now()} · integration branch `{st['integration']}` (local)", "",
+        *rows, "",
+        f"Merged in this order: {' → '.join(merged) or 'none'}", "",
+        "## Fixes and conflict resolutions", "",
+        *([f"- `{f.get('branch')}` — {f.get('status')}: {f.get('test') or f.get('bug') or n} {f.get('sha', '')} {f.get('note', '')}"
+           for n, f in st.get("fixes", {}).items()] or ["- none"]),
+        *[f"- story {s['short']}: merge conflict resolved on `{s['branch']}`" for s in ss.values()
+          if s.get("resolves") and s["status"] == "merged"],
+        f"- sync with `{st['main']}`: {st.get('sync', {}).get('status', 'not run')}"
+        + (f" (conflicts resolved in {', '.join(st['sync']['resolved'])})" if st.get("sync", {}).get("resolved") else ""), "",
+        "## Security", "",
+        f"- level: {st.get('security', {}).get('level', 'standard')} · sensitive stories: "
+        + (", ".join(s["short"] for s in ss.values() if sensitive(st, s)) or "none"),
+        *[f"- secret scan {k}: " + (f"{len(v['high'])} likely secret(s)" if v.get("high") else "clean")
+          + (f", {len(v['medium'])} to confirm" if v.get("medium") else "")
+          for k, v in st.get("security", {}).get("secrets", {}).items()],
+        "- dependencies: " + (f"{st['security']['deps'].get('changes', 0)} changed line(s); tool: "
+                              + (", ".join(st['security']['deps'].get('tools') or []) or "none — reviewed by hand, not scanned for CVEs")
+                              if st.get("security", {}).get("deps") else "_fill in from the final check_"),
+        "- security review of the batch: _fill in from the bug hunt's security pass_", "",
+        "## UI evidence", "",
+        (f"- {st['evidence'].get('shots', 0) - st['evidence'].get('missing', 0)} of {st['evidence'].get('shots', 0)} screenshot(s): "
+         f"`{OUT_REL}/evidence/index.md`" if st.get("evidence", {}).get("shots") else "- none captured (no UI affected screens, or evidence.ui off)"), "",
+        "## Walkthrough", "",
+        *(([f"- status: {(st.get('walkthrough') or {}).get('status', 'pending')}"
+            + (f" ({st['walkthrough'].get('reason')})" if (st.get('walkthrough') or {}).get('reason') else ""),
+            f"- tours: `{OUT_REL}/evidence/tours/index.md`" if run_journeys(st) else "- tours: none (no journey touched)"]
+           + [f"- [{n['kind']}] {n['text']}" for n in (st.get('walkthrough') or {}).get('notes', [])])
+          if walk_needed(st) else ["- not needed (no screen or journey changed)"]), "",
+        "## Decisions", "",
+        "_A record of the planning decisions this work relies on. Provisional ones are final; "
+        "nothing to confirm. Change one only by reversing it in the planning tab._", "",
+        *decision_lines(st), "",
+        "## Needs you", "", *(parked or ["- nothing"]),
+        *[f"- **{ss[x]['short']}** was added after the approval and is waiting for your OK (`/dev-runner:continue`)"
+          for x in st.get("pending") or []],
+        *[f"- fix `{n}`: {f.get('note') or f.get('status')}" for n, f in st.get("fixes", {}).items()
+          if f.get("status") in ("parked", "failed")], "",
+        "## Tests", "", *([merge_test_line(st)] if merge_test_line(st) else []),
+        *test_lines(st, "_fill in from the final run_"),
+        *tgt[0], "",
+        *(["## Not verified", "", *tgt[1], ""] if tgt[1] else []),
+        "## Next", "",
+        (f"Review `{st['integration']}`, push it and open the PR `{st['integration']} → {pr_base(st)}` yourself."
+         if finish_mode() == "report" else
+         f"dev-runner pushes `{st['integration']}` as `{pr_head(st)}` and opens the PR → `{pr_base(st)}` after your one OK "
+         f"(dev_runner.finish: {finish_mode()})."),
+        "Parked stories: answer the questions above, then `/dev-runner:continue`.", ""])
+    os.makedirs(STATE_DIR, exist_ok=True)
+    open(path, "w", encoding="utf-8").write(text)
+    print(os.path.relpath(path, ROOT))
+    return 0
+
+
+TODO = "<!-- TODO"
+
+
+def test_lines(st, missing):
+    """Final test results recorded by `runner.py test` (build, E2E, full suite)."""
+    tr = st.get("finish", {}).get("test_results") or {}
+    head = git("rev-parse", "--short", st["integration"]).stdout.strip() if st.get("integration") else ""
+    e2e = (st.get("testPolicy") or {}).get("e2e") or {}
+    e2e_planned = bool((st.get("commands") or {}).get("e2e") or cfg("dev_runner", "test_e2e")) and \
+        (e2e.get("scope") == "full" or bool(e2e.get("targets")))
+    out = []
+    for key, label in (("build", "Build"), ("e2e", "E2E"), ("full", "Full suite")):
+        r = tr.get(key)
+        if r:
+            old = head and r["sha"] and not (head.startswith(r["sha"]) or r["sha"].startswith(head))
+            out.append(f"- {label}: **{r['result']}** on {r['sha']} (`{r['command']}`, {r['at']})"
+                       + (f" {TODO}: ran on an earlier commit than {head}; run it again or say what changed since -->" if old else ""))
+        elif key == "e2e" and not e2e_planned:
+            out.append(f"- {label}: not planned for this change")
+        elif key != "build":
+            out.append(f"- {label}: {missing}")
+    return out
+
+
+def cmd_pr_draft(args):
+    """Write pr-body.md from what the run gathered while it ran: each story's PR notes (written by
+    its developer while the change was fresh), review verdicts, fixes, test results, security,
+    evidence, decisions. The orchestrator fills the marked gaps and trims; it re-reads no diff."""
+    st = load()
+    if os.path.isfile(PR_BODY) and "--force" not in args:
+        print(f"{os.path.relpath(PR_BODY, ROOT)} exists: edit it, or `runner.py pr-draft --force` to rebuild it")
+        return 1
+    plain = plain_mode()
+    ss = sorted((s for s in st["stories"].values() if s["status"] == "merged"),
+                key=lambda s: ((s["wave"] or 0), s["short"]))
+    title = ss[0]["title"] if len(ss) == 1 else f"{st['project'] or 'Changes'}: {len(ss)} changes"
+    out = [f"# {title}", "", "## Summary", "",
+           f"{TODO}: one to three sentences: what this PR gives the user, from the changes below -->", "",
+           "## Changes", ""]
+    gaps = []
+    for s in ss:
+        n = s.get("pr") or {}
+        out.append(f"### {s['short']} {s['title']}")
+        if not n.get("change"):
+            gaps.append(s["short"])
+            out.append(f"{TODO}: what changed and why; from {os.path.relpath(os.path.join(REPORTS, s['short'] + '-developer.md'), ROOT)} -->")
+        else:
+            out.append(f"- {n['change']}")
+        if n.get("why"):
+            out.append(f"- Why: {n['why']}")
+        if n.get("risk") and n["risk"].strip(" .").lower() not in ("none", "no", "n/a", "-"):
+            out.append(f"- Risk: {n['risk']}")
+        if n.get("check"):
+            out.append(f"- How to check: {n['check']}")
+        rv = s.get("review") or "PASS"
+        out.append(f"- Review: {rv}" + (f" after {s['rounds']} fix round(s)" if s.get("rounds") else "")
+                   + ("; a merge conflict was resolved and reviewed" if s.get("resolves") else ""))
+        out.append("")
+    fixes = [(k, f) for k, f in st.get("fixes", {}).items() if f.get("status") == "merged"]
+    if fixes:
+        out += ["## Fixes", ""]
+        for k, f in fixes:
+            n = f.get("pr") or {}
+            out.append(f"- {n.get('fix') or f.get('test') or f.get('bug') or k}"
+                       + (f" (cause: {n['cause']})" if n.get("cause") else "")
+                       + (f" — check: {n['check']}" if n.get("check") else ""))
+        out.append("")
+    tl = test_lines(st, f"{TODO}: result of the final run -->")
+    ran, unverified = target_lines(st, f"{TODO}: run `runner.py test targets` -->")
+    out += ["## Tests", "", *([merge_test_line(st)] if merge_test_line(st) else []), *tl, *ran, ""]
+    if unverified:
+        out += ["## Not verified", "", "These acceptance criteria were not tested by this run:", "", *unverified, ""]
+    sec = st.get("security", {})
+    fin_scan = (sec.get("secrets") or {}).get("final")
+    deps = sec.get("deps") or {}
+    out += ["## Security", "",
+            "- Secret scan of the whole change: " + (("clean" if not fin_scan.get("high") else "FINDINGS") if fin_scan else "not run"),
+            "- Dependencies: " + ((f"{deps.get('changes', 0)} changed line(s), checked with "
+                                    + (", ".join(deps.get("tools") or []) or "a manual review")) if deps else "not checked"), ""]
+    ev = st.get("evidence") or {}
+    if ev.get("shots"):
+        got = ev["shots"] - ev.get("missing", 0)
+        out += ["## Screenshots", "", f"- {got} of {ev['shots']} before / after screenshot(s)"
+                + ("" if plain else f": `{OUT_REL}/evidence/index.md`"), ""]
+    dec = [ln for ln in decision_lines(st) if not ln.startswith("- none")]
+    if dec:
+        out += ["## Decisions this relies on", "", *dec, ""]
+    follow = [f"- {s['short']} {s['title']}: not in this PR ({s['note'] or s['status']})" for s in st["stories"].values()
+              if s["status"] in ("parked", "failed", "test-failed")]
+    follow += [f"- {f.get('test') or f.get('bug') or k}: not fixed ({f.get('note') or f.get('status')})"
+               for k, f in st.get("fixes", {}).items() if f.get("status") in ("parked", "failed")]
+    follow += [f"- {n['text']}" for n in (st.get("walkthrough") or {}).get("notes", []) if n.get("kind") in ("bug", "question")]
+    if follow:
+        out += ["## Follow-ups", "", *follow, ""]
+    text = "\n".join(out)
+    os.makedirs(STATE_DIR, exist_ok=True)
+    open(PR_BODY, "w", encoding="utf-8").write(text)
+    todo = text.count(TODO)
+    bad = leaks(re.sub(re.escape(TODO) + r"[\s\S]*?-->", "", text), pr_base(st))   # gaps are replaced anyway
+    print(f"wrote {os.path.relpath(PR_BODY, ROOT)}: {len(ss)} change(s), {len(fixes)} fix(es)")
+    if gaps:
+        print(f"stories without PR notes: {', '.join(gaps)} — fill those from their developer report only")
+    print(f"{todo} gap(s) marked `{TODO} … -->`: fill each, keep it to one screen, then `runner.py publish`"
+          if todo else "no gap: read it once, trim, then `runner.py publish`")
+    if bad:
+        print(f"remove before publishing: {', '.join(bad[:8])}")
+    return 0
+
+
+# ---------------------------------------------------------------- conflicts, sync, fixes
+def fix_attempts():
+    try:
+        return int(cfg("dev_runner", "fix_attempts", "1"))
+    except ValueError:
+        return 1
+
+
+def add_worktree(d, branch, base):
+    if os.path.isdir(d):
+        return d
+    if branch_exists(branch):
+        git("worktree", "add", d, branch, check=True)
+    else:
+        git("worktree", "add", "-b", branch, d, base, check=True)
+    return d
+
+
+def unmerged(d):
+    return git("diff", "--name-only", "--diff-filter=U", cwd=d).stdout.split()
+
+
+def touching(st, files, skip=None):
+    """Merged stories whose Owned Scope covers any of `files` — the other side of a conflict."""
+    out = []
+    for sid, s in st["stories"].items():
+        if sid == skip or s["status"] != "merged":
+            continue
+        scope = [p.rstrip("/") for p in s["scope"]]
+        if any(f == p or f.startswith(p + "/") for f in files for p in scope):
+            out.append(f"{s['short']} ({s['file']})")
+    return out
+
+
+def cmd_resolve(args):
+    st = load()
+    sid = find(st, args[0])
+    s = st["stories"][sid]
+    if s["status"] != "conflict":
+        print(f"{s['short']} is {s['status']}, not in conflict")
+        return 1
+    rb = "resolve/" + s["short"]
+    d = os.path.join(ROOT, ".worktrees", "resolve-" + s["short"].replace(".", "-"))
+    add_worktree(d, rb, s["branch"])
+    r = git("merge", "--no-ff", "-m", f"merge {st['integration']} into {rb}", st["integration"], cwd=d)
+    files = unmerged(d)
+    s["status"], s["branch"], s["resolves"] = "resolving", rb, s.get("resolves", 0) + 1
+    save(st)
+    if not r.returncode and not files:
+        print(f"no conflict left: {rb} now contains {st['integration']}; review it, then `runner.py merge {s['short']}`")
+        return 0
+    others = touching(st, files, sid)
+    emit_brief(f"resolve-{s['short']}", "resolver", f"""Resolver brief — story {s['short']} ({s['file']})
+Work only in: {os.path.relpath(d, ROOT)}  (branch {rb}; a merge of {st['integration']} is in progress)
+Conflicted files: {', '.join(files)}
+The other side was written by: {', '.join(others) or 'stories already on ' + st['integration']}
+Keep the intent of BOTH stories: read both story files before editing. Do not take one side wholesale.
+Then run this story's tests{(' (' + st['commands']['focused'] + ')') if st['commands'].get('focused') else ''} and the tests covering the conflicted files,
+`git -C {os.path.relpath(d, ROOT)} add <files>` and `git -C {os.path.relpath(d, ROOT)} commit --no-edit`. Never push.
+Reply format: files resolved and how, tests and result, anything unsure.
+Then: `runner.py brief {s['short']} --role reviewer` and the reviewer on {rb} vs {st['integration']} (conflict resolution focus) → PASS: `runner.py merge {s['short']}`; else `runner.py set {s['short']} parked --note '…'`.""")
+    return 3
+
+
+def main_ref(st, branch=None):
+    """origin/<branch> after a fetch when the remote has it, else the local branch."""
+    branch = branch or st["main"]
+    if "origin" in git("remote").stdout.split():
+        git("fetch", "--quiet", "origin", branch)
+        if git("rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{branch}").returncode == 0:
+            return f"origin/{branch}"
+    return branch
+
+
+def sync_base_mode():
+    m = (cfg("dev_runner", "sync_base", "before-pr") or "before-pr").lower()
+    return m if m in ("before-pr", "after-pr") else "before-pr"
+
+
+def mark_base_synced(st, src):
+    """sync_base: after-pr — a sync from the PR's target once the PR is open counts as the deferred step."""
+    fin = st.setdefault("finish", {})
+    if fin.get("pr") and src == pr_base(st):
+        fin["base_synced"] = now()
+
+
+def cmd_sync(args):
+    st = load()
+    d = ensure_worktree(st)
+    sy = st.setdefault("sync", {})
+    src = (args[args.index("--from") + 1] if "--from" in args and args.index("--from") + 1 < len(args)
+           else sy.get("from") if any(a in args for a in ("--commit", "--abort")) and sy.get("from")
+           else cfg("dev_runner", "sync_from") or st["main"])
+    if "--abort" in args:
+        git("merge", "--abort", cwd=d)
+        sy.update({"status": "aborted", "at": now(), "from": src})
+        save(st)
+        print(f"sync aborted; {st['integration']} is unchanged. Tell the user: a PR into {src} will conflict until this is decided.")
+        return 0
+    if "--commit" in args:
+        left = unmerged(d)
+        if left:
+            print("still unresolved: " + ", ".join(left))
+            return 3
+        r = git("commit", "--no-edit", cwd=d)
+        if r.returncode and "nothing to commit" not in r.stdout + r.stderr:
+            print(r.stdout + r.stderr)
+            return 1
+        sy.update({"status": "merged", "at": now(), "from": src, "sha": git("rev-parse", "--short", "HEAD", cwd=d).stdout.strip(),
+                   "resolved": sy.get("files", [])})
+        mark_base_synced(st, src)
+        save(st)
+        print(f"synced: {src} merged into {st['integration']} at {sy['sha']} — run the conflict-zone tests for the files resolved")
+        return 0
+    if git("rev-parse", "--verify", "--quiet", "MERGE_HEAD", cwd=d).returncode == 0:
+        print("a sync merge is already in progress: resolve it, then `runner.py sync --commit` (or `--abort`)")
+        return 3
+    ref = main_ref(st, src)
+    if git("rev-parse", "--verify", "--quiet", ref).returncode:
+        print(f"branch {src} not found locally or on origin")
+        return 1
+    if git("merge-base", "--is-ancestor", ref, st["integration"]).returncode == 0:
+        sy.update({"status": "up-to-date", "at": now(), "from": src})
+        mark_base_synced(st, src)
+        save(st)
+        print(f"{st['integration']} already contains {ref}")
+        return 0
+    r = git("merge", "--no-ff", "-m", f"merge {src} into {st['integration']}", ref, cwd=d)
+    if not r.returncode:
+        sy.update({"status": "merged", "at": now(), "from": src, "sha": git("rev-parse", "--short", "HEAD", cwd=d).stdout.strip()})
+        mark_base_synced(st, src)
+        save(st)
+        print(f"synced cleanly: {ref} merged into {st['integration']} — run the tests covering the files {src} changed")
+        return 0
+    files = unmerged(d)
+    sy.update({"status": "conflict", "at": now(), "from": src, "files": files})
+    save(st)
+    print(f"SYNC CONFLICT — {ref} into {st['integration']}: {', '.join(files)}")
+    emit_brief("sync", "resolver", f"""Sync conflict — {ref} into {st['integration']}
+Resolver brief — work only in: {os.path.relpath(d, ROOT)}  (merge in progress; DO NOT commit)
+Conflicted files: {', '.join(files)}
+Stories on this side: {', '.join(touching(st, files)) or 'see git log'}
+Keep what {src} changed AND what the stories changed. Run the tests covering these files,
+then `git -C {os.path.relpath(d, ROOT)} add <files>` — no commit. Reply format: files resolved and how, tests and result.
+Then: reviewer on `git -C {os.path.relpath(d, ROOT)} diff --cached` → PASS: `runner.py sync --commit`; else `runner.py sync --abort`.""")
+    return 3
+
+
+def slug(text):
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:40] or "fix"
+
+
+def cmd_fix(args):
+    st = load()
+    name = slug(args[0])
+    opt = lambda k: args[args.index(k) + 1] if k in args and args.index(k) + 1 < len(args) else ""
+    fx = st["fixes"].get(name) or {"attempts": 0}
+    if fx.get("attempts", 0) >= fix_attempts() + 1 and fx.get("status") != "merged":
+        print(f"fix {name} already tried {fx['attempts']} time(s): park it for the user")
+        return 1
+    base = opt("--base") or fx.get("into") or st["integration"]
+    d = os.path.join(ROOT, ".worktrees", "fix-" + name)
+    add_worktree(d, "fix/" + name, base)
+    fx.update({"branch": "fix/" + name, "dir": os.path.relpath(d, ROOT), "status": "fixing", "into": base,
+               "pr": opt("--pr") or fx.get("pr", ""), "item": opt("--item") or fx.get("item", ""),
+               "story": opt("--story") or fx.get("story", ""), "test": opt("--test") or fx.get("test", ""),
+               "bug": opt("--bug") or fx.get("bug", ""), "attempts": fx.get("attempts", 0) + 1,
+               "note": fx.get("note", ""), "sha": fx.get("sha", "")})
+    st["fixes"][name] = fx
+    save(st)
+    what = (f"failing test: {fx['test']}" if fx["test"] else "") + (f"; bug: {fx['bug']}" if fx["bug"] else "")
+    sfile = st["stories"][find(st, fx["story"])]["file"] if fx["story"] else ""
+    emit_brief(f"fix-{name}", "fixer", f"""Fixer brief — {name}
+Work only in: {fx['dir']}  (branch {fx['branch']}, cut from {base})
+Problem: {what or 'see the request'}
+{('Story behind it: ' + sfile) if sfile else ''}
+1. Reproduce it first{(' (' + st['commands']['focused'] + ')') if st['commands'].get('focused') else ''}: a failing test, or a new test that fails for this bug.
+2. Find the root cause; fix the code, never weaken or skip the test.
+3. Re-run the reproducing test and the tests around the change. Commit on {fx['branch']}. Never push.
+Reply format: root cause, files changed, tests and result, anything unsure — or NEEDS-DECISION.
+{PR_NOTES_FIX}
+Then: `runner.py fix-review {name}` and the reviewer → PASS: `runner.py merge-fix {name}`.""")
+    return 0
+
+
+def cmd_fix_review(args):
+    st = load()
+    name = slug(args[0])
+    fx = st["fixes"].get(name)
+    if not fx:
+        print(f"unknown fix {name}")
+        return 1
+    base = fx.get("into") or st["integration"]
+    what = fx.get("test") or fx.get("bug") or name
+    emit_brief(f"fix-{name}", "reviewer", f"""Review fix {name}
+Branch: {fx['branch']} — diff: `git diff {base}...{fx['branch']}`
+Problem it fixes: {what}
+Focus: fix (the root cause named is the real one, the change removes it, a test covers it,
+no test weakened, skipped or deleted).
+Reply format: PASS or BLOCKING, then numbered findings `file:line — what — fix`.""")
+    rv = st["models"]["review"]
+    print(f"(model {rv.get('model')}, effort {rv.get('effort')})")
+    return 0
+
+
+def cmd_merge_fix(args):
+    st = load()
+    name = slug(args[0])
+    fx = st["fixes"].get(name)
+    if not fx:
+        print(f"unknown fix {name}")
+        return 1
+    into = fx.get("into") or st["integration"]
+    d = ensure_worktree(st) if into == st["integration"] else branch_worktree(into)
+    label = fx.get("test") or fx.get("bug") or name
+    why = merge_blocked(d)
+    if why:
+        print(f"not merged (fix {name}): {why}")
+        return 1
+    r = git("merge", "--no-ff", "-m", f"fix: {label[:60]}", fx["branch"], cwd=d)
+    if r.returncode:
+        files = unmerged(d)
+        git("merge", "--abort", cwd=d)
+        fx.update({"status": "parked", "note": "merge conflict: " + ", ".join(files[:5])})
+        save(st)
+        print(f"CONFLICT merging {fx['branch']} — parked")
+        return 3
+    fx.update({"status": "merged", "sha": git("rev-parse", "--short", "HEAD", cwd=d).stdout.strip(),
+               "pr": pr_notes(os.path.join(REPORTS, f"fix-{name}-fixer.md")) or fx.get("pr") or {}})
+    if fx.get("pr") and fx.get("item"):
+        for it in st.get("prs", {}).get(str(fx["pr"]), {}).get("items", []):
+            if str(it["k"]) in str(fx["item"]).split(","):
+                it.update({"status": "fixed", "sha": fx["sha"]})
+    if fx.get("story"):
+        sid = find(st, fx["story"])
+        if st["stories"][sid]["status"] == "test-failed":
+            st["stories"][sid]["status"] = "merged"
+            st["stories"][sid]["note"] = f"fixed by {fx['branch']}"
+    save(st)
+    print(f"merged {fx['branch']} into {into} at {fx['sha']} — re-run: {fx.get('test') or 'the reproducing test'}")
+    return cmd_status(["--line"])
+
+
+def cmd_fix_set(args):
+    st = load()
+    name = slug(args[0])
+    fx = st["fixes"].setdefault(name, {"attempts": 0, "branch": "fix/" + name})
+    fx["status"] = args[1]
+    if "--note" in args:
+        fx["note"] = args[args.index("--note") + 1]
+    save(st)
+    print(f"fix {name} → {args[1]}")
+    return 0
+
+
+def cmd_bugs(_args):
+    st = load()
+    base = main_ref(st)
+    rng = f"{base}...{st['integration']}"
+    stat = git("diff", "--stat", rng).stdout.strip().splitlines()
+    files = git("diff", "--name-only", rng).stdout.split()
+    merged = [f"{s['short']} {s['title']} ({s['file']})" for s in st["stories"].values() if s["status"] == "merged"]
+    common = f"""Bug hunt — range {rng} ({len(files)} files)
+{chr(10).join(stat[-1:])}
+Stories merged: {'; '.join(merged) or 'none'}
+Review `git diff {rng}` for bugs BETWEEN stories (contracts, shared data, migrations,
+ordering, auth, money, races, error paths) and inside them. Each finding: severity (critical/high/
+medium/low), file:line, how to reproduce, the fix in one line, files the fix touches."""
+    emit_brief("bugs", "hunter-general", common + "\npass: general")
+    emit_brief("bugs", "hunter-security", common + "\npass: security — also judge the changed dependencies from `runner.py deps`.")
+    print("Then: per chosen finding `runner.py fix bug-<n> --bug '<one line>'` → fixer → `runner.py fix-review bug-<n>` → "
+          "`runner.py merge-fix bug-<n>`; findings whose files do not overlap can be fixed in parallel.")
+    return 0
+
+
+def cmd_cleanup(_args):
+    st = load()
+    gone = []
+    for d in sorted(glob.glob(os.path.join(ROOT, ".worktrees", "*"))):
+        name = os.path.basename(d)
+        if not (name.startswith("resolve-") or name.startswith("fix-")):
+            continue
+        b = git("rev-parse", "--abbrev-ref", "HEAD", cwd=d).stdout.strip()
+        if b and is_merged(b, st["integration"]) and not git("status", "--porcelain", cwd=d).stdout.strip():
+            git("worktree", "remove", d)
+            gone.append(name)
+    print("removed: " + (", ".join(gone) or "nothing") + " (branches are kept)")
+    c = cfg("dev_runner", "test_env_cleanup")
+    if c and "{run}" in c and st.get("finish", {}).get("merged_at"):
+        print("this run's own test resources can go now: " + c.replace("{run}", run_slug(st)))
+    return 0
+
+
+# ---------------------------------------------------------------- security: secrets, dependencies
+HIGH = [
+    (r"-----BEGIN [A-Z ]*PRIVATE KEY-----", "private key"),
+    (r"\bAKIA[0-9A-Z]{16}\b", "AWS access key"),
+    (r"\bgh[pousr]_[A-Za-z0-9]{36,}\b", "GitHub token"),
+    (r"\bxox[baprs]-[A-Za-z0-9-]{10,}", "Slack token"),
+    (r"\b(sk|rk)_live_[A-Za-z0-9]{16,}", "Stripe live key"),
+    (r"\bAIza[0-9A-Za-z_\-]{35}\b", "Google API key"),
+    (r"\beyJ[A-Za-z0-9_\-]{10,}\.eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}", "JWT"),
+    (r"\b[a-z][a-z0-9+.-]*://[^\s:/@'\"]+:[^\s@'\"]{6,}@(?!localhost|127\.0\.0\.1|0\.0\.0\.0|db\b|postgres\b|mysql\b)[^\s/'\"]+", "credentials in a URL"),
+]
+MEDIUM = [
+    (r"(?i)\b(api[_-]?key|secret|token|passw(or)?d|private[_-]?key|client[_-]?secret)\b\s*[:=]\s*['\"][^'\"\s]{8,}['\"]", "hard-coded secret-like value"),
+]
+PLACEHOLDER = re.compile(r"(?i)(example|sample|dummy|changeme|change-me|placeholder|your[_-]|xxx+|<[^>]+>|\$\{|\{\{|test|fake|redacted|\*\*\*)")
+SECRET_FILES = re.compile(r"(^|/)(\.env(\.[^/]*)?|id_rsa|id_ed25519|[^/]*\.pem|[^/]*\.p12|[^/]*\.pfx|credentials\.json)$")
+
+
+def scan_diff(rng):
+    """Added lines only. Returns (high, medium) lists of 'file:line — kind'."""
+    high, med = [], []
+    names = git("diff", "--name-only", "--diff-filter=A", rng).stdout.split()
+    for n in names:
+        if SECRET_FILES.search(n) and not n.endswith((".example", ".sample", ".template")):
+            high.append(f"{n} — secret file added")
+    out = git("diff", "-U0", "--no-color", rng).stdout
+    f, ln = "", 0
+    for line in out.splitlines():
+        if line.startswith("+++ "):
+            f = line[6:] if line.startswith("+++ b/") else line[4:]
+        elif line.startswith("@@"):
+            mm = re.search(r"\+(\d+)", line)
+            ln = int(mm.group(1)) if mm else 0
+        elif line.startswith("+") and not line.startswith("+++"):
+            text = line[1:]
+            for rx, kind in HIGH:
+                if re.search(rx, text):
+                    high.append(f"{f}:{ln} — {kind}")
+                    break
+            else:
+                for rx, kind in MEDIUM:
+                    mm = re.search(rx, text)
+                    if mm and not PLACEHOLDER.search(mm.group(0)):
+                        med.append(f"{f}:{ln} — {kind}")
+            ln += 1
+    return high, med
+
+
+def cmd_secrets(args):
+    st = load()
+    if args[0] == "final":
+        rng, label = f"{main_ref(st)}...{st['integration']}", "final"   # publish checks this key
+    else:
+        sid = find(st, args[0])
+        rng, label = f"{st['integration']}...{st['stories'][sid]['branch']}", st["stories"][sid]["short"]
+    high, med = scan_diff(rng)
+    st.setdefault("security", {}).setdefault("secrets", {})[label] = {"high": high, "medium": med, "at": now()}
+    save(st)
+    if not high and not med:
+        print(f"secret scan {label}: clean")
+        return 0
+    for h in high:
+        print(f"  HIGH  {h}")
+    for m_ in med:
+        print(f"  check {m_}")
+    if high:
+        print(f"secret scan {label}: {len(high)} likely secret(s) — do not merge; remove it from the branch "
+              "(and rotate it if it was real), or park the story for the user")
+        return 4
+    print(f"secret scan {label}: {len(med)} value(s) for the reviewer to confirm are not real secrets")
+    return 0
+
+
+DEP_FILES = ["package.json", "go.mod", "requirements.txt", "requirements-dev.txt", "pyproject.toml",
+             "Cargo.toml", "Gemfile", "composer.json", "pixi.toml", "pom.xml", "build.gradle", "build.gradle.kts"]
+TOOLS = [  # (marker file, command, needs install hint or "")
+    ("pnpm-lock.yaml", "pnpm audit --audit-level high", ""),
+    ("yarn.lock", "yarn npm audit --severity high", ""),
+    ("package-lock.json", "npm audit --audit-level=high", ""),
+    ("composer.lock", "composer audit", ""),
+    ("go.mod", "govulncheck ./...", "go install golang.org/x/vuln/cmd/govulncheck@latest"),
+    ("Cargo.lock", "cargo audit", "cargo install cargo-audit"),
+    ("Gemfile.lock", "bundle audit check --update", "add bundler-audit to the Gemfile"),
+    ("requirements.txt", "pip-audit -r requirements.txt", "pip-audit"),
+    ("pyproject.toml", "pip-audit", "pip-audit"),
+]
+
+
+def have(tool):
+    import shutil
+    if shutil.which(tool):
+        return True
+    env = os.path.join(ROOT, ".pixi", "envs", os.environ.get("PIXI_ENVIRONMENT_NAME", "default"), "bin", tool)
+    return os.path.exists(env)
+
+
+def changed_deps(rng):
+    """Added / removed dependency lines in the manifests changed by the batch."""
+    out = []
+    files = [f for f in git("diff", "--name-only", rng).stdout.split() if os.path.basename(f) in DEP_FILES]
+    for f in files:
+        for line in git("diff", "-U0", "--no-color", rng, "--", f).stdout.splitlines():
+            if line[:1] in "+-" and not line.startswith(("+++", "---")):
+                t = line[1:].strip().rstrip(",")
+                if t and t not in ("{", "}", "[", "]", "},", "],") and not t.startswith(("#", "//")) and len(t) < 400:
+                    out.append(f"{f}: {line[0]} {t}")
+    return out
+
+
+def cmd_deps(_args):
+    st = load()
+    pixi = os.path.exists(os.path.join(ROOT, "pixi.toml"))
+    mode = st.get("security", {}).get("depCheck", "auto")
+    rng = f"{main_ref(st)}...{st['integration']}"
+    changes = changed_deps(rng)
+    print(f"Dependencies changed in this batch ({rng}): {len(changes)} line(s)")
+    for c in changes[:60]:
+        print("  " + c)
+    if mode == "off":
+        print("dependency check: off (security.dep_check)")
+        return 0
+    if mode == "osv-online":
+        print("dependency check: osv-online — query https://api.osv.dev/v1/querybatch for the changed packages "
+              "with exact versions (this sends package names out; the user opted in). Report every hit with its id.")
+        return 0
+    if mode != "auto":
+        print(f"dependency check: run `{('pixi run ' if pixi and not mode.startswith('pixi ') else '') + mode}` in the integration worktree")
+        return 0
+    found = []
+    for marker, cmd, hint in TOOLS:
+        if os.path.exists(os.path.join(ROOT, marker)) or git("ls-files", "--", f"*/{marker}").stdout.strip():
+            tool = cmd.split()[0]
+            found.append((cmd, hint, have(tool)))
+    if not found:
+        print("dependency check: no known lockfile / manifest — review the list above by hand")
+        return 0
+    for cmd, hint, ok in found:
+        run = ("pixi run " if pixi else "") + cmd
+        if ok:
+            print(f"dependency check: run `{run}` in the integration worktree (the project's own tool)")
+        else:
+            inst = (f"pixi add --pypi {hint}" if pixi and hint == "pip-audit" else hint)
+            print(f"dependency check: `{cmd.split()[0]}` is not installed — NOT installed by the run. Have the reviewer "
+                  f"(review model) check the list above: unknown or abandoned packages, look-alike names, major "
+                  f"jumps; report it as 'not scanned for CVEs'. One-time setup to suggest: `{inst}`")
+    st.setdefault("security", {})["deps"] = {"changes": len(changes), "at": now(), "tools": [c for c, _, ok in found if ok]}
+    save(st)
+    return 0
+
+
+# ---------------------------------------------------------------- PR review comments
+GH = os.environ.get("DEV_RUNNER_GH", "gh")
+THREADS_Q = """query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){pullRequest(number:$n){
+reviewThreads(first:100){nodes{id isResolved isOutdated path line originalLine
+comments(first:30){nodes{databaseId author{login} body url}}}}}}}"""
+
+
+def gh(*args):
+    r = subprocess.run([GH] + list(args), capture_output=True, text=True, cwd=ROOT)
+    if r.returncode:
+        raise SystemExit(f"gh {' '.join(args[:3])} failed: {r.stderr.strip()[:300]}")
+    return r.stdout
+
+
+def branch_worktree(branch):
+    """A worktree on `branch` under .worktrees/ (reused if present); fetched from origin if only remote."""
+    d = os.path.join(ROOT, ".worktrees", "pr-" + re.sub(r"[^A-Za-z0-9._-]+", "-", branch))
+    if os.path.isdir(d):
+        return d
+    if not branch_exists(branch) and "origin" in git("remote").stdout.split():
+        git("fetch", "--quiet", "origin", f"{branch}:{branch}")
+    out = git("worktree", "list", "--porcelain").stdout
+    for block in out.split("\n\n"):
+        if f"branch refs/heads/{branch}" in block:
+            return block.split("\n")[0].split(" ", 1)[1]      # already checked out somewhere: use it
+    git("worktree", "add", d, branch, check=True)
+    return d
+
+
+def cmd_pr(args):
+    st = load()
+    n = str(int(args[0]))
+    info = json.loads(gh("pr", "view", n, "--json", "number,title,url,headRefName,baseRefName,reviews,comments,state"))
+    repo = json.loads(gh("repo", "view", "--json", "owner,name"))
+    th = json.loads(gh("api", "graphql", "-f", "query=" + THREADS_Q, "-F", f"owner={repo['owner']['login']}",
+                       "-F", f"name={repo['name']}", "-F", f"n={n}"))
+    threads = th["data"]["repository"]["pullRequest"]["reviewThreads"]["nodes"]
+    old = {str(i.get("key")): i for i in st.get("prs", {}).get(n, {}).get("items", [])}
+    items, k, skipped = [], 0, 0
+    for t in threads:
+        cs = t["comments"]["nodes"]
+        if not cs:
+            continue
+        if t["isResolved"] or t["isOutdated"]:
+            skipped += 1
+            continue
+        k += 1
+        key = f"t:{t['id']}"
+        prev = old.get(key, {})
+        items.append({"k": k, "key": key, "kind": "thread", "thread": t["id"], "reply_to": cs[0]["databaseId"],
+                      "path": t["path"], "line": t["line"] or t["originalLine"], "author": (cs[0]["author"] or {}).get("login", ""),
+                      "body": cs[0]["body"], "more": [c["body"] for c in cs[1:]][-3:], "url": cs[0]["url"],
+                      "status": prev.get("status", "new"), "reply": prev.get("reply", ""), "sha": prev.get("sha", "")})
+    for rv in info.get("reviews") or []:
+        if (rv.get("body") or "").strip() and rv.get("state") in ("CHANGES_REQUESTED", "COMMENTED"):
+            k += 1
+            key = f"r:{rv.get('id', k)}"
+            prev = old.get(key, {})
+            items.append({"k": k, "key": key, "kind": "review", "path": "", "line": None,
+                          "author": (rv.get("author") or {}).get("login", ""), "body": rv["body"], "more": [],
+                          "url": info["url"], "status": prev.get("status", "new"), "reply": prev.get("reply", ""), "sha": prev.get("sha", "")})
+    for c in info.get("comments") or []:
+        k += 1
+        key = f"c:{c.get('id', k)}"
+        prev = old.get(key, {})
+        items.append({"k": k, "key": key, "kind": "comment", "path": "", "line": None,
+                      "author": (c.get("author") or {}).get("login", ""), "body": c.get("body", ""), "more": [],
+                      "url": c.get("url", info["url"]), "status": prev.get("status", "new"), "reply": prev.get("reply", ""), "sha": prev.get("sha", "")})
+    head = info["headRefName"]
+    st.setdefault("prs", {})[n] = {"title": info["title"], "url": info["url"], "head": head, "base": info["baseRefName"],
+                                   "state": info.get("state"), "items": items, "at": now(),
+                                   "repo": f"{repo['owner']['login']}/{repo['name']}"}
+    save(st)
+    where = "the run's integration branch" if head == st["integration"] else f"branch {head} (worktree .worktrees/pr-…)"
+    print(f"PR #{n} {info['title']} — {head} → {info['baseRefName']} · fixes go to {where}")
+    print(f"{len(items)} open item(s); {skipped} resolved / outdated thread(s) skipped")
+    for it in items:
+        loc = f"{it['path']}:{it['line']}" if it["path"] else it["kind"]
+        body = re.sub(r"\s+", " ", it["body"]).strip()
+        print(f"  [{it['k']}] {it['status']:9} {loc} · @{it['author']}: {body[:220]}" + (" …" if len(body) > 220 else ""))
+        for m_ in it["more"]:
+            print("        ↳ " + re.sub(r"\s+", " ", m_).strip()[:160])
+    print("Triage each: `runner.py pr-set " + n + " K fix|question|disagree|done|skip`. Fixes: `runner.py fix pr-"
+          + n + "-K --base " + head + " --pr " + n + " --item K --bug '<comment>'` (group items on the same file: --item 3,4)")
+    return 0
+
+
+def cmd_pr_set(args):
+    st = load()
+    n, k, status = str(int(args[0])), args[1], args[2]
+    pr = st.get("prs", {}).get(n)
+    if not pr:
+        print(f"PR {n} not read yet: `runner.py pr {n}`")
+        return 1
+    for it in pr["items"]:
+        if str(it["k"]) == k:
+            it["status"] = status
+            if "--note" in args:
+                it["note"] = args[args.index("--note") + 1]
+            if "--reply" in args:
+                it["reply"] = args[args.index("--reply") + 1]
+            save(st)
+            print(f"PR #{n} item {k} → {status}")
+            return 0
+    print(f"no item {k} in PR {n}")
+    return 1
+
+
+def cmd_pr_replies(args):
+    st = load()
+    n = str(int(args[0]))
+    pr = st.get("prs", {}).get(n)
+    if not pr:
+        print(f"PR {n} not read yet: `runner.py pr {n}`")
+        return 1
+    plain = cfg("publish", "mention_bmad", "true").lower() == "false" or cfg("brownfield", "publish") == "export"
+    leak = re.compile(r"(?i)\bbmad\b|\b(CQ|D|R|L)-\d{3}\b|" + re.escape(OUT_REL + "/"))
+    lines = [f"# Replies — PR #{n} {pr['title']}", "", f"{pr['url']}", "",
+             "Drafts only. Nothing was posted. Edit them, then post them yourself, or let Claude post them "
+             "(dev_runner.post_pr_replies: true; every post still asks for permission).", ""]
+    warn = []
+    for it in pr["items"]:
+        reply = it.get("reply") or (f"Fixed in {it['sha']}." if it["status"] == "fixed" and it.get("sha") else "")
+        if not reply and it["status"] in ("skip", "new"):
+            continue
+        if plain and leak.search(reply):
+            warn.append(it["k"])
+        loc = f"{it['path']}:{it['line']}" if it["path"] else it["kind"]
+        post = (f"gh api repos/{pr['repo']}/pulls/{n}/comments/{it['reply_to']}/replies -F body=@reply-{it['k']}.txt"
+                if it["kind"] == "thread" else f"gh pr comment {n} --body-file reply-{it['k']}.txt")
+        lines += [f"## [{it['k']}] {loc} · @{it['author']} · {it['status']}", "",
+                  "> " + re.sub(r"\s+", " ", it["body"]).strip()[:400], "",
+                  reply or "_(no reply drafted)_", "", f"<!-- post: {post} -->", ""]
+    path = os.path.join(STATE_DIR, f"pr-{n}-replies.md")
+    os.makedirs(STATE_DIR, exist_ok=True)
+    open(path, "w", encoding="utf-8").write("\n".join(lines))
+    print(os.path.relpath(path, ROOT))
+    if warn:
+        print(f"! replies {warn} mention a planning tool, id or the output folder — rewrite them in plain words")
+    return 0
+
+
+# ---------------------------------------------------------------- finish: push, PR, watch, land
+FINISH_STEPS = (("tests", "final tests (R sync, R tests final, run what it lists)"),
+                ("security", "final security (R secrets final, R deps)"),
+                ("evidence", "UI evidence (R evidence plan → evidence agent → R evidence index)"),
+                ("bugs", "bug hunt (skills/bugs)"),
+                ("report", "run report (R report; its Tests section comes from R test)"))
+PR_BODY = os.path.join(STATE_DIR, "pr-body.md")
+
+
+def finish_mode():
+    f = (RUN_PR.get("finish") or cfg("dev_runner", "finish", "pr") or "pr").lower()
+    return f if f in ("report", "pr", "merged") else "pr"
+
+
+def pr_base(st):
+    """This run's setting, else the project's config, else the handoff's final-PR target (per epic)."""
+    return RUN_PR.get("base") or cfg("dev_runner", "pr_base") or st["main"]
+
+
+def remote_twin(name):
+    """The remote branch whose name matches `name` ignoring case (epic-abc-1 vs epic-ABC-1), from the
+    remote-tracking refs (no network); the name itself when there is none."""
+    refs = git("for-each-ref", "--format=%(refname:strip=3)", "refs/remotes/origin").stdout.split()
+    if name in refs:
+        return name
+    same = [r for r in refs if r.lower() == name.lower()]
+    return same[0] if len(same) == 1 else name
+
+
+def pr_head(st):
+    """This run's setting, else the project's config, else the integration branch the handoff names
+    (spelled as the remote already spells it)."""
+    return RUN_PR.get("branch") or cfg("dev_runner", "pr_branch") or remote_twin(st["integration"])
+
+
+def pr_source(key, cfg_key):
+    return "this run" if RUN_PR.get(key) else ("config.yaml" if cfg("dev_runner", cfg_key) else "handoff")
+
+
+PR_FLAGS = (("--pr-base", "base"), ("--pr-branch", "branch"), ("--finish", "finish"))
+
+
+def take_pr_flags(st, args):
+    changed = False
+    for flag, key in PR_FLAGS:
+        if flag in args and args.index(flag) + 1 < len(args):
+            val = args[args.index(flag) + 1].strip()
+            if key == "finish" and val and val not in ("report", "pr", "merged"):
+                raise SystemExit("--finish takes report | pr | merged")
+            st.setdefault("pr_settings", {})[key] = val
+            RUN_PR[key] = val
+            changed = True
+    return changed
+
+
+def pr_line(st):
+    src = pr_source('branch', 'pr_branch')
+    if src == "handoff" and pr_head(st) != st["integration"]:
+        src = f"the remote's existing {pr_head(st)}"
+    return (f"PR: {pr_head(st)} → {pr_base(st)} (branch from {src}, "
+            f"target from {pr_source('base', 'pr_base')}) · finish: {finish_mode()} (from "
+            f"{'this run' if RUN_PR.get('finish') else 'config.yaml'})")
+
+
+def cmd_pr_config(args):
+    """Show or change this run's PR settings: --pr-base B --pr-branch NAME --finish report|pr|merged
+    (an empty value goes back to config.yaml / the handoff)."""
+    st = load()
+    if take_pr_flags(st, args):
+        st["pr_settings"] = {k: v for k, v in st["pr_settings"].items() if v}
+        RUN_PR.clear()
+        RUN_PR.update(st["pr_settings"])
+        save(st)
+    print(pr_line(st))
+    return 0
+
+
+def plain_mode():
+    return cfg("publish", "mention_bmad", "true").lower() == "false" or cfg("brownfield", "publish") == "export"
+
+
+def leaks(text, base):
+    """What must not leave the machine: planning-tool names / ids / the output folder (plain mode),
+    and temporary ticket keys in a PR into main / master."""
+    hits = []
+    if plain_mode():
+        rx = re.compile(r"(?i)\bbmad\b|\b(CQ|D|R|L)-\d{3}\b|" + re.escape(OUT_REL + "/"))
+        hits += sorted({m.group(0) for m in rx.finditer(text)})
+    if base in ("main", "master"):
+        pre = cfg("tickets", "temp_prefix", "TMP") or "TMP"
+        hits += sorted({m.group(0) for m in re.finditer(r"\b" + re.escape(pre) + r"-\d[\w.-]*", text)})
+    return hits
+
+
+def ui_stories(st):
+    return [s for s in st["stories"].values() if s.get("ui") and s["status"] == "merged"]
+
+
+def cmd_finish_set(args):
+    st = load()
+    keys = [k for k, _ in FINISH_STEPS]
+    if len(args) < 2 or args[0] not in keys:
+        print(f"usage: runner.py finish-set {'|'.join(keys)} VALUE   (tests: pass|fail; others: done|skip|<path>)")
+        return 1
+    st.setdefault("finish", {})[args[0]] = args[1]
+    save(st)
+    print(f"finish: {args[0]} = {args[1]}")
+    return 0
+
+
+def local_sha(st):
+    return git("rev-parse", st["integration"]).stdout.strip()
+
+
+def cmd_publish(args):
+    """Push the integration branch (never forced) and open the PR when there is none."""
+    st = load()
+    fin = st.setdefault("finish", {})
+    if finish_mode() == "report":
+        print("dev_runner.finish is `report`: the user pushes and opens the PR.")
+        return 1
+    if "--yes" in args:
+        fin["publish_ok"] = now()
+    if not fin.get("publish_ok"):
+        print(f"NEEDS-DECISION: the user's one OK to push {st['integration']} as {pr_head(st)} and open the PR "
+              f"→ {pr_base(st)}. Run `runner.py publish --yes` (Claude Code asks for permission: that is the OK).")
+        return 5
+    d = ensure_worktree(st)
+    if git("rev-parse", "--verify", "--quiet", "MERGE_HEAD", cwd=d).returncode == 0:
+        print("a merge is in progress in the integration worktree: finish or abort it first")
+        return 1
+    if git("status", "--porcelain", "--untracked-files=no", cwd=d).stdout.strip():
+        print("the integration worktree has uncommitted changes: commit them through a fix branch first")
+        return 1
+    sec = st.get("security", {}).get("secrets", {}).get("final") or {}
+    if sec.get("high"):
+        print("the final secret scan found likely secrets: fix them (R fix) before pushing")
+        return 4
+    base, head = pr_base(st), pr_head(st)
+    msgs = git("log", "--format=%s%n%b", f"{main_ref(st, base)}..{st['integration']}").stdout
+    bad = leaks(head + "\n" + msgs, base)
+    if bad:
+        print(f"refused: the branch name or commit messages hold {', '.join(bad[:8])} — reword them "
+              "(a fix branch with an amended message is not allowed; ask the user)")
+        return 1
+    if not git("remote").stdout.split():
+        print("no git remote: nothing to push to")
+        return 1
+    sha = local_sha(st)
+    if fin.get("pushed") != sha:
+        r = git("push", "-u", "origin", f"{st['integration']}:refs/heads/{head}", cwd=d)
+        if r.returncode:
+            err = (r.stderr or r.stdout).strip()
+            if "non-fast-forward" in err or "rejected" in err or "fetch first" in err:
+                print(f"push rejected: origin/{head} has commits the integration branch lacks. Never force: "
+                      f"`runner.py sync --from {head}` merges them in, then publish again.")
+            else:
+                print("push failed: " + err[-400:])
+            return 1
+        fin.update({"pushed": sha, "pushed_at": now()})
+        save(st)
+        print(f"pushed {st['integration']} → origin/{head} at {sha[:9]}")
+    else:
+        print(f"origin/{head} is already at {sha[:9]}")
+    if not fin.get("pr"):
+        found = json.loads(gh("pr", "list", "--head", head, "--state", "open", "--json", "number,url") or "[]")
+        if found:
+            fin.update({"pr": found[0]["number"], "url": found[0]["url"]})
+    if not fin.get("pr"):
+        body_file = args[args.index("--body-file") + 1] if "--body-file" in args else PR_BODY
+        if not os.path.isfile(body_file):
+            print(f"write the PR description to {os.path.relpath(PR_BODY, ROOT)} (title on its first line as `# …`), "
+                  "then run `runner.py publish` again")
+            save(st)
+            return 6
+        body = open(body_file, encoding="utf-8").read()
+        if TODO in body:
+            print(f"refused: {os.path.relpath(body_file, ROOT)} still has {body.count(TODO)} `{TODO} … -->` gap(s): fill them first")
+            return 1
+        title = args[args.index("--title") + 1] if "--title" in args else ""
+        m = re.match(r"^#\s+(.+)\n+", body)
+        if m:
+            title, body = title or m.group(1).strip(), body[m.end():]
+        title = title or f"{st['project'] or 'Changes'}: {sum(1 for s in st['stories'].values() if s['status'] == 'merged')} stories"
+        bad = leaks(title + "\n" + body, base)
+        if bad:
+            print(f"refused: the PR title / description holds {', '.join(bad[:8])} — rewrite {os.path.relpath(body_file, ROOT)}")
+            return 1
+        tmp = os.path.join(STATE_DIR, "pr-body.send.md")
+        open(tmp, "w", encoding="utf-8").write(body)
+        cmd = ["pr", "create", "--base", base, "--head", head, "--title", title, "--body-file", tmp]
+        if cfg("dev_runner", "pr_draft", "false").lower() == "true":
+            cmd.append("--draft")
+        url = gh(*cmd).strip().splitlines()[-1]
+        m = re.search(r"/pull/(\d+)", url)
+        fin.update({"pr": int(m.group(1)) if m else 0, "url": url, "opened_at": now()})
+        print(f"opened PR #{fin['pr']}: {url}")
+    else:
+        print(f"PR #{fin['pr']} updated: {fin.get('url', '')}")
+    save(st)
+    return 0
+
+
+def pr_snapshot(st, n):
+    info = json.loads(gh("pr", "view", str(n), "--json",
+                         "number,url,state,isDraft,mergeable,mergeStateStatus,reviewDecision,statusCheckRollup,headRefOid,baseRefName"))
+    failing, pending, ok = [], [], 0
+    for c in info.get("statusCheckRollup") or []:
+        name = c.get("name") or c.get("context") or "check"
+        concl = (c.get("conclusion") or c.get("state") or "").upper()
+        status = (c.get("status") or "").upper()
+        if status and status != "COMPLETED" or concl in ("PENDING", "EXPECTED", ""):
+            pending.append(name)
+        elif concl in ("SUCCESS", "NEUTRAL", "SKIPPED"):
+            ok += 1
+        else:
+            failing.append(name)
+    open_threads = 0
+    try:
+        repo = json.loads(gh("repo", "view", "--json", "owner,name"))
+        th = json.loads(gh("api", "graphql", "-f", "query=" + THREADS_Q, "-F", f"owner={repo['owner']['login']}",
+                           "-F", f"name={repo['name']}", "-F", f"n={n}"))
+        open_threads = sum(1 for t in th["data"]["repository"]["pullRequest"]["reviewThreads"]["nodes"]
+                           if not t["isResolved"] and not t["isOutdated"])
+    except (SystemExit, KeyError, TypeError, ValueError):
+        pass
+    rd = info.get("reviewDecision") or ""
+    if info["state"] == "MERGED":
+        act = "merged"
+    elif info["state"] == "CLOSED":
+        act = "closed"
+    elif info.get("mergeable") == "CONFLICTING" or info.get("mergeStateStatus") == "DIRTY":
+        act = "conflict"
+    elif local_sha(st) != info.get("headRefOid"):
+        act = "push"
+    elif failing:
+        act = "ci-failing"
+    elif open_threads or rd == "CHANGES_REQUESTED":
+        act = "review"
+    elif info.get("mergeStateStatus") == "BEHIND":
+        act = "behind"
+    elif pending:
+        act = "ci-running"
+    elif info.get("isDraft"):
+        act = "draft"
+    elif rd == "APPROVED" or (rd == "" and info.get("mergeStateStatus") == "CLEAN"):
+        act = "ready"
+    else:
+        act = "wait-review"
+    snap = {"n": n, "url": info["url"], "state": info["state"], "action": act, "failing": failing,
+            "pending": pending, "ok": ok, "threads": open_threads, "review": rd or "none",
+            "merge_state": info.get("mergeStateStatus", ""), "head": info.get("headRefOid", ""),
+            "base": info.get("baseRefName", ""), "at": now()}
+    st.setdefault("finish", {})["pr_state"] = snap
+    return snap
+
+
+def snap_line(s):
+    return (f"PR #{s['n']} {s['state'].lower()} · checks {s['ok']}✓ {len(s['failing'])}✗ {len(s['pending'])}… · "
+            f"review: {s['review'].lower()} · {s['threads']} open thread(s) · next: {s['action']}")
+
+
+def mark_done(st):
+    for sid, s in st["stories"].items():
+        if s["status"] == "merged":
+            sprint_status(sid, "done")
+    st["finish"]["merged_at"] = now()
+
+
+def cmd_pr_state(args):
+    st = load()
+    n = int(args[0]) if args and args[0].isdigit() else st.get("finish", {}).get("pr")
+    if not n:
+        print("no PR yet: `runner.py publish`")
+        return 1
+    s = pr_snapshot(st, n)
+    if s["action"] == "merged" and not st["finish"].get("merged_at"):
+        mark_done(st)
+    save(st)
+    print(snap_line(s))
+    return 0
+
+
+def cmd_pr_wait(args):
+    """Wait while the PR's checks run (default up to 20 minutes); print the state when they settle."""
+    import time
+    st = load()
+    n = st.get("finish", {}).get("pr")
+    if not n:
+        print("no PR yet: `runner.py publish`")
+        return 1
+    minutes = int(args[args.index("--minutes") + 1]) if "--minutes" in args else 20
+    end = time.time() + minutes * 60
+    while True:
+        s = pr_snapshot(st, n)
+        if s["action"] != "ci-running" or time.time() > end:
+            break
+        time.sleep(30)
+    save(st)
+    print(snap_line(s) + (" (still running after the wait)" if s["action"] == "ci-running" else ""))
+    return 0
+
+
+def cmd_land(_args):
+    """Merge the PR on GitHub: only with dev_runner.finish: merged + auto_merge: true, when it is
+    approved (or needs no review), every check is green, nothing is open and the head is what we pushed."""
+    st = load()
+    fin = st.get("finish", {})
+    if finish_mode() != "merged" or cfg("dev_runner", "auto_merge", "false").lower() != "true":
+        print("auto-merge is off (dev_runner.finish: merged + auto_merge: true): the user merges the PR")
+        return 1
+    if not fin.get("pr"):
+        print("no PR yet")
+        return 1
+    s = pr_snapshot(st, fin["pr"])
+    if s["action"] != "ready":
+        save(st)
+        print("not ready to merge: " + snap_line(s))
+        return 1
+    method = cfg("dev_runner", "merge_method", "merge").lower()
+    method = method if method in ("merge", "squash", "rebase") else "merge"
+    gh("pr", "merge", str(fin["pr"]), f"--{method}", "--match-head-commit", s["head"])
+    s = pr_snapshot(st, fin["pr"])
+    if s["action"] == "merged":
+        mark_done(st)
+    save(st)
+    print(f"merged PR #{fin['pr']} ({method}) — " + snap_line(s) if s["action"] == "merged" else
+          "merge requested; " + snap_line(s) + " (a merge queue may still be running)")
+    return 0
+
+
+# ---------------------------------------------------------------- the developer's own walkthrough
+def walk_mode():
+    m = (cfg("dev_runner", "walkthrough", "before-merge") or "before-merge").lower()
+    return m if m in ("before-merge", "before-pr", "off") else "before-merge"
+
+
+def walk_needed(st):
+    """A person walks through what changed: the tours of the journeys touched, else the UI screens."""
+    return walk_mode() != "off" and bool(run_journeys(st) or ui_stories(st))
+
+
+def walk_pending(st):
+    return walk_needed(st) and (st.get("walkthrough") or {}).get("status") not in ("done", "skipped")
+
+
+def cmd_walkthrough(args):
+    """walkthrough [status] | note TEXT [--kind bug|question|ok] | done | skip --reason TEXT"""
+    st = load()
+    w = st.setdefault("walkthrough", {"status": "pending", "notes": []})
+    sub_ = args[0] if args else "status"
+    if sub_ == "note" and len(args) > 1:
+        kind = args[args.index("--kind") + 1] if "--kind" in args else "note"
+        w["notes"].append({"at": now(), "kind": kind, "text": args[1]})
+        save(st)
+        print(f"noted ({kind}) — {len(w['notes'])} note(s). "
+              + {"bug": "A bug against a story's AC: `runner.py fix walk-<n> --bug '…'` + fixer, after the user's OK.",
+                 "question": "A question about what the app should do: the planning tab decides (bmad:cq / correct-course)."}.get(kind, ""))
+        return 0
+    if sub_ in ("done", "skip"):
+        if sub_ == "skip" and "--reason" not in args:
+            print("usage: runner.py walkthrough skip --reason '<why>' (the report shows it)")
+            return 1
+        w.update({"status": "done" if sub_ == "done" else "skipped", "at": now(),
+                  "reason": args[args.index("--reason") + 1] if "--reason" in args else ""})
+        save(st)
+        print(f"walkthrough {w['status']}")
+        return 0
+    tours_dir = os.path.join(OUT, "evidence", "tours")
+    journeys = run_journeys(st)
+    ev = ev_mod()
+    print(f"Walkthrough: {w.get('status', 'pending')} · mode {walk_mode()} · needed: {'yes' if walk_needed(st) else 'no'}")
+    seed = cfg("evidence", "seed")
+    for a in detected_apps(st):
+        print(f"  start {a['app'] or 'the app'}: `{a['start'] or '?'}` in {os.path.relpath(os.path.join(st['worktree'], a['dir']), ROOT)} → {a['url'] or 'URL ?'}")
+    print(f"  demo data: `{seed}`" if seed else "  demo data: no evidence.seed command — the tours list the records to create by hand")
+    for j in journeys:
+        tp = os.path.join(tours_dir, f"{j['slug']}.md")
+        done, total = ev.ticks(tp)
+        print(f"  tour {j['title']}: {os.path.relpath(tp, ROOT) if os.path.isfile(tp) else '(run `runner.py evidence index` first)'} · {done}/{total} ticked")
+    if not journeys and ui_stories(st):
+        print(f"  no journeys touched — walk through the changed screens: {os.path.relpath(os.path.join(OUT, 'evidence', 'index.md'), ROOT)}")
+    for n in w.get("notes", []):
+        print(f"  note [{n['kind']}] {n['text'][:120]}")
+    return 0
+
+
+STEP_TEXT = {
+    "approve": "show the plan and get the one approval (R plan, R approve)",
+    "approve-new": "new stories wait for the user's OK (R plan lists them)",
+    "waves": "run the loop: R next → developer agents → review → R merge → tests",
+    "conflicts": "resolve each conflict: R resolve ID + resolver agent",
+    "fix-tests": "a final test failed: R fix + fixer agent, merge-fix, run it again",
+    "done-report": "the run is done: the user pushes and opens the PR (dev_runner.finish: report)",
+    "publish-ok": "R publish --yes: Claude Code asks permission (the one OK) to push {integ} as {head} and open the PR → {base}",
+    "publish": "R publish (push the new commits; open the PR if there is none)",
+    "pr-body": "R pr-draft builds {body} from the notes gathered during the run; fill its gaps, trim it, then R publish",
+    "merged": "PR merged — R cleanup; the run is complete",
+    "closed": "the PR was closed without a merge — ask the user",
+    "conflict": "the PR conflicts with {base}: R sync --from {base}, resolver, R sync --commit, R publish",
+    "behind": "{base} moved: R sync --from {base}, then R publish",
+    "push": "local commits are not on the PR yet: R publish",
+    "ci-failing": "CI failed ({failing}): R fix ci-<check> --bug 'CI <check> failed' + fixer, merge-fix, R publish",
+    "review": "review comments: R pr {n} → triage → fixes (skills/pr-fix) → R publish → R pr-replies",
+    "ci-running": "CI is running: R pr-wait (in the background)",
+    "draft": "the PR is a draft: the user marks it ready for review",
+    "ready": "ready to merge",
+    "sync-base": "the PR is open for review; now the {base} part: R sync --from {base} (conflicts: resolver + "
+                 "review, R sync --commit), run the tests covering what {base} changed, then R publish to update the PR",
+    "walkthrough": "your hands-on walkthrough: start the app, load the demo data, follow each tour in "
+                   "{tours} and tick what you see; tell Claude what surprised you, then say it is done "
+                   "(R walkthrough shows the start commands)",
+    "wait-review": "waiting for a reviewer's approval",
+    "land": "R land — merge the PR (auto_merge is on)",
+}
+
+
+def merge_blocked(d):
+    """Why a merge must not start in worktree d: another merge (a sync) is in progress there, or
+    tracked files are modified. A failed merge is then aborted, which would throw that work away."""
+    if git("rev-parse", "--verify", "--quiet", "MERGE_HEAD", cwd=d).returncode == 0:
+        return "a merge (sync) is in progress in the integration worktree: finish it (`runner.py sync --commit` / `--abort`) first"
+    if git("status", "--porcelain", "--untracked-files=no", cwd=d).stdout.strip():
+        return "the integration worktree has uncommitted changes to tracked files: commit or restore them first"
+    return ""
+
+
+def next_step(st, online=True):
+    """(code, auto, done, missing) — what to do next, whether the orchestrator goes on by itself."""
+    ss = st["stories"]
+    fin = st.get("finish", {})
+    mode = finish_mode()
+    merged = [s for s in ss.values() if s["status"] == "merged"]
+    done = [f"{len(merged)}/{len(ss)} stories merged"]
+    missing = [f"story {s['short']} {s['status']}: {s['note'][:60]}" for s in ss.values()
+               if s["status"] in ("parked", "failed", "test-failed")]
+    if not st.get("approved"):
+        return "approve", False, done, missing
+    if st.get("pending"):
+        return "approve-new", False, done, missing
+    pend = set(st.get("pending") or [])
+    if any(s["status"] in RUNNING for s in ss.values()) or any(
+            s["status"] == "queued" and sid not in pend and deps_ok(st, s) for sid, s in ss.items()):
+        return "waves", True, done, missing
+    if any(s["status"] == "conflict" for s in ss.values()):
+        return "conflicts", True, done, missing
+    for key, _text in FINISH_STEPS:
+        v = fin.get(key)
+        if key == "evidence" and not v and ((not ui_stories(st) and not run_journeys(st)) or cfg("evidence", "ui", "auto") == "off"):
+            continue
+        if key == "tests" and v == "fail":
+            return "fix-tests", True, done, missing
+        if not v:
+            return key, True, done, missing
+        done.append(f"{key} {v if key == 'tests' else 'done'}")
+    defer = mode != "report" and sync_base_mode() == "after-pr" and not fin.get("base_synced")
+    if defer:
+        missing.append(f"sync with {pr_base(st)} (after the PR opens: sync_base after-pr)")
+    elif sync_base_mode() == "after-pr":
+        done.append(f"synced with {pr_base(st)}")
+    wpend = walk_pending(st)
+    if wpend:
+        missing.append("your hands-on walkthrough of the tours")
+    elif walk_needed(st):
+        done.append(f"walkthrough {(st.get('walkthrough') or {}).get('status')}")
+    if wpend and (mode == "report" or walk_mode() == "before-pr"):
+        return "walkthrough", False, done, missing
+    if mode == "report":
+        return "done-report", False, done, missing
+    if not fin.get("publish_ok"):
+        return "publish-ok", True, done, missing   # go on: R publish --yes raises the permission prompt, the one OK
+    if not fin.get("pr"):
+        return ("pr-body" if fin.get("pushed") == local_sha(st) and not os.path.isfile(PR_BODY) else "publish"), True, done, missing
+    done.append(f"PR #{fin['pr']} open")
+    if defer and not fin.get("merged_at"):
+        return "sync-base", True, done, missing
+    if not fin.get("merged_at") and fin.get("pushed") and fin.get("pushed") != local_sha(st):
+        return "publish", True, done, missing   # new commits (a sync, a fix) go up to the open PR
+    if fin.get("merged_at"):
+        return "merged", False, done, missing
+    if not online:
+        s = fin.get("pr_state") or {}
+        return (s.get("action") or "publish"), mode == "merged", done, missing
+    s = pr_snapshot(st, fin["pr"])
+    save(st)
+    act = s["action"]
+    if act == "merged":
+        mark_done(st)
+        save(st)
+        return "merged", False, done, missing
+    if act == "ready" and wpend:
+        return "walkthrough", False, done, missing
+    if act == "ready":
+        if mode == "merged" and cfg("dev_runner", "auto_merge", "false").lower() == "true":
+            return "land", True, done, missing
+        return "ready", False, done, missing
+    stop = act in ("closed", "draft", "wait-review") or mode == "pr"
+    return act, not stop, done, missing
+
+
+def cmd_next_step(args):
+    st = load()
+    code, auto, done, missing = next_step(st, online="--offline" not in args)
+    s = st.get("finish", {}).get("pr_state") or {}
+    text = STEP_TEXT.get(code) or dict(FINISH_STEPS).get(code)
+    if code == "tests" and sync_base_mode() == "after-pr":
+        text = "final tests WITHOUT syncing {base} first (sync_base: after-pr): R tests final, run what it lists"
+    text = (text or code).format(integ=st["integration"], head=pr_head(st), base=pr_base(st), n=s.get("n", ""),
+                       tours=os.path.relpath(os.path.join(OUT, "evidence", "tours", "index.md"), ROOT),
+                       failing=", ".join(s.get("failing") or []) or "?", body=os.path.relpath(PR_BODY, ROOT))
+    print(f"NEXT: {code} ({'go on' if auto else 'stop — show the card'}) · finish: {finish_mode()}")
+    print("Done:    " + "; ".join(done))
+    print("Missing: " + ("; ".join(missing) or "nothing"))
+    if s and st.get("finish", {}).get("pr"):
+        print("PR:      " + snap_line(s) + f" · {s.get('url', '')}")
+    print("Next:    " + text)
+    if not auto and code not in ("merged", "done-report"):
+        print("Choose:  continue (/dev-runner:continue) · stop here")
+    return 0
+
+
+USER_CFG = os.path.join(os.path.expanduser("~"), ".claude", "dev-runner.yaml")
+
+
+def user_val(key):
+    try:
+        for line in open(USER_CFG, encoding="utf-8"):
+            mm = re.match(r"^\s*" + re.escape(key) + r":\s*(.*)$", line)
+            if mm:
+                return re.sub(r"\s+#.*$", "", mm.group(1)).strip().strip("\"'").lower()
+    except OSError:
+        pass
+    return ""
+
+
+def allow_all_state():
+    proj = cfg("dev_runner", "allow_all").lower() if CFG else ""
+    mach = user_val("allow_all")
+    on = proj == "true" or (proj not in ("true", "false") and mach == "true")
+    src = "project config.yaml" if proj in ("true", "false") else ("machine (~/.claude/dev-runner.yaml)" if mach in ("true", "false") else "default")
+    return on, src, proj, mach
+
+
+def set_key_in_section(text, section, key, value, comment=""):
+    lines = text.split("\n")
+    for i, line in enumerate(lines):
+        if re.match(r"^" + re.escape(section) + r":\s*(#.*)?$", line):
+            j = i + 1
+            while j < len(lines) and (lines[j].startswith((" ", "\t")) or not lines[j].strip()):
+                if re.match(r"^\s+" + re.escape(key) + r":", lines[j]):
+                    m = re.match(r"^(\s+" + re.escape(key) + r":)\s*([^#\n]*?)\s*(#.*)?$", lines[j])
+                    lines[j] = m.group(1) + " " + value + (("   " + m.group(3)) if m.group(3) else "")
+                    return "\n".join(lines)
+                j += 1
+            lines.insert(i + 1, f"  {key}: {value}" + (f"   # {comment}" if comment else ""))
+            return "\n".join(lines)
+    return text.rstrip("\n") + f"\n\n{section}:\n  {key}: {value}" + (f"   # {comment}" if comment else "") + "\n"
+
+
+def cmd_allow_all(args):
+    what = args[0] if args else "status"
+    if what not in ("on", "off", "status"):
+        print("usage: runner.py allow-all on|off|status [--machine]")
+        return 1
+    if what != "status":
+        val = "true" if what == "on" else "false"
+        if "--machine" in args:
+            os.makedirs(os.path.dirname(USER_CFG), exist_ok=True)
+            cur = open(USER_CFG, encoding="utf-8").read() if os.path.isfile(USER_CFG) else \
+                "# dev-runner — machine-wide defaults. A project's bmad-output/config.yaml (dev_runner:) wins.\n"
+            if re.search(r"^allow_all:", cur, re.M):
+                cur = re.sub(r"^allow_all:.*$", f"allow_all: {val}", cur, flags=re.M)
+            else:
+                cur = cur.rstrip("\n") + f"\nallow_all: {val}\n"
+            if not re.search(r"^log:", cur, re.M):
+                cur += "log: true\n"
+            open(USER_CFG, "w", encoding="utf-8").write(cur)
+            print(f"machine-wide allow_all: {val} ({USER_CFG})")
+        else:
+            path = next((c for c in [os.path.join(ROOT, "bmad-output", "config.yaml")] + sorted(glob.glob(os.path.join(ROOT, "*", "config.yaml")))
+                         if os.path.isfile(c) and "output_folder" in open(c, encoding="utf-8").read()), "")
+            if not path:
+                print("no planning config.yaml in this project: use --machine, or run bmad:init")
+                return 1
+            t = open(path, encoding="utf-8").read()
+            t = set_key_in_section(t, "dev_runner", "allow_all", val, "safety floor still asks; every decision is logged")
+            open(path, "w", encoding="utf-8").write(t)
+            print(f"project allow_all: {val} ({os.path.relpath(path, ROOT)})")
+            global CFG
+            CFG = t
+    on, src, proj, mach = allow_all_state()
+    print(f"allow_all is {'ON' if on else 'off'} here — from {src} (project: {proj or 'unset'}, machine: {mach or 'unset'})")
+    return 0
+
+
+# ---------------------------------------------------------------- UI evidence
+EV_ENV = os.path.join(STATE_DIR, "evidence-env.json")
+
+
+def ev_mod():
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import evidence
+    return evidence
+
+
+def detected_apps(st=None):
+    over = {}
+    try:
+        over = json.load(open(EV_ENV, encoding="utf-8"))
+    except (OSError, ValueError):
+        pass
+    single = {k: cfg("evidence", k) for k in ("start", "url", "login") if cfg("evidence", k)}
+    if single:
+        over.setdefault("*", {}).update(single)
+    return ev_mod().detect_apps(ROOT, over)
+
+
+def port_busy(url):
+    import socket
+    from urllib.parse import urlparse
+    u = urlparse(url)
+    if u.hostname not in ("localhost", "127.0.0.1", "0.0.0.0") or not u.port:
+        return False
+    try:
+        with socket.create_connection(("127.0.0.1", u.port), timeout=0.3):
+            return True
+    except OSError:
+        return False
+
+
+def cmd_evidence(args):
+    sub = args[0] if args else "plan"
+    if sub == "set":
+        if len(args) < 4 or args[2] not in ("start", "url", "login"):
+            print("usage: runner.py evidence set APP start|url|login VALUE   (APP = folder, or . for the root app)")
+            return 1
+        os.makedirs(STATE_DIR, exist_ok=True)
+        try:
+            over = json.load(open(EV_ENV, encoding="utf-8"))
+        except (OSError, ValueError):
+            over = {}
+        over.setdefault(args[1], {})[args[2]] = args[3]
+        json.dump(over, open(EV_ENV, "w", encoding="utf-8"), indent=2)
+        print(f"saved: {args[1]} {args[2]} = {args[3]} (this machine only)")
+        return 0
+    st = load()
+    ev = ev_mod()
+    apps = detected_apps(st)
+    stories = [(s["short"], s["title"], s.get("ui") or []) for s in
+               sorted(st["stories"].values(), key=lambda v: ((v["wave"] or 0), v["short"]))
+               if s.get("ui") and (s["status"] == "merged" or sub == "detect")]
+    if sub == "detect":
+        for a in apps:
+            busy = a["url"] and port_busy(a["url"])
+            print(json.dumps({**a, "port_busy": bool(busy)}, ensure_ascii=False))
+        if not apps:
+            print("no front-end app detected")
+        return 0
+    ev_dir = os.path.join(OUT, "evidence")
+    exclude(os.path.join(OUT_REL, "evidence"))
+    exclude_any(".dev-runner-evidence/")
+    before = cfg("evidence", "before", "auto").lower() != "off"
+    shot_list, problems = ev.shots(stories, apps, before)
+    journeys = run_journeys(st)
+    tour_list, tour_problems = ev.tour_shots(journeys, apps)
+    problems += tour_problems
+    if sub == "index":
+        tours_dir = os.path.join(ev_dir, "tours")
+        os.makedirs(tours_dir, exist_ok=True)
+        seed = cfg("evidence", "seed")
+        rows = []
+        for j in journeys:
+            tp = os.path.join(tours_dir, f"{j['slug']}.md")
+            if not os.path.isfile(tp):   # never overwrite the ticks the user made
+                open(tp, "w", encoding="utf-8").write(ev.tour_md(ev_dir, j, apps, seed))
+            done, total = ev.ticks(tp)
+            rows.append(f"- [{j['title']}]({j['slug']}.md) — {len(j['steps'])} step(s), {done}/{total} ticked")
+        if journeys:
+            open(os.path.join(tours_dir, "index.md"), "w", encoding="utf-8").write("\n".join(
+                ["# Tours — walk through what was built", "",
+                 "Start the app, load the demo data, and follow each tour by hand. Tick what you saw; tell Claude",
+                 "what surprised you.", ""] + rows + [""]))
+        text, _ = ev.index_md(ev_dir, shot_list, stories)
+        missing = sum(1 for x in shot_list if not os.path.isfile(os.path.join(ev_dir, x["file"])))
+        os.makedirs(ev_dir, exist_ok=True)
+        open(os.path.join(ev_dir, "index.md"), "w", encoding="utf-8").write(text)
+        tmiss = sum(1 for x in tour_list if not os.path.isfile(os.path.join(ev_dir, x["file"])))
+        st.setdefault("evidence", {}).update({"shots": len(shot_list), "missing": missing, "at": now(),
+                                              "tours": len(journeys), "tour_shots": len(tour_list), "tour_missing": tmiss})
+        save(st)
+        print(f"{os.path.relpath(os.path.join(ev_dir, 'index.md'), ROOT)} — {len(shot_list) - missing} of {len(shot_list)} image(s)"
+              + (f"; {missing} missing" if missing else "")
+              + (f" · {len(journeys)} tour(s) in {os.path.relpath(os.path.join(ev_dir, 'tours'), ROOT)}/ "
+                 f"({len(tour_list) - tmiss} of {len(tour_list)} step image(s))" if journeys else ""))
+        return 0
+    if cfg("evidence", "ui", "auto").lower() == "off":
+        print("UI evidence is off (evidence.ui)")
+        return 0
+    if not shot_list and not tour_list:
+        print("no merged story lists a UI affected screen or a journey step — nothing to capture")
+        return 0
+    base_dir = ""
+    if before:
+        ref = main_ref(st)
+        base_dir = os.path.join(ROOT, ".worktrees", "base-" + re.sub(r"[^A-Za-z0-9._-]+", "-", st["main"]))
+        if not os.path.isdir(base_dir):
+            git("worktree", "add", "--detach", base_dir, ref, check=True)
+        else:
+            git("checkout", "--detach", "--quiet", ref, cwd=base_dir)
+    after_dir = ensure_worktree(st)
+    plan = {"evidence_dir": ev_dir, "apps": apps, "shots": shot_list, "problems": problems,
+            "worktrees": {"after": after_dir, "before": base_dir}, "seed": cfg("evidence", "seed"),
+            "tours": [{"journey": j["id"], "title": j["title"], "slug": j["slug"], "persona": j["persona"],
+                       "data": j["data"], "shots": [x for x in tour_list if x["slug"] == j["slug"]]} for j in journeys]}
+    os.makedirs(STATE_DIR, exist_ok=True)
+    json.dump(plan, open(os.path.join(STATE_DIR, "evidence-plan.json"), "w", encoding="utf-8"), indent=2, ensure_ascii=False)
+    if journeys:
+        print(f"Tours: {len(journeys)} journey(s), {len(tour_list)} step screenshot(s): "
+              + ", ".join(j["title"] for j in journeys))
+    print(f"Evidence plan: {len(shot_list)} screenshot(s) → {os.path.relpath(ev_dir, ROOT)}/ "
+          f"(full list: {os.path.relpath(os.path.join(STATE_DIR, 'evidence-plan.json'), ROOT)})")
+    for a in apps:
+        n = sum(1 for x in shot_list if x["app"] == a["app"])
+        if not n:
+            continue
+        print(f"  app {a['app'] or '.'}: {n} shot(s) · start `{a['start'] or '?'}` · {a['url'] or 'URL ?'} · tool {a['tool'] or 'none'}"
+              f" · login {a['login'] or a['auth_setup'] or 'none'}" + (" · ! port busy now (an app is already running)" if a["url"] and port_busy(a["url"]) else ""))
+        print(f"    after:  run it in {os.path.relpath(os.path.join(after_dir, a['dir']), ROOT)}"
+              + (f"\n    before: run it in {os.path.relpath(os.path.join(base_dir, a['dir']), ROOT)}" if base_dir else ""))
+    for pr_ in problems:
+        print("  ! " + pr_)
+    emit_brief("evidence", "evidence", f"""Capture UI evidence from the plan {os.path.join(STATE_DIR, 'evidence-plan.json')}
+(apps, worktrees, shots and target files). Follow your agent instructions, including "Keep the output small":
+never open a screenshot, install and run Playwright with the quiet flags, never dump logs or whole responses.
+Reply format: shots taken / missing (with reason), the URL really used per app, anything mocked,
+and per tour: steps reached / the step it stopped at and why.""")
+    print("Then: `runner.py evidence index`.")
+    return 0
+
+
+def cmd_hint(_args):
+    """SessionStart: one line when a run is unfinished or allow_all is on; silent otherwise."""
+    if talk_lang():
+        print(f"dev-runner: talk to the user in {talk_lang()} (languages.communication in config.yaml) during dev runs too; "
+              "relay runner output and agent reports in that language.")
+    on, src, proj, mach = allow_all_state()
+    if not on and proj == "false" and mach == "true":
+        print("dev-runner: allow_all is ON for this machine but OFF here, because this project's config.yaml says "
+              "`dev_runner.allow_all: false` (older bmad:init configs wrote that by default), so every tool call "
+              "asks. To follow the machine, offer the user to blank that value or run `runner.py allow-all on`; "
+              "keep it if they chose false on purpose.")
+    if on:
+        print(f"dev-runner: allow_all is ON ({src}) — tool calls are approved without prompts except the "
+              "safety floor (push, reset --hard, deploy, sudo, GitHub writes, edits outside the project); "
+              "every decision is logged" + (f" to {OUT_REL}/.local/dev-run/permission-log.jsonl." if CFG else
+                                             " under ~/.claude/dev-runner/logs/."))
+    if not CFG:
+        return 0
+    if os.name == "nt":
+        print("dev-runner Windows: drive the run with the Bash tool (Git Bash), not PowerShell — runner.py, "
+              "the developer agents' git and the test commands are bash, and allow_all never auto-approves "
+              "PowerShell (it only applies the safety floor to it).")
+    if not os.path.isfile(STATE):
+        return 0
+    st = load()
+    left = [s for s in st["stories"].values() if s["status"] != "merged"]
+    try:
+        code, _auto, _d, _m = next_step(st, online=False)
+    except Exception:  # noqa: BLE001 — a hint must never break the session start
+        code = ""
+    if left or code not in ("merged", "done-report", ""):
+        merged = len(st["stories"]) - len(left)
+        lease = lease_info()
+        busy = any(s["status"] in RUNNING for s in st["stories"].values())
+        if lease and busy and lease[1] < 15:
+            print(f"dev-runner: this run is being driven by another tab (session {lease[0]}, active {lease[1]} min ago) "
+                  "and has work in flight. Agents belong to that tab and this one shows 0 agents. Do not run "
+                  "/dev-runner:run or :continue here yet: use /dev-runner:status to watch it. Continue here only "
+                  "after that tab stops at its card or is closed.")
+        print(f"dev-runner: a dev run on {st['integration']} is unfinished ({merged} merged, {len(left)} left, "
+              f"next step: {code or '?'}, updated {st.get('updated', '?')}). To go on, the user types "
+              "/dev-runner:continue; `runner.py next-step` prints the card (done / missing / next).")
+    return 0
+
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__)
+        return 0 if argv else 1
+    cmds = {"init": cmd_init, "plan": cmd_plan, "approve": cmd_approve, "next": cmd_next,
+            "brief": cmd_brief, "start": lambda a: cmd_set(a, "running"), "set": cmd_set,
+            "merge": cmd_merge, "scope": cmd_scope, "tests": cmd_tests, "tested": cmd_tested, "status": cmd_status,
+            "report": cmd_report, "hint": cmd_hint, "resolve": cmd_resolve, "sync": cmd_sync,
+            "fix": cmd_fix, "merge-fix": cmd_merge_fix, "fix-set": cmd_fix_set, "bugs": cmd_bugs,
+            "cleanup": cmd_cleanup, "secrets": cmd_secrets, "deps": cmd_deps, "pr": cmd_pr,
+            "pr-set": cmd_pr_set, "pr-replies": cmd_pr_replies, "allow-all": cmd_allow_all,
+            "evidence": cmd_evidence, "fix-review": cmd_fix_review, "finish-set": cmd_finish_set,
+            "publish": cmd_publish, "pr-draft": cmd_pr_draft, "pr-state": cmd_pr_state, "pr-wait": cmd_pr_wait, "land": cmd_land,
+            "next-step": cmd_next_step, "test": cmd_test, "test-env": cmd_test_env, "pr-config": cmd_pr_config, "walkthrough": cmd_walkthrough}
+    if argv[0] not in cmds:
+        print(__doc__)
+        return 1
+    if argv[0] in ("brief", "start", "set", "merge", "scope", "tests", "resolve", "fix", "merge-fix", "fix-set", "secrets", "pr", "pr-replies", "fix-review") and len(argv) < 2:
+        print(f"usage: runner.py {argv[0]} ID …")
+        return 1
+    if argv[0] == "pr-set" and len(argv) < 4:
+        print("usage: runner.py pr-set N K STATUS")
+        return 1
+    if argv[0] in ("set", "fix-set", "tested") and len(argv) < 3:
+        print(f"usage: runner.py {argv[0]} ID …")
+        return 1
+    return cmds[argv[0]](argv[1:])
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

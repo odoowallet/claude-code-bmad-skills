@@ -1,0 +1,20 @@
+# bmad-cq-gate on Antigravity: how to read its skills
+
+The skills and agents of this plugin were written for Claude Code. They still use Claude Code names. Read them with this table; everything else in them (what to do, what never to do) applies unchanged.
+
+**Plugin folder.** `${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad-cq-gate}` is this plugin's folder. Run shell commands exactly as written. For `read_file`, expand it to the absolute path. If a session note names another folder, use that one.
+
+**Names.** Antigravity has no `plugin:` namespace, so skills and subagent types were renamed: `bmad:<x>` → `bmad-<x>` (`/bmad:prd` → `/bmad-prd`), `dev-runner:<x>` → `dev-runner-<x>`, `bmad-cq-gate:cq-gate` → `cq-gate`, `pixi-env:pixi-env` → `pixi-env`. Script output may still print the old form; read it the same way.
+
+**Tools.**
+- Read / Glob / Grep → `read_file`, or a read-only `run_command` (ls, find, grep). Edit / MultiEdit → `edit_file`. Write → `write_file`. Bash → `run_command`. WebSearch / WebFetch → `search_web`.
+- AskUserQuestion → `ask_question` with the same options. TodoWrite → `manage_task`.
+- Agent / Task tool with `subagent_type: "X"` → `invoke_subagent`, TypeName = X renamed as above, Prompt = the prompt. "Spawn N agents in one message" → one `invoke_subagent` call with N entries. `run_in_background: true` → the same call; then wait for their messages instead of polling. SendMessage to a running agent → `send_message`.
+- `model: sonnet / opus / haiku` and `effort` → each agent already has its model (sonnet → flash, opus → pro, haiku → flash_lite). Never pick a model yourself; ignore effort.
+- A skill marked `context: fork` → run it inside a subagent and relay its result.
+
+**Claude Code surface.** Translate these when you talk to the user:
+- Permission modes (Manual / Edit automatically / Auto / Plan, Shift+Tab, `claude --permission-mode …`) → the permission preset in the message box: Request Review / Default / Auto / Turbo. CLI: `agy`, permissions in `~/.gemini/antigravity-cli/settings.json`.
+- `.claude/settings*.json` allow / deny rules → Antigravity permissions (`command(...)`, `read_file(...)`, `write_file(...)`). Never create `.claude/` files for the user here.
+- "Open in New Tab" / a new Claude session → a new conversation in the Agent Manager (or a new `agy` session). `/plugins` → `agy plugin`. CLAUDE.md → AGENTS.md / GEMINI.md.
+- Claude Code features without an equivalent here (PreCompact hook, task notifications, `/compact`) simply do not happen; carry on without them.

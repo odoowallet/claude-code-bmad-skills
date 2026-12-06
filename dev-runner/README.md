@@ -1,0 +1,182 @@
+# dev-runner
+
+Runs the stories of a planning handoff wave after wave, until the queue is empty. It is the
+dev-side companion of the `bmad` planning plugin: `bmad` plans and writes
+`handoff-manifest.json`; `dev-runner` executes it.
+
+## What a run does
+
+1. `/dev-runner-run` reads `<output>/handoff-manifest.json` and shows the plan: waves,
+   dependencies, models, test policy and test commands. You approve **once**.
+2. Rolling queue: each story whose dependencies are merged starts at once, in its own git
+   worktree, with one **developer** agent (sonnet / medium). At most `maxParallel` at a time.
+   A wave does not wait for the previous one to finish completely.
+3. Each finished story is reviewed by a **reviewer** agent (opus / medium, read-only). A
+   blocking finding gets one fix round and a re-review.
+4. Passed stories are merged `--no-ff` into the integration branch (local, in
+   `.worktrees/<branch>`). Then only the wave's conflict-zone tests run.
+5. **Merge conflict.** A **resolver** agent (sonnet) merges the integration branch into a
+   `resolve/<id>` branch and resolves the conflict, keeping both stories' intent. The
+   reviewer checks it, then it merges cleanly.
+6. **Failing test** after a merge or at the end: a **fixer** agent (sonnet) reproduces it,
+   finds the root cause and fixes it on `fix/<name>`. Reviewed, then merged. The story's
+   dependents wait until the fix lands.
+7. **Main moved:** `sync` merges main into the integration branch at the start and before
+   the final tests. Conflicts get the resolver and a review before the local commit, so the
+   final PR has no conflicts.
+8. A story that still fails after `fix_attempts`, needs a human decision, or fails review
+   twice is **parked** with a short note. The other stories go on and nobody is asked
+   mid-run.
+9. **UI evidence.** Every screen a story lists under `UI affected` is screenshotted:
+   - before (base branch) and after (integration branch), in each listed state and
+     viewport, with the project's own Playwright or Cypress;
+   - how each app starts (command, URL / port, login state, viewports) is **detected** from
+     the project's configs and shown in the plan for one confirmation;
+   - the images go to `<output>/evidence/`, with `index.md` per story;
+   - `runner.py evidence set APP start|url|login VALUE` fixes a wrong guess.
+10. At the end:
+   - the E2E targets once (`testPolicy.e2e`), then the full suite once;
+   - a **bug hunt**: an opus **bug-hunter** reads the whole batch for bugs between stories,
+     and the chosen findings get a fixer and a review;
+   - a report.
+
+   Then **finish** (`dev_runner.finish`):
+   - `pr` (default): no card and no extra question: the runner pushes behind Claude Code's one permission prompt (that prompt is the one OK, already named in the approval) and pushes the integration branch
+     (never forced) and opens the PR with a written description;
+   - `merged`: it also handles CI failures, review comments and conflicts with the base
+     until the PR is merged, by you, or by itself with `auto_merge: true`;
+   - `report`: it stops at the report and you push.
+
+   The PR's branch and target come from each epic's handoff, so nothing changes in
+   config.yaml from one epic to the next. To change them for one run, add `--pr-base`,
+   `--pr-branch` or `--finish` to the approval, or use `runner.py pr-config`.
+
+   **Tours and your walkthrough.** For each user journey the run touched (`journeys.md` from
+   planning), the evidence step also captures a **tour**: one screenshot per step, after the
+   demo data loads (`evidence.seed`). It writes `evidence/tours/<slug>.md` with a checkbox per
+   step. The card then stops on **walkthrough**, and you follow the tours by hand on the
+   running app. Tell Claude what surprised you: bugs get a fix, questions go back to planning.
+   `dev_runner.walkthrough` sets when this happens: `before-merge` (default), `before-pr` or
+   `off`. Developers write each journey's E2E at `e2e/journeys/<slug>.spec.ts` from its steps.
+
+   Every stop shows one card: done, missing, next step, continue or stop.
+   `/dev-runner-status` shows it too.
+
+Interrupted? Open a new session and type `/dev-runner-continue`. Merged stories are skipped.
+
+| Command | What it does |
+|---|---|
+| `/dev-runner-run` | the whole run, one approval |
+| `/dev-runner-continue` | resume after an interruption or after answering parked stories; act on the card |
+| `/dev-runner-finish` | from the report to the PR (and to the merge with `finish: merged`) |
+| `/dev-runner-status` | the table: stories, fixes, sync |
+| `/dev-runner-sync [branch]` | merge main, or the branch you name (`develop`, `release/x`), into the integration branch, resolving conflicts |
+| `/dev-runner-pr-fix <number>` | read a PR's open review comments, triage them once, fix the chosen ones, and draft replies (you push and post) |
+| `/dev-runner-bugs` | bug hunt over the batch, then fix the findings you pick |
+| `/dev-runner-fix <description>` | reproduce, root-cause and fix one bug you report |
+
+## Start it
+
+| | VS Code extension | Terminal (CLI) |
+|---|---|---|
+| Install | `/plugins` → Marketplaces: `bmad-method-harness` → Plugins: `dev-runner` | `/plugin install dev-runner@bmad-method-harness` |
+| New session | Command Palette → *Open in New Tab* | a new terminal, `claude` |
+| No prompts | pick **Auto** in the mode indicator under the prompt box | `claude --permission-mode auto` |
+| Run | `/dev-runner-run` | `/dev-runner-run` |
+
+## Configuration (`<output>/config.yaml`)
+
+```yaml
+dev_runner:
+  allow_all:            # empty = follow the machine file; true = approve every tool call without a
+                        #   prompt, except the safety floor; false = off here even if the machine says true
+  log: true             # log every allow_all decision to <output>/.local/dev-run/permission-log.jsonl
+  test_focused: ""      # e.g. "pixi run test {paths}" — asked once at approval when empty
+  test_e2e: ""          # e.g. "pixi run e2e"
+  test_full: ""         # e.g. "pixi run test"
+  test_build: ""        # compile / type check that runs before the full suite, e.g. "go vet ./..."
+  test_env: ""          # isolated test environments, e.g. "TEST_DB=app_{run}_test API_PORT={port:8092} REDIS_DB={lane}"
+                        #   {run} = this run's name, {lane} = the slot, {port:N} = N + lane × test_port_step
+  test_env_cleanup: ""  # drops this run's own test resources once the PR is merged; must name {run}
+  test_port_step: 100   # port offset between lanes
+  fix_attempts: 1       # automatic tries for a conflict or a failing test before parking
+  auto_fix_bugs: false  # true = fix critical / high bug-hunt findings without asking
+  sync_main: true       # merge main in at the start and before the final tests
+  sync_from: ""         # sync from this branch instead, e.g. develop
+  sync_base: before-pr  # after-pr = open the PR for review first, then sync the target, re-test, update the PR
+  post_pr_replies: false  # true = pr-fix may post the drafted replies after your OK
+  walkthrough: before-merge  # your hands-on walkthrough of the tours: before-merge | before-pr | off
+  finish: pr            # report | pr (one OK → push + open the PR) | merged (… until the PR is merged)
+  pr_base: ""           # empty (recommended): each epic's handoff names the PR target
+  pr_branch: ""         # empty: the handoff's integration branch, spelled as on the remote
+  pr_draft: false
+  auto_merge: false     # finish: merged only — merge when approved (or no review needed) and green
+  merge_method: merge   # merge | squash | rebase
+```
+
+**Test runs side by side.** `R test full|e2e` runs one long test at a time on the machine,
+across projects and tabs. To let several run at once, each run needs its own databases,
+ports and cache, or two epics would migrate and truncate the same database:
+
+1. `runner.py test-env detect` lists the variables the project's test setup reads. The AI
+   reads those files once, proposes a template, and lists names the project hard-codes. Those
+   are a project fix (a story or `runner.py fix`), never edited by the plugin.
+2. `runner.py test-env set '<template>'` writes `dev_runner.test_env` after your OK.
+   `runner.py test-env` shows it filled in for each lane.
+3. Set `test_parallel: 2` (or more) in `~/.claude/dev-runner.yaml`.
+
+`R test` fills the template in per run: `{run}` keeps each epic's databases apart, and
+`{lane}` / `{port:N}` keep the runs that go at the same time apart. It waits instead of
+starting when a value would match a running test, or when a port is held by another run's
+process. It warns about any other process on a port. A project without `test_env` keeps
+using slot 0 only, one run at a time. Only runs started through `R test` are isolated: the
+tests after each merge use the project's defaults.
+
+**Test targets.** Some acceptance criteria need more than the normal tests: an emulator, a
+simulator, a browser build, a real device. Planning lists the project's targets cheapest first
+(`testing.targets`) and gives each such AC the cheapest target that can prove it (the story's
+**Verify on** line). At the end `R test targets` runs the ones the merged stories need. A target
+with no command, or whose `check` fails here, is recorded as unverified: the PR still opens,
+with a **Not verified** checklist. A cheaper target is never run in its place.
+
+**On for the whole machine.** `runner.py allow-all on --machine` (or the
+`~/.claude/dev-runner.yaml` file with `allow_all: true`) turns allow_all on for every project.
+A project that sets `dev_runner.allow_all: false` in its config.yaml stays off; leave the value
+empty to follow the machine. Configs made before bmad 0.33.2 wrote `false` by default; blank it or
+run `runner.py allow-all on`. The session-start hook points this out when it happens. Projects
+without the planning plugin log to `~/.claude/dev-runner/logs/`. Check what applies where you
+are with `runner.py allow-all status`.
+
+allow_all also approves WebFetch / WebSearch and reads (Read / Glob / Grep) outside the project,
+so research and planning do not stall.
+
+**allow_all safety floor.** These are always asked, even in Auto mode:
+- `git push`, `reset --hard`, `clean -f`, branch deletion, history rewrites;
+- `rm -r` outside the project, `sudo`, `curl … | sh`, `dd`, `mkfs`, `chmod -R 777`;
+- `kubectl`, `terraform apply|destroy`, `helm` changes, `docker push`, package publish;
+- anything that posts to GitHub: `gh pr` / `gh issue` comment, review, create, merge, edit
+  or close; `gh api` with a write method or fields; `gh release`;
+- edits outside the project or the temp folder, and edits in `.git/` or
+  `.claude/settings*.json`;
+- reads of credential folders: `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.kube`, `~/.docker`,
+  `~/.config/gh`, `.netrc`, Keychains.
+
+Deny and ask rules in your settings still win. The runner's own state script is always
+approved.
+
+## Files
+
+- `<output>/.local/dev-run/state.json` holds the run state.
+- `report-<date>.md` is the end-of-run report. Its Decisions section records the planning
+  decisions (from `cq-log.md`) the run's stories cite or that apply to every story: the choice, who
+  chose it (you or the AI), why, the other options. Provisional ones are final; nothing to confirm.
+  In plain mode it has no planning ids.
+- `permission-log.jsonl` is the allow_all log.
+
+All three are local and git-ignored through `.git/info/exclude`. `sprint-status.yaml` story
+statuses follow the run: `in-progress` while a story runs, `review` once it is merged into
+the integration branch, `done` after your final PR.
+
+## License
+
+MIT. See `LICENSE`.

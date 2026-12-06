@@ -1,0 +1,26 @@
+# bmad on Antigravity: how to read its skills
+
+The skills and agents of this plugin were written for Claude Code. They still use Claude Code names. Read them with this table; everything else in them (what to do, what never to do) applies unchanged.
+
+**Plugin folder.** `${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}` is this plugin's folder. Run shell commands exactly as written. For `read_file`, expand it to the absolute path. If a session note names another folder, use that one.
+
+**Names.** Antigravity has no `plugin:` namespace, so skills and subagent types were renamed: `bmad:<x>` → `bmad-<x>` (`/bmad:prd` → `/bmad-prd`), `dev-runner:<x>` → `dev-runner-<x>`, `bmad-cq-gate:cq-gate` → `cq-gate`, `pixi-env:pixi-env` → `pixi-env`. Script output may still print the old form; read it the same way.
+
+**Tools.**
+- Read / Glob / Grep → `read_file`, or a read-only `run_command` (ls, find, grep). Edit / MultiEdit → `edit_file`. Write → `write_file`. Bash → `run_command`. WebSearch / WebFetch → `search_web`.
+- AskUserQuestion → `ask_question` with the same options. TodoWrite → `manage_task`.
+- Agent / Task tool with `subagent_type: "X"` → `invoke_subagent`, TypeName = X renamed as above, Prompt = the prompt. "Spawn N agents in one message" → one `invoke_subagent` call with N entries. `run_in_background: true` → the same call; then wait for their messages instead of polling. SendMessage to a running agent → `send_message`.
+- `model: sonnet / opus / haiku` and `effort` → each agent already has its model (sonnet → flash, opus → pro, haiku → flash_lite). Never pick a model yourself; ignore effort.
+- A skill marked `context: fork` → run it inside a subagent and relay its result.
+
+**Claude Code surface.** Translate these when you talk to the user:
+- Permission modes (Manual / Edit automatically / Auto / Plan, Shift+Tab, `claude --permission-mode …`) → the permission preset in the message box: Request Review / Default / Auto / Turbo. CLI: `agy`, permissions in `~/.gemini/antigravity-cli/settings.json`.
+- `.claude/settings*.json` allow / deny rules → Antigravity permissions (`command(...)`, `read_file(...)`, `write_file(...)`). Never create `.claude/` files for the user here.
+- "Open in New Tab" / a new Claude session → a new conversation in the Agent Manager (or a new `agy` session). `/plugins` → `agy plugin`. CLAUDE.md → AGENTS.md / GEMINI.md.
+- Claude Code features without an equivalent here (PreCompact hook, task notifications, `/compact`) simply do not happen; carry on without them.
+
+**bmad specifics.**
+- Validate / review steps go to the `bmad-readiness-auditor` subagent (model pro); `bmad-story-author` and `bmad-epic-scoper` run on flash. `bmad-readiness-check` runs the whole gate inside `bmad-readiness-auditor`.
+- `bmad-preflight` reads Claude Code settings. Here, instead of writing `.claude/settings.local.json`, tell the user which Antigravity permission preset to pick (Auto for planning and parallel runs) and which `command(...)` rules to allow. It still never turns on a bypass mode.
+- `bmad-night`: keep the Antigravity window and this conversation open overnight. The Stop hook keeps the night going exactly as in Claude Code.
+- This plugin plans and orchestrates; it never writes application code, runs tests, builds or reviews an implemented diff. The handoff to the dev side is `handoff-manifest.json` (dev-runner).

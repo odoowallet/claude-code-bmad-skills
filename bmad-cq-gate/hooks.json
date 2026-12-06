@@ -1,0 +1,31 @@
+{
+  "bmad-cq-gate": {
+    "enabled": true,
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "bash ./hooks/agy/run.sh SessionStart",
+        "timeout": 10
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "bash ./hooks/agy/run.sh PreInvocation",
+        "timeout": 10
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "edit_file|write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ./hooks/agy/run.sh PreToolUse",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
