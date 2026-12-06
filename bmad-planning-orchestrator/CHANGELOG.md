@@ -4,6 +4,18 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.41.0] — 2026-12-06
+
+### Added: Google Antigravity (Gemini) edition
+- `antigravity/build.py` generates an Antigravity edition of all four plugins (bmad,
+  dev-runner, bmad-cq-gate, pixi-env) from the Claude Code sources: Antigravity plugin.json,
+  skills renamed `bmad-<x>` / `dev-runner-<x>`, agents on flash (plan / implement) and pro
+  (review), an always-on `rules/AGENTS.md` that maps Claude Code tool names, and the original
+  hook scripts run through a hook adapter. `antigravity/publish.sh` commits it to the
+  `antigravity` branch; `install.sh` there installs it with `agy plugin install`.
+- Session start no longer writes `.claude/settings.local.json` when run by Antigravity
+  (`BMAD_HOST=antigravity`). Nothing changes for Claude Code.
+
 ## [0.40.1] — 2026-12-06
 
 ### Fixed: Windows (Git Bash)

@@ -55,6 +55,17 @@ where they cannot run. If Git Bash is installed somewhere unusual, set
 `CLAUDE_CODE_GIT_BASH_PATH` (e.g. `C:\Program Files\Git\bin\bash.exe`) in your settings `env`.
 Native Windows and WSL both work; see [Troubleshooting › Windows](docs/troubleshooting.md#windows).
 
+**Google Antigravity (Gemini):** a generated edition of all four plugins lives on the
+`antigravity` branch:
+
+```bash
+git clone --branch antigravity --single-branch https://github.com/odoowallet/claude-code-bmad-skills.git bmad-antigravity
+cd bmad-antigravity && ./install.sh
+```
+
+Skills are named `/bmad-prd`, `/dev-runner-run`, … there. See
+[antigravity/README.md](antigravity/README.md) for how the edition is built.
+
 ---
 
 ## What you get

@@ -163,6 +163,17 @@ There are no `install-v6.sh/ps1` scripts anymore. Version is pinned in
 `plugin.json` (bump it to ship updates) and the CHANGELOG records which upstream
 BMAD v6.x the release tracks.
 
+### Antigravity (Gemini) edition
+
+`antigravity/build.py` generates an Antigravity edition of all four plugins from these sources
+into `dist/antigravity/` (gitignored); `antigravity/publish.sh` commits it to the orphan
+branch `antigravity` (never pushes). Never edit the generated edition: fix the Claude Code
+source or the converter. Hooks run unchanged through `hooks/agy/adapter.py`; a script that must
+not do something on Antigravity (e.g. write `.claude/` files) checks `BMAD_HOST=antigravity`.
+New hook events, Claude tool names or Claude-only UI wording need a line in the converter /
+`antigravity/rules/common.md` — see `antigravity/README.md`. Run the build after changing a
+plugin: it validates names, description length (≤ 1024), and leftover `${CLAUDE_PLUGIN_ROOT}`.
+
 ## Attribution (non-negotiable)
 
 The BMAD Method™ and all its concepts belong to the **BMAD Code Organization**
