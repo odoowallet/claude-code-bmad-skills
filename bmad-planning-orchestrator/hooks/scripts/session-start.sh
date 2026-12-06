@@ -65,9 +65,11 @@ fi
 
 
 # Permissions: create / complete .claude/settings.local.json so planning runs do not stall
-# on prompts (silent when nothing changes; off with permissions.auto_setup: false)
+# on prompts (silent when nothing changes; off with permissions.auto_setup: false).
+# Not on Antigravity (BMAD_HOST=antigravity, set by its hook adapter): no .claude/ files there.
 PR_ROOT="${CLAUDE_PLUGIN_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
-bash "$PR_ROOT/scripts/py.sh" "$PR_ROOT/skills/preflight/scripts/preflight.py" --auto 2>/dev/null
+[ "${BMAD_HOST:-}" = "antigravity" ] || \
+  bash "$PR_ROOT/scripts/py.sh" "$PR_ROOT/skills/preflight/scripts/preflight.py" --auto 2>/dev/null
 
 # One-line CQ summary (silent when there are no Open / Provisional CQs)
 CQ_LOG="${OUTPUT_FOLDER}/cq-log.md"
