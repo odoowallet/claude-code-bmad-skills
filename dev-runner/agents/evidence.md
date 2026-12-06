@@ -17,7 +17,7 @@ The brief gives the path of `evidence-plan.json`. It holds:
 
 1. **Dependencies.** If the app folder in that worktree has no `node_modules`, run the
    project's own install once: `npm ci`, `pnpm install --frozen-lockfile`, `yarn install
-   --frozen-lockfile`, or the pixi task. Never a global install.
+   --frozen-lockfile`, or the pixi task, with the quiet flags below. Never a global install.
 2. **Write one capture spec** in `<app folder>/.dev-runner-evidence/capture.spec.ts` (or
    `.js` to match the project) and a small `playwright.config` beside it:
    - `testDir` is that folder and `use.baseURL` is the plan's url;
@@ -38,7 +38,7 @@ The brief gives the path of `evidence-plan.json`. It holds:
    4. Wait for the network to go idle and for the main content.
    5. `page.screenshot({ path: <evidence_dir>/<file>, fullPage: true })`.
 4. **Run** with the project's runner from the app folder, one command per call, for example
-   `npx playwright test -c .dev-runner-evidence/playwright.config.ts` or its `pixi run`
+   `npx playwright test -c .dev-runner-evidence/playwright.config.ts --reporter=line --quiet` or its `pixi run`
    form. A missing browser → `npx playwright install chromium` once, inside the project.
 5. **An app with no Playwright or Cypress of its own** (tool `none`): use the Playwright of
    another app in the repo, pointed at this app's URL, with `webServer` starting this app.
@@ -63,6 +63,23 @@ A tour is one journey walked like a person would, with one screenshot after each
    - stop that tour;
    - report the step number and what you saw. That is a finding, not a failure of yours.
 5. Mock nothing in a tour. It shows the real app with the demo data.
+
+## Keep the output small
+
+Command output is what this job spends its tokens on, not the screenshots. So:
+- **Never open a screenshot** with Read. Check that the file exists (`ls -la <evidence_dir>`),
+  nothing more.
+- **Install quietly**: `npm ci --no-audit --no-fund --loglevel=error`, `pnpm install
+  --frozen-lockfile --reporter=silent`, `yarn install --frozen-lockfile --silent`. Skip it when
+  `node_modules` exists.
+- **Run Playwright quietly**: `--reporter=line --quiet`. Leave `webServer.stdout` at its default
+  (`ignore`); never set it to `pipe`.
+- **A real id for a dynamic route**: one request cut short (`curl -s <api> | head -c 1500`) or
+  a locator in the spec. Never dump a whole page or API response.
+- **A failure**: read only what the line reporter printed. Need more? Run that one test again
+  (`-g "<title>"`), not the whole spec.
+- **Never** `cat` a server log, a lockfile, `package.json` in full or a built bundle. Read only
+  the lines you need (Read with offset / limit, or `grep`).
 
 ## Rules
 

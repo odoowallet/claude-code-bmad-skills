@@ -2924,7 +2924,8 @@ def cmd_evidence(args):
     for pr_ in problems:
         print("  ! " + pr_)
     emit_brief("evidence", "evidence", f"""Capture UI evidence from the plan {os.path.join(STATE_DIR, 'evidence-plan.json')}
-(apps, worktrees, shots and target files). Follow your agent instructions.
+(apps, worktrees, shots and target files). Follow your agent instructions, including "Keep the output small":
+never open a screenshot, install and run Playwright with the quiet flags, never dump logs or whole responses.
 Reply format: shots taken / missing (with reason), the URL really used per app, anything mocked,
 and per tour: steps reached / the step it stopped at and why.""")
     print("Then: `runner.py evidence index`.")
