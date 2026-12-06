@@ -1,5 +1,20 @@
 # Changelog — dev-runner
 
+## [0.17.0] — 2026-12-06
+
+### Changed: a large tab finishes its agents before it hands the run over
+- Agents belong to the tab that started them, so a new tab could not see them. The hand-over
+  waited for a moment with nothing in flight, which a rolling wave run almost never has: users
+  opened a new tab while agents ran and lost sight of them.
+- Now, past `dev_runner.context_warn` with agents running, the Stop hook **drains** the tab: it writes
+  `<output>/.local/dev-run/handoff.json`, `runner.py next` starts no new story, and the work in flight
+  (review, merge, tests, their fixes) finishes in that tab. When nothing is in flight, `runner.py
+  next-step` shows the new `handoff` card and the session tells the user to open a new tab.
+- `runner.py init` in the next tab (`/dev-runner:continue`) ends the hand-over. `runner.py status`
+  shows `hand-over: waiting for N agent(s)`.
+- The hand-over now comes as soon as the agents are done, not 50k tokens later.
+- `dev_runner.auto_handoff: false` keeps the old plain message.
+
 ## [0.16.2] — 2026-12-06
 
 ### Fixed: Windows (Git Bash)

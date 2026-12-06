@@ -161,6 +161,23 @@ OUT, OUT_REL = out_dir()
 STATE_DIR = os.path.join(OUT, ".local", "dev-run")
 STATE = os.path.join(STATE_DIR, "state.json")
 MANIFEST = os.path.join(OUT, "handoff-manifest.json")
+# written by hooks/scripts/context_watch.py when a tab's conversation got large while agents run:
+# the tab drains (starts no new story), then hands the run over; `init` in the next tab clears it
+HANDOFF = os.path.join(STATE_DIR, "handoff.json")
+
+
+def handoff_pending():
+    try:
+        return json.load(open(HANDOFF, encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def in_flight(st):
+    """Agents of this run that are working now: stories, fixes, a sync being resolved."""
+    return (sum(1 for s in st["stories"].values() if s["status"] in RUNNING)
+            + sum(1 for f in (st.get("fixes") or {}).values() if f.get("status") in ("fixing", "resolving"))
+            + (1 if (st.get("sync") or {}).get("status") in ("conflict", "resolving") else 0))
 
 
 def git(*args, cwd=None, check=False):
@@ -255,6 +272,9 @@ def cmd_init(_args):
         print(f"missing {OUT_REL}/handoff-manifest.json — in the planning session run "
               "bmad:parallel-plan, then bmad:handoff")
         return 1
+    if handoff_pending():
+        os.remove(HANDOFF)
+        print("hand-over done: this tab drives the run now")
     m = json.load(open(MANIFEST, encoding="utf-8"))
     ver = str(m.get("schemaVersion", "1.0"))
     rp, tp, mp = m.get("runPolicy") or {}, m.get("testPolicy") or {}, m.get("modelPolicy") or {}
@@ -626,6 +646,13 @@ def cmd_next(_args):
         return 0
     ss = st["stories"]
     busy = sum(1 for s in ss.values() if s["status"] in RUNNING)
+    h = handoff_pending()
+    if h:
+        print("[]")
+        print(f"hand-over pending (this tab's conversation is about {h.get('tokens', '?')}k tokens): start no new "
+              f"story here. Finish the {in_flight(st)} piece(s) of work in flight (review, merge, tests, their fixes), "
+              "then `runner.py next-step` shows the hand-over card", file=sys.stderr)
+        return 0
     free = max(0, st["maxParallel"] - busy)
     pend = set(st.get("pending") or [])
     ready = [sid for sid, s in sorted(ss.items(), key=lambda kv: (kv[1]["wave"] or 0, kv[1]["short"]))
@@ -1409,7 +1436,9 @@ def cmd_status(args):
             f"{count.get('failed', 0) + count.get('test-failed', 0)} failed"
             + (f" · {count.get('conflict', 0)} in conflict" if count.get("conflict") else "")
             + (f" · fixes {sum(1 for f in st.get('fixes', {}).values() if f.get('status') == 'merged')}"
-               f"/{len(st.get('fixes', {}))} merged" if st.get("fixes") else ""))
+               f"/{len(st.get('fixes', {}))} merged" if st.get("fixes") else "")
+            + ((f" · hand-over: waiting for {in_flight(st)} agent(s), no new story starts" if in_flight(st)
+                else " · hand-over: open a new tab → /dev-runner:continue") if handoff_pending() else ""))
     if "--line" in args:
         print(line)
         return 0
@@ -2583,6 +2612,9 @@ STEP_TEXT = {
     "approve": "show the plan and get the one approval (R plan, R approve)",
     "approve-new": "new stories wait for the user's OK (R plan lists them)",
     "waves": "run the loop: R next → developer agents → review → R merge → tests",
+    "handoff": "hand the run over: this tab's conversation is large and nothing is in flight now. Tell the user in "
+               "ONE line to open a new tab, choose Auto and type /dev-runner:continue (the run state is in files, "
+               "nothing is lost). Start nothing more in this tab",
     "conflicts": "resolve each conflict: R resolve ID + resolver agent",
     "fix-tests": "a final test failed: R fix + fixer agent, merge-fix, run it again",
     "done-report": "the run is done: the user pushes and opens the PR (dev_runner.finish: report)",
@@ -2632,6 +2664,8 @@ def next_step(st, online=True):
         return "approve", False, done, missing
     if st.get("pending"):
         return "approve-new", False, done, missing
+    if handoff_pending() and not in_flight(st) and not fin.get("merged_at"):
+        return "handoff", False, done, missing
     pend = set(st.get("pending") or [])
     if any(s["status"] in RUNNING for s in ss.values()) or any(
             s["status"] == "queued" and sid not in pend and deps_ok(st, s) for sid, s in ss.items()):
@@ -2708,7 +2742,9 @@ def cmd_next_step(args):
     if s and st.get("finish", {}).get("pr"):
         print("PR:      " + snap_line(s) + f" · {s.get('url', '')}")
     print("Next:    " + text)
-    if not auto and code not in ("merged", "done-report"):
+    if code == "handoff":
+        print("Choose:  new tab → Auto → /dev-runner:continue")
+    elif not auto and code not in ("merged", "done-report"):
         print("Choose:  continue (/dev-runner:continue) · stop here")
     return 0
 

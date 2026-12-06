@@ -701,7 +701,7 @@ Khi mở phiên mới, nếu còn lượt chạy dở, Claude sẽ nhắc.
 - Agent ghi báo cáo đầy đủ vào `bmad-output/.local/dev-run/reports/` và chỉ trả về tối đa 5 dòng.
 - Phần dặn việc cho agent nằm trong file (`…/briefs/`), không dán vào hội thoại.
 - Phiên điều phối mỗi bước chỉ viết một dòng tiến độ.
-- Khi phần hội thoại vượt khoảng 150k token (`dev_runner.context_warn`), cuối lượt sẽ có nhắc *"mở tab mới và gõ /dev-runner:continue"*. Trạng thái nằm trong file nên không mất gì.
+- Khi phần hội thoại vượt khoảng 150k token (`dev_runner.context_warn`), tab đang chạy **ngừng bắt đầu story mới** và để các agent đang chạy làm xong ngay trong tab đó (agent thuộc về tab đã tạo ra nó, tab mới không thấy). Xong hết, tab hiện thẻ bàn giao: lúc đó mới mở tab mới, chọn Auto và gõ `/dev-runner:continue`. Đừng mở tab mới khi còn agent đang chạy. Trạng thái nằm trong file nên không mất gì.
 
 **Làm thêm task giữa chừng.** Lập kế hoạch ở phiên `bmad`, rồi để `dev-runner` chạy tiếp. Không bảo agent dev tự làm thêm ngoài kế hoạch.
 
