@@ -4,6 +4,23 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.42.0] — 2026-12-07
+
+### Changed: `bmad:bpm` draws business processes as BPMN 2.0
+- BP maps are now BPMN: each `BP-NNN-<slug>.md` ends with a `## BPMN model` (JSON: lanes,
+  external participants, typed tasks, gateways with labeled branches, boundary / timer /
+  message events, message flows). `scripts/bpmn_build.py` turns it into
+  `BP-NNN-<slug>.bpmn` (BPMN 2.0 XML with layout) and one `bpmn-viewer.html` for all
+  processes (pan / zoom; click a step to see its explanation, rule and source). The `.bpmn`
+  opens in Camunda Modeler, the VS Code "BPMN Editor" extension or demo.bpmn.io.
+- Every BPMN element carries its Steps / Exceptions row as documentation.
+- `bpm_check.py` checks the BPMN model (lanes, ids, reachable nodes, end events, labeled
+  gateway branches), step numbers against the Steps table, and a stale `.bpmn`.
+- Lifecycles (LC) and integrations (INT) stay Mermaid. Old Mermaid BP maps: say "convert to
+  BPMN" / "chuyển sang BPMN".
+- Docs export (`brownfield.publish: export`) also writes each BP's `.bpmn`, rebuilt from the
+  cleaned text, and `bpmn-viewer.html`.
+
 ## [0.41.0] — 2026-12-06
 
 ### Added: Google Antigravity (Gemini) edition

@@ -16,6 +16,7 @@ formats. This script does the deterministic parts:
 
 Docs export (deterministic transform, nothing else in the repo is touched):
   <output>/business-processes/*.md → <export_docs_dir>/business-processes/
+    (+ each BP's .bpmn rebuilt from the exported text, and bpmn-viewer.html)
   <output>/threat-model.md          → <export_docs_dir>/security/threat-model.md
   <output>/security/*.md (bmad:cybersec: security-review, compliance-matrix,
                                        abuse-cases) → <export_docs_dir>/security/
@@ -30,11 +31,16 @@ PLANNING ONLY: writes planning documents; never touches code.
 """
 import glob
 import hashlib
+import html
 import os
 import re
 import subprocess
 import sys
 from datetime import datetime, timezone
+
+# the BPMN builder of bmad:bpm (same plugin) rebuilds .bpmn diagrams for exported BP maps
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "bpm", "scripts"))
+import bpmn_build  # noqa: E402
 
 ROOT = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
 BMAD_ONLY = r"(decision-log|cq-log|advisory-log|lessons-learned|prd|addendum|architecture|tech-spec|project-context|project-brain|sdd-map|sprint-status|SPEC|epics)\.md|sprint-status\.yaml|handoff-manifest\.json"
@@ -238,10 +244,31 @@ def main():
             print("Nothing to export (no business-processes/ maps, no threat-model.md, no security/ files).")
             return 0
         t = titles(out_dir)
-        changes = []
+        items, diagrams = [], []
         for src, dst_rel in pairs:
             src_rel = os.path.relpath(src, ROOT)
             new = transform(open(src, encoding="utf-8").read(), t, src_rel)
+            items.append((dst_rel, new))
+            # BP maps: the BPMN diagram is rebuilt from the exported (cleaned) text
+            if os.path.basename(src).startswith("BP-") and "## BPMN model" in new:
+                try:
+                    xml, _ = bpmn_build.build_xml(new, declaration=False)
+                except ValueError as e:
+                    print("  ! %s: BPMN model has errors — .bpmn not exported (%s)" % (dst_rel, str(e)[:120]))
+                    continue
+                b_rel = dst_rel[:-3] + ".bpmn"
+                items.append((b_rel, "<!-- generated:%s -->\n%s" % (key(src_rel[:-3] + ".bpmn"), xml)))
+                diagrams.append((os.path.basename(b_rel), xml))
+        if diagrams:
+            named = []
+            for f, x in diagrams:
+                m = re.search(r'<bpmn:participant id="Pool_[^"]*" name="([^"]*)"', x)
+                named.append((f, html.unescape(m.group(1)) if m else f, x))
+            items.append((os.path.join(docs, "business-processes", "bpmn-viewer.html"),
+                          "<!-- generated:%s -->\n%s" % (key("business-processes/bpmn-viewer.html"),
+                                                          bpmn_build.viewer_html(named))))
+        changes = []
+        for dst_rel, new in items:
             dst = os.path.join(ROOT, dst_rel)
             old = open(dst, encoding="utf-8").read() if os.path.isfile(dst) else None
             if old is not None and not old.startswith("<!-- generated:"):

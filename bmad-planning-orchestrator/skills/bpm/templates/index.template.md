@@ -15,9 +15,13 @@ flowchart LR
 
 ## Maps
 
+Open [bpmn-viewer.html](bpmn-viewer.html) in a browser to see every process diagram (BPMN):
+click a step for its explanation and source. Each `.bpmn` also opens in Camunda Modeler,
+the VS Code "BPMN Editor" extension or demo.bpmn.io.
+
 | ID | Name | Kind | Status | Actors / systems | File |
 |----|------|------|--------|------------------|------|
-| BP-001 | {{…}} | process | as-is | {{…}} | [BP-001-{{slug}}.md](BP-001-{{slug}}.md) |
+| BP-001 | {{…}} | process | as-is | {{…}} | [BP-001-{{slug}}.md](BP-001-{{slug}}.md) · [.bpmn](BP-001-{{slug}}.bpmn) |
 | LC-001 | {{Order}} | lifecycle | as-is | — | [LC-001-{{entity}}.md](LC-001-{{entity}}.md) |
 | INT-001 | {{Payment gateway}} | integration | as-is | {{…}} | [INT-001-{{slug}}.md](INT-001-{{slug}}.md) |
 
