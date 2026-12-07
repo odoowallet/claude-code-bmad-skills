@@ -74,6 +74,7 @@ Nhóm nhỏ thì một người có thể kiêm nhiều vai, nhưng mỗi phần
 | Chạy cả epic | `/dev-runner:run` |
 | Chạy tiếp, duyệt story mới | `/dev-runner:continue` |
 | Sửa một bug | `/dev-runner:fix <mô tả>` |
+| Quay video flow chính với dữ liệu mẫu | `/dev-runner:tour` |
 | PR cuối bị conflict | `/dev-runner:sync`, hoặc `/dev-runner:sync <nhánh>` khi PR vào `develop` / `release/…` |
 | Có comment review trên PR | `/dev-runner:pr-fix <số PR>`: phân loại, duyệt một lần, sửa, soạn câu trả lời |
 
@@ -87,7 +88,8 @@ QA vào cuộc **từ lúc lập kế hoạch**, không phải đợi code xong 
 | Giai đoạn | QA làm gì | Ở đâu |
 |---|---|---|
 | Yêu cầu | Soát từng AC: kiểm được không, có đo được không, thiếu trường hợp lỗi hay rỗng không | `prd.md`, AC của story |
-| Hành trình | Cùng PO viết 3–7 **hành trình người dùng**, mỗi hành trình có người dùng cụ thể, dữ liệu thật, các bước "làm gì → thấy gì" và các nhánh lỗi. Đây là kịch bản nghiệm thu và là nguồn của E2E | `bmad:journeys` → `journeys.md` |
+| Hành trình | Cùng PO viết 3–7 **hành trình người dùng**, mỗi hành trình có người dùng cụ thể, dữ liệu thật, các bước "làm gì → thấy gì" và các nhánh lỗi. Đây là kịch bản nghiệm thu và là nguồn của E2E. App có sẵn: `bmad:journeys` from code tìm flow chính trong code | `bmad:journeys` → `journeys.md` |
+| Xem app chạy | Quay video từng hành trình với dữ liệu mẫu, có chú thích từng bước, rồi tự đi lại bằng tay | `/dev-runner:tour` → `evidence/tours/index.html` |
 | Chia story | Duyệt mục **Testing**: cách test từng AC, ca biên, dữ liệu mẫu, dòng **E2E affected**, dòng **Security tests** | file story |
 | Chính sách test | Chốt trong `config.yaml`: `testing.e2e` (scope, when, full_on), `testing.final_pr_requirements` (test dự án bắt buộc), `testing.nightly_ci` | `config.yaml` |
 | Cổng kiểm tra | Story thiếu dòng Run policy, test policy rỗng trong khi dự án có quy định test → không cho qua | `bmad:readiness-check` |

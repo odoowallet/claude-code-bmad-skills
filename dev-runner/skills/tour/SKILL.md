@@ -1,0 +1,48 @@
+---
+name: tour
+description: |
+  Film the app's main flows end to end: for each user journey (journeys.md from planning) it
+  starts the app, loads the demo data, walks the journey step by step with the project's own
+  Playwright and records a video with a caption per step, plus a screenshot per step and a
+  checklist to follow by hand. Works on any checkout, no dev run needed (an existing app, or
+  after a run). Use when the user types /dev-runner:tour or says "quay video flow chính",
+  "quay film e2e", "chạy full ứng dụng từng bước", "demo từng bước với dữ liệu mẫu", "record
+  the journeys", "film the main flow", "video walkthrough", "show the app step by step".
+  Never edits application code, never pushes.
+allowed-tools: Bash, Read, Agent
+effort: medium
+---
+
+# Tour — film each journey on the running app
+
+Talk to the user in `languages.communication` from the project's config.yaml. Runner output
+and agent replies are English; translate them when you relay them.
+
+`R` = `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/runner.py"`.
+Write every `R …` out in full, as its own shell call. Long commands follow "Long commands" in
+`${CLAUDE_PLUGIN_ROOT}/skills/run/SKILL.md`.
+
+1. **Journeys first.** The tour films `<output>/journeys.md`. None → stop and tell the user
+   to write them in the planning tab: `bmad:journeys` (new work) or `bmad:journeys` **From
+   code** (an existing app: it finds the main flows in the code and the demo data in the seeds).
+2. **Plan.** `R tour plan` films every journey; give ids or slugs to film some
+   (`R tour plan J-01 J-03`). Options: `--no-video` (screenshots only), `--slow 600` (slower
+   actions; default 400 ms), `--dir <path>` (another checkout, e.g. the run's integration
+   worktree `.worktrees/<integration>`).
+3. **Show the plan and get one OK.** Relay: the journeys and steps, how each app starts and its
+   URL, whether it is already running (reused), the login, and the **demo data command**: it
+   writes to the app's local data, so the user must agree. Wrong port or start command →
+   `R evidence set <app> url|start <value>`, then plan again.
+4. **Film.** Spawn `subagent_type: "dev-runner:evidence"` with the printed `agent prompt:` line.
+   It reads the plan, runs the seed once, writes and runs the capture spec, saves the video,
+   step times and screenshots.
+5. **Index.** `R tour index`: converts each video to mp4 when ffmpeg is installed (else the
+   `.webm` stays: Chrome, Edge, Firefox and VS Code play it), writes `evidence/tours/<slug>.md`
+   (checklist + video link; your ticks are kept) and `evidence/tours/index.html`.
+6. **Report, short:** per journey, steps reached or where it stopped and why; the paths to
+   open: `evidence/tours/index.html` in a browser (video beside the step list; click a step
+   to jump there) and the `.md` checklists. A journey that stopped is a finding: a bug →
+   `/dev-runner:fix` (needs a run) or `bmad:investigate`; a journey that no longer matches the
+   app → planning tab (`bmad:journeys` Update).
+
+Everything goes under `<output>/evidence/` (git-ignored). Nothing is committed or pushed.

@@ -8,8 +8,11 @@ parse_ui(text)           the story's `UI affected` line → [{app, route, states
 shots(...)               the screenshot list for a batch: story × screen × state × viewport ×
                          before / after (+ the reference screen once)
 index_md(...)            evidence/index.md from the PNGs that exist
+tour_md / tours_html     evidence/tours/<slug>.md (checklist per step) and tours/index.html (each
+                         tour's video with a clickable step list, when a video was recorded)
 """
 import glob
+import html
 import json
 import os
 import re
@@ -322,6 +325,43 @@ def tour_shots(journeys, apps):
     return out, problems
 
 
+def tour_video(ev_dir, slug_):
+    """The recorded video of a tour, relative to evidence/tours/ (mp4 preferred), or ''."""
+    for ext in ("mp4", "webm"):
+        if os.path.isfile(os.path.join(ev_dir, "tours", slug_, "tour." + ext)):
+            return f"{slug_}/tour.{ext}"
+    return ""
+
+
+def tour_times(ev_dir, slug_):
+    """tours/<slug>/steps.json written by the tour test: [{"n": 1, "t": 0.0}, …] (seconds into the video)."""
+    try:
+        data = json.load(open(os.path.join(ev_dir, "tours", slug_, "steps.json"), encoding="utf-8"))
+        return {int(x["n"]): float(x["t"]) for x in data if "n" in x and "t" in x}
+    except (OSError, ValueError, TypeError, KeyError):
+        return {}
+
+
+def video_lines(ev_dir, j):
+    v = tour_video(ev_dir, j["slug"])
+    if not v:
+        return []
+    return ["## Video", "", f"[▶ {v}]({v}) — the whole journey played on the app with the demo data, one caption",
+            "per step. With steps and jump links: [index.html](index.html).", ""]
+
+
+def add_video(path, ev_dir, j):
+    """Add the Video section to a tour file that already exists (keeps the user's ticks)."""
+    t = open(path, encoding="utf-8").read()
+    lines = video_lines(ev_dir, j)
+    if not lines or "## Video" in t:
+        return False
+    i = t.find("## Before you start")
+    t = t[:i] + "\n".join(lines) + "\n" + t[i:] if i >= 0 else t.rstrip() + "\n\n" + "\n".join(lines) + "\n"
+    open(path, "w", encoding="utf-8").write(t)
+    return True
+
+
 def tour_md(ev_dir, j, apps, seed):
     """evidence/tours/<slug>.md — the guided tour a person follows by hand (checkbox per step)."""
     app_names = []
@@ -330,7 +370,7 @@ def tour_md(ev_dir, j, apps, seed):
         if a not in app_names:
             app_names.append(a)
     lines = [f"# Tour: {j['title']}", "",
-             f"**Who:** {j['persona'] or '—'} · **Goal:** {j['goal'] or '—'}", "",
+             f"**Who:** {j['persona'] or '—'} · **Goal:** {j['goal'] or '—'}", ""] + video_lines(ev_dir, j) + [
              "## Before you start", ""]
     for name in app_names:
         a = next((x for x in apps if x["app"] == name), apps[0] if len(apps) == 1 else None)
@@ -358,3 +398,90 @@ def ticks(path):
     except OSError:
         return 0, 0
     return len(re.findall(r"^\s*- \[[xX]\]", t, re.M)), len(re.findall(r"^\s*- \[[ xX]\]", t, re.M))
+
+
+def tours_html(ev_dir, journeys, title="Tours"):
+    """evidence/tours/index.html: per tour its video (if any) with the steps beside it; click a step to
+    jump the video there; the step's screenshot shows under it. Opens from disk, no server, no CDN."""
+    tours = []
+    for j in journeys:
+        times = tour_times(ev_dir, j["slug"])
+        steps = []
+        for s in j["steps"]:
+            img = f"{j['slug']}/{s['n']:02d}.png"
+            steps.append({"n": s["n"], "do": s["do"], "expect": s["expect"], "screen": s["screen"],
+                          "t": times.get(s["n"]), "img": img if os.path.isfile(os.path.join(ev_dir, "tours", img)) else ""})
+        tours.append({"slug": j["slug"], "title": j["title"], "persona": j.get("persona", ""), "goal": j.get("goal", ""),
+                      "data": j.get("data", ""), "video": tour_video(ev_dir, j["slug"]), "steps": steps,
+                      "md": f"{j['slug']}.md"})
+    data = json.dumps(tours, ensure_ascii=False).replace("</", "<\\/")
+    return """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>%(title)s</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { margin: 0; font: 14px/1.5 system-ui, sans-serif; color: #1d2733; background: #f6f7f9; }
+  header { padding: 10px 16px; background: #fff; border-bottom: 1px solid #d8dde3; display: flex; gap: 12px; align-items: center; }
+  header h1 { font-size: 16px; margin: 0; }
+  select { font: inherit; padding: 3px 8px; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; padding: 16px; }
+  .card { background: #fff; border: 1px solid #d8dde3; border-radius: 8px; padding: 12px 14px; }
+  video { width: 100%%; border-radius: 6px; background: #000; }
+  .meta { color: #5b6672; margin: 8px 0 0; }
+  ol { margin: 0; padding: 0; list-style: none; }
+  li { padding: 8px 10px; border-radius: 6px; cursor: pointer; border: 1px solid transparent; }
+  li:hover { background: #f0f3f6; }
+  li.on { border-color: #2f6fde; background: #eef4ff; }
+  li b { display: block; }
+  li span { color: #5b6672; font-size: 13px; }
+  .shot { width: 100%%; margin-top: 12px; border: 1px solid #d8dde3; border-radius: 6px; }
+  .none { color: #5b6672; padding: 40px; text-align: center; border: 1px dashed #c4cbd3; border-radius: 6px; }
+</style>
+</head>
+<body>
+<header><h1>%(title)s</h1><select id="pick"></select><a id="md">checklist</a></header>
+<main>
+  <section class="card"><div id="player"></div><p class="meta" id="meta"></p><img id="shot" class="shot" alt="" hidden></section>
+  <aside class="card"><ol id="steps"></ol></aside>
+</main>
+<script>
+const TOURS = %(data)s;
+const pick = document.getElementById('pick');
+TOURS.forEach((t, i) => { const o = document.createElement('option'); o.value = i; o.textContent = t.title; pick.appendChild(o); });
+let video = null;
+function el(tag, text) { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; return e; }
+function select(t, i) {
+  const s = t.steps[i];
+  document.querySelectorAll('#steps li').forEach((li, k) => li.classList.toggle('on', k === i));
+  const shot = document.getElementById('shot');
+  shot.hidden = !s.img; if (s.img) shot.src = s.img;
+}
+function show(k) {
+  const t = TOURS[k];
+  const p = document.getElementById('player'); p.innerHTML = '';
+  if (t.video) { video = el('video'); video.src = t.video; video.controls = true; p.appendChild(video); }
+  else { video = null; p.appendChild(el('div', 'No video recorded for this tour. Use the steps and screenshots.')).className = 'none'; }
+  document.getElementById('meta').textContent = [t.persona && 'Who: ' + t.persona, t.goal && 'Goal: ' + t.goal, t.data && 'Data: ' + t.data].filter(Boolean).join(' · ');
+  document.getElementById('md').href = t.md;
+  const ol = document.getElementById('steps'); ol.innerHTML = '';
+  t.steps.forEach((s, i) => {
+    const li = el('li'); li.appendChild(el('b', s.n + '. ' + s.do)); li.appendChild(el('span', 'Sees: ' + s.expect + ' · ' + s.screen));
+    li.onclick = () => { select(t, i); if (video && s.t != null) { video.currentTime = s.t; video.play(); } };
+    ol.appendChild(li);
+  });
+  if (video) video.ontimeupdate = () => {
+    let cur = -1; t.steps.forEach((s, i) => { if (s.t != null && video.currentTime >= s.t) cur = i; });
+    if (cur >= 0 && !document.querySelectorAll('#steps li')[cur].classList.contains('on')) select(t, cur);
+  };
+  if (t.steps.length) select(t, 0);
+  location.hash = t.slug;
+}
+pick.onchange = () => show(+pick.value);
+const start = Math.max(0, TOURS.findIndex(t => t.slug === location.hash.slice(1)));
+pick.value = start; if (TOURS.length) show(start);
+</script>
+</body>
+</html>
+""" % {"title": html.escape(title), "data": data}

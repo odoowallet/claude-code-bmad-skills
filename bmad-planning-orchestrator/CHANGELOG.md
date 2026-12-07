@@ -4,6 +4,18 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.43.0] — 2026-12-07
+
+### Added: journeys from the code — see the main flow of an existing app
+- `bmad:journeys` **From code**: on an app with no PRD it finds the main flows read-only (BPMN
+  maps from `bmad:bpm`, routes, menus, existing E2E specs) and the demo data in seeds /
+  fixtures, cites each screen to the code, and writes them as journeys marked
+  `Status: as-built` for the user to confirm. Unclear steps become CQs.
+- Then `/dev-runner:tour` (dev-runner 0.18.0) films them on the running app: a video with a
+  caption per step, a screenshot per step and a checklist.
+- `config.yaml`: `evidence.video` (`tour` · `always` · `off`).
+- `bmad:help` points existing-code projects at this path.
+
 ## [0.42.0] — 2026-12-07
 
 ### Changed: `bmad:bpm` draws business processes as BPMN 2.0

@@ -47,6 +47,12 @@ plugin (handoff-manifest.json, schema >= 1.5) and keeps the run state in
                                  viewports); list the before / after screenshots of every merged
                                  story's UI affected screens and prepare the base worktree; build
                                  <output>/evidence/index.md from the images that exist
+  runner.py tour plan [J-01|slug …] [--no-video] [--slow MS] [--dir PATH] | tour index
+                                 film the journeys (<output>/journeys.md) on the running app, no dev run
+                                 needed: the evidence agent starts the app, loads evidence.seed, walks
+                                 each journey with the project's Playwright, records a video with a
+                                 caption per step and a screenshot per step; index converts the video to
+                                 mp4 (when ffmpeg is there) and writes evidence/tours/ (*.md, index.html)
   runner.py secrets ID|final     scan the added lines of a story branch (or main...integration)
                                  for secrets; exit 4 on a high-confidence hit (merge runs it too)
   runner.py deps                 dependency check for the batch: the project's audit tool
@@ -2858,6 +2864,120 @@ def port_busy(url):
         return False
 
 
+def tours_finish(ev, ev_dir, journeys, apps, seed):
+    """Write tours/<slug>.md (never overwriting ticks; adds the Video section), tours/index.md and
+    tours/index.html; convert each tour.webm to tour.mp4 when ffmpeg is on PATH."""
+    import shutil
+    tours_dir = os.path.join(ev_dir, "tours")
+    os.makedirs(tours_dir, exist_ok=True)
+    ff = shutil.which("ffmpeg")
+    rows = []
+    for j in journeys:
+        webm = os.path.join(tours_dir, j["slug"], "tour.webm")
+        mp4 = os.path.join(tours_dir, j["slug"], "tour.mp4")
+        if ff and os.path.isfile(webm) and (not os.path.isfile(mp4) or os.path.getmtime(mp4) < os.path.getmtime(webm)):
+            r = subprocess.run([ff, "-y", "-loglevel", "error", "-i", webm, "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                                "-movflags", "+faststart", mp4], capture_output=True, text=True)
+            if r.returncode:
+                print(f"  ! ffmpeg could not convert {os.path.relpath(webm, ROOT)} — the .webm is kept: {r.stderr.strip()[:200]}")
+        tp = os.path.join(tours_dir, f"{j['slug']}.md")
+        if not os.path.isfile(tp):   # never overwrite the ticks the user made
+            open(tp, "w", encoding="utf-8").write(ev.tour_md(ev_dir, j, apps, seed))
+        else:
+            ev.add_video(tp, ev_dir, j)
+        done, total = ev.ticks(tp)
+        v = ev.tour_video(ev_dir, j["slug"])
+        rows.append(f"- [{j['title']}]({j['slug']}.md) — {len(j['steps'])} step(s), {done}/{total} ticked"
+                    + (f" · [video]({v})" if v else ""))
+    if journeys:
+        open(os.path.join(tours_dir, "index.md"), "w", encoding="utf-8").write("\n".join(
+            ["# Tours — walk through what was built", "",
+             "Open [index.html](index.html) in a browser to watch each tour (video + steps). Then start the app,",
+             "load the demo data, and follow each tour by hand. Tick what you saw; tell Claude what surprised you.", ""]
+            + rows + [""]))
+        open(os.path.join(tours_dir, "index.html"), "w", encoding="utf-8").write(ev.tours_html(ev_dir, journeys))
+    return rows
+
+
+def cmd_tour(args):
+    """tour plan [J-01|slug …] [--no-video] [--slow MS] [--dir PATH] | tour index — no run state needed."""
+    sub = args[0] if args and args[0] in ("plan", "index") else "plan"
+    rest = args[1:] if args and args[0] in ("plan", "index") else args
+    ev = ev_mod()
+    jpath = os.path.join(OUT, "journeys.md")
+    if not os.path.isfile(jpath):
+        print(f"no {os.path.relpath(jpath, ROOT)}: write the journeys first (planning tab: bmad:journeys, "
+              "or bmad:journeys From code on an existing app)")
+        return 1
+    alljs = ev.parse_journeys(read_text(jpath))
+    want = [a for a in rest if not a.startswith("--") and not re.match(r"^\d+$", a) and a != "all"]
+    for flag in ("--slow", "--dir"):
+        if flag in rest:
+            i = rest.index(flag)
+            want = [w for w in want if w != (rest[i + 1] if i + 1 < len(rest) else None)]
+    journeys = [j for j in alljs if not want or j["id"] in want or j["slug"] in want]
+    if not journeys:
+        print("no journey matches " + " ".join(want) + " — have: " + ", ".join(f"{j['id']} {j['slug']}" for j in alljs))
+        return 1
+    apps = detected_apps()
+    seed = cfg("evidence", "seed")
+    ev_dir = os.path.join(OUT, "evidence")
+    exclude(os.path.join(OUT_REL, "evidence"))
+    exclude_any(".dev-runner-evidence/")
+    if sub == "index":
+        rows = tours_finish(ev, ev_dir, journeys, apps, seed)
+        vids = sum(1 for j in journeys if ev.tour_video(ev_dir, j["slug"]))
+        print(f"{os.path.relpath(os.path.join(ev_dir, 'tours', 'index.html'), ROOT)} — {len(journeys)} tour(s), {vids} video(s)")
+        for r_ in rows:
+            print("  " + r_)
+        return 0
+    video = "--no-video" not in rest and cfg("evidence", "video", "tour").lower() != "off"
+    slow = 400
+    if "--slow" in rest:
+        i = rest.index("--slow")
+        slow = int(rest[i + 1]) if i + 1 < len(rest) and rest[i + 1].isdigit() else slow
+    where = ROOT
+    if "--dir" in rest:
+        i = rest.index("--dir")
+        where = os.path.realpath(os.path.join(ROOT, rest[i + 1])) if i + 1 < len(rest) else ROOT
+    tour_list, problems = ev.tour_shots(journeys, apps)
+    reuse = {a["app"]: bool(a["url"] and port_busy(a["url"])) for a in apps}
+    plan = {"mode": "tour", "evidence_dir": ev_dir, "apps": apps, "shots": [], "problems": problems,
+            "worktrees": {"after": where, "before": ""}, "seed": seed, "reuse_server": reuse,
+            "video": {"on": video, "size": {"width": 1280, "height": 720}, "slow_mo": slow, "captions": True},
+            "tours": [{"journey": j["id"], "title": j["title"], "slug": j["slug"], "persona": j["persona"],
+                       "data": j["data"], "start": j["start"], "done": j["done"],
+                       "video_file": f"tours/{j['slug']}/tour.webm" if video else "",
+                       "times_file": f"tours/{j['slug']}/steps.json" if video else "",
+                       "shots": [x for x in tour_list if x["slug"] == j["slug"]]} for j in journeys]}
+    os.makedirs(STATE_DIR, exist_ok=True)
+    pp = os.path.join(STATE_DIR, "tour-plan.json")
+    json.dump(plan, open(pp, "w", encoding="utf-8"), indent=2, ensure_ascii=False)
+    print(f"Tour plan: {len(journeys)} journey(s), {len(tour_list)} step(s)"
+          + (f", video on (1280×720, {slow} ms between actions)" if video else ", screenshots only")
+          + f" → {os.path.relpath(os.path.join(ev_dir, 'tours'), ROOT)}/")
+    for j in journeys:
+        print(f"  {j['id']} {j['title']} — {len(j['steps'])} step(s) · as {j['persona'] or '?'}")
+    print(f"  code: {os.path.relpath(where, ROOT) or '.'} (the checkout as it is now)")
+    for a in apps:
+        print(f"  app {a['app'] or '.'}: start `{a['start'] or '?'}` · {a['url'] or 'URL ?'} · tool {a['tool'] or 'none'}"
+              f" · login {a['login'] or a['auth_setup'] or 'none'}"
+              + (" · already running: reused, not restarted" if reuse.get(a["app"]) else ""))
+    print(f"  demo data: `{seed}` (runs once, before the tours; it writes to the app's local data)" if seed
+          else "  demo data: no evidence.seed — the tours use whatever data the app has now")
+    if not any(a["tool"] for a in apps):
+        print("  ! no Playwright / Cypress in the project — the agent installs nothing; it will report the one-line install needed")
+    for pr_ in problems:
+        print("  ! " + pr_)
+    emit_brief("tour", "evidence", f"""Film the journeys from the tour plan {pp} (mode "tour": no before side, no
+story screenshots). Follow your agent instructions: "Tours" and "Video tours", and "Keep the output small".
+Run in the plan's worktrees.after folder. Never edit application code.
+Reply format: per tour: steps reached / the step it stopped at and why, the video file, the URL really used,
+anything that did not match the journey (a finding, not a failure).""")
+    print("Then: `runner.py tour index`.")
+    return 0
+
+
 def cmd_evidence(args):
     sub = args[0] if args else "plan"
     if sub == "set":
@@ -2895,21 +3015,7 @@ def cmd_evidence(args):
     tour_list, tour_problems = ev.tour_shots(journeys, apps)
     problems += tour_problems
     if sub == "index":
-        tours_dir = os.path.join(ev_dir, "tours")
-        os.makedirs(tours_dir, exist_ok=True)
-        seed = cfg("evidence", "seed")
-        rows = []
-        for j in journeys:
-            tp = os.path.join(tours_dir, f"{j['slug']}.md")
-            if not os.path.isfile(tp):   # never overwrite the ticks the user made
-                open(tp, "w", encoding="utf-8").write(ev.tour_md(ev_dir, j, apps, seed))
-            done, total = ev.ticks(tp)
-            rows.append(f"- [{j['title']}]({j['slug']}.md) — {len(j['steps'])} step(s), {done}/{total} ticked")
-        if journeys:
-            open(os.path.join(tours_dir, "index.md"), "w", encoding="utf-8").write("\n".join(
-                ["# Tours — walk through what was built", "",
-                 "Start the app, load the demo data, and follow each tour by hand. Tick what you saw; tell Claude",
-                 "what surprised you.", ""] + rows + [""]))
+        tours_finish(ev, ev_dir, journeys, apps, cfg("evidence", "seed"))
         text, _ = ev.index_md(ev_dir, shot_list, stories)
         missing = sum(1 for x in shot_list if not os.path.isfile(os.path.join(ev_dir, x["file"])))
         os.makedirs(ev_dir, exist_ok=True)
@@ -2940,8 +3046,13 @@ def cmd_evidence(args):
     after_dir = ensure_worktree(st)
     plan = {"evidence_dir": ev_dir, "apps": apps, "shots": shot_list, "problems": problems,
             "worktrees": {"after": after_dir, "before": base_dir}, "seed": cfg("evidence", "seed"),
+            "video": {"on": cfg("evidence", "video", "tour").lower() == "always", "size": {"width": 1280, "height": 720},
+                      "slow_mo": 400, "captions": True},
             "tours": [{"journey": j["id"], "title": j["title"], "slug": j["slug"], "persona": j["persona"],
-                       "data": j["data"], "shots": [x for x in tour_list if x["slug"] == j["slug"]]} for j in journeys]}
+                       "data": j["data"],
+                       "video_file": f"tours/{j['slug']}/tour.webm" if cfg("evidence", "video", "tour").lower() == "always" else "",
+                       "times_file": f"tours/{j['slug']}/steps.json" if cfg("evidence", "video", "tour").lower() == "always" else "",
+                       "shots": [x for x in tour_list if x["slug"] == j["slug"]]} for j in journeys]}
     os.makedirs(STATE_DIR, exist_ok=True)
     json.dump(plan, open(os.path.join(STATE_DIR, "evidence-plan.json"), "w", encoding="utf-8"), indent=2, ensure_ascii=False)
     if journeys:
@@ -3026,7 +3137,7 @@ def main(argv):
             "pr-set": cmd_pr_set, "pr-replies": cmd_pr_replies, "allow-all": cmd_allow_all,
             "evidence": cmd_evidence, "fix-review": cmd_fix_review, "finish-set": cmd_finish_set,
             "publish": cmd_publish, "pr-draft": cmd_pr_draft, "pr-state": cmd_pr_state, "pr-wait": cmd_pr_wait, "land": cmd_land,
-            "next-step": cmd_next_step, "test": cmd_test, "test-env": cmd_test_env, "pr-config": cmd_pr_config, "walkthrough": cmd_walkthrough}
+            "next-step": cmd_next_step, "tour": cmd_tour, "test": cmd_test, "test-env": cmd_test_env, "pr-config": cmd_pr_config, "walkthrough": cmd_walkthrough}
     if argv[0] not in cmds:
         print(__doc__)
         return 1
