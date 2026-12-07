@@ -2,9 +2,10 @@
 name: bpm
 description: |
   Business Process Mapping. Scans an existing codebase and planning docs READ-ONLY and
-  redraws its business processes as annotated Mermaid diagrams: swimlane flowcharts
-  (who does what, decision rules, exception paths), state diagrams (entity lifecycles:
-  order, invoice, ticket…), and sequence diagrams (integrations between systems). Every
+  redraws its business processes as BPMN 2.0 diagrams (.bpmn files with pools, lanes,
+  gateways, boundary / timer / message events; open in Camunda Modeler, VS Code or a
+  generated browser viewer) plus Mermaid state diagrams (entity lifecycles: order,
+  invoice, ticket…) and sequence diagrams (integrations between systems). Every
   step is numbered, explained in plain language, and cited to code or docs
   ([Source: file:line]) or marked [Inference]. Produces as-is maps, optional to-be maps
   for new features, and a gap table; contradictions become CQs, load-bearing facts
@@ -12,7 +13,8 @@ description: |
 
   Use when the user says "map the business processes", "draw the business flow", "vẽ
   lại quy trình nghiệp vụ", "quét code vẽ flow", "sơ đồ nghiệp vụ", "BPM", "process
-  map", "state diagram of the order", "vòng đời đơn hàng", "sequence diagram tích hợp",
+  map", "BPMN", "vẽ BPMN", "chuyển sang BPMN", "xuất file .bpmn", "state diagram of the
+  order", "vòng đời đơn hàng", "sequence diagram tích hợp",
   "how does checkout actually work", "as-is / to-be process", "/bpm".
 
   Intents: Create (scan + draw), Update (re-scan changed areas), Validate, To-be (target
@@ -51,13 +53,21 @@ or a to-be proposal). Output goes only to `{outputFolder}/business-processes/`.
 ```
 {outputFolder}/business-processes/
   index.md                     ← process landscape, process × module × FR matrix, glossary
-  BP-NNN-<slug>.md             ← one business process (flowchart + steps table + rules + exceptions)
+  BP-NNN-<slug>.md             ← one business process (steps table + rules + exceptions + BPMN model)
+  BP-NNN-<slug>.bpmn           ← BPMN 2.0 XML generated from the model (never edited by hand)
+  bpmn-viewer.html             ← every BP in one browser page: pan / zoom, click a step for its explanation
   LC-NNN-<entity>.md           ← one entity lifecycle (state diagram + transitions table)
   INT-NNN-<slug>.md            ← one integration (sequence diagram + messages table)
 ```
 Templates: `${CLAUDE_PLUGIN_ROOT}/skills/bpm/templates/`. Write in
-`languages.document_output` from `config.yaml`. Diagram rules (renderable Mermaid,
-lanes, numbering, size limits): [REFERENCE.md](REFERENCE.md).
+`languages.document_output` from `config.yaml`. Diagram rules (BPMN model, element
+choice, Mermaid for LC / INT, numbering, size limits): [REFERENCE.md](REFERENCE.md).
+
+**Why BPMN for processes:** developers and BAs open the same `.bpmn` in standard tools
+(Camunda Modeler, the VS Code "BPMN Editor" extension, demo.bpmn.io) or in
+`bpmn-viewer.html`; each element carries its plain-language explanation, rule and source
+as BPMN documentation. Lifecycles and integrations stay Mermaid (BPMN has no state
+machine; sequence diagrams show message order better).
 
 ## Create
 
@@ -77,10 +87,14 @@ Use TodoWrite with these steps.
    read/written, state changes, external calls, exception paths (failure, cancel,
    timeout, retry, compensation), SLAs / timers. Cite every step `[Source: path:line]`;
    anything not visible in code or docs is `[Inference]`.
-4. **Draw** with the templates: flowchart with swimlanes for BP; `stateDiagram-v2` for
-   each lifecycle (every state, transition, guard, and who/what triggers it); a
-   `sequenceDiagram` with `autonumber` for each integration (sync vs async, retries,
-   idempotency, error replies). Numbers in diagrams match the rows of the tables.
+4. **Draw** with the templates. BP: write the **BPMN model** (JSON at the end of the BP
+   file: lanes = actors, participants = external systems, typed tasks, gateways with
+   labeled branches, boundary events for exceptions / timeouts, message flows), then
+   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/bpm/scripts/bpmn_build.py"`
+   writes the `.bpmn` (with layout) and `bpmn-viewer.html`. LC: `stateDiagram-v2` (every
+   state, transition, guard, and who/what triggers it). INT: `sequenceDiagram` with
+   `autonumber` (sync vs async, retries, idempotency, error replies). Numbers in diagrams
+   match the rows of the tables.
 5. **Explain.** Under each diagram: the steps / transitions / messages table with a
    plain-language explanation per row, a **Business rules** list (BR-NN, each cited),
    **Exceptions**, and **Open points**.
@@ -96,19 +110,27 @@ Use TodoWrite with these steps.
 8. **Index.** Fill `index.md`: landscape diagram (processes and how they hand off), the
    process × module × FR matrix, and a glossary of business terms used in the maps.
 9. **Check:** `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/bpm/scripts/bpm_check.py"`
-   (numbering, sources, Mermaid blocks, cited files exist), then Validate.
+   (BPMN model sound, numbering, sources, Mermaid blocks, cited files exist, `.bpmn` not
+   stale), then Validate. Tell the user how to open the result: `bpmn-viewer.html` in a
+   browser, or a `.bpmn` in Camunda Modeler / VS Code "BPMN Editor".
+
+**Existing Mermaid BP maps** (made before BPMN): on "chuyển sang BPMN" / "convert to
+BPMN", read each BP flowchart and write the BPMN model from it (lanes → lanes, external
+lanes → participants, diamonds → gateways, dashed exception edges → boundary events),
+keep the step numbers, remove the Mermaid block, build, check.
 
 ## Update
 
 Re-run discovery on changed paths (`git diff --name-only <last-mapped-commit>` — the
 commit is recorded in each map's header), re-trace affected maps only, bump their
-version line, keep IDs stable. `scripts/claims-lint.sh <map> --decay` shows which
+version line, keep IDs stable. Edit BP models, then re-run `bpmn_build.py`. `scripts/claims-lint.sh <map> --decay` shows which
 checked facts went stale.
 
 ## To-be
 
 For new work: draw the target process from PRD / UX / architecture with the same
-templates and `Status: to-be`, mark new or changed steps **[NEW]** / **[CHANGED]**, and
+templates and `Status: to-be`, mark new or changed steps **[NEW]** / **[CHANGED]** (in
+the BPMN model: a name prefix, e.g. `"[NEW] Send OTP"`), and
 link the as-is map. Each new or changed step should trace to an FR and later to a story.
 
 ## Validate runs on a stronger model

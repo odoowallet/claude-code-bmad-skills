@@ -47,7 +47,8 @@ Nói: **"Vẽ lại quy trình nghiệp vụ"** (hoặc gọi `/bmad:bpm`).
 
 | File | Sơ đồ | Trả lời câu hỏi |
 |---|---|---|
-| `BP-NNN-<tên>.md` | Flowchart chia làn theo người/hệ thống | Ai làm gì, theo thứ tự nào, điều gì quyết định nhánh rẽ? |
+| `BP-NNN-<tên>.md` + `.bpmn` | Sơ đồ BPMN 2.0: pool, làn theo người/hệ thống, gateway, sự kiện lỗi/hết giờ, hệ thống ngoài | Ai làm gì, theo thứ tự nào, điều gì quyết định nhánh rẽ? |
+| `bpmn-viewer.html` | Mọi quy trình BPMN trong một trang | Mở bằng trình duyệt, bấm vào bước để xem giải thích và nguồn code |
 | `LC-NNN-<thực thể>.md` | State diagram | Đơn/hóa đơn có những trạng thái nào, cái gì làm nó chuyển trạng thái? |
 | `INT-NNN-<tên>.md` | Sequence diagram | Trao đổi gì với cổng thanh toán/ERP, lỗi thì sao, có thử lại không? |
 | `index.md` | Bản đồ tổng | Các quy trình nối nhau thế nào, quy trình nào nằm ở module nào, ứng với FR nào |
@@ -57,9 +58,9 @@ Nói: **"Vẽ lại quy trình nghiệp vụ"** (hoặc gọi `/bmad:bpm`).
    - **Luật nghiệp vụ:** ghi dạng `BR-NN`, kèm giá trị cụ thể và vị trí trong code.
    - **Nhánh ngoại lệ:** lỗi, hủy, hết hạn, chạy lại.
    - **Bảng chênh lệch:** so với PRD/SDD; mỗi chỗ lệch thành một CQ.
-4. Kiểm tra: `bash "<thư mục plugin>/scripts/py.sh" "<thư mục plugin>/skills/bpm/scripts/bpm_check.py"` (số bước khớp bảng, nguồn tồn tại, sơ đồ đúng dạng), rồi nói "validate các sơ đồ" để subagent opus soát lại.
+4. Kiểm tra: `bash "<thư mục plugin>/scripts/py.sh" "<thư mục plugin>/skills/bpm/scripts/bpm_check.py"` (model BPMN hợp lệ, số bước khớp bảng, nguồn tồn tại, file `.bpmn` không cũ hơn `.md`), rồi nói "validate các sơ đồ" để subagent opus soát lại.
 
-Sơ đồ là Mermaid nên xem trực tiếp được trên GitHub, VS Code (Markdown Preview) hoặc mermaid.live. Khi code đổi, nói "cập nhật sơ đồ quy trình" để chỉ vẽ lại phần bị ảnh hưởng.
+Quy trình (BP) là BPMN: mở `bpmn-viewer.html` bằng trình duyệt (cần internet để tải bpmn-js), hoặc mở file `.bpmn` bằng Camunda Modeler, extension VS Code "BPMN Editor" hoặc kéo vào demo.bpmn.io. File `.bpmn` được sinh từ phần *BPMN model* cuối file `.md` bằng `bpmn_build.py`; đừng sửa tay file `.bpmn`. Vòng đời (LC) và tích hợp (INT) vẫn là Mermaid, xem trên GitHub / VS Code Markdown Preview. Đã có sơ đồ BP dạng Mermaid cũ: nói "chuyển sang BPMN". Khi code đổi, nói "cập nhật sơ đồ quy trình" để chỉ vẽ lại phần bị ảnh hưởng.
 
 ## 3. Khởi tạo và chọn chế độ "adopt"
 

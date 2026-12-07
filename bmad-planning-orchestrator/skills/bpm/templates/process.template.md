@@ -15,30 +15,13 @@
 
 {{2–3 sentences in plain language: what this process achieves for the business and who cares.}}
 
-## Diagram
+## Diagram (BPMN 2.0)
 
-```mermaid
-flowchart LR
-  subgraph L_ACTOR1["{{Actor 1}}"]
-    S1(["1. {{Trigger step}}"])
-  end
-  subgraph L_SYS["{{System}}"]
-    S2["2. {{Step}}"]
-    D1{"3. {{Decision question?}}"}
-    S4["4. {{Step}}"]
-  end
-  subgraph L_ACTOR2["{{Actor 2}}"]
-    S5["5. {{Step}}"]
-  end
-  S1 --> S2 --> D1
-  D1 -- "{{No}}" --> S4
-  D1 -- "{{Yes}}" --> S5
-  S4 --> E1(["{{End: outcome}}"])
-  S5 --> E1
-  S2 -. "{{failure}}" .-> X1["X1. {{Exception handling}}"]
-  classDef exc stroke-dasharray: 4 3
-  class X1 exc
-```
+- **Open:** [{{BP_ID}}-{{slug}}.bpmn]({{BP_ID}}-{{slug}}.bpmn) in Camunda Modeler, the VS Code
+  "BPMN Editor" extension or demo.bpmn.io — or open [bpmn-viewer.html](bpmn-viewer.html) in a
+  browser (all processes; click a step to see its explanation and source).
+- **Generated** from the *BPMN model* section at the end of this file by `bpmn_build.py`.
+  Edit the model, never the `.bpmn` file; step numbers match the Steps table.
 
 ## Steps
 
@@ -75,3 +58,44 @@ flowchart LR
 | C-ID | Claim | Status | Backing |
 |------|-------|--------|---------|
 | C-001 | {{load-bearing fact}} | checked | commit {{COMMIT_SHA}} — {{path}} |
+
+## BPMN model
+
+<!-- Source of the .bpmn diagram. Types: start · end · task (task: user|service|script|send|
+receive|manual|rule|none) · call · xor · and · or · eventgw · catch · throw · boundary.
+Events: none · message · timer · error · signal · escalation · conditional · terminate.
+Gateway branches carry their condition as the 3rd item of a flow. -->
+
+```json
+{
+  "id": "{{BP_ID}}",
+  "name": "{{PROCESS_NAME}}",
+  "lanes": [
+    {"id": "L_ACTOR1", "name": "{{Actor 1}}"},
+    {"id": "L_SYS", "name": "{{System}}"},
+    {"id": "L_ACTOR2", "name": "{{Actor 2}}"}
+  ],
+  "participants": [
+    {"id": "P_EXT", "name": "{{External system}}"}
+  ],
+  "nodes": [
+    {"id": "S1", "n": "1", "type": "start", "event": "none", "lane": "L_ACTOR1", "name": "{{Trigger step}}"},
+    {"id": "S2", "n": "2", "type": "task", "task": "service", "lane": "L_SYS", "name": "{{Step}}"},
+    {"id": "D1", "n": "3", "type": "xor", "lane": "L_SYS", "name": "{{Decision question?}}"},
+    {"id": "S4", "n": "4", "type": "task", "task": "service", "lane": "L_SYS", "name": "{{Step}}"},
+    {"id": "S5", "n": "5", "type": "task", "task": "user", "lane": "L_ACTOR2", "name": "{{Step}}"},
+    {"id": "X1", "type": "boundary", "attachedTo": "S2", "event": "error", "name": "{{failure}}"},
+    {"id": "E1", "type": "end", "event": "none", "lane": "L_SYS", "name": "{{End: outcome}}"},
+    {"id": "E2", "type": "end", "event": "error", "lane": "L_SYS", "name": "{{End: failed}}"}
+  ],
+  "flows": [
+    ["S1", "S2"], ["S2", "D1"],
+    ["D1", "S4", "{{No}}"], ["D1", "S5", "{{Yes}}"],
+    ["S4", "E1"], ["S5", "E1"],
+    ["X1", "E2"]
+  ],
+  "messages": [
+    ["S2", "P_EXT", "{{request}}"]
+  ]
+}
+```

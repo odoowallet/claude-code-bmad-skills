@@ -4,16 +4,54 @@
 
 | Question the reader has | Diagram | File |
 |---|---|---|
-| "Who does what, in which order, and what decides the path?" | `flowchart LR` with one `subgraph` per actor (swimlanes) | `BP-NNN-<slug>.md` |
+| "Who does what, in which order, and what decides the path?" | **BPMN 2.0** collaboration: one pool, a lane per actor, black-box pools for external systems | `BP-NNN-<slug>.md` (model) → `.bpmn` |
 | "What states can an order be in, and what moves it?" | `stateDiagram-v2` | `LC-NNN-<entity>.md` |
 | "What exactly is exchanged with the payment gateway / ERP, and what if it fails?" | `sequenceDiagram` with `autonumber` | `INT-NNN-<slug>.md` |
 | "How do all the processes fit together?" | `flowchart LR` of BP nodes (landscape) | `index.md` |
 
 A business process usually needs one BP map, links to the LC maps of the entities it
 changes, and the INT maps of the systems it calls. Do not repeat a lifecycle inside a
-flowchart — reference it (`see LC-002`).
+process — reference it (`see LC-002` in the step explanation).
 
-## 2. Mermaid rules (so every diagram renders on GitHub / VS Code)
+## 2. BPMN model rules (BP maps)
+
+The `## BPMN model` JSON block in each BP file is the single source; `bpmn_build.py`
+turns it into `BP-NNN-<slug>.bpmn` (BPMN 2.0 XML + layout) and `bpmn-viewer.html`.
+Never hand-edit the `.bpmn`: the next build overwrites it. The model format is in the
+docstring of `scripts/bpmn_build.py`.
+
+| Business fact | BPMN element (model `type` / kind) |
+|---|---|
+| Actor / role / internal system doing work | lane (`lanes[]`) |
+| External system (payment gateway, ERP, SMS) | participant (`participants[]`) + message flows — not a lane |
+| What starts it: user action / API call / incoming webhook / cron | `start` with `event`: none / message / message / timer |
+| Person does it on a screen | `task` · `user` |
+| System does it (code, API) | `task` · `service`; calls a rule table / engine → `rule` |
+| Sends / waits for a message (email, SMS, webhook) | `task` · `send` / `receive`, or `throw` / `catch` · message |
+| Wait N hours / until a date | `catch` · timer (`"timer": "PT24H"`) |
+| If / switch (one path) | `xor` — every branch labeled with its condition (BR-NN) |
+| Do things in parallel / wait for all | `and` (split and join) |
+| One or more paths | `or` |
+| First event wins (paid vs. 15-min timeout) | `eventgw` → `catch` events |
+| Failure / timeout / cancel while a step runs | `boundary` on that task: `error`, `timer`, `message`, `escalation`; `"interrupting": false` for reminders |
+| Reused sub-process | `call` with `"calls": "BP-003a"` |
+| Outcome | `end` · none; failed / rejected → `error`; kill everything → `terminate` |
+
+- IDs: ASCII, stable: `S1…` steps, `D1…` gateways, `X1…` exception boundaries, `W1…`
+  waits, `E1…` ends, `L_…` lanes, `P_…` participants. Never reuse an ID.
+- `"n"` is the step number shown in the label (`"3. Total > 10M?"`) and matches the Steps
+  table row; X-boundaries show their X-id and match the Exceptions table.
+- Each node gets its `<documentation>` from its Steps / Exceptions row (explanation, rule,
+  source), so the viewer and modelers show it on click. `"doc"` overrides it.
+- Every non-end node has an outgoing flow; every non-start node is reachable; loops are
+  fine (drawn over the top). Message flows connect a node and a participant.
+- **Size:** ≤ ~25 nodes per model. Bigger → split into sub-processes (`BP-003a`) and use a
+  `call` node.
+- Viewing: `bpmn-viewer.html` (bpmn-js from unpkg.com — needs internet), Camunda Modeler,
+  VS Code "BPMN Editor" (bpmn-io), or drag the `.bpmn` onto demo.bpmn.io. GitHub does not
+  render `.bpmn`; the BP `.md` tables stay readable there.
+
+## 2b. Mermaid rules (LC, INT and the index landscape)
 
 - **Quote every label**: `A1["1. Đặt hàng"]`, `D1{"3. Tổng > 10tr?"}`. Unquoted labels
   break on `( ) : ; # > <` and non-ASCII in some renderers.
@@ -39,8 +77,8 @@ flowchart — reference it (`see LC-002`).
 
 ## 3. Numbering and the explanation tables
 
-- Every flowchart step / decision carries its number in the label (`"3. …"`); the steps
-  table has one row per number, same order. Sub-steps `3a, 3b` are allowed.
+- Every BPMN model step / gateway carries its number (`"n": "3"`); the steps table has one
+  row per number, same order. Sub-steps `3a, 3b` are allowed.
 - LC: one table row per transition (from · to · event · guard · action · who/what · source).
 - INT: one table row per `autonumber` message (n · from → to · message · sync/async ·
   payload essentials · on failure · source).
@@ -73,7 +111,8 @@ The script only lists candidates with `path:line`; you decide what is a business
 ## 6. Validate checklist (used by readiness-auditor, domain `artifact`)
 
 - [ ] Every BP / LC / INT file has a header: status (as-is / to-be), mapped-at commit, scope.
-- [ ] Each Mermaid block follows §2 (quoted labels, labeled decision edges, ≤ ~25 nodes, initial/terminal states).
+- [ ] Each BP has a BPMN model that follows §2 (right element per fact, labeled gateway branches, exceptions as boundary events, external systems as participants, ≤ ~25 nodes) and a current `.bpmn` (`bpm_check.py`).
+- [ ] Each LC / INT Mermaid block follows §2b (quoted labels, initial/terminal states, autonumber).
 - [ ] Every diagram number has a table row and vice versa (`bpm_check.py`).
 - [ ] Every row cites a source or is marked `[Inference]`; inferred business rules have a CQ.
 - [ ] Every decision has a named business rule (BR-NN) with its value and location.
