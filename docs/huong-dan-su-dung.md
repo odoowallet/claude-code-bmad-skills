@@ -672,6 +672,7 @@ Plugin không tự dán và không tự chạy. Nó chỉ soạn sẵn câu lệ
 | `/dev-runner:sync [nhánh]` | PR cuối báo conflict vì `main` đã đổi: merge `main` vào nhánh tích hợp và gỡ xung đột. Ghi tên nhánh (`/dev-runner:sync develop`) để đồng bộ từ nhánh khác; mặc định đặt bằng `dev_runner.sync_from` |
 | `/dev-runner:pr-fix <số PR>` | Có comment review trên PR. Plugin đọc comment còn mở, phân loại, bạn duyệt một lần; fixer sửa trên nhánh của PR, opus review; câu trả lời được soạn sẵn trong `bmad-output/.local/dev-run/pr-<số>-replies.md`. Với PR của lượt chạy, bản sửa được push qua `runner.py publish`; PR khác thì bạn push. Chỉ đăng câu trả lời khi bật `dev_runner.post_pr_replies: true` và bạn đồng ý, mỗi lần đăng vẫn bị hỏi quyền |
 | `/dev-runner:bugs` | Soi bug toàn bộ epic, chọn bug cần sửa, fixer sửa từng bug |
+| `/dev-runner:tour [J-01 …]` | Quay video các hành trình (`journeys.md`) chạy trên app với dữ liệu mẫu: chú thích từng bước, ảnh từng bước, checklist. Không cần lượt chạy dev. Mở `evidence/tours/index.html` |
 | `/dev-runner:fix <mô tả>` | Sửa một bug bạn báo, ví dụ `/dev-runner:fix bấm hoàn tiền 2 lần bị trừ 2 lần`. Có case file từ `bmad:investigate` thì đưa kèm |
 
 Cấu hình thêm trong `dev_runner:`: `fix_attempts: 1` (số lần tự gỡ hoặc tự sửa trước khi gác lại), `auto_fix_bugs: false` (`true` thì tự sửa bug mức critical/high, không hỏi), `sync_main: true`.

@@ -1,5 +1,19 @@
 # Changelog — dev-runner
 
+## [0.18.0] — 2026-12-07
+
+### Added: `/dev-runner:tour` — film the main flows with demo data
+- Films each journey of `journeys.md` on the running app, no dev run needed: the evidence agent
+  starts the app (or reuses one already running), runs `evidence.seed` once, walks the steps
+  with the project's Playwright and records a video with a caption per step (`Bước 2/5: …`),
+  the step times and one screenshot per step.
+- `runner.py tour plan [J-01 …] [--no-video] [--slow MS] [--dir PATH]` writes the plan;
+  `runner.py tour index` converts the video to mp4 when ffmpeg is installed (else keeps the
+  .webm) and writes `evidence/tours/<slug>.md` (Video section added; ticks kept) and
+  `evidence/tours/index.html` (video beside the steps; click a step to jump there; works from disk).
+- `evidence.video`: `tour` (default) · `always` (the end-of-epic tours are filmed too) · `off`.
+- The evidence agent installs Playwright's own ffmpeg inside the project when video needs it.
+
 ## [0.17.0] — 2026-12-06
 
 ### Changed: a large tab finishes its agents before it hands the run over

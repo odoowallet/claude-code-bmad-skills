@@ -10,8 +10,10 @@ description: |
   the user says "user journeys", "journeys", "acceptance scenarios", "end-to-end scenarios",
   "how will people use it", "E2E scenarios", "walkthrough", "guided tour", "demo script",
   "hành trình người dùng", "kịch bản sử dụng", "kịch bản e2e", "kịch bản nghiệm thu",
-  "người dùng sẽ dùng thế nào". Intents: Create, Update, Validate. PLANS only — never writes
-  tests or code, never runs the app.
+  "người dùng sẽ dùng thế nào". On existing code with no PRD: "what is the main flow",
+  "flow chính của app", "journeys from the code", "luồng chạy full ứng dụng", "kịch bản demo
+  từ code" → From code. Intents: Create, From code, Update, Validate. PLANS only — never
+  writes tests or code, never runs the app.
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, TodoWrite
 effort: medium
 ---
@@ -39,6 +41,41 @@ into E2E specs and tours.
 - `EXPERIENCE.md` flows, when UX ran. Reuse its flows; do not invent different ones;
 - `business-processes/*.md` and `project-documentation.md` on an existing project;
 - `current-ui.md` for the routes that already exist.
+
+## From code (existing app, no PRD)
+
+The app already runs and nobody wrote down how people use it. Find the main flows in the
+code, read-only, and write them as journeys the user confirms.
+
+1. **Read what exists**, in this order:
+   - `business-processes/` (`bmad:bpm`): BPMN maps and their steps. Run `bmad:bpm` first
+     when there are none and the code is more than a few screens;
+   - `project-documentation.md` (`bmad:document-project`), `current-ui.md` (`bmad:ux` Adopt);
+   - front-end routes and menus (Glob / Grep the router, pages folder, nav config);
+   - existing E2E specs (`e2e/`, `tests/`, `cypress/`): they often already walk a main flow;
+   - seed / fixture / factory files and demo accounts: the demo data the journeys can reuse.
+2. **Propose the main flows.** Rank candidate journeys by how central they are: the BP
+   happy path that creates the core record (an order, a loan, a ticket) is `critical`;
+   approvals, refunds and reports come next. Show 3–7 with one line each and let the user
+   pick, rename and set priority.
+3. **Write each journey** as in Create step 3, with two differences:
+   - every step's Screen is a route that exists, cited `[Source: path:line]` in an HTML
+     comment after the row; a step you could not find in the code is marked `[Inference]`
+     and raised as a CQ;
+   - the Data reuses records from the seed / fixtures (cite the file). Nothing there →
+     invent realistic values and say "to create" in **Demo data**.
+4. **Demo data and start.** Record the existing seed command and how the app starts
+   (package.json / pixi tasks / README) in the Demo data line; offer to write `evidence.seed`
+   in `config.yaml` (on the user's OK only).
+5. **Status line.** Write `**Status:** as-built (from code at commit <sha>)` under the title,
+   so later readers know these describe today's app, not a plan.
+6. Get the user's OK and log it as a decision, as in Create step 6.
+
+**Seeing it run:** a journey written from code can be played on the running app at once:
+in a dev tab, `/dev-runner:tour` starts the app, loads the demo data, walks each journey with
+the project's Playwright and records a video with a caption per step, plus one screenshot
+per step and a checklist to follow by hand (`evidence/tours/`). That is the dev side's job;
+this skill only writes the journeys.
 
 ## Create
 
@@ -106,6 +143,9 @@ folder. Test titles, file names and PR text use the journey's title and slug onl
   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/journeys/scripts/journeys_check.py"`.
 
 ## Next
+
+After **From code**: `/dev-runner:tour` (dev tab) to film the journeys on the running app;
+then the normal path (PRD or tech-spec for new work, `bmad:architecture`, stories).
 
 Recommend `bmad:architecture`, or `bmad:epics-and-stories` on Quick Flow. Mention the Demo
 data line when it says "to plan".

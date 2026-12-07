@@ -62,6 +62,14 @@ Nói: **"Vẽ lại quy trình nghiệp vụ"** (hoặc gọi `/bmad:bpm`).
 
 Quy trình (BP) là BPMN: mở `bpmn-viewer.html` bằng trình duyệt (cần internet để tải bpmn-js), hoặc mở file `.bpmn` bằng Camunda Modeler, extension VS Code "BPMN Editor" hoặc kéo vào demo.bpmn.io. File `.bpmn` được sinh từ phần *BPMN model* cuối file `.md` bằng `bpmn_build.py`; đừng sửa tay file `.bpmn`. Vòng đời (LC) và tích hợp (INT) vẫn là Mermaid, xem trên GitHub / VS Code Markdown Preview. Đã có sơ đồ BP dạng Mermaid cũ: nói "chuyển sang BPMN". Khi code đổi, nói "cập nhật sơ đồ quy trình" để chỉ vẽ lại phần bị ảnh hưởng.
 
+## 2c. Xem flow chính chạy từng bước, có video (nên làm)
+
+1. Tab kế hoạch, nói: **"flow chính của app là gì?"** (`bmad:journeys` **from code**). Claude đọc sơ đồ BPMN ở bước 2b, route, menu, E2E có sẵn và file seed/fixture, rồi đề xuất 3–7 hành trình, flow chính đánh dấu `critical`. Mỗi bước là một màn hình có thật, dẫn nguồn code, kèm dữ liệu mẫu. Bạn chọn, sửa, rồi "ok".
+2. Tab dev, gõ **`/dev-runner:tour`** (hoặc `/dev-runner:tour J-01`). Claude in kế hoạch: lệnh chạy app, cổng, vai đăng nhập, lệnh nạp dữ liệu mẫu (`evidence.seed`). Bạn OK, rồi Claude nạp dữ liệu, đi từng bước bằng Playwright của dự án và **quay video có chú thích từng bước**, chụp ảnh mỗi bước.
+3. Mở `bmad-output/evidence/tours/index.html` bằng trình duyệt: video nằm cạnh danh sách bước, bấm bước nào thì video nhảy tới đó. File `tours/<tên>.md` là checklist để tự đi lại bằng tay.
+
+Hành trình dừng giữa chừng là một phát hiện: lỗi thì `bmad:investigate`, app không còn đúng hành trình thì cập nhật `bmad:journeys`. Plugin không tự cài Playwright; lần đầu quay video, Playwright tải bộ ghi hình riêng của nó vào dự án.
+
 ## 3. Khởi tạo và chọn chế độ "adopt"
 
 Nói: **"Initialize BMAD"** rồi chọn track (thường là *BMad Method*; *Enterprise* nếu có yêu cầu tuân thủ hoặc hạ tầng phức tạp).

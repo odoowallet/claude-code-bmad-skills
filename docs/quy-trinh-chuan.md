@@ -43,7 +43,7 @@ Kiểm tra: mở tab mới, gõ `/bmad:` và `/dev-runner:`. Phải thấy danh 
    | **BMad Method** | Sản phẩm hoặc tính năng lớn |
    | **Enterprise** | Có yêu cầu bảo mật, tuân thủ, triển khai nhiều môi trường |
 
-   Dự án đã có code: chạy thêm `bmad:document-project` để plugin hiểu code hiện có.
+   Dự án đã có code: chạy thêm `bmad:document-project` để plugin hiểu code hiện có. Muốn xem flow chính chạy từng bước: xem mục [Dự án đã có code](#dự-án-đã-có-code-xem-flow-chính-chạy-từng-bước-có-video).
 2. Mở `bmad-output/config.yaml` và chốt các mục sau **một lần cho cả nhóm**:
 
    ```yaml
@@ -138,6 +138,25 @@ Chọn:      tiếp tục (/dev-runner:continue) · dừng ở đây
 
 ---
 
+### Dự án đã có code: xem flow chính chạy từng bước, có video
+
+Nhận một app đang chạy mà không rõ người dùng đi qua những bước nào: bốn lệnh sau tìm flow chính trong code (chỉ đọc), rồi quay video app chạy thật với dữ liệu mẫu.
+
+| # | Tab | Lệnh | Claude làm | Bạn quyết |
+|---|---|---|---|---|
+| 1 | kế hoạch | `bmad:document-project` | Quét code: stack, module, cách chạy app, dữ liệu mẫu có sẵn (seed, fixture) | — |
+| 2 | kế hoạch | `bmad:bpm` | Vẽ quy trình bằng BPMN (`business-processes/*.bpmn`, mở `bpmn-viewer.html`), mỗi bước dẫn nguồn code | Bấm từng bước, chỉ chỗ sai nghiệp vụ |
+| 3 | kế hoạch | `bmad:journeys` **from code** (*"flow chính của app là gì?"*) | Đề xuất 3–7 hành trình từ BPMN, route, menu, E2E có sẵn; xếp flow chính là `critical`; mỗi bước là màn hình có thật, dẫn nguồn code; dữ liệu lấy từ seed; ghi `Status: as-built` | Chọn flow, sửa tên, chốt ưu tiên, "ok" |
+| 4 | dev | **`/dev-runner:tour`** (hoặc `/dev-runner:tour J-01`) | In kế hoạch (lệnh chạy app, cổng, vai đăng nhập, lệnh nạp dữ liệu mẫu). Sau khi OK: nạp dữ liệu, đi từng bước bằng Playwright của dự án, **quay video có chú thích "Bước 2/5: …"**, chụp ảnh từng bước | OK lệnh chạy app và lệnh nạp dữ liệu (nó ghi vào dữ liệu local) |
+
+Kết quả nằm trong `bmad-output/evidence/tours/`:
+- `index.html`: mở bằng trình duyệt; video nằm cạnh danh sách bước, bấm bước nào thì video nhảy tới bước đó, ảnh của bước hiện bên dưới;
+- `<tên>.md`: checklist từng bước kèm link video, để bạn tự đi lại bằng tay.
+
+Video ở dạng `.webm` (Chrome, Edge, Firefox, VS Code phát được), thêm `.mp4` nếu máy có ffmpeg. Lần đầu, Playwright tải bộ ghi hình riêng vào dự án; dự án không có Playwright thì plugin không tự cài, chỉ báo lệnh cần chạy. Hành trình dừng giữa chừng là một phát hiện: lỗi thì `bmad:investigate` hoặc `/dev-runner:fix`, app không còn đúng hành trình thì cập nhật `bmad:journeys`. Config: `evidence.video: tour` (mặc định) · `always` (quay cả tour cuối epic) · `off`.
+
+---
+
 ### Ai điều phối, và làm sao biết có gì đang chạy
 
 Không có tiến trình điều phối chạy ngầm. **Chính tab Claude bạn đang mở là người điều phối.** Nó gọi các agent con (viết story, soát kế hoạch, code, review…), mỗi agent một việc, rồi gom kết quả về.
@@ -180,6 +199,8 @@ Không có tiến trình điều phối chạy ngầm. **Chính tab Claude bạn
 | Agent hỏi quyền hoài | Kiểm tra chế độ **Auto** dưới ô chat và `dev_runner.allow_all: true` trong config. Vẫn hỏi thì chạy `bmad:preflight --for dev` |
 | Muốn biết agent đã chạy lệnh gì | `/dev-runner:status`, rồi nhờ tóm tắt log |
 | Được nhắc "context đã …k token" | Đợi xong bước đang chạy, mở tab mới, gõ `/dev-runner:continue`. Không mất gì |
+| Có code sẵn, muốn biết flow chính chạy thế nào | `bmad:document-project` → `bmad:bpm` → `bmad:journeys` from code → `/dev-runner:tour` (video từng bước với dữ liệu mẫu) |
+| Muốn quay lại video sau khi sửa | `/dev-runner:tour` (hoặc `/dev-runner:tour J-01`). Ô tick đã đánh được giữ nguyên |
 | Không biết làm gì tiếp | Tab kế hoạch: `/bmad:next`. Tab dev: `/dev-runner:status` |
 
 ## 6. Checklist trước khi mở PR cuối
@@ -211,4 +232,6 @@ Không có tiến trình điều phối chạy ngầm. **Chính tab Claude bạn
 | `/dev-runner:pr-fix <số PR>` | dev | Sửa theo comment review, soạn câu trả lời |
 | `/dev-runner:bugs` | dev | Soi bug trước PR |
 | `/dev-runner:fix <mô tả>` | dev | Sửa một bug cụ thể |
+| `/dev-runner:tour [J-01]` | dev | Quay video hành trình chạy trên app với dữ liệu mẫu |
+| `bmad:journeys` from code | kế hoạch | Tìm flow chính của app đã có code |
 | `bmad:report` | kế hoạch | Viết mô tả PR, comment task |

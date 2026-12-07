@@ -180,6 +180,15 @@ table{font-size:13px}th,td{padding:8px 6px}
   </div>
 </section>
 
+<section class="band alt" id="co-code">
+  <div class="wrap">
+    <h2>Dự án đã có code: xem flow chính chạy từng bước, có video</h2>
+    <p style="max-width:76ch">Nhận một app đang chạy mà không ai còn nhớ người dùng đi qua những bước nào. Bốn lệnh dưới đây tìm flow chính trong code (chỉ đọc, không sửa), viết lại thành hành trình có dữ liệu mẫu, rồi <b>quay video app chạy thật</b>: mỗi bước có chú thích trên màn hình, một ảnh chụp và một ô tick để bạn tự đi lại bằng tay.</p>
+    <div class="ex" id="ex3"></div>
+    <p class="note" style="margin-top:14px">Video ở dạng <code>.webm</code> (Chrome, Edge, Firefox, VS Code đều phát được), thêm <code>.mp4</code> nếu máy có ffmpeg. Lần đầu quay, Playwright tải bộ ghi hình riêng của nó vào dự án. Không có Playwright trong dự án thì plugin không tự cài, chỉ báo lệnh cần chạy. Mọi file nằm trong <code>bmad-output/evidence/</code>, không commit, không push.</p>
+  </div>
+</section>
+
 <section class="band">
   <div class="wrap cols">
     <div>
@@ -211,6 +220,8 @@ security:
                            # chỉ liệt kê để duyệt, không tự cài
 evidence:
   seed: "pixi run seed-demo"  # nạp dữ liệu mẫu cho tour
+  video: tour              # /dev-runner:tour quay video từng hành trình;
+                           # always = quay cả tour cuối epic; off = chỉ ảnh
 dev_runner:
   allow_all: true          # không hỏi quyền, trừ sàn an toàn; có log
   log: true
@@ -340,13 +351,23 @@ const ex2=[
   "Push nhánh epic, mở PR vào `develop`, rồi xử lý CI đỏ và comment review.","PR của epic 2","Bấm Allow một lần. Merge trên GitHub. Với phần mềm có tiền, nên để người merge (`auto_merge: false`)."],
  ["13","plan","Epic tiếp theo","/bmad:retrospective\n/bmad:handoff",
   "Rút bài học từ epic 2, rồi bàn giao epic 3. Nhánh và đích PR tự lấy theo bàn giao mới, không phải sửa config.","Bàn giao epic 3","Ở tab dev mở tab mới, gõ `/dev-runner:run` cho epic 3."]];
+const ex3=[
+ ["1","plan","Hiểu code đang có","/bmad:document-project",
+  "Quét code (chỉ đọc): stack, module, cách chạy app, dữ liệu mẫu có sẵn (seed, fixture).","`project-documentation.md`","Không cần quyết gì."],
+ ["2","plan","Vẽ quy trình nghiệp vụ","/bmad:bpm",
+  "Vẽ từng quy trình bằng BPMN: ai làm gì, nhánh rẽ, lỗi, hệ thống ngoài; mỗi bước dẫn nguồn `file:dòng`.","`business-processes/*.bpmn`, `bpmn-viewer.html` (mở bằng trình duyệt)","Mở `bpmn-viewer.html`, bấm từng bước. Sai nghiệp vụ thì nói, chỗ chưa rõ thành câu hỏi CQ."],
+ ["3","plan","Tìm flow chính trong code","/bmad:journeys from code\nflow chính của app là gì?",
+  "Đề xuất 3–7 hành trình từ BPMN, route, menu, E2E có sẵn; xếp hạng flow nào là chính (critical). Mỗi bước là một màn hình có thật, dẫn nguồn code; dữ liệu lấy từ seed. Ghi `Status: as-built`.","`journeys.md` (kèm lệnh nạp dữ liệu mẫu, gợi ý `evidence.seed`)","Chọn flow cần xem, sửa tên, chốt độ ưu tiên, rồi “ok”."],
+ ["4","dev","Quay video từng bước","/dev-runner:tour",
+  "In kế hoạch: hành trình nào, chạy app bằng lệnh gì, cổng nào, đăng nhập vai gì, lệnh nạp dữ liệu mẫu. Sau khi bạn OK: nạp dữ liệu, mở app bằng Playwright của dự án, đi từng bước như người dùng, quay video có chú thích “Bước 2/5: …”, chụp ảnh từng bước.","`evidence/tours/index.html`: video bên cạnh danh sách bước, bấm bước nào video nhảy tới bước đó; `tours/<tên>.md` có ô tick","OK lệnh chạy app và lệnh nạp dữ liệu (nó ghi vào dữ liệu local). Xem video, rồi tự đi lại bằng tay. Bước nào dừng giữa chừng là phát hiện: lỗi thì `bmad:investigate` / `/dev-runner:fix`."]];
 const exHtml=a=>a.map(([_n,tab,title,say,does,get,you],i)=>{const n=i+1;return `<div class="step ${tab}"><div class="no">${esc(n)}</div><div><span class="tab">${tab==="dev"?"Tab dev":"Tab kế hoạch"}</span><h3>${esc(title)}</h3><div class="say">${esc(say)}</div></div><dl><dt>Claude làm</dt><dd>${code(does)}</dd><dt>Bạn nhận</dt><dd>${code(get)}</dd><dt>Bạn quyết</dt><dd class="you">${code(you)}</dd></dl></div>`}).join("");
 document.getElementById("ex").innerHTML=exHtml(ex);
 document.getElementById("ex2").innerHTML=exHtml(ex2);
+document.getElementById("ex3").innerHTML=exHtml(ex3);
 const flow=[
  ["Kịch bản nghiệm thu","Viết khi lập kế hoạch (`bmad:journeys`). Người duyệt trước khi có code",1],
  ["Test E2E","Dev viết `e2e/journeys/<tên>.spec.ts` theo đúng từng bước"],
- ["Tour có ảnh","Hết epic, plugin chạy hành trình trên app thật, chụp ảnh từng bước, mỗi bước một ô tick"],
+ ["Tour có ảnh và video","Hết epic, hoặc bất cứ lúc nào với `/dev-runner:tour`: plugin chạy hành trình trên app thật với dữ liệu mẫu, quay video có chú thích, chụp ảnh từng bước, mỗi bước một ô tick"],
  ["Tự tay đi thử","Người chạy app, đi lại tour 20–30 phút. Lỗi thì sửa, chưa rõ thì về tab kế hoạch",1]];
 document.getElementById("flow").innerHTML=flow.map(([t,d,h])=>`<li class="${h?"h":""}"><b>${esc(t)}</b><span>${code(d)}</span></li>`).join("");
 const st=a=>a.map(([n,t,d,h])=>`<div class="st${h?" human":""}"><div class="dot">${esc(n)}</div><div><b>${esc(t)}</b><span>${code(d)}</span></div></div>`).join("");
@@ -369,7 +390,7 @@ const rules=[
 document.getElementById("rules").innerHTML=rules.map(([t,h])=>`<li class="${h?"hot":""}"><span>${code(t)}</span></li>`).join("");
 
 const roles=[
- ["QA","#ff7a1a",1,"Cùng PO viết hành trình người dùng; soát AC kiểm được; duyệt Testing, E2E, Security tests; cùng dev đi thử tour","`bmad:journeys` · `testing.e2e`, `final_pr_requirements` · `/dev-runner:bugs` · `/dev-runner:fix` · `bmad:investigate` · `bmad:consolidate` (nợ test)","Chính sách E2E, test bắt buộc ở PR cuối, ký phần test"],
+ ["QA","#ff7a1a",1,"Cùng PO viết hành trình người dùng; soát AC kiểm được; duyệt Testing, E2E, Security tests; cùng dev đi thử tour","`bmad:journeys` · `/dev-runner:tour` (video từng bước) · `testing.e2e`, `final_pr_requirements` · `/dev-runner:bugs` · `/dev-runner:fix` · `bmad:investigate` · `bmad:consolidate` (nợ test)","Chính sách E2E, test bắt buộc ở PR cuối, ký phần test"],
  ["DevOps","#1f6fb0",1,"Kế hoạch môi trường, CI/CD, secret, rollback; story hạ tầng; CI chạy full test hằng đêm","`bmad:devops` → `devops-plan.md` · `testing.nightly_ci` · `bmad:preflight --for dev`","Deploy, pipeline, cài công cụ kiểm tra thư viện. Agent không bao giờ tự deploy hay push"],
  ["Bảo mật","#c0392b",1,"Threat model, rà control ASVS, tuân thủ, abuse case; duyệt story `sensitive`","`bmad:threat-model` · `bmad:cybersec` · `security.level` · xử lý secret, lỗ hổng, S-n bị gác","Mức ASVS, rủi ro chấp nhận (có người ký), ký phần bảo mật PR cuối"],
  ["PO / BA","#4fb3e8",0,"Yêu cầu, nghiệp vụ, hành trình người dùng, câu hỏi mở","`bmad:prd` / `bmad:tech-spec` · `bmad:journeys` · `bmad:bpm` · `bmad:research` · `bmad:cq` · `bmad:correct-course`","Phạm vi, ưu tiên, duyệt hành trình (kịch bản nghiệm thu), CQ nghiệp vụ"],
@@ -393,6 +414,8 @@ const cases=[
  ["Bị ngắt: đóng tab, máy ngủ, hết quota","Tab mới, `/dev-runner:continue`. Story đã merge được bỏ qua","dev"],
  ["Agent hỏi quyền hoài","Chọn Auto dưới ô chat; bật `dev_runner.allow_all`; vẫn hỏi thì `bmad:preflight --for dev`","dev"],
  ["Muốn biết agent đã chạy gì","`/dev-runner:status`, rồi nhờ tóm tắt log","dev"],
+ ["Có code sẵn, muốn biết flow chính chạy thế nào","`bmad:document-project` → `bmad:bpm` → `bmad:journeys` from code → `/dev-runner:tour`: video từng bước với dữ liệu mẫu","kế hoạch → dev"],
+ ["Muốn quay lại video sau khi sửa","`/dev-runner:tour` (hoặc `/dev-runner:tour J-01` cho một hành trình). Ô tick đã đánh được giữ nguyên","dev"],
  ["Không biết làm gì tiếp","`/bmad:next` hoặc `/dev-runner:status`","cả hai"]];
 document.getElementById("cases").innerHTML=cases.map(([a,b,c])=>`<tr><td data-l="Tình huống">${esc(a)}</td><td data-l="Làm gì">${code(b)}</td><td data-l="Tab"><span class="tag">${esc(c)}</span></td></tr>`).join("");
 
@@ -411,7 +434,7 @@ document.getElementById("check").innerHTML=checks.map((t,i)=>`<label for="c${i}"
 const cmds=[
  ["/bmad:init","Bắt đầu dự án"],["/bmad:next","Không biết bước tiếp"],["bmad:journeys","Viết hành trình người dùng"],["bmad:ux","Xem thử giao diện: Sketch (wireframe) hoặc Full"],["bmad:cq","Có câu hỏi cần chốt"],["bmad:handoff","Sẵn sàng giao dev"],
  ["/dev-runner:run","Chạy cả epic"],["/dev-runner:continue","Chạy tiếp, duyệt story mới"],["/dev-runner:status","Xem thẻ dừng, tiến độ, log"],["/dev-runner:finish","Từ báo cáo tới PR"],
- ["/dev-runner:sync [nhánh]","Đồng bộ main hoặc nhánh chỉ định"],["/dev-runner:pr-fix <số PR>","Sửa theo comment review"],["/dev-runner:bugs","Soi bug trước PR"],["/dev-runner:fix <mô tả>","Sửa một bug cụ thể"],["bmad:report","Mô tả PR, comment task"]];
+ ["/dev-runner:sync [nhánh]","Đồng bộ main hoặc nhánh chỉ định"],["/dev-runner:pr-fix <số PR>","Sửa theo comment review"],["/dev-runner:bugs","Soi bug trước PR"],["/dev-runner:fix <mô tả>","Sửa một bug cụ thể"],["/dev-runner:tour [J-01]","Quay video hành trình chạy trên app với dữ liệu mẫu"],["bmad:journeys from code","Tìm flow chính của app đã có code"],["bmad:report","Mô tả PR, comment task"]];
 document.getElementById("cmds").innerHTML=cmds.map(([c,u])=>`<tr><td data-l="Lệnh"><code>${esc(c)}</code></td><td data-l="Dùng khi">${esc(u)}</td></tr>`).join("");
 }
 </script>

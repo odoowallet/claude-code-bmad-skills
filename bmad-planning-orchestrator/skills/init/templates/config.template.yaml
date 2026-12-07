@@ -188,6 +188,8 @@ evidence:
   # login: ""                 # override: Playwright storageState file (never a password)
   seed: ""                    # command that loads the demo data the journeys use (e.g. "pixi run seed-demo");
                               #   run before the tours and shown on the walkthrough card
+  video: "tour"               # tour = /dev-runner:tour films each journey (video + caption per step) ·
+                              #   always = the end-of-epic tours are filmed too · off = screenshots only
 
 # Dev side — read by the dev-runner companion plugin (/dev-runner:run), never by planning.
 dev_runner:
