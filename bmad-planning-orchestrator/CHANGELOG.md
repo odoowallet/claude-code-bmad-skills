@@ -4,6 +4,24 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.46.0] — 2026-12-08
+
+### Added: `bmad:journeys` fan-out for large projects, and the merge script
+- **Large projects: fan out, then merge.** The shared frame (Personas with one name per person,
+  the demo location, the main-journey titles) is written in `journeys.md` first; one read-only
+  subagent per 1–2 journeys gets `templates/fanout-brief.md` and writes a part under
+  `<output>/.local/journeys-parts/`. Makers come back in a fixed grammar (`SETUP: … · app:/route`,
+  `J:<title>`, `seed:`, `outside:`, `CQ:`).
+- `scripts/journeys_assemble.py`: numbers the main journeys after the setup journeys, turns
+  each SETUP maker into `J-00 step N` by matching its route with a setup step's Screen,
+  `J:<title>` into `J-NN`, `CQ:` into an id under "## Open questions", names the branches, and
+  lists what it could not resolve (`--map "/route=J-00 step N"` settles it). Dry run by default.
+- `prereq-discover.sh --grants <permission|role>`: which roles hold a permission stored as data
+  (migrations, seeds, policy files) and what grants it. REFERENCE §3: follow a call into another
+  service and scan there.
+- `config.yaml` template: `evidence.server_log`, `evidence.step_timeout_ms`,
+  `evidence.tour_timeout_ms` (read by dev-runner 0.23.0 for stopped-tour reports).
+
 ## [0.45.1] — 2026-12-08
 
 ### Fixed: `bmad:journeys` setup journey numbering and CQ makers

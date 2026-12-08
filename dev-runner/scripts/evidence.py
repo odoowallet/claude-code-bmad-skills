@@ -439,6 +439,133 @@ def tour_md(ev_dir, j, apps, seed):
     return "\n".join(lines)
 
 
+# ---------------------------------------------------------------- tour failures → a report to fix from
+SECRET = re.compile(r"(?i)(password|passwd|pin|otp|token|secret|authorization|cookie|api[_-]?key)(\"?\s*[:=]\s*)(\"[^\"]*\"|\S+)")
+
+
+def redact(s):
+    return SECRET.sub(lambda m: m.group(1) + m.group(2) + "***", s or "")
+
+
+def error_tokens(f):
+    """Error codes worth searching for: UPPER_SNAKE codes and quoted `code`/`error` values in the
+    failed responses, plus the console errors."""
+    toks = []
+    for h in f.get("http") or []:
+        body = h.get("body") or ""
+        toks += re.findall(r"\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b", body)
+        toks += re.findall(r'"(?:code|error|error_code|reason)"\s*:\s*"([^"]{3,60})"', body)
+    for c in f.get("console") or []:
+        toks += re.findall(r"\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b", c)
+    out = []
+    for x in toks:
+        if x not in out and x not in ("HTTP_ERROR", "UTF_8"):
+            out.append(x)
+    return out[:12]
+
+
+def need_files(n):
+    return [m.group(1) for m in re.finditer(r"([\w./@()\[\]-]+\.[A-Za-z0-9]+):\d+", n.get("source") or "")]
+
+
+def match_needs(root, j, toks):
+    """Needs whose cited source file contains one of the error codes: the guard that stopped the step."""
+    hits = []
+    for n in j.get("needs") or []:
+        for f in need_files(n):
+            try:
+                text = open(os.path.join(root, f), encoding="utf-8", errors="ignore").read()
+            except OSError:
+                continue
+            found = [x for x in toks if x in text]
+            if found:
+                hits.append((n, f, found))
+                break
+    return hits
+
+
+def server_log_lines(root, globs, f, limit=50):
+    """Lines of the app's own log that mention the failure: its error codes, the failed request
+    paths, or an error / panic / traceback. Only the last 4000 lines of each file are read."""
+    import glob as _g
+    keys = set(error_tokens(f))
+    for h in f.get("http") or []:
+        path = re.sub(r"^https?://[^/]+", "", h.get("url") or "").split("?")[0]
+        if len(path) > 3:
+            keys.add(path)
+    out = []
+    for pat in [g.strip() for g in (globs or "").split(",") if g.strip()]:
+        for fn in sorted(_g.glob(os.path.join(root, pat)))[-3:]:
+            try:
+                lines = open(fn, encoding="utf-8", errors="ignore").read().splitlines()[-4000:]
+            except OSError:
+                continue
+            for ln in lines:
+                if any(k in ln for k in keys) or re.search(r"(?i)\b(panic|traceback|fatal|error)\b", ln):
+                    out.append(f"{os.path.relpath(fn, root)}: {redact(ln)[:300]}")
+    return out[-limit:]
+
+
+def classify(f, hits):
+    """→ (kind, next step). kind: needs | app-bug | check | journey."""
+    http = f.get("http") or []
+    if hits:
+        n = hits[0][0]
+        return "needs", (f"a need is probably not met: \"{n['need']}\", made by {n['by'] or '?'}. Make it true "
+                         "(film that setup journey first, or run the seed), then film this tour again.")
+    if any((h.get("status") or 0) >= 500 or h.get("status") == 0 for h in http) or \
+            any(c.startswith("pageerror") for c in f.get("console") or []):
+        return "app-bug", "an app error (5xx, network failure or uncaught page error): `/dev-runner:fix` with this report."
+    if http:
+        return "check", ("a request was refused (4xx) by a guard no Need names: either the journey misses a Need "
+                         "(planning tab: bmad:journeys Update) or the app refuses wrongly (`/dev-runner:fix`).")
+    return "journey", ("no request failed: the screen does not show what the journey expects. The app changed "
+                       "(planning tab: bmad:journeys Update) or the screen is broken (`/dev-runner:fix`).")
+
+
+def failure_md(root, ev_dir, j, server_log):
+    """evidence/tours/<slug>/failure.md from failure.json (written by the evidence agent), or None."""
+    fp = os.path.join(ev_dir, "tours", j["slug"], "failure.json")
+    try:
+        f = json.load(open(fp, encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    toks = error_tokens(f)
+    hits = match_needs(root, j, toks)
+    kind, nxt = classify(f, hits)
+    step = f.get("step")
+    lines = [f"# Tour stopped: {j['id']} {j['title']}, step {step}", "",
+             f"- **Kind:** {kind}", f"- **Next:** {nxt}",
+             f"- **When:** {f.get('at', '?')} · **Page:** `{f.get('url', '?')}`",
+             f"- **Step:** {redact(f.get('do', ''))}",
+             f"- **Expected:** {redact(f.get('expected', ''))}",
+             f"- **Seen:** {redact(f.get('seen', ''))}"
+             + (f" (timed out waiting for {redact(f.get('waiting_for', ''))})" if f.get("timeout") else ""), ""]
+    if f.get("screenshot"):
+        lines += [f"![step {step}]({os.path.relpath(os.path.join(ev_dir, f['screenshot']), os.path.dirname(fp))})", ""]
+    if hits:
+        lines += ["## Needs the error points to", ""]
+        for n, src, found in hits:
+            lines.append(f"- {n['need']} — made by **{n['by'] or '?'}** (`{', '.join(found)}` is checked in `{src}`)")
+        lines.append("")
+    if f.get("http"):
+        lines += ["## Failed requests", "", "| Method | URL | Status | Body (start) |", "|---|---|---|---|"]
+        for h in f["http"][-20:]:
+            body = redact(h.get("body", "")).replace("|", "\\|").replace("\n", " ")[:200]
+            lines.append(f"| {h.get('method', '')} | `{h.get('url', '')}` | {h.get('status', '')} | {body} |")
+        lines.append("")
+    if f.get("console"):
+        lines += ["## Console errors", "", "```"] + [redact(c)[:300] for c in f["console"][-20:]] + ["```", ""]
+    logs = server_log_lines(root, server_log, f)
+    lines += ["## Server log (matching lines)", ""] + (["```"] + logs + ["```"] if logs else [
+        "_none: set `evidence.server_log` in config.yaml (a path or glob of the app's log file) to include it._"]) + [""]
+    if f.get("trace"):
+        lines += [f"Trace: `npx playwright show-trace {os.path.join(os.path.relpath(ev_dir, root), f['trace'])}`", ""]
+    out = os.path.join(os.path.dirname(fp), "failure.md")
+    open(out, "w", encoding="utf-8").write("\n".join(lines))
+    return {"file": out, "kind": kind, "step": step, "next": nxt}
+
+
 def ticks(path):
     try:
         t = open(path, encoding="utf-8").read()

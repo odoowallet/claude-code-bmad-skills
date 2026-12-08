@@ -27,7 +27,7 @@ plugin (handoff-manifest.json, schema >= 1.5) and keeps the run state in
                                  merge the main branch (origin/<main> after a fetch) into the
                                  integration branch; conflicts are left staged-for-resolution in its
                                  worktree; --commit after the review passes, --abort to give up
-  runner.py fix NAME [--story ID] [--test T] [--bug TEXT]
+  runner.py fix NAME [--story ID] [--test T] [--bug TEXT] [--report evidence/tours/<slug>/failure.md]
                                  worktree .worktrees/fix-NAME on branch fix/NAME from the
                                  integration branch, for the fixer agent
   runner.py merge-fix NAME       merge fix/NAME into the integration branch (--no-ff)
@@ -49,7 +49,7 @@ plugin (handoff-manifest.json, schema >= 1.5) and keeps the run state in
                                  viewports); list the before / after screenshots of every merged
                                  story's UI affected screens and prepare the base worktree; build
                                  <output>/evidence/index.md from the images that exist
-  runner.py tour plan [J-01|slug …] [--only] [--no-video] [--slow MS] [--dir PATH] | tour index
+  runner.py tour plan [J-01|slug …] [--only] [--no-video] [--slow MS] [--dir PATH] | tour index | tour failures
                                  film the journeys (<output>/journeys.md) on the running app, no dev run
                                  needed: the evidence agent starts the app, loads evidence.seed, walks
                                  each journey with the project's Playwright, records a video with a
@@ -1940,7 +1940,8 @@ def cmd_fix(args):
     fx.update({"branch": "fix/" + name, "dir": os.path.relpath(d, ROOT), "status": "fixing", "into": base,
                "pr": opt("--pr") or fx.get("pr", ""), "item": opt("--item") or fx.get("item", ""),
                "story": opt("--story") or fx.get("story", ""), "test": opt("--test") or fx.get("test", ""),
-               "bug": opt("--bug") or fx.get("bug", ""), "attempts": fx.get("attempts", 0) + 1,
+               "bug": opt("--bug") or fx.get("bug", ""), "report": opt("--report") or fx.get("report", ""),
+               "attempts": fx.get("attempts", 0) + 1,
                "note": fx.get("note", ""), "sha": fx.get("sha", "")})
     st["fixes"][name] = fx
     save(st)
@@ -1950,6 +1951,7 @@ def cmd_fix(args):
 Work only in: {fx['dir']}  (branch {fx['branch']}, cut from {base})
 Problem: {what or 'see the request'}
 {('Story behind it: ' + sfile) if sfile else ''}
+{('Failure report (read it first): ' + fx['report'] + ' — the step, the failed requests, console errors, matching server log lines, the Need it points to and the trace; reproduce from it instead of guessing.') if fx.get('report') else ''}
 1. Reproduce it first{(' (' + st['commands']['focused'] + ')') if st['commands'].get('focused') else ''}: a failing test, or a new test that fails for this bug.
 2. Find the root cause; fix the code, never weaken or skip the test.
 3. Re-run the reproducing test and the tests around the change. Commit on {fx['branch']}. Never push.
@@ -3132,8 +3134,10 @@ def tours_finish(ev, ev_dir, journeys, apps, seed):
             ev.add_video(tp, ev_dir, j)
         done, total = ev.ticks(tp)
         v = ev.tour_video(ev_dir, j["slug"])
+        fl = ev.failure_md(ROOT, ev_dir, j, cfg("evidence", "server_log"))
         rows.append(f"- [{j['title']}]({j['slug']}.md) — {len(j['steps'])} step(s), {done}/{total} ticked"
-                    + (f" · [video]({v})" if v else ""))
+                    + (f" · [video]({v})" if v else "")
+                    + (f" · **stopped at step {fl['step']}** ({fl['kind']}): [failure]({j['slug']}/failure.md)" if fl else ""))
     if journeys:
         open(os.path.join(tours_dir, "index.md"), "w", encoding="utf-8").write("\n".join(
             ["# Tours — walk through what was built", "",
@@ -3142,6 +3146,31 @@ def tours_finish(ev, ev_dir, journeys, apps, seed):
             + rows + [""]))
         open(os.path.join(tours_dir, "index.html"), "w", encoding="utf-8").write(ev.tours_html(ev_dir, journeys))
     return rows
+
+
+def tour_timeouts():
+    """Every tour step and every tour has a limit, so a tour never hangs."""
+    num = lambda k, d: int(cfg("evidence", k, str(d))) if cfg("evidence", k, str(d)).isdigit() else d
+    return {"step_ms": num("step_timeout_ms", 30000), "tour_ms": num("tour_timeout_ms", 900000)}
+
+
+def tour_failures():
+    """`tour failures`: every tour that stopped, with its kind and next step (from failure.json)."""
+    ev = ev_mod()
+    jpath = os.path.join(OUT, "journeys.md")
+    js = ev.parse_journeys(read_text(jpath)) if os.path.isfile(jpath) else []
+    ev_dir = os.path.join(OUT, "evidence")
+    n = 0
+    for j in js:
+        fl = ev.failure_md(ROOT, ev_dir, j, cfg("evidence", "server_log"))
+        if fl:
+            n += 1
+            print(f"{j['id']} {j['title']} — stopped at step {fl['step']} · {fl['kind']}")
+            print(f"  report: {os.path.relpath(fl['file'], ROOT)}")
+            print(f"  next: {fl['next']}")
+    if not n:
+        print("no tour stopped (no evidence/tours/<slug>/failure.json)")
+    return 0
 
 
 def tour_after(ev, j, journeys, seed):
@@ -3157,6 +3186,8 @@ def tour_after(ev, j, journeys, seed):
 
 def cmd_tour(args):
     """tour plan [J-01|slug …] [--only] [--no-video] [--slow MS] [--dir PATH] | tour index — no run state needed."""
+    if args and args[0] == "failures":
+        return tour_failures()
     sub = args[0] if args and args[0] in ("plan", "index") else "plan"
     rest = args[1:] if args and args[0] in ("plan", "index") else args
     ev = ev_mod()
@@ -3204,6 +3235,7 @@ def cmd_tour(args):
     reuse = {a["app"]: bool(a["url"] and port_busy(a["url"])) for a in apps}
     plan = {"mode": "tour", "evidence_dir": ev_dir, "apps": apps, "shots": [], "problems": problems,
             "worktrees": {"after": where, "before": ""}, "seed": seed, "reuse_server": reuse,
+            "timeouts": tour_timeouts(),
             "video": {"on": video, "size": {"width": 1280, "height": 720}, "slow_mo": slow, "captions": True},
             "tours": [{"journey": j["id"], "title": j["title"], "slug": j["slug"], "persona": j["persona"],
                        "data": j["data"], "start": j["start"], "done": j["done"], "kind": j.get("kind", "main"),
@@ -3317,6 +3349,7 @@ def cmd_evidence(args):
     after_dir = ensure_worktree(st)
     plan = {"evidence_dir": ev_dir, "apps": apps, "shots": shot_list, "problems": problems,
             "worktrees": {"after": after_dir, "before": base_dir}, "seed": cfg("evidence", "seed"),
+            "timeouts": tour_timeouts(),
             "video": {"on": cfg("evidence", "video", "tour").lower() == "always", "size": {"width": 1280, "height": 720},
                       "slow_mo": 400, "captions": True},
             "tours": [{"journey": j["id"], "title": j["title"], "slug": j["slug"], "persona": j["persona"],

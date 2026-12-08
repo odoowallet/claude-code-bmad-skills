@@ -84,6 +84,14 @@ dev-side companion of the `bmad` planning plugin: `bmad` plans and writes
    them; the tour films those **setup journeys** first, on the same data, and skips a tour whose
    setup stopped. `--only` films just the ones you name.
 
+   **A tour that gets stuck or stops** never hangs: each step and tour has a time limit. The
+   evidence agent keeps the failed requests (with their error codes), console errors and a
+   Playwright trace; `runner.py tour index` turns them into `evidence/tours/<slug>/failure.md`,
+   adds the matching lines of the app's log (`evidence.server_log`: a path or glob) and names the
+   journey **Need** the error code points to. `runner.py tour failures` lists every stopped tour
+   with what to do: make the Need true, `/dev-runner:fix … --report <failure.md>`, or update the
+   journey.
+
    Every stop shows one card: done, missing, next step, continue or stop.
    `/dev-runner:status` shows it too.
 

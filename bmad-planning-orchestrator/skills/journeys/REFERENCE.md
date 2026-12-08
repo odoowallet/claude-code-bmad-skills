@@ -84,5 +84,19 @@ department, limit, approver of what). A person who never logs in (a walk-in cust
 patient at the desk, a shipper) gets a row with `—` as the account. One person in several roles
 is one row with all the roles: a check "nobody approves their own request" needs it.
 
+## 3. Fan-out and merge (large projects)
+
+| Problem without it | Rule |
+|---|---|
+| Each subagent invents its own people ("the manager" gets three names) | Personas, demo location and the main-journey titles are written in `journeys.md` first and copied into every brief |
+| Makers come back in free text | The brief's maker grammar: `SETUP: what · who · app:/route [· also seed: x]`, `J:<title> [(step N)]`, `seed: x`, `outside: x`, `CQ: question` |
+| Setup steps duplicated across parts | Each part lists its `### Setup makers`; the coordinator writes the setup journey(s) once, one step per screen, before merging |
+| Hand mapping of makers to step numbers | `journeys_assemble.py` matches a SETUP maker's route with the Screen of a setup step (longest path prefix, same app), titles with ids, and lists the rest as unresolved; `--map` settles the few left |
+
+Guards beyond the step's own files:
+- a handler that calls another service: follow the call and run `prereq-discover.sh` there;
+- permissions stored as data (migrations, seeds, policy files): `prereq-discover.sh --grants
+  <permission>` shows which roles hold it and what grants it, so the need names the role.
+
 > ---
 > Part of the **BMAD Planning & Orchestrator** plugin — a Claude Code harness for the **BMAD Method** by the **BMAD Code Organization** (https://github.com/bmad-code-org/BMAD-METHOD). All methodology credit belongs to the BMAD Code Organization.
