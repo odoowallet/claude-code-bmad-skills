@@ -4,6 +4,13 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.45.1] — 2026-12-08
+
+### Fixed: `bmad-journeys` setup journey numbering and CQ makers
+- A second setup journey takes the next free number (`J-08`), never a letter suffix: `J-00b`
+  read as branch b of J-00 and was not parsed as a journey.
+- `journeys_check.py` recognises prefixed CQ ids (`CQ-J01`) as open-question makers.
+
 ## [0.45.0] — 2026-12-08
 
 ### Added: `bmad-bpm` From doc — maps from a flow analysis someone already wrote
