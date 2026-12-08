@@ -357,7 +357,7 @@ const ex3=[
  ["1","plan","Hiểu code đang có","/bmad:document-project",
   "Quét code (chỉ đọc): stack, module, cách chạy app, dữ liệu mẫu có sẵn (seed, fixture).","`project-documentation.md`","Không cần quyết gì."],
  ["2","plan","Vẽ quy trình nghiệp vụ","/bmad:bpm",
-  "Vẽ từng quy trình bằng BPMN: ai làm gì, nhánh rẽ, lỗi, hệ thống ngoài; mỗi bước dẫn nguồn `file:dòng`.","`business-processes/*.bpmn`, `bpmn-viewer.html` (mở bằng trình duyệt)","Mở `bpmn-viewer.html`, bấm từng bước. Sai nghiệp vụ thì nói, chỗ chưa rõ thành câu hỏi CQ."],
+  "Vẽ từng quy trình bằng BPMN: ai làm gì, nhánh rẽ, lỗi, hệ thống ngoài; vòng đời và tích hợp bằng D2 (kèm bản Mermaid); mỗi bước dẫn nguồn `file:dòng`.","`business-processes/*.bpmn`, `bpmn-viewer.html` (mở bằng trình duyệt; D2 hiện khi chạy `bpmn_build.py --serve`)","Mở `bpmn-viewer.html`, bấm từng bước. Sai nghiệp vụ thì nói, chỗ chưa rõ thành câu hỏi CQ."],
  ["3","plan","Tìm flow chính trong code","/bmad:journeys from code\nflow chính của app là gì?",
   "Đề xuất 3–7 hành trình từ BPMN, route, menu, E2E có sẵn; xếp hạng flow nào là chính (critical). Mỗi bước là một màn hình có thật, dẫn nguồn code; dữ liệu lấy từ seed. Ghi `Status: as-built`.","`journeys.md` (kèm lệnh nạp dữ liệu mẫu, gợi ý `evidence.seed`)","Chọn flow cần xem, sửa tên, chốt độ ưu tiên, rồi “ok”."],
  ["4","dev","Quay video từng bước","/dev-runner:tour",

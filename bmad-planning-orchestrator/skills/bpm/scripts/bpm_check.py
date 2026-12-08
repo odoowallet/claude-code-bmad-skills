@@ -10,7 +10,9 @@ Checks every BP-*.md / LC-*.md / INT-*.md:
         ids, reachable nodes, end events, labeled gateway branches, message ends); every
         step number "n" has a Steps row and vice versa; every X-boundary has an Exceptions
         row; the generated .bpmn exists and is not older than the .md
-  - LC / INT: a ```mermaid block of the right kind (stateDiagram-v2 / sequenceDiagram)
+  - LC / INT: a ```d2 block (main diagram) and a ```mermaid block (fallback for GitHub) of the
+        right kind (stateDiagram-v2 / sequenceDiagram); both carry the same T# labels (LC) or
+        the same number of messages (INT)
   - LC: every T# on a transition has a Transitions row and vice versa; [*] start and end
   - INT: autonumber on; table rows == number of messages in the diagram
   - every table row has a Source cell with path:line, a doc anchor, or [Inference]
@@ -130,6 +132,10 @@ def check_file(path):
         issues.append("no ```mermaid block")
         return name, issues
     b = blocks[0]
+    d2 = re.search(r"```d2\s*\n(.*?)```", text, re.S)
+    d2 = d2.group(1) if d2 else ""
+    if not d2:
+        issues.append("no ```d2 block: D2 is the main diagram (bpmn-viewer.html), Mermaid the fallback")
     if base.startswith("LC-"):
         if not re.match(r"\s*stateDiagram(-v2)?", b):
             issues.append("LC diagram must be stateDiagram-v2")
@@ -144,6 +150,11 @@ def check_file(path):
             issues.append("transition %s is in the diagram but has no Transitions row" % t)
         for t in sorted(rts - ts):
             issues.append("Transitions row %s is not labeled in the diagram" % t)
+        if d2:
+            dts = set(re.findall(r"[:\"]\s*\"?(T\d+)\b", d2))
+            if dts != ts:
+                issues.append("D2 and Mermaid differ in transitions: D2 %s, Mermaid %s"
+                              % (",".join(sorted(dts)) or "none", ",".join(sorted(ts)) or "none"))
         check_sources(rows, issues, "Transitions")
     elif base.startswith("INT-"):
         if not re.match(r"\s*sequenceDiagram", b):
@@ -155,6 +166,10 @@ def check_file(path):
         real = [r for r in rows if r and re.match(r"^\d+$", r[0])]
         if msgs and len(real) != msgs:
             issues.append("diagram has %d messages but the Messages table has %d numbered rows" % (msgs, len(real)))
+        if d2:
+            dn = len(re.findall(r"->\s*[A-Za-z0-9_]+\s*:\s*\"\d+\.", d2))
+            if msgs and dn != msgs:
+                issues.append("D2 has %d numbered messages, Mermaid %d — keep both in step" % (dn, msgs))
         check_sources(real, issues, "Messages")
     return name, issues
 

@@ -244,11 +244,17 @@ def main():
             print("Nothing to export (no business-processes/ maps, no threat-model.md, no security/ files).")
             return 0
         t = titles(out_dir)
-        items, diagrams = [], []
+        items, diagrams, texts = [], [], []
         for src, dst_rel in pairs:
             src_rel = os.path.relpath(src, ROOT)
             new = transform(open(src, encoding="utf-8").read(), t, src_rel)
             items.append((dst_rel, new))
+            # LC / INT / index: their D2 (+ Mermaid fallback) blocks, from the exported text
+            b = os.path.basename(src)
+            if "business-processes" in dst_rel and (b == "index.md" or b.startswith(("LC-", "INT-"))):
+                d = bpmn_build.text_diagram(os.path.basename(dst_rel), new)
+                if d:
+                    texts.append(d)
             # BP maps: the BPMN diagram is rebuilt from the exported (cleaned) text
             if os.path.basename(src).startswith("BP-") and "## BPMN model" in new:
                 try:
@@ -259,14 +265,14 @@ def main():
                 b_rel = dst_rel[:-3] + ".bpmn"
                 items.append((b_rel, "<!-- generated:%s -->\n%s" % (key(src_rel[:-3] + ".bpmn"), xml)))
                 diagrams.append((os.path.basename(b_rel), xml))
-        if diagrams:
+        if diagrams or texts:
             named = []
             for f, x in diagrams:
                 m = re.search(r'<bpmn:participant id="Pool_[^"]*" name="([^"]*)"', x)
                 named.append((f, html.unescape(m.group(1)) if m else f, x))
             items.append((os.path.join(docs, "business-processes", "bpmn-viewer.html"),
                           "<!-- generated:%s -->\n%s" % (key("business-processes/bpmn-viewer.html"),
-                                                          bpmn_build.viewer_html(named))))
+                                                          bpmn_build.viewer_html(named + texts))))
         changes = []
         for dst_rel, new in items:
             dst = os.path.join(ROOT, dst_rel)

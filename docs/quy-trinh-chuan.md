@@ -149,7 +149,7 @@ Nhận một app đang chạy mà không rõ người dùng đi qua những bư�
 | # | Tab | Lệnh | Claude làm | Bạn quyết |
 |---|---|---|---|---|
 | 1 | kế hoạch | `bmad:document-project` | Quét code: stack, module, cách chạy app, dữ liệu mẫu có sẵn (seed, fixture) | — |
-| 2 | kế hoạch | `bmad:bpm` | Vẽ quy trình bằng BPMN (`business-processes/*.bpmn`, mở `bpmn-viewer.html`), mỗi bước dẫn nguồn code | Bấm từng bước, chỉ chỗ sai nghiệp vụ |
+| 2 | kế hoạch | `bmad:bpm` | Vẽ quy trình bằng BPMN, vòng đời / tích hợp bằng D2 (`business-processes/*.bpmn`, mở `bpmn-viewer.html`, D2 cần `bpmn_build.py --serve`), mỗi bước dẫn nguồn code | Bấm từng bước, chỉ chỗ sai nghiệp vụ |
 | 3 | kế hoạch | `bmad:journeys` **from code** (*"flow chính của app là gì?"*) | Đề xuất 3–7 hành trình từ BPMN, route, menu, E2E có sẵn; xếp flow chính là `critical`; mỗi bước là màn hình có thật, dẫn nguồn code; dữ liệu lấy từ seed; ghi `Status: as-built` | Chọn flow, sửa tên, chốt ưu tiên, "ok" |
 | 4 | dev | **`/dev-runner:tour`** (hoặc `/dev-runner:tour J-01`) | In kế hoạch (lệnh chạy app, cổng, vai đăng nhập, lệnh nạp dữ liệu mẫu). Sau khi OK: nạp dữ liệu, đi từng bước bằng Playwright của dự án, **quay video có chú thích "Bước 2/5: …"**, chụp ảnh từng bước | OK lệnh chạy app và lệnh nạp dữ liệu (nó ghi vào dữ liệu local) |
 
