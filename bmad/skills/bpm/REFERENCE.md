@@ -5,9 +5,13 @@
 | Question the reader has | Diagram | File |
 |---|---|---|
 | "Who does what, in which order, and what decides the path?" | **BPMN 2.0** collaboration: one pool, a lane per actor, black-box pools for external systems | `BP-NNN-<slug>.md` (model) → `.bpmn` |
-| "What states can an order be in, and what moves it?" | `stateDiagram-v2` | `LC-NNN-<entity>.md` |
-| "What exactly is exchanged with the payment gateway / ERP, and what if it fails?" | `sequenceDiagram` with `autonumber` | `INT-NNN-<slug>.md` |
-| "How do all the processes fit together?" | `flowchart LR` of BP nodes (landscape) | `index.md` |
+| "What states can an order be in, and what moves it?" | **D2** state diagram + `stateDiagram-v2` fallback | `LC-NNN-<entity>.md` |
+| "What exactly is exchanged with the payment gateway / ERP, and what if it fails?" | **D2** `sequence_diagram` + `sequenceDiagram` (`autonumber`) fallback | `INT-NNN-<slug>.md` |
+| "How do all the processes fit together?" | **D2** landscape of BP nodes + `flowchart LR` fallback | `index.md` |
+
+D2 is the main picture (cleaner layout, shown in `bpmn-viewer.html`); the Mermaid block
+right after it is what GitHub, IDE Markdown previews and a `file://` page show. Both carry
+the same states and numbers (`bpm_check.py` compares them).
 
 A business process usually needs one BP map, links to the LC maps of the entities it
 changes, and the INT maps of the systems it calls. Do not repeat a lifecycle inside a
@@ -51,7 +55,29 @@ docstring of `scripts/bpmn_build.py`.
   VS Code "BPMN Editor" (bpmn-io), or drag the `.bpmn` onto demo.bpmn.io. GitHub does not
   render `.bpmn`; the BP `.md` tables stay readable there.
 
-## 2b. Mermaid rules (LC, INT and the index landscape)
+## 2a. D2 rules (LC, INT and the index landscape — main diagram)
+
+- One ```` ```d2 ```` block per file, placed before the Mermaid fallback. Start from the
+  template; keep its `classes` (light fills, readable in dark mode).
+- **Quote every label**: `PENDING_APPROVAL: "Chờ duyệt" {class: state}`. IDs are ASCII and
+  the same as in the Mermaid block.
+- LC: `direction: down`; a `start` and a `done` dot; transitions
+  `NEW -> PENDING_APPROVAL: "T1 submit [total > limit]"` — the label begins with its `T#`
+  (the Transitions table row). Timers / crons dashed: `{style.stroke-dash: 4}`.
+- INT: `shape: sequence_diagram`; actors declared first in reading order; every message
+  label begins with its number: `U -> API: "1. Pay order"`. Replies
+  `{style.stroke-dash: 3}`, async messages / webhooks `{style.stroke-dash: 6}`. Success /
+  failure branches are groups: `success: "Paid" { … }`, `failure: "Declined" { … }`. Put
+  idempotency keys, timeouts and signatures in the message label.
+- Index: `direction: right`, one node per BP, edges labeled with what is handed off;
+  rejected / exception hand-offs dashed.
+- No HTML in labels; `\n` for a line break. Size limit as Mermaid: ≤ ~25 nodes.
+- Rendering: `bpmn-viewer.html` uses D2.js (WebAssembly, from esm.sh) which needs the page
+  served over http — `bpmn_build.py --serve [folder] [port]` (127.0.0.1:8765) or VS Code
+  "Live Preview". From `file://` the viewer shows the Mermaid fallback with a note. The
+  `d2` CLI (`d2 LC-001.d2 out.svg`) is optional and never required.
+
+## 2b. Mermaid fallback rules (same diagrams, for GitHub / file://)
 
 - **Quote every label**: `A1["1. Đặt hàng"]`, `D1{"3. Tổng > 10tr?"}`. Unquoted labels
   break on `( ) : ; # > <` and non-ASCII in some renderers.
@@ -112,7 +138,7 @@ The script only lists candidates with `path:line`; you decide what is a business
 
 - [ ] Every BP / LC / INT file has a header: status (as-is / to-be), mapped-at commit, scope.
 - [ ] Each BP has a BPMN model that follows §2 (right element per fact, labeled gateway branches, exceptions as boundary events, external systems as participants, ≤ ~25 nodes) and a current `.bpmn` (`bpm_check.py`).
-- [ ] Each LC / INT Mermaid block follows §2b (quoted labels, initial/terminal states, autonumber).
+- [ ] Each LC / INT has a D2 block (§2a) and a Mermaid fallback (§2b) with the same states / `T#` / message numbers (`bpm_check.py`).
 - [ ] Every diagram number has a table row and vice versa (`bpm_check.py`).
 - [ ] Every row cites a source or is marked `[Inference]`; inferred business rules have a CQ.
 - [ ] Every decision has a named business rule (BR-NN) with its value and location.

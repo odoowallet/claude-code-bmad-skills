@@ -8,8 +8,11 @@ For every BP-*.md that holds a "## BPMN model" ```json block, writes next to it:
   BP-NNN-<slug>.bpmn     BPMN 2.0 XML with diagram layout (BPMNDI), opens in Camunda
                          Modeler, the VS Code "BPMN Editor" extension, demo.bpmn.io
 and, once per folder:
-  bpmn-viewer.html       every process in one page (bpmn-js from a CDN): pick a process,
-                         pan / zoom, click a step to see its explanation, rule and source
+  bpmn-viewer.html       every diagram in one page: BPMN processes (bpmn-js: pan / zoom, click a
+                         step for its explanation, rule and source) and the LC / INT / landscape
+                         D2 diagrams (D2.js; served over http — `--serve` — else their Mermaid
+                         fallback). `bpmn_build.py --serve [folder] [port]` serves the folder on
+                         localhost
 
 The model is the single source: step numbers, lanes, gateways, exceptions. Each node's
 <documentation> is filled from the BP file's Steps / Exceptions row with the same number.
@@ -456,10 +459,50 @@ def build_xml(text, declaration=True):
 
 # ---------------------------------------------------------------- viewer
 
+D2JS = "https://esm.sh/@d2lang/d2@0.3.0"
+MERMAID = "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"
+
+
+def block(text, lang):
+    m = re.search(r"```" + lang + r"\s*\n(.*?)```", text, re.S)
+    return m.group(1) if m else ""
+
+
+def text_diagrams(folder):
+    """LC / INT maps and the index landscape: their D2 block (main) and Mermaid block (fallback)."""
+    out = []
+    for f in [os.path.join(folder, "index.md")] + sorted(glob.glob(os.path.join(folder, "LC-*.md"))) \
+            + sorted(glob.glob(os.path.join(folder, "INT-*.md"))):
+        if os.path.isfile(f):
+            d = text_diagram(os.path.basename(f), open(f, encoding="utf-8").read())
+            if d:
+                out.append(d)
+    return out
+
+
+def text_diagram(fname, t):
+    """One LC / INT / index file's text → a viewer entry, or None when it has no diagram block."""
+    d2, mm = block(t, "d2"), block(t, "mermaid")
+    if not d2 and not mm:
+        return None
+    h = re.search(r"^#\s+(.+)$", t, re.M)
+    name = h.group(1).strip() if h else fname
+    if fname == "index.md":
+        name = "Landscape — how the processes fit together"
+    return {"file": fname, "name": name, "kind": "d2", "d2": d2, "mermaid": mm}
+
+
 def viewer_html(diagrams, title="Business processes"):
-    """diagrams: list of (file name, display name, xml)."""
-    data = json.dumps([{"file": f, "name": n, "xml": x} for f, n, x in diagrams], ensure_ascii=False)
-    data = data.replace("</", "<\\/")
+    """diagrams: BPMN entries (file, name, xml) or dicts {file, name, kind: bpmn|d2, xml | d2 + mermaid}.
+    BPMN renders with bpmn-js; D2 with D2.js (needs the page served over http), falling back to the
+    Mermaid block (works from file:// and is what GitHub shows)."""
+    items = []
+    for d in diagrams:
+        if isinstance(d, dict):
+            items.append(d)
+        else:
+            items.append({"file": d[0], "name": d[1], "kind": "bpmn", "xml": d[2]})
+    data = json.dumps(items, ensure_ascii=False).replace("</", "<\\/")
     return """<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -468,15 +511,18 @@ def viewer_html(diagrams, title="Business processes"):
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   html, body { margin: 0; height: 100%%; font: 14px/1.45 system-ui, sans-serif; color: #1d2733; }
-  header { display: flex; gap: 12px; align-items: center; padding: 8px 14px; border-bottom: 1px solid #d8dde3; }
+  header { display: flex; gap: 12px; align-items: center; padding: 8px 14px; border-bottom: 1px solid #d8dde3; flex-wrap: wrap; }
   header h1 { font-size: 15px; margin: 0 8px 0 0; }
   select, button { font: inherit; padding: 3px 8px; }
   main { display: flex; height: calc(100%% - 47px); }
-  #canvas { flex: 1; min-width: 0; }
+  #canvas, #svgbox { flex: 1; min-width: 0; }
+  #svgbox { overflow: auto; padding: 16px; display: none; }
+  #svgbox svg { max-width: 100%%; height: auto; }
   aside { width: 340px; border-left: 1px solid #d8dde3; padding: 12px 14px; overflow: auto; background: #fafbfc; }
   aside h2 { font-size: 14px; margin: 0 0 6px; }
   aside pre { white-space: pre-wrap; font: inherit; margin: 0; }
   .hint { color: #5b6672; }
+  .note { color: #8a5a00; background: #fff7e0; border: 1px solid #f1d58a; padding: 6px 10px; border-radius: 6px; margin-bottom: 10px; font-size: 13px; }
   #err { color: #b42318; padding: 14px; }
 </style>
 </head>
@@ -485,18 +531,21 @@ def viewer_html(diagrams, title="Business processes"):
   <h1>%(title)s</h1>
   <select id="pick"></select>
   <button id="fit">Fit</button>
-  <a id="dl" download>Download .bpmn</a>
-  <span class="hint">Scroll to zoom · drag to pan · click a step for details</span>
+  <a id="dl" download>Download</a>
+  <span class="hint" id="hint"></span>
 </header>
 <main>
   <div id="canvas"></div>
+  <div id="svgbox"></div>
   <aside><h2 id="t">Details</h2><pre id="d" class="hint">Click a step, gateway or event.</pre></aside>
 </main>
 <script src="%(cdn)s"></script>
-<script>
+<script type="module">
 const DIAGRAMS = %(data)s;
 const pick = document.getElementById('pick');
-DIAGRAMS.forEach((d, i) => { const o = document.createElement('option'); o.value = i; o.textContent = d.name; pick.appendChild(o); });
+DIAGRAMS.forEach((d, i) => { const o = document.createElement('option'); o.value = i;
+  o.textContent = (d.kind === 'bpmn' ? 'BPMN · ' : 'D2 · ') + d.name; pick.appendChild(o); });
+const canvas = document.getElementById('canvas'), box = document.getElementById('svgbox');
 const viewer = new BpmnJS({ container: '#canvas' });
 viewer.get('eventBus').on('element.click', e => {
   const bo = e.element.businessObject || {};
@@ -506,34 +555,97 @@ viewer.get('eventBus').on('element.click', e => {
   d.textContent = doc || 'No explanation recorded for this element.';
   d.className = doc ? '' : 'hint';
 });
+let d2 = null, d2Broken = location.protocol === 'file:', mermaid = null, n = 0;
+async function renderD2(src) {
+  if (d2Broken) throw new Error('file');
+  if (!d2) { const m = await import('%(d2js)s'); d2 = new m.D2(); }
+  return await Promise.race([d2.renderSVG(src, { pad: 24 }),
+    new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 20000))]);
+}
+async function renderMermaid(src) {
+  if (!mermaid) { mermaid = (await import('%(mermaid)s')).default; mermaid.initialize({ startOnLoad: false, theme: 'neutral' }); }
+  return (await mermaid.render('m' + (++n), src)).svg;
+}
+function download(text, name, type) {
+  const a = document.getElementById('dl');
+  a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name;
+}
 async function show(i) {
   const d = DIAGRAMS[i];
-  try {
-    await viewer.importXML(d.xml);
-    viewer.get('canvas').zoom('fit-viewport');
-    const a = document.getElementById('dl');
-    a.href = URL.createObjectURL(new Blob([d.xml], { type: 'application/xml' }));
-    a.download = d.file;
-    location.hash = encodeURIComponent(d.file);
-  } catch (err) {
-    document.getElementById('canvas').innerHTML = '<div id="err">Could not render ' + d.file + ': ' + err.message + '</div>';
+  location.hash = encodeURIComponent(d.file);
+  if (d.kind === 'bpmn') {
+    canvas.style.display = ''; box.style.display = 'none';
+    document.getElementById('hint').textContent = 'Scroll to zoom · drag to pan · click a step for details';
+    try {
+      await viewer.importXML(d.xml);
+      viewer.get('canvas').zoom('fit-viewport');
+      download(d.xml, d.file, 'application/xml');
+    } catch (err) {
+      canvas.innerHTML = '<div id="err">Could not render ' + d.file + ': ' + err.message + '</div>';
+    }
+    return;
   }
+  canvas.style.display = 'none'; box.style.display = 'block';
+  document.getElementById('hint').textContent = 'Explanations: the tables in ' + d.file;
+  document.getElementById('t').textContent = d.name;
+  document.getElementById('d').textContent = 'States / messages and their sources are in the tables of ' + d.file + '.';
+  box.innerHTML = '<p class="hint">Rendering…</p>';
+  let svg = '', note = '';
+  if (d.d2) {
+    try { svg = await renderD2(d.d2); }
+    catch (e) {
+      if (e.message !== 'file') d2Broken = true;
+      note = location.protocol === 'file:'
+        ? 'D2 needs this page served over http (run bpmn_build.py --serve, or open it with VS Code Live Preview). Showing the Mermaid version.'
+        : 'D2 could not render here (' + e.message + '). Showing the Mermaid version.';
+    }
+  }
+  if (!svg && d.mermaid) {
+    try { svg = await renderMermaid(d.mermaid); } catch (e) { note += ' Mermaid failed too: ' + e.message; }
+  }
+  box.innerHTML = (note ? '<div class="note"></div>' : '') + (svg || '<div id="err">Nothing to show.</div>');
+  if (note) box.querySelector('.note').textContent = note;
+  download(svg || d.d2 || d.mermaid, d.file.replace(/\.md$/, '.svg'), 'image/svg+xml');
 }
 pick.onchange = () => show(+pick.value);
-document.getElementById('fit').onclick = () => viewer.get('canvas').zoom('fit-viewport');
+document.getElementById('fit').onclick = () => {
+  if (canvas.style.display !== 'none') viewer.get('canvas').zoom('fit-viewport');
+  else { const s = box.querySelector('svg'); if (s) s.style.maxWidth = s.style.maxWidth ? '' : '100%%'; }
+};
 const start = Math.max(0, DIAGRAMS.findIndex(d => encodeURIComponent(d.file) === location.hash.slice(1)));
 pick.value = start;
 if (DIAGRAMS.length) show(start);
 </script>
 </body>
 </html>
-""" % {"title": esc(title), "cdn": BPMNJS, "data": data}
+""" % {"title": esc(title), "cdn": BPMNJS, "d2js": D2JS, "mermaid": MERMAID, "data": data}
+
+
+def serve(folder, port=8765):
+    """Serve the business-processes folder over http on localhost (D2 renders only over http)."""
+    import functools
+    import http.server
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=folder)
+    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", port), handler)
+    print("open http://localhost:%d/bpmn-viewer.html  (Ctrl+C to stop)" % port, flush=True)
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    return 0
 
 
 # ---------------------------------------------------------------- main
 
 def main():
-    targets = sys.argv[1:] or [os.path.join(ROOT, out_folder(), "business-processes")]
+    args = sys.argv[1:]
+    if "--serve" in args:
+        folder = next((a for a in args if a != "--serve" and not a.isdigit()), "") or \
+            os.path.join(ROOT, out_folder(), "business-processes")
+        folder = folder if os.path.isabs(folder) else os.path.join(ROOT, folder)
+        port = int(next((a for a in args if a.isdigit()), "8765"))
+        return serve(folder, port)
+    targets = args or [os.path.join(ROOT, out_folder(), "business-processes")]
     files = []
     for t in targets:
         t = t if os.path.isabs(t) else os.path.join(ROOT, t)
@@ -564,9 +676,11 @@ def main():
             x = open(b, encoding="utf-8").read()
             m = re.search(r'<bpmn:participant id="Pool_[^"]*" name="([^"]*)"', x)
             diagrams.append((os.path.basename(b), html.unescape(m.group(1)) if m else os.path.basename(b), x))
+        extra = text_diagrams(d)
         with open(os.path.join(d, "bpmn-viewer.html"), "w", encoding="utf-8") as fh:
-            fh.write(viewer_html(diagrams))
-        print("✓ %s (%d process(es))" % (os.path.relpath(os.path.join(d, "bpmn-viewer.html"), ROOT), len(diagrams)))
+            fh.write(viewer_html(diagrams + extra))
+        print("✓ %s (%d process(es), %d D2 diagram(s))" % (os.path.relpath(os.path.join(d, "bpmn-viewer.html"), ROOT),
+                                                         len(diagrams), len(extra)))
     print("bpmn_build: %d built, %d with model errors" % (len(files) - bad, bad))
     return 2 if bad else 0
 
