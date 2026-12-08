@@ -1,5 +1,53 @@
 # Changelog — dev-runner
 
+## [0.19.0] — 2026-12-08
+
+### Changed: shorter runs, same checks
+- `runner.py test failed`: after a fix, re-run only what failed in the last full / E2E log (Go
+  packages, pytest ids, jest / vitest / Playwright specs) with `dev_runner.test_failed` (a command
+  with `{targets}`). The full suite still runs once, after the last fix, before the PR. On a real
+  epic the full backend suite took 5 h; its 27 failing packages are a small part of that.
+- Merges (`merge`, `merge-fix`) refuse planning ids / the tool name / the output folder on added
+  lines in plain mode (exit 5): the story's own developer rewrites them in minutes, instead of a
+  cleanup agent over the whole epic at the PR (45 min, 233k tokens on that epic).
+- `runner.py test wait [--minutes N]`: a capped wait for a long test run. The skills forbid shell
+  wait loops (`until … sleep`): two of them had run for 10 hours.
+- `/dev-runner-pr-fix`: small review items are grouped per app, aiming at 2–3 fixers per round.
+- **One run = one epic.** The plan shows an **Isolation** line: the run touches only its own
+  stories, branch, worktrees and test data; with no `dev_runner.test_env` it warns that tests
+  share the project's database with other runs and proposes a database per epic (`{run}`).
+- The plan reminds that the orchestrator tab should run on sonnet (agents keep their models).
+- The context hand-over hook stays quiet in a project with no dev run.
+
+## [0.18.0] — 2026-12-07
+
+### Added: `/dev-runner-tour` — film the main flows with demo data
+- Films each journey of `journeys.md` on the running app, no dev run needed: the evidence agent
+  starts the app (or reuses one already running), runs `evidence.seed` once, walks the steps
+  with the project's Playwright and records a video with a caption per step (`Bước 2/5: …`),
+  the step times and one screenshot per step.
+- `runner.py tour plan [J-01 …] [--no-video] [--slow MS] [--dir PATH]` writes the plan;
+  `runner.py tour index` converts the video to mp4 when ffmpeg is installed (else keeps the
+  .webm) and writes `evidence/tours/<slug>.md` (Video section added; ticks kept) and
+  `evidence/tours/index.html` (video beside the steps; click a step to jump there; works from disk).
+- `evidence.video`: `tour` (default) · `always` (the end-of-epic tours are filmed too) · `off`.
+- The evidence agent installs Playwright's own ffmpeg inside the project when video needs it.
+
+## [0.17.0] — 2026-12-06
+
+### Changed: a large tab finishes its agents before it hands the run over
+- Agents belong to the tab that started them, so a new tab could not see them. The hand-over
+  waited for a moment with nothing in flight, which a rolling wave run almost never has: users
+  opened a new tab while agents ran and lost sight of them.
+- Now, past `dev_runner.context_warn` with agents running, the Stop hook **drains** the tab: it writes
+  `<output>/.local/dev-run/handoff.json`, `runner.py next` starts no new story, and the work in flight
+  (review, merge, tests, their fixes) finishes in that tab. When nothing is in flight, `runner.py
+  next-step` shows the new `handoff` card and the session tells the user to open a new tab.
+- `runner.py init` in the next tab (`/dev-runner-continue`) ends the hand-over. `runner.py status`
+  shows `hand-over: waiting for N agent(s)`.
+- The hand-over now comes as soon as the agents are done, not 50k tokens later.
+- `dev_runner.auto_handoff: false` keeps the old plain message.
+
 ## [0.16.2] — 2026-12-06
 
 ### Fixed: Windows (Git Bash)

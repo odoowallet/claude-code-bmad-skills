@@ -5,21 +5,25 @@ Usage (from the project root, or with CLAUDE_PROJECT_DIR set):
   python3 -I bpm_check.py [file-or-folder ...]   default: <output>/business-processes/
 
 Checks every BP-*.md / LC-*.md / INT-*.md:
-  - has a ```mermaid block of the right kind (flowchart / stateDiagram-v2 / sequenceDiagram)
   - header has Status and a "Mapped at" commit
-  - BP: every number in a node label ("3. ...") has a Steps row and vice versa; decision
-        edges are labeled; every X-node has an Exceptions row
+  - BP: a "## BPMN model" JSON block that is structurally sound (bpmn_build.validate: lanes,
+        ids, reachable nodes, end events, labeled gateway branches, message ends); every
+        step number "n" has a Steps row and vice versa; every X-boundary has an Exceptions
+        row; the generated .bpmn exists and is not older than the .md
+  - LC / INT: a ```mermaid block of the right kind (stateDiagram-v2 / sequenceDiagram)
   - LC: every T# on a transition has a Transitions row and vice versa; [*] start and end
   - INT: autonumber on; table rows == number of messages in the diagram
   - every table row has a Source cell with path:line, a doc anchor, or [Inference]
   - cited files exist (path relative to the project root)
-  - Mermaid labels with risky characters are quoted
 Exit 0 always (advisory) unless no maps found (1). PLANNING ONLY.
 """
 import glob
 import os
 import re
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bpmn_build  # noqa: E402  (same folder; works under python -I)
 
 ROOT = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
 
@@ -82,13 +86,6 @@ def check_sources(rows, issues, label):
                     pass
 
 
-def risky_labels(block, issues, name):
-    for m in re.finditer(r"\b[A-Za-z][A-Za-z0-9_]*\s*(\[\[|\[\(|\(\[|\(\(|\[|\(|\{)([^\]\)\}\"]+)(\]\]|\)\]|\]\)|\)\)|\]|\)|\})", block):
-        lab = m.group(2)
-        if re.search(r"[():;#<>]|[^\x00-\x7f]", lab):
-            issues.append("%s: unquoted label with special characters: %s — wrap it in quotes" % (name, lab.strip()[:50]))
-
-
 def check_file(path):
     text = open(path, encoding="utf-8").read()
     name = os.path.relpath(path, ROOT)
@@ -100,31 +97,40 @@ def check_file(path):
         issues.append("header: Status (as-is / to-be) missing")
     if not re.search(r"\*\*Mapped at\*\*\s*\|\s*commit\s*`?[0-9a-f]{7,40}", text, re.I):
         issues.append("header: 'Mapped at' commit missing")
+    if base.startswith("BP-"):
+        model, err = bpmn_build.model_of(text)
+        if err:
+            issues.append(err)
+            return name, issues
+        issues += ["BPMN model: " + e for e in bpmn_build.validate(model)]
+        nodes = model.get("nodes", [])
+        if len(nodes) > 30:
+            issues.append("BPMN model has %d nodes — split into sub-processes (call nodes)" % len(nodes))
+        nums = {str(n["n"]) for n in nodes if n.get("n")}
+        rows = table_rows(text, "Steps") or []
+        rnums = {r[0] for r in rows if r and re.match(r"^\d+[a-z]?$", r[0])}
+        for n in sorted(nums - rnums, key=lambda x: (len(x), x)):
+            issues.append("step %s is in the BPMN model but has no Steps row" % n)
+        for n in sorted(rnums - nums, key=lambda x: (len(x), x)):
+            issues.append("Steps row %s has no node with \"n\": \"%s\" in the BPMN model" % (n, n))
+        xs = {n["id"] for n in nodes if n.get("type") == "boundary" and re.match(r"^X\d+$", n.get("id", ""))}
+        xrows = {r[0] for r in (table_rows(text, "Exceptions") or []) if r}
+        for x in sorted(xs - xrows):
+            issues.append("exception %s has no Exceptions row" % x)
+        bpmn = path[:-3] + ".bpmn"
+        if not os.path.isfile(bpmn):
+            issues.append("%s not generated — run bpmn_build.py" % os.path.basename(bpmn))
+        elif os.path.getmtime(bpmn) + 1 < os.path.getmtime(path):
+            issues.append("%s is older than the .md — re-run bpmn_build.py" % os.path.basename(bpmn))
+        check_sources(rows, issues, "Steps")
+        check_sources(table_rows(text, "Exceptions") or [], issues, "Exceptions")
+        return name, issues
     blocks = mermaid_blocks(text)
     if not blocks:
         issues.append("no ```mermaid block")
         return name, issues
     b = blocks[0]
-    if base.startswith("BP-"):
-        if not re.match(r"\s*flowchart\s+(LR|TB|TD|RL|BT)", b):
-            issues.append("BP diagram must be a flowchart")
-        risky_labels(b, issues, name)
-        nums = set(re.findall(r'"(\d+[a-z]?)\.\s', b))
-        rows = table_rows(text, "Steps") or []
-        rnums = {r[0] for r in rows if r and re.match(r"^\d+[a-z]?$", r[0])}
-        for n in sorted(nums - rnums, key=lambda x: (len(x), x)):
-            issues.append("step %s is in the diagram but has no Steps row" % n)
-        for n in sorted(rnums - nums, key=lambda x: (len(x), x)):
-            issues.append("Steps row %s has no numbered node in the diagram" % n)
-        for m in re.finditer(r"\b(D\d+)\s*-->", b):
-            issues.append("decision %s has an unlabeled edge (use -- \"Yes\" -->)" % m.group(1))
-        xs = set(re.findall(r"\b(X\d+)\s*[\[\(]", b))
-        xrows = {r[0] for r in (table_rows(text, "Exceptions") or []) if r}
-        for x in sorted(xs - xrows):
-            issues.append("exception %s has no Exceptions row" % x)
-        check_sources(rows, issues, "Steps")
-        check_sources(table_rows(text, "Exceptions") or [], issues, "Exceptions")
-    elif base.startswith("LC-"):
+    if base.startswith("LC-"):
         if not re.match(r"\s*stateDiagram(-v2)?", b):
             issues.append("LC diagram must be stateDiagram-v2")
         if "[*] -->" not in b:

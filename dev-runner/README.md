@@ -59,6 +59,23 @@ dev-side companion of the `bmad` planning plugin: `bmad` plans and writes
    `dev_runner.walkthrough` sets when this happens: `before-merge` (default), `before-pr` or
    `off`. Developers write each journey's E2E at `e2e/journeys/<slug>.spec.ts` from its steps.
 
+   **One run = one epic.** A run touches only its own stories, integration branch, worktrees and
+   test data, so several epics can run at once in different tabs. The plan's **Isolation** line
+   warns when tests would share the project's database; `dev_runner.test_env` with `{run}` gives
+   each epic its own (`runner.py test-env detect` proposes it).
+
+   **Faster after a failure.** `runner.py test failed` re-runs only the packages / tests that
+   failed in the last full run (`dev_runner.test_failed`, a command with `{targets}`); the full
+   suite runs once more before the PR. Merges refuse planning ids on added lines (plain mode), so
+   the story's own developer fixes them in minutes.
+
+   **Film the main flows: `/dev-runner-tour`.** Any time, with or without a run (an app that
+   already exists too): it starts the app, loads the demo data, walks each journey with the
+   project's Playwright and records a **video with a caption per step**, plus one screenshot
+   per step. Open `evidence/tours/index.html`: the video beside the step list, click a step to
+   jump there. No journeys yet on an existing app → planning tab: `bmad-journeys` **From code**.
+   `evidence.video: always` films the end-of-epic tours too.
+
    Every stop shows one card: done, missing, next step, continue or stop.
    `/dev-runner-status` shows it too.
 
@@ -74,6 +91,7 @@ Interrupted? Open a new session and type `/dev-runner-continue`. Merged stories 
 | `/dev-runner-pr-fix <number>` | read a PR's open review comments, triage them once, fix the chosen ones, and draft replies (you push and post) |
 | `/dev-runner-bugs` | bug hunt over the batch, then fix the findings you pick |
 | `/dev-runner-fix <description>` | reproduce, root-cause and fix one bug you report |
+| `/dev-runner-tour [J-01 …]` | film the journeys on the running app with demo data: video with a caption per step, screenshots, a checklist |
 
 ## Start it
 

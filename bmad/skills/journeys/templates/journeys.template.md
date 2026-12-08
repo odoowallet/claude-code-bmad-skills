@@ -12,6 +12,7 @@
   Coverage: bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/journeys/scripts/journeys_check.py"
 -->
 
+**Status:** {{planned | as-built (from code at commit <sha>)}}
 **Sources:** {{prd.md / tech-spec.md sections, EXPERIENCE.md flows, business-processes/…}}
 **Demo data:** {{how the app gets the people and data below: the seed command (evidence.seed in config.yaml), or "to plan" → architecture Demo & test data}}
 

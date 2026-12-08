@@ -54,6 +54,7 @@
     "dev-runner:run": "dev-runner-run",
     "dev-runner:status": "dev-runner-status",
     "dev-runner:sync": "dev-runner-sync",
+    "dev-runner:tour": "dev-runner-tour",
     "dev-runner:bug-hunter": "dev-runner-bug-hunter",
     "dev-runner:developer": "dev-runner-developer",
     "dev-runner:evidence": "dev-runner-evidence",

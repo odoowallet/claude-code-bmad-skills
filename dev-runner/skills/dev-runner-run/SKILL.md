@@ -45,7 +45,8 @@ Once the plan is approved, **everything is decided**. Run on, without stopping, 
   2. the walkthrough, when `dev_runner.walkthrough` needs the person's hands;
   3. Claude Code's permission prompt on `R publish --yes` (the one OK to push, see section 1);
   4. the PR is ready and the user merges it (or `auto_merge` merges it);
-  5. the quota ran out or the tab must be handed over (`/dev-runner-continue`).
+  5. the quota ran out or the tab must be handed over (`/dev-runner-continue`; the `handoff`
+     card, only once nothing is in flight: see step 6 of the loop).
 - One epic = one PR: the integration branch of this handoff goes to its target in one PR. Stories
   are never pushed or opened as PRs of their own.
 
@@ -61,6 +62,13 @@ The person sees only a task's name and its running time, so both must make sense
   task then shows as raw shell text, and its end is not reported.
 - Before it starts, write one line: what runs, why, the log file, and roughly how long when an
   earlier run tells you.
+- **Never write a wait loop** (`until …; do sleep …; done`, `while pgrep …`, `tail -f`): it has
+  no end when the file or process it waits for never comes, and it runs for hours as a
+  background task. A background `R test …` call reports its own end. To wait for a test run
+  another call started: `R test wait --minutes 30` (capped, prints the result).
+- **After a test fix, re-run only what failed**: `R test failed` (it reads the last full / E2E
+  log and runs `dev_runner.test_failed` with the failing packages / tests). Minutes, not
+  hours. The full suite runs **once**, after the last fix, before the PR; never after each fix.
 - The final E2E and full suite go through `R test e2e` / `R test full`, in the background,
   never as the raw command. It runs one long run at a time on the machine (the others wait
   in line), reuses a pass on the same commit, builds first when `dev_runner.test_build` is
@@ -72,6 +80,18 @@ The person sees only a task's name and its running time, so both must make sense
 - Run `R init`. It reads `<output>/handoff-manifest.json`, resumes any earlier run, and
   prints the plan. Missing manifest → tell the user to run `bmad-parallel-plan` then
   `bmad-handoff` in the planning session, and stop.
+- **One run = one epic, and only that epic.** Other epics or tasks may run at the same time in
+  other tabs or checkouts. This run works only on its own stories, its integration branch, its
+  worktrees and its own test data. Never touch another run's branch, worktree, database or
+  running server; never "fix" a failure that comes from another epic (report it).
+  - The plan's **Isolation** line says whether tests get a database of their own. `! NO
+    dev_runner.test_env` → with the approval, propose one: `R test-env detect` lists what the
+    project reads (DATABASE_URL, TEST_DATABASE_URL, ports…); suggest a database named with
+    `{run}` (one per epic, e.g. `app_test_{run}`) and a cleanup that drops only `{run}`'s
+    database; `R test-env set …` on the user's OK. With it, tests of two epics never collide,
+    and `test_parallel` can run packages side by side.
+  - The plan's **Orchestrator** line: this tab should run on sonnet; say it once if the
+    session shows opus.
 - Permission prompts stall a run. Say once, in one line, how to avoid them for their
   surface: **VS Code extension** → pick **Auto** in the mode indicator under the prompt box
   (the project's defaultMode is ignored there); **terminal** → `claude --permission-mode
@@ -135,6 +155,9 @@ Repeat until `R next` prints `[]` and no agent is running:
      When the wave has no conflict zone, `R merge` records the clean merge itself.
    - Exit 3 with `CONFLICT … Next: runner.py resolve` → **Resolve** below. Exit 3 with
      `parked` → the resolve attempt is used up; go on.
+   - Exit 5 `PLANNING IDS` → not merged, nothing parked: SendMessage the listed lines to the
+     same developer ("write these in plain words, commit"), then `R merge <id>` again. It
+     costs minutes now; at the PR it costs a cleanup agent over the whole epic.
    - Exit 4 `SECRET` → the story is parked before merge. Go on; the report lists it for the
      user. A confirmed false positive is merged with `R merge <id> --skip-secrets` only on the
      user's word.
@@ -144,6 +167,12 @@ Repeat until `R next` prints `[]` and no agent is running:
    - `BLOCKING` after one fix round → `R set <id> parked --note "review failed twice: <top finding>"`.
 5. After every event print the progress line (`R set` and `R merge` print it) and go to 1.
    A slot that frees starts the next story at once. Do not wait for the rest of a wave.
+6. **Hand-over pending** (`R next` prints `[]` with `hand-over pending`, or the progress line
+   says `hand-over`): this tab's conversation got large. Start no new story. Finish what is in
+   flight here (developer → review → merge → tests, and their fixes and resolves), because agents
+   belong to this tab and a new tab cannot see them. When nothing is in flight, `R next-step`
+   shows the `handoff` card: show it, tell the user in one line to open a new tab, choose Auto
+   and type `/dev-runner-continue`, and stop.
 
 ### Resolve (merge conflict)
 
@@ -189,7 +218,8 @@ run stands:
    a failure, 124 a timeout (say so; do not start it again by yourself). It waits in line when
    another long test runs on the machine. If the user asks to run tests side by side, and the
    project has no `dev_runner.test_env`, offer `R test-env detect` (README, "Test runs side by
-   side"). Never raise `test_parallel` without one. A failure → **Fix**, then re-run what failed.
+   side"). Never raise `test_parallel` without one. A failure → **Fix** (one fixer per failing
+   area, not per test), then `R test failed` until it passes, then `R test full` once more.
    Then, when `R tests final` lists test targets, `R test targets`. A target it records as
    `unverified` is not a failure: go on, it is listed in the PR for a person to check. Never run
    a cheaper target in its place, and never change the app so that it runs somewhere else.

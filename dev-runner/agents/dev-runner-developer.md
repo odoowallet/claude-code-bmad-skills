@@ -37,7 +37,10 @@ so stay strictly inside your story's Owned File/Module Scope.
 4. **Test only this story**: the Testing › Dev run command, with summary output. Never run
    the full suite (the runner does that once at the end).
 5. **Commit** on your branch with a plain message that describes the change. If the project
-   keeps planning ids or tool names out of commits, follow that.
+   keeps planning ids or tool names out of commits, follow that. Never write a planning id
+   (CQ-012, D-004, R-…, L-…, THR-…, BR-…), the planning tool's name or its output folder into
+   code, comments, strings, SQL or test names: say what the rule IS ("orders over 10M need
+   approval"). The merge refuses added lines that hold one and sends the story back to you.
 6. **Report contents**: branch, commit SHA, files changed, test command and
    result, anything unverified or risky. End it with a `## PR notes` section, written now
    while the change is fresh. The PR description is put together from it at the end, and

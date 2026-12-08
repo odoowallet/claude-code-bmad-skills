@@ -11,6 +11,8 @@ The skills and agents of this plugin were written for Claude Code. They still us
 - AskUserQuestion → `ask_question` with the same options. TodoWrite → `manage_task`.
 - Agent / Task tool with `subagent_type: "X"` → `invoke_subagent`, TypeName = X renamed as above, Prompt = the prompt. "Spawn N agents in one message" → one `invoke_subagent` call with N entries. `run_in_background: true` → the same call; then wait for their messages instead of polling. SendMessage to a running agent → `send_message`.
 - `model: sonnet / opus / haiku` and `effort` → each agent already has its model (sonnet → flash, opus → pro, haiku → flash_lite). Never pick a model yourself; ignore effort.
+- "Run this tab / the orchestrator on sonnet" → the conversation's model picker: Flash. Say it once; never switch it yourself.
+- "Never write a wait loop (`until … sleep`)" applies to `run_command` too: wait with `runner.py test wait --minutes N`, or for the subagent's message.
 - A skill marked `context: fork` → run it inside a subagent and relay its result.
 
 **Claude Code surface.** Translate these when you talk to the user:

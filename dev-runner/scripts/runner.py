@@ -8,15 +8,17 @@ plugin (handoff-manifest.json, schema >= 1.5) and keeps the run state in
 <output>/.local/dev-run/state.json (local, git-ignored).
 
   runner.py init                 load / resume the run; print the plan summary
-  runner.py approve [--focused CMD] [--e2e CMD] [--full CMD] [--build CMD]
+  runner.py approve [--focused CMD] [--e2e CMD] [--full CMD] [--build CMD] [--failed CMD]
                                  record the user's one approval and the test commands
   runner.py next                 JSON: stories that may start now (deps merged, free slots)
   runner.py brief ID             the developer agent's brief for one story
   runner.py start ID             mark a story running (sprint-status: in-progress)
   runner.py set ID STATUS [--sha SHA] [--note TEXT]
                                  STATUS: running review fixing parked failed queued test-failed
-  runner.py merge ID             merge the story branch into the integration branch (--no-ff,
-                                 in its own worktree); conflict -> abort, status `conflict`
+  runner.py merge ID [--skip-secrets] [--skip-ids]
+                                 merge the story branch into the integration branch (--no-ff,
+                                 in its own worktree); planning ids on added lines (plain mode) -> exit 5,
+                                 the developer fixes them first; conflict -> abort, status `conflict`
                                  (or parked once fix_attempts are used), exit 3
   runner.py resolve ID           conflict: worktree .worktrees/resolve-ID on branch resolve/ID from
                                  the story branch, with the integration branch merged in and the
@@ -47,6 +49,12 @@ plugin (handoff-manifest.json, schema >= 1.5) and keeps the run state in
                                  viewports); list the before / after screenshots of every merged
                                  story's UI affected screens and prepare the base worktree; build
                                  <output>/evidence/index.md from the images that exist
+  runner.py tour plan [J-01|slug …] [--no-video] [--slow MS] [--dir PATH] | tour index
+                                 film the journeys (<output>/journeys.md) on the running app, no dev run
+                                 needed: the evidence agent starts the app, loads evidence.seed, walks
+                                 each journey with the project's Playwright, records a video with a
+                                 caption per step and a screenshot per step; index converts the video to
+                                 mp4 (when ffmpeg is there) and writes evidence/tours/ (*.md, index.html)
   runner.py secrets ID|final     scan the added lines of a story branch (or main...integration)
                                  for secrets; exit 4 on a high-confidence hit (merge runs it too)
   runner.py deps                 dependency check for the batch: the project's audit tool
@@ -64,6 +72,14 @@ plugin (handoff-manifest.json, schema >= 1.5) and keeps the run state in
                                  on the same commit and command is reused (testrun.py). Machine settings
                                  in ~/.claude/dev-runner.yaml: test_parallel (1), test_timeout_minutes
                                  (360), test_stall_minutes (20)
+  runner.py test failed [--from full|e2e] [--show]
+                                 re-run ONLY what failed in the last full / E2E log (Go packages, pytest ids,
+                                 jest / vitest / Playwright spec files) with dev_runner.test_failed (a command
+                                 with {targets}); minutes instead of hours after a fix. The full suite still
+                                 runs once before the PR
+  runner.py test wait [--minutes N]
+                                 wait (capped, default 30) until this machine's long test run ends, then print
+                                 its result; the only way to wait for a test: never a shell `until/while … sleep` loop
   runner.py test targets|target N  run the test targets (testPolicy.targets) that the merged stories'
                                  Verify on ACs need; one with no command or a failing check is recorded
                                  as unverified (listed in the PR, never a failure, never replaced by a
@@ -161,6 +177,23 @@ OUT, OUT_REL = out_dir()
 STATE_DIR = os.path.join(OUT, ".local", "dev-run")
 STATE = os.path.join(STATE_DIR, "state.json")
 MANIFEST = os.path.join(OUT, "handoff-manifest.json")
+# written by hooks/scripts/context_watch.py when a tab's conversation got large while agents run:
+# the tab drains (starts no new story), then hands the run over; `init` in the next tab clears it
+HANDOFF = os.path.join(STATE_DIR, "handoff.json")
+
+
+def handoff_pending():
+    try:
+        return json.load(open(HANDOFF, encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def in_flight(st):
+    """Agents of this run that are working now: stories, fixes, a sync being resolved."""
+    return (sum(1 for s in st["stories"].values() if s["status"] in RUNNING)
+            + sum(1 for f in (st.get("fixes") or {}).values() if f.get("status") in ("fixing", "resolving"))
+            + (1 if (st.get("sync") or {}).get("status") in ("conflict", "resolving") else 0))
 
 
 def git(*args, cwd=None, check=False):
@@ -255,6 +288,9 @@ def cmd_init(_args):
         print(f"missing {OUT_REL}/handoff-manifest.json — in the planning session run "
               "bmad:parallel-plan, then bmad:handoff")
         return 1
+    if handoff_pending():
+        os.remove(HANDOFF)
+        print("hand-over done: this tab drives the run now")
     m = json.load(open(MANIFEST, encoding="utf-8"))
     ver = str(m.get("schemaVersion", "1.0"))
     rp, tp, mp = m.get("runPolicy") or {}, m.get("testPolicy") or {}, m.get("modelPolicy") or {}
@@ -587,6 +623,21 @@ def cmd_plan(_args):
     print("Commands: focused=" + (c.get("focused") or "?") + " · e2e=" + (c.get("e2e") or "?") + " · full=" + (c.get("full") or "?"))
     if not all(c.get(k) for k in ("focused", "full")):
         print("! test commands unknown: ask the user once (with the plan approval), then `runner.py approve --focused … --full …`")
+    if c.get("full") and not (c.get("failed") or cfg("dev_runner", "test_failed")):
+        print("  failed=? — propose with the approval a command that re-runs only failing tests, with {targets} "
+              "(e.g. `cd be && go test -count=1 {targets}`): after a fix it runs minutes, not the whole suite "
+              "(`runner.py approve --failed '<cmd>'`)")
+    print(f"Isolation: this run touches only epic {st['integration']}: its stories, branch, worktrees and "
+          + (f"its own test data (dev_runner.test_env, {{run}} = {run_slug(st)})" if cfg("dev_runner", "test_env")
+             else "— ! NO dev_runner.test_env: its tests share the project's test database with any other run "
+                  "(another epic, another tab). Propose one with the approval: `runner.py test-env detect`, a database "
+                  "named with {run} (one per epic), then `runner.py test-env set …`"))
+    if os.environ.get("BMAD_HOST") == "antigravity":
+        print("Orchestrator: run THIS conversation on Flash — agents keep their own models "
+              "(implement flash, review pro); a Pro orchestrator costs several times more for the same run")
+    else:
+        print("Orchestrator: run THIS tab on sonnet (model picker) — agents keep their own models "
+              "(implement sonnet, review opus); an opus orchestrator costs several times more for the same run")
     pend = st.get("pending") or []
     if pend:
         print(f"NEW since the approval ({len(pend)}) — they do not start until the user OKs them:")
@@ -603,7 +654,7 @@ def cmd_plan(_args):
 
 def cmd_approve(args):
     st = load()
-    for k in ("focused", "e2e", "full", "build"):
+    for k in ("focused", "e2e", "full", "build", "failed"):
         if f"--{k}" in args:
             st["commands"][k] = args[args.index(f"--{k}") + 1]
     take_pr_flags(st, args)
@@ -626,6 +677,13 @@ def cmd_next(_args):
         return 0
     ss = st["stories"]
     busy = sum(1 for s in ss.values() if s["status"] in RUNNING)
+    h = handoff_pending()
+    if h:
+        print("[]")
+        print(f"hand-over pending (this tab's conversation is about {h.get('tokens', '?')}k tokens): start no new "
+              f"story here. Finish the {in_flight(st)} piece(s) of work in flight (review, merge, tests, their fixes), "
+              "then `runner.py next-step` shows the hand-over card", file=sys.stderr)
+        return 0
     free = max(0, st["maxParallel"] - busy)
     pend = set(st.get("pending") or [])
     ready = [sid for sid, s in sorted(ss.items(), key=lambda kv: (kv[1]["wave"] or 0, kv[1]["short"]))
@@ -828,6 +886,13 @@ def cmd_merge(args):
                   "then `runner.py merge " + s["short"] + " --skip-secrets`")
             return 4
         save(st)
+    ids = [] if "--skip-ids" in args else id_leaks_diff(f"{st['integration']}...{s['branch']}")
+    if ids:
+        print(f"PLANNING IDS — {s['short']} not merged: " + "; ".join(ids[:8])
+              + (f" (+{len(ids) - 8} more)" if len(ids) > 8 else "")
+              + ". Send the story's developer back (SendMessage) to write these in plain words, commit, then merge again. "
+              "A false positive: `runner.py merge " + s["short"] + " --skip-ids`")
+        return 5
     d = ensure_worktree(st)
     why = merge_blocked(d)
     if why:
@@ -1324,6 +1389,23 @@ def cmd_test(args):
         live = testrun.jobs()
         print("\n".join(testrun.describe(j) for j in live) or "no long test run on this machine")
         return 0
+    if kind == "wait":
+        cap = int(args[args.index("--minutes") + 1]) if "--minutes" in args and args.index("--minutes") + 1 < len(args) \
+            and args[args.index("--minutes") + 1].isdigit() else 30
+        end = time.time() + cap * 60
+        while testrun.jobs() and time.time() < end:
+            time.sleep(15)
+        live = testrun.jobs()
+        if live:
+            print(f"still running after {cap} min: " + "; ".join(testrun.describe(j) for j in live)
+                  + " — wait again later; never start a shell loop to wait")
+            return 3
+        res = ((load().get("finish") or {}).get("test_results") or {}) if os.path.isfile(STATE) else {}
+        print("no long test run on this machine" + ("; last results: " + ", ".join(
+            f"{k} {v['result']} @ {v['sha']}" for k, v in res.items()) if res else ""))
+        return 0
+    if kind == "failed":
+        return run_failed(args[1:])
     if kind == "targets" or (kind == "target" and len(args) > 1):
         return run_targets(load(), args[1] if kind == "target" else "", "--force" in args)
     if kind not in ("full", "e2e"):
@@ -1388,6 +1470,87 @@ def cmd_test(args):
     return 0
 
 
+FAILED_PATTERNS = [
+    ("go", re.compile(r"^(?:FAIL|---\s*FAIL:)?\s*FAIL\s+(\S+)\s+[\d.]+s\s*$|^FAIL\s+(\S+)\s+\[(?:build|setup) failed\]", re.M)),
+    ("pytest", re.compile(r"^FAILED\s+(\S+?::\S+)", re.M)),
+    ("jest", re.compile(r"^\s*FAIL\s+(\S+\.(?:[jt]sx?|mjs|cjs))\b", re.M)),
+    ("playwright", re.compile(r"^\s*\d+\)\s+\[[^\]]+\]\s+›\s+(\S+?\.spec\.[jt]sx?)(?::\d+)*", re.M)),
+]
+
+
+def failed_targets(log):
+    """What failed in a test log: [(kind, target)], deduplicated, in order."""
+    try:
+        text = open(log, encoding="utf-8", errors="replace").read()
+    except OSError:
+        return []
+    out, seen = [], set()
+    for kind, rx in FAILED_PATTERNS:
+        for m in rx.finditer(text):
+            t = next((g for g in m.groups() if g), "")
+            if t and t not in seen:
+                seen.add(t)
+                out.append((kind, t))
+    return out
+
+
+def run_failed(args):
+    """Re-run only what failed in the last full / E2E run (dev_runner.test_failed with {targets})."""
+    st = load()
+    src = args[args.index("--from") + 1] if "--from" in args and args.index("--from") + 1 < len(args) else ""
+    res = (st.get("finish") or {}).get("test_results") or {}
+    pick = [k for k in ([src] if src else ["full", "e2e"]) if res.get(k, {}).get("log")]
+    if not pick:
+        print("no full / E2E log recorded yet: run `runner.py test full` (or e2e) first")
+        return 1
+    kind = pick[0]
+    log = os.path.join(ROOT, res[kind]["log"])
+    targets = failed_targets(log)
+    if not targets:
+        print(f"nothing failed is listed in {res[kind]['log']} (result {res[kind]['result']}); "
+              "a timeout or a crash shows no test name: read the log's end")
+        return 1 if res[kind]["result"] != "pass" else 0
+    names = [t for _, t in targets]
+    print(f"{len(names)} failed in the last {kind} run ({res[kind]['sha']}): " + ", ".join(names[:20])
+          + (f" (+{len(names) - 20} more)" if len(names) > 20 else ""))
+    tpl = cfg("dev_runner", "test_failed") or st["commands"].get("failed", "")
+    if "--show" in args:
+        return 0
+    if not tpl or "{targets}" not in tpl:
+        kinds = {k for k, _ in targets}
+        hint = {"go": "cd be && go test -count=1 {targets}", "pytest": "pytest {targets}",
+                "jest": "npx jest {targets}", "playwright": "npx playwright test {targets}"}
+        print("no dev_runner.test_failed: propose ONE command with {targets} to the user, e.g. "
+              + " / ".join(hint[k] for k in sorted(kinds) if k in hint)
+              + " (same database / env as the full suite), then `runner.py approve --failed '<command>'`")
+        return 1
+    cmd_line = tpl.replace("{targets}", " ".join(shlex.quote(n) for n in names))
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks", "scripts"))
+    import allow_all
+    hit = next((why for rx, why in allow_all.FLOOR_BASH if re.search(rx, cmd_line)), "")
+    if hit:
+        print(f"refused: the command holds {hit}")
+        return 1
+    testrun = tr_mod()
+    d = st["worktree"]
+    tpl_env = cfg("dev_runner", "test_env")
+    out = os.path.join(STATE_DIR, "test-logs", f"failed-{time.strftime('%Y%m%d-%H%M%S')}.log")
+    meta = {}
+    rc = testrun.run(cmd_line, d, "failed", f"failed · {st['project']} · {st['integration']}", out,
+                     slots=max(1, int(number("test_parallel", 1))) if tpl_env else 1,
+                     timeout_min=number("test_timeout_minutes", 360), stall_min=number("test_stall_minutes", 20),
+                     force=True, say=lambda m: print(m, flush=True),
+                     prepare=lane_prepare(st, d) if tpl_env else None, key_extra=tpl_env, meta=meta)
+    cur = load()
+    cur.setdefault("finish", {}).setdefault("test_results", {})["failed"] = {
+        "result": "pass" if rc == 0 else ("timeout" if rc == 124 else "fail"),
+        "sha": git("rev-parse", "--short", "HEAD", cwd=d).stdout.strip(), "command": cmd_line, "at": now(),
+        "log": os.path.relpath(out, ROOT), "of": kind, "targets": names}
+    save(cur)
+    print(("PASS" if rc == 0 else "FAIL") + f": the {len(names)} that failed — the full suite still runs once before the PR")
+    return rc
+
+
 def lease_info():
     """(session8, minutes idle) of the tab that last drove this run, from hooks/scripts/run_lease.py; or None."""
     try:
@@ -1409,7 +1572,9 @@ def cmd_status(args):
             f"{count.get('failed', 0) + count.get('test-failed', 0)} failed"
             + (f" · {count.get('conflict', 0)} in conflict" if count.get("conflict") else "")
             + (f" · fixes {sum(1 for f in st.get('fixes', {}).values() if f.get('status') == 'merged')}"
-               f"/{len(st.get('fixes', {}))} merged" if st.get("fixes") else ""))
+               f"/{len(st.get('fixes', {}))} merged" if st.get("fixes") else "")
+            + ((f" · hand-over: waiting for {in_flight(st)} agent(s), no new story starts" if in_flight(st)
+                else " · hand-over: open a new tab → /dev-runner:continue") if handoff_pending() else ""))
     if "--line" in args:
         print(line)
         return 0
@@ -1822,6 +1987,12 @@ def cmd_merge_fix(args):
     into = fx.get("into") or st["integration"]
     d = ensure_worktree(st) if into == st["integration"] else branch_worktree(into)
     label = fx.get("test") or fx.get("bug") or name
+    ids = [] if "--skip-ids" in args else id_leaks_diff(f"{into}...{fx['branch']}")
+    if ids:
+        print(f"PLANNING IDS — fix {name} not merged: " + "; ".join(ids[:8])
+              + ". Send the fixer back to write these in plain words, then merge again "
+              "(false positive: `runner.py merge-fix " + name + " --skip-ids`)")
+        return 5
     why = merge_blocked(d)
     if why:
         print(f"not merged (fix {name}): {why}")
@@ -2273,6 +2444,32 @@ def plain_mode():
     return cfg("publish", "mention_bmad", "true").lower() == "false" or cfg("brownfield", "publish") == "export"
 
 
+ID_RX = r"(?i)\bbmad\b|\b(CQ|D|R|L|THR|BR)-\d{3}\b"
+
+
+def id_leaks_diff(rng):
+    """Plain mode: planning ids / tool names on the ADDED lines of a branch (code, comments, strings, SQL),
+    so they are fixed by the story's own agent at merge time, not by a big cleanup at the PR."""
+    if not plain_mode():
+        return []
+    rx = re.compile(ID_RX + "|" + re.escape(OUT_REL + "/"))
+    out = git("diff", "-U0", "--no-color", rng).stdout
+    hits, f, ln = [], "", 0
+    for line in out.splitlines():
+        if line.startswith("+++ "):
+            f = line[6:] if line.startswith("+++ b/") else line[4:]
+        elif line.startswith("@@"):
+            mm = re.search(r"\+(\d+)", line)
+            ln = int(mm.group(1)) if mm else 0
+        elif line.startswith("+") and not line.startswith("+++"):
+            if not f.startswith(OUT_REL + "/") and not f.startswith(".claude/"):
+                m = rx.search(line[1:])
+                if m:
+                    hits.append(f"{f}:{ln} — {m.group(0)}")
+            ln += 1
+    return hits
+
+
 def leaks(text, base):
     """What must not leave the machine: planning-tool names / ids / the output folder (plain mode),
     and temporary ticket keys in a PR into main / master."""
@@ -2583,6 +2780,9 @@ STEP_TEXT = {
     "approve": "show the plan and get the one approval (R plan, R approve)",
     "approve-new": "new stories wait for the user's OK (R plan lists them)",
     "waves": "run the loop: R next → developer agents → review → R merge → tests",
+    "handoff": "hand the run over: this tab's conversation is large and nothing is in flight now. Tell the user in "
+               "ONE line to open a new tab, choose Auto and type /dev-runner:continue (the run state is in files, "
+               "nothing is lost). Start nothing more in this tab",
     "conflicts": "resolve each conflict: R resolve ID + resolver agent",
     "fix-tests": "a final test failed: R fix + fixer agent, merge-fix, run it again",
     "done-report": "the run is done: the user pushes and opens the PR (dev_runner.finish: report)",
@@ -2632,6 +2832,8 @@ def next_step(st, online=True):
         return "approve", False, done, missing
     if st.get("pending"):
         return "approve-new", False, done, missing
+    if handoff_pending() and not in_flight(st) and not fin.get("merged_at"):
+        return "handoff", False, done, missing
     pend = set(st.get("pending") or [])
     if any(s["status"] in RUNNING for s in ss.values()) or any(
             s["status"] == "queued" and sid not in pend and deps_ok(st, s) for sid, s in ss.items()):
@@ -2708,7 +2910,9 @@ def cmd_next_step(args):
     if s and st.get("finish", {}).get("pr"):
         print("PR:      " + snap_line(s) + f" · {s.get('url', '')}")
     print("Next:    " + text)
-    if not auto and code not in ("merged", "done-report"):
+    if code == "handoff":
+        print("Choose:  new tab → Auto → /dev-runner:continue")
+    elif not auto and code not in ("merged", "done-report"):
         print("Choose:  continue (/dev-runner:continue) · stop here")
     return 0
 
@@ -2822,6 +3026,120 @@ def port_busy(url):
         return False
 
 
+def tours_finish(ev, ev_dir, journeys, apps, seed):
+    """Write tours/<slug>.md (never overwriting ticks; adds the Video section), tours/index.md and
+    tours/index.html; convert each tour.webm to tour.mp4 when ffmpeg is on PATH."""
+    import shutil
+    tours_dir = os.path.join(ev_dir, "tours")
+    os.makedirs(tours_dir, exist_ok=True)
+    ff = shutil.which("ffmpeg")
+    rows = []
+    for j in journeys:
+        webm = os.path.join(tours_dir, j["slug"], "tour.webm")
+        mp4 = os.path.join(tours_dir, j["slug"], "tour.mp4")
+        if ff and os.path.isfile(webm) and (not os.path.isfile(mp4) or os.path.getmtime(mp4) < os.path.getmtime(webm)):
+            r = subprocess.run([ff, "-y", "-loglevel", "error", "-i", webm, "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                                "-movflags", "+faststart", mp4], capture_output=True, text=True)
+            if r.returncode:
+                print(f"  ! ffmpeg could not convert {os.path.relpath(webm, ROOT)} — the .webm is kept: {r.stderr.strip()[:200]}")
+        tp = os.path.join(tours_dir, f"{j['slug']}.md")
+        if not os.path.isfile(tp):   # never overwrite the ticks the user made
+            open(tp, "w", encoding="utf-8").write(ev.tour_md(ev_dir, j, apps, seed))
+        else:
+            ev.add_video(tp, ev_dir, j)
+        done, total = ev.ticks(tp)
+        v = ev.tour_video(ev_dir, j["slug"])
+        rows.append(f"- [{j['title']}]({j['slug']}.md) — {len(j['steps'])} step(s), {done}/{total} ticked"
+                    + (f" · [video]({v})" if v else ""))
+    if journeys:
+        open(os.path.join(tours_dir, "index.md"), "w", encoding="utf-8").write("\n".join(
+            ["# Tours — walk through what was built", "",
+             "Open [index.html](index.html) in a browser to watch each tour (video + steps). Then start the app,",
+             "load the demo data, and follow each tour by hand. Tick what you saw; tell Claude what surprised you.", ""]
+            + rows + [""]))
+        open(os.path.join(tours_dir, "index.html"), "w", encoding="utf-8").write(ev.tours_html(ev_dir, journeys))
+    return rows
+
+
+def cmd_tour(args):
+    """tour plan [J-01|slug …] [--no-video] [--slow MS] [--dir PATH] | tour index — no run state needed."""
+    sub = args[0] if args and args[0] in ("plan", "index") else "plan"
+    rest = args[1:] if args and args[0] in ("plan", "index") else args
+    ev = ev_mod()
+    jpath = os.path.join(OUT, "journeys.md")
+    if not os.path.isfile(jpath):
+        print(f"no {os.path.relpath(jpath, ROOT)}: write the journeys first (planning tab: bmad:journeys, "
+              "or bmad:journeys From code on an existing app)")
+        return 1
+    alljs = ev.parse_journeys(read_text(jpath))
+    want = [a for a in rest if not a.startswith("--") and not re.match(r"^\d+$", a) and a != "all"]
+    for flag in ("--slow", "--dir"):
+        if flag in rest:
+            i = rest.index(flag)
+            want = [w for w in want if w != (rest[i + 1] if i + 1 < len(rest) else None)]
+    journeys = [j for j in alljs if not want or j["id"] in want or j["slug"] in want]
+    if not journeys:
+        print("no journey matches " + " ".join(want) + " — have: " + ", ".join(f"{j['id']} {j['slug']}" for j in alljs))
+        return 1
+    apps = detected_apps()
+    seed = cfg("evidence", "seed")
+    ev_dir = os.path.join(OUT, "evidence")
+    exclude(os.path.join(OUT_REL, "evidence"))
+    exclude_any(".dev-runner-evidence/")
+    if sub == "index":
+        rows = tours_finish(ev, ev_dir, journeys, apps, seed)
+        vids = sum(1 for j in journeys if ev.tour_video(ev_dir, j["slug"]))
+        print(f"{os.path.relpath(os.path.join(ev_dir, 'tours', 'index.html'), ROOT)} — {len(journeys)} tour(s), {vids} video(s)")
+        for r_ in rows:
+            print("  " + r_)
+        return 0
+    video = "--no-video" not in rest and cfg("evidence", "video", "tour").lower() != "off"
+    slow = 400
+    if "--slow" in rest:
+        i = rest.index("--slow")
+        slow = int(rest[i + 1]) if i + 1 < len(rest) and rest[i + 1].isdigit() else slow
+    where = ROOT
+    if "--dir" in rest:
+        i = rest.index("--dir")
+        where = os.path.realpath(os.path.join(ROOT, rest[i + 1])) if i + 1 < len(rest) else ROOT
+    tour_list, problems = ev.tour_shots(journeys, apps)
+    reuse = {a["app"]: bool(a["url"] and port_busy(a["url"])) for a in apps}
+    plan = {"mode": "tour", "evidence_dir": ev_dir, "apps": apps, "shots": [], "problems": problems,
+            "worktrees": {"after": where, "before": ""}, "seed": seed, "reuse_server": reuse,
+            "video": {"on": video, "size": {"width": 1280, "height": 720}, "slow_mo": slow, "captions": True},
+            "tours": [{"journey": j["id"], "title": j["title"], "slug": j["slug"], "persona": j["persona"],
+                       "data": j["data"], "start": j["start"], "done": j["done"],
+                       "video_file": f"tours/{j['slug']}/tour.webm" if video else "",
+                       "times_file": f"tours/{j['slug']}/steps.json" if video else "",
+                       "shots": [x for x in tour_list if x["slug"] == j["slug"]]} for j in journeys]}
+    os.makedirs(STATE_DIR, exist_ok=True)
+    pp = os.path.join(STATE_DIR, "tour-plan.json")
+    json.dump(plan, open(pp, "w", encoding="utf-8"), indent=2, ensure_ascii=False)
+    print(f"Tour plan: {len(journeys)} journey(s), {len(tour_list)} step(s)"
+          + (f", video on (1280×720, {slow} ms between actions)" if video else ", screenshots only")
+          + f" → {os.path.relpath(os.path.join(ev_dir, 'tours'), ROOT)}/")
+    for j in journeys:
+        print(f"  {j['id']} {j['title']} — {len(j['steps'])} step(s) · as {j['persona'] or '?'}")
+    print(f"  code: {os.path.relpath(where, ROOT) or '.'} (the checkout as it is now)")
+    for a in apps:
+        print(f"  app {a['app'] or '.'}: start `{a['start'] or '?'}` · {a['url'] or 'URL ?'} · tool {a['tool'] or 'none'}"
+              f" · login {a['login'] or a['auth_setup'] or 'none'}"
+              + (" · already running: reused, not restarted" if reuse.get(a["app"]) else ""))
+    print(f"  demo data: `{seed}` (runs once, before the tours; it writes to the app's local data)" if seed
+          else "  demo data: no evidence.seed — the tours use whatever data the app has now")
+    if not any(a["tool"] for a in apps):
+        print("  ! no Playwright / Cypress in the project — the agent installs nothing; it will report the one-line install needed")
+    for pr_ in problems:
+        print("  ! " + pr_)
+    emit_brief("tour", "evidence", f"""Film the journeys from the tour plan {pp} (mode "tour": no before side, no
+story screenshots). Follow your agent instructions: "Tours" and "Video tours", and "Keep the output small".
+Run in the plan's worktrees.after folder. Never edit application code.
+Reply format: per tour: steps reached / the step it stopped at and why, the video file, the URL really used,
+anything that did not match the journey (a finding, not a failure).""")
+    print("Then: `runner.py tour index`.")
+    return 0
+
+
 def cmd_evidence(args):
     sub = args[0] if args else "plan"
     if sub == "set":
@@ -2859,21 +3177,7 @@ def cmd_evidence(args):
     tour_list, tour_problems = ev.tour_shots(journeys, apps)
     problems += tour_problems
     if sub == "index":
-        tours_dir = os.path.join(ev_dir, "tours")
-        os.makedirs(tours_dir, exist_ok=True)
-        seed = cfg("evidence", "seed")
-        rows = []
-        for j in journeys:
-            tp = os.path.join(tours_dir, f"{j['slug']}.md")
-            if not os.path.isfile(tp):   # never overwrite the ticks the user made
-                open(tp, "w", encoding="utf-8").write(ev.tour_md(ev_dir, j, apps, seed))
-            done, total = ev.ticks(tp)
-            rows.append(f"- [{j['title']}]({j['slug']}.md) — {len(j['steps'])} step(s), {done}/{total} ticked")
-        if journeys:
-            open(os.path.join(tours_dir, "index.md"), "w", encoding="utf-8").write("\n".join(
-                ["# Tours — walk through what was built", "",
-                 "Start the app, load the demo data, and follow each tour by hand. Tick what you saw; tell Claude",
-                 "what surprised you.", ""] + rows + [""]))
+        tours_finish(ev, ev_dir, journeys, apps, cfg("evidence", "seed"))
         text, _ = ev.index_md(ev_dir, shot_list, stories)
         missing = sum(1 for x in shot_list if not os.path.isfile(os.path.join(ev_dir, x["file"])))
         os.makedirs(ev_dir, exist_ok=True)
@@ -2904,8 +3208,13 @@ def cmd_evidence(args):
     after_dir = ensure_worktree(st)
     plan = {"evidence_dir": ev_dir, "apps": apps, "shots": shot_list, "problems": problems,
             "worktrees": {"after": after_dir, "before": base_dir}, "seed": cfg("evidence", "seed"),
+            "video": {"on": cfg("evidence", "video", "tour").lower() == "always", "size": {"width": 1280, "height": 720},
+                      "slow_mo": 400, "captions": True},
             "tours": [{"journey": j["id"], "title": j["title"], "slug": j["slug"], "persona": j["persona"],
-                       "data": j["data"], "shots": [x for x in tour_list if x["slug"] == j["slug"]]} for j in journeys]}
+                       "data": j["data"],
+                       "video_file": f"tours/{j['slug']}/tour.webm" if cfg("evidence", "video", "tour").lower() == "always" else "",
+                       "times_file": f"tours/{j['slug']}/steps.json" if cfg("evidence", "video", "tour").lower() == "always" else "",
+                       "shots": [x for x in tour_list if x["slug"] == j["slug"]]} for j in journeys]}
     os.makedirs(STATE_DIR, exist_ok=True)
     json.dump(plan, open(os.path.join(STATE_DIR, "evidence-plan.json"), "w", encoding="utf-8"), indent=2, ensure_ascii=False)
     if journeys:
@@ -2990,7 +3299,7 @@ def main(argv):
             "pr-set": cmd_pr_set, "pr-replies": cmd_pr_replies, "allow-all": cmd_allow_all,
             "evidence": cmd_evidence, "fix-review": cmd_fix_review, "finish-set": cmd_finish_set,
             "publish": cmd_publish, "pr-draft": cmd_pr_draft, "pr-state": cmd_pr_state, "pr-wait": cmd_pr_wait, "land": cmd_land,
-            "next-step": cmd_next_step, "test": cmd_test, "test-env": cmd_test_env, "pr-config": cmd_pr_config, "walkthrough": cmd_walkthrough}
+            "next-step": cmd_next_step, "tour": cmd_tour, "test": cmd_test, "test-env": cmd_test_env, "pr-config": cmd_pr_config, "walkthrough": cmd_walkthrough}
     if argv[0] not in cmds:
         print(__doc__)
         return 1

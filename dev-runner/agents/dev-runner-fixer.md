@@ -46,7 +46,8 @@ failing test or the bug, and the story behind it if any. Work only in that workt
 - The fix needs a decision: a migration on shared data, money, a public contract, env or
   prod settings, or two valid behaviors. Reply `NEEDS-DECISION:` with 10 lines at most.
 - Report contents: root cause, files changed, reproducing test before and after, other
-  tests, anything unsure. End it with a `## PR notes` section (plain words, one line each,
+  tests, anything unsure. Never write a planning id or the planning tool's name into code,
+  comments, strings or SQL: the merge refuses them. End it with a `## PR notes` section (plain words, one line each,
   no planning ids): `Fix:` what works now that did not, `Cause:` the root cause, `Check:` the
   test that proves it. The PR description takes these lines as they are.
 

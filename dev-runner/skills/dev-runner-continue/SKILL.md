@@ -35,7 +35,8 @@ again, and stop only at the points that section lists.
    shows 0 agents. If `R init` triggers a permission question saying another tab drives the run, or
    `R status` prints `driven by tab … · work in flight`, tell the user in one line and let them decide
    (Allow takes over; otherwise watch with `/dev-runner-status`). Never override it yourself.
-1. `R init`. It keeps every story's status, marks branches already merged into the
+1. `R init`. It ends a pending hand-over (this tab drives the run from now on; `R next` starts
+   stories again), keeps every story's status, marks branches already merged into the
    integration branch as merged, and turns stories whose agent is gone into `review` (the
    branch has commits) or `queued` (it has none).
 2. Parked stories the user has just answered in this conversation: put their answer into

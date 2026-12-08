@@ -66,6 +66,38 @@ A tour is one journey walked like a person would, with one screenshot after each
    - report the step number and what you saw. That is a finding, not a failure of yours.
 5. Mock nothing in a tour. It shows the real app with the demo data.
 
+## Video tours (the plan's `video.on`)
+
+The plan comes from `/dev-runner-tour` (`mode: "tour"`, `tour-plan.json`) or from the end-of-epic
+evidence plan with `evidence.video: always`. Same tours as above, filmed:
+1. **The config** gets, for the tour tests only:
+   `use: { viewport: <video.size>, video: { mode: 'on', size: <video.size> }, launchOptions: { slowMo: <video.slow_mo> } }`.
+   `webServer.reuseExistingServer` is `true` for an app the plan marks in `reuse_server`
+   (it is already running: never start a second one, never stop it).
+2. **Playwright's own ffmpeg** records the video. Missing ("Video rendering requires ffmpeg")
+   → `npx playwright install ffmpeg` once, inside the project, like the browser.
+3. **Captions.** Before the first `goto`, add an init script that draws a fixed caption bar at
+   the TOP of every page (video controls cover the bottom) and reads its text from
+   `sessionStorage`, so it survives navigation:
+   ```js
+   await page.addInitScript(() => { const draw = () => { if (!document.body || document.getElementById('__tour_cap')) return;
+     const d = document.createElement('div'); d.id = '__tour_cap';
+     d.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:2147483647;padding:10px 20px;background:rgba(15,23,42,.88);color:#fff;font:600 20px/1.4 system-ui,sans-serif;pointer-events:none';
+     d.textContent = sessionStorage.getItem('__tour_cap') || ''; document.body.appendChild(d); };
+     document.addEventListener('DOMContentLoaded', draw); draw(); });
+   const caption = (t) => page.evaluate(t => { sessionStorage.setItem('__tour_cap', t);
+     const d = document.getElementById('__tour_cap'); if (d) d.textContent = t; }, t);
+   ```
+4. **Per step:** record `{ n, t: (Date.now() - t0) / 1000 }` (`t0` = the test's start), set the
+   caption `Step n/total: <do>` (in the journey's language: `Bước n/total: …` for Vietnamese),
+   do the action with the journey's data, wait for the expected result, pause about 1.2 s so a
+   viewer can read it, then take the step's screenshot.
+5. **At the end:** write the times to the tour's `times_file` (JSON list), then
+   `await page.close(); await page.video().saveAs(<evidence_dir>/<video_file>)`.
+6. A step that fails: caption `Stopped at step n: <what you saw>`, pause 2 s, save the video
+   anyway, and report it. The video of a broken journey is the most useful one.
+7. Never open the video file. `ls -la` the folder to check it exists.
+
 ## Keep the output small
 
 Command output is what this job spends its tokens on, not the screenshots. So:

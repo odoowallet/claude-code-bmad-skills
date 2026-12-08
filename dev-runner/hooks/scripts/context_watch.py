@@ -6,7 +6,13 @@ compaction in that transcript (messages, tool calls and results; ~3.5 characters
 token) and, in a session that drives a dev run (it called runner.py), prints ONE
 systemMessage when the estimate crosses dev_runner.context_warn (default 150000 tokens of
 messages), then again only every further 50000. The run state is in files, so a new tab +
-/dev-runner:continue loses nothing, but only once nothing is in flight. With nothing in flight it hands the run over itself (a Stop `block` that makes the session print the stop card and tell the user to open a new tab; dev_runner.auto_handoff: false keeps it a plain message). Silent otherwise. Reads files only.
+/dev-runner:continue loses nothing, but only once nothing is in flight: agents belong to the tab
+that started them and a new tab cannot see them. So, with agents running, it DRAINS the tab: it
+writes <output>/.local/dev-run/handoff.json, `runner.py next` then starts no new story and the
+work in flight finishes here. With nothing in flight it hands the run over itself (a Stop `block`
+that makes the session print the hand-over card and tell the user to open a new tab).
+dev_runner.auto_handoff: false keeps both a plain message. Silent otherwise. Writes only
+handoff.json and its own ~/.claude/dev-runner/context-warned.json.
 """
 import json
 import os
@@ -64,6 +70,36 @@ def size(path):
     return chars // 3.5, runner
 
 
+def state_dir():
+    import glob
+    for c in [os.path.join(ROOT, "bmad-output", "config.yaml")] + sorted(glob.glob(os.path.join(ROOT, "*", "config.yaml"))):
+        try:
+            t = open(c, encoding="utf-8").read()
+        except OSError:
+            continue
+        if "output_folder" not in t:
+            continue
+        m = re.search(r"^\s*output_folder:\s*['\"]?([^'\"#\s]+)", t, re.M)
+        rel = m.group(1).rstrip("/") if m and "{{" not in m.group(1) else "bmad-output"
+        return os.path.join(ROOT, rel, ".local", "dev-run")
+    return ""
+
+
+def start_drain(session, k):
+    """Agents run in this tab and a new tab cannot see them, so the run hands over only once they are
+    done: handoff.json makes `runner.py next` start no new story and `next-step` show the hand-over
+    card when nothing is in flight. `runner.py init` (the next tab) removes it."""
+    d = state_dir()
+    path = os.path.join(d, "handoff.json")
+    if not d or not os.path.isfile(os.path.join(d, "state.json")) or os.path.isfile(path):
+        return
+    import time
+    try:
+        json.dump({"session": session, "since": int(time.time()), "tokens": k}, open(path, "w", encoding="utf-8"))
+    except OSError:
+        pass
+
+
 def in_flight():
     """True while a story / fix / sync of the run is in flight (agents are working)."""
     import glob
@@ -104,6 +140,9 @@ def main():
     tokens, runner = size(tp)
     if not runner or tokens < limit:
         return 0
+    d = state_dir()
+    if not d or not os.path.isfile(os.path.join(d, "state.json")):
+        return 0   # no dev run in this project: a long planning or plugin-work session is not a run to hand over
     mark = os.path.join(os.path.expanduser("~"), ".claude", "dev-runner", "context-warned.json")
     try:
         seen = json.load(open(mark, encoding="utf-8"))
@@ -111,17 +150,23 @@ def main():
         seen = {}
     sid = data.get("session_id", tp)
     step = int((tokens - limit) // 50000)
-    if seen.get(sid, -1) >= step:
+    k = int(tokens / 1000)
+    auto = (cfg_val("dev_runner", "auto_handoff") or "true").lower() != "false"
+    busy = in_flight()
+    # the hand-over (nothing in flight) and the warning (agents running) are counted apart, so the
+    # hand-over still comes when the agents a warning waited for are done
+    key = f"{sid}:handoff" if auto and not busy else sid
+    if seen.get(key, -1) >= step or (key != sid and data.get("stop_hook_active")):
         return 0
-    seen[sid] = step
+    seen[key] = step
     try:
         os.makedirs(os.path.dirname(mark), exist_ok=True)
         json.dump(dict(list(seen.items())[-50:]), open(mark, "w", encoding="utf-8"))
     except OSError:
         pass
-    k = int(tokens / 1000)
-    if (cfg_val("dev_runner", "auto_handoff") or "true").lower() != "false" and not data.get("stop_hook_active") \
-            and not in_flight():
+    if auto:
+        start_drain(sid, k)
+    if auto and not busy:
         # nothing is running, so this is a safe point: hand the run over now instead of only suggesting it
         print(json.dumps({"decision": "block", "reason": (
             f"dev-runner: this session's conversation is about {k}k tokens and nothing is in flight. Hand the run over now, "
@@ -131,7 +176,17 @@ def main():
             ensure_ascii=False))
         return 0
     lang = cfg_val("languages", "communication").lower()
-    if lang.startswith(("vietnam", "tiếng việt", "vi")):
+    vi = lang.startswith(("vietnam", "tiếng việt", "vi"))
+    if auto and vi:
+        msg = (f"dev-runner: context của phiên này đã khoảng {k}k token. Tab này ngừng bắt đầu story mới; các agent "
+               "đang chạy sẽ làm xong ở đây (review, merge, test). Xong hết, tab này tự hiện thẻ bàn giao và báo mở tab "
+               "mới (/dev-runner:continue). Đừng mở tab mới trước lúc đó: agent thuộc về tab này, tab mới không thấy chúng.")
+    elif auto:
+        msg = (f"dev-runner: this session's conversation is about {k}k tokens. This tab starts no new story now; the "
+               "agents already running finish here (review, merge, tests). Then this tab shows the hand-over card and "
+               "says to open a new tab (/dev-runner:continue). Do not open it before that: agents belong to this tab "
+               "and a new tab cannot see them.")
+    elif vi:
         msg = (f"dev-runner: context của phiên này đã khoảng {k}k token (phần hội thoại). Khi xong lượt đang chạy, "
                "đợi tới khi thẻ dừng hiện ra hoặc không còn agent chạy, rồi mới mở tab mới và gõ /dev-runner:continue. "
                "Đừng mở tab mới khi agent còn đang chạy: agent thuộc về tab này, tab mới hiện 0 agents và không thấy chúng. "
