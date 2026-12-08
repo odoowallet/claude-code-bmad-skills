@@ -61,9 +61,13 @@ Kiểm tra: mở tab mới, gõ `/bmad:` và `/dev-runner:`. Phải thấy danh 
      log: true
      test_focused: "pixi run test {paths}"   # lệnh test của dự án; để trống thì được hỏi lúc duyệt
      test_full: "pixi run test"
+     test_failed: "pixi run test {targets}"   # chỉ chạy lại test/package lỗi sau khi sửa
+     test_env: "TEST_DB=app_test_{run}"       # mỗi epic một database test riêng
    ```
 
-   Muốn bật `allow_all` một lần cho mọi dự án trên máy: tạo `~/.claude/dev-runner.yaml` gồm `allow_all: true` và `log: true`. Dự án nào cần tắt thì ghi `allow_all: false` trong config của dự án đó.
+   **Mỗi lượt chạy chỉ làm cho một epic.** Nhiều epic có thể chạy cùng lúc ở các tab hoặc thư mục khác nhau. Mỗi lượt chỉ đụng story, nhánh tích hợp, worktree và dữ liệu test của epic mình. Để test của hai epic không giẫm lên nhau, đặt `test_env` với `{run}`: mỗi epic có một database test riêng (`{run}` là tên epic, ví dụ `app_test_epic_abc_12`). Chưa đặt thì kế hoạch chạy hiện dòng cảnh báo **Isolation** và đề xuất một mẫu (`runner.py test-env detect`).
+
+Muốn bật `allow_all` một lần cho mọi dự án trên máy: tạo `~/.claude/dev-runner.yaml` gồm `allow_all: true` và `log: true`. Dự án nào cần tắt thì ghi `allow_all: false` trong config của dự án đó.
 3. Trên VS Code, đặt chế độ mặc định: Settings → tìm `claudeCode.initialPermissionMode`, chọn *acceptEdits*. Khi chạy dev, chọn **Auto** ở nút dưới ô chat.
 
 ## 3. Mỗi epic: hai tab, sáu bước
@@ -173,7 +177,7 @@ Không có tiến trình điều phối chạy ngầm. **Chính tab Claude bạn
 3. **Quyết định có số hiệu.** Mọi lựa chọn quan trọng đi qua `bmad:cq` và được ghi vào decision log.
 4. **Duyệt một lần.** Sau khi trả lời "ok", không ai can thiệp giữa các wave. Việc cần quyết được gác lại chứ không dừng cả lượt chạy.
 5. **Push có kiểm soát.** Công cụ chỉ push nhánh tích hợp của lượt chạy sau lần OK duy nhất (hộp hỏi quyền lúc push), không bao giờ force push, không deploy. Merge PR cuối là việc của người, trừ khi nhóm bật `auto_merge`.
-6. **Model cố định:** code dùng sonnet, mọi review dùng opus. Không đổi model vì story "khó".
+6. **Model cố định:** code dùng sonnet, mọi review dùng opus. Không đổi model vì story "khó". Tab điều phối (tab dev) cũng nên chạy sonnet: tab chạy opus tốn gấp nhiều lần cho cùng một lượt chạy. **Một lượt chạy = một epic**, có database test riêng.
 7. **Test theo kế hoạch:** sau mỗi merge chỉ chạy test vùng xung đột; E2E bị ảnh hưởng chạy khi hết epic; full test chạy ở PR cuối.
 8. **Sửa lỗi phải đúng gốc.** Không sửa test cho xanh, không bỏ qua test.
 9. **Bảo mật nằm trong kế hoạch, không để cuối mới sửa.** Story đụng đăng nhập, phân quyền, tiền, dữ liệu cá nhân, input từ ngoài, upload, admin, API công khai thì đánh dấu `Security: sensitive`, kèm AC và test bảo mật. Không commit secret.
@@ -201,6 +205,9 @@ Không có tiến trình điều phối chạy ngầm. **Chính tab Claude bạn
 | Được nhắc "context đã …k token" | Đợi xong bước đang chạy, mở tab mới, gõ `/dev-runner:continue`. Không mất gì |
 | Có code sẵn, muốn biết flow chính chạy thế nào | `bmad:document-project` → `bmad:bpm` → `bmad:journeys` from code → `/dev-runner:tour` (video từng bước với dữ liệu mẫu) |
 | Muốn quay lại video sau khi sửa | `/dev-runner:tour` (hoặc `/dev-runner:tour J-01`). Ô tick đã đánh được giữ nguyên |
+| Full test chạy hàng giờ, sửa xong lại phải chạy lại | Đặt `test_failed`: sau mỗi lần sửa plugin chỉ chạy lại package/test lỗi (`runner.py test failed`), vài phút. Full suite chạy lại **một lần** trước PR |
+| Hai epic chạy cùng lúc, test đè dữ liệu nhau | Đặt `test_env` với `{run}` (database riêng cho mỗi epic). Mỗi lượt chạy chỉ đụng epic của mình |
+| Thấy tác vụ nền "Wait for …" chạy hàng giờ | Vòng chờ tự chế, không bao giờ xong. Bản 0.19.0 cấm kiểu này (dùng `runner.py test wait`). Dừng nó trong danh sách tác vụ nền |
 | Không biết làm gì tiếp | Tab kế hoạch: `/bmad:next`. Tab dev: `/dev-runner:status` |
 
 ## 6. Checklist trước khi mở PR cuối
