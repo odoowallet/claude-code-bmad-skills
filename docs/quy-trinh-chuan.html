@@ -230,7 +230,9 @@ dev_runner:
   auto_merge: false        # true + finish: merged = tự merge khi
                            # đã approve và CI xanh
   test_focused: "pixi run test {paths}"
-  test_full: "pixi run test"</pre>
+  test_full: "pixi run test"
+  test_failed: "pixi run test {targets}"  # sửa xong chỉ chạy lại phần lỗi
+  test_env: "TEST_DB=app_test_{run}"      # mỗi epic một database test riêng</pre>
       <p style="margin-top:12px">VS Code: Settings → <code>claudeCode.initialPermissionMode</code> = acceptEdits. Khi chạy dev, chọn <b>Auto</b> dưới ô chat.</p>
     </div>
   </div>
@@ -380,7 +382,7 @@ const rules=[
  ["Quyết định có số hiệu: lựa chọn quan trọng đi qua `bmad:cq`, ghi vào decision log.",1],
  ["Duyệt một lần. Việc cần quyết được gác lại, không dừng cả lượt chạy.",1],
  ["Push có kiểm soát: chỉ nhánh tích hợp, sau một lần OK, không force. Người merge PR, trừ khi bật `auto_merge`.",1],
- ["Model cố định: code dùng sonnet, mọi review dùng opus."],
+ ["Model cố định: code dùng sonnet, mọi review dùng opus. Tab điều phối cũng chạy sonnet. Một lượt chạy = một epic, có database test riêng (`test_env` với `{run}`)."],
  ["Test theo kế hoạch: vùng xung đột sau mỗi merge, E2E khi hết epic, full ở PR cuối."],
  ["Sửa lỗi đúng gốc. Không sửa test cho xanh, không bỏ test."],
  ["Bảo mật nằm trong kế hoạch: story đụng đăng nhập, phân quyền, tiền, dữ liệu cá nhân, input ngoài, upload, admin, API công khai thì đánh dấu `Security: sensitive`, kèm AC và test bảo mật. Không commit secret.",1],
@@ -416,6 +418,9 @@ const cases=[
  ["Muốn biết agent đã chạy gì","`/dev-runner:status`, rồi nhờ tóm tắt log","dev"],
  ["Có code sẵn, muốn biết flow chính chạy thế nào","`bmad:document-project` → `bmad:bpm` → `bmad:journeys` from code → `/dev-runner:tour`: video từng bước với dữ liệu mẫu","kế hoạch → dev"],
  ["Muốn quay lại video sau khi sửa","`/dev-runner:tour` (hoặc `/dev-runner:tour J-01` cho một hành trình). Ô tick đã đánh được giữ nguyên","dev"],
+ ["Full test chạy hàng giờ, sửa xong lại phải chạy lại","Đặt `test_failed`: sau khi sửa chỉ chạy lại package/test lỗi (`runner.py test failed`). Full suite chạy lại một lần trước PR","dev"],
+ ["Hai epic chạy cùng lúc, test đè dữ liệu nhau","`test_env` với `{run}`: mỗi epic một database test riêng. Mỗi lượt chạy chỉ đụng epic của mình","dev"],
+ ["Tác vụ nền “Wait for …” chạy hàng giờ","Vòng chờ tự chế không bao giờ xong; bản 0.19.0 cấm kiểu này (`runner.py test wait`). Dừng nó trong danh sách tác vụ nền","dev"],
  ["Không biết làm gì tiếp","`/bmad:next` hoặc `/dev-runner:status`","cả hai"]];
 document.getElementById("cases").innerHTML=cases.map(([a,b,c])=>`<tr><td data-l="Tình huống">${esc(a)}</td><td data-l="Làm gì">${code(b)}</td><td data-l="Tab"><span class="tag">${esc(c)}</span></td></tr>`).join("");
 

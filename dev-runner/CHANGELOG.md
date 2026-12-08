@@ -1,5 +1,24 @@
 # Changelog — dev-runner
 
+## [0.19.0] — 2026-12-08
+
+### Changed: shorter runs, same checks
+- `runner.py test failed`: after a fix, re-run only what failed in the last full / E2E log (Go
+  packages, pytest ids, jest / vitest / Playwright specs) with `dev_runner.test_failed` (a command
+  with `{targets}`). The full suite still runs once, after the last fix, before the PR. On a real
+  epic the full backend suite took 5 h; its 27 failing packages are a small part of that.
+- Merges (`merge`, `merge-fix`) refuse planning ids / the tool name / the output folder on added
+  lines in plain mode (exit 5): the story's own developer rewrites them in minutes, instead of a
+  cleanup agent over the whole epic at the PR (45 min, 233k tokens on that epic).
+- `runner.py test wait [--minutes N]`: a capped wait for a long test run. The skills forbid shell
+  wait loops (`until … sleep`): two of them had run for 10 hours.
+- `/dev-runner:pr-fix`: small review items are grouped per app, aiming at 2–3 fixers per round.
+- **One run = one epic.** The plan shows an **Isolation** line: the run touches only its own
+  stories, branch, worktrees and test data; with no `dev_runner.test_env` it warns that tests
+  share the project's database with other runs and proposes a database per epic (`{run}`).
+- The plan reminds that the orchestrator tab should run on sonnet (agents keep their models).
+- The context hand-over hook stays quiet in a project with no dev run.
+
 ## [0.18.0] — 2026-12-07
 
 ### Added: `/dev-runner:tour` — film the main flows with demo data

@@ -58,7 +58,10 @@ Do not define a shell function or alias for it.
    here. It goes back to the planning tab (`bmad:correct-course`), and the reply says so.
 3. **Record.** For each item, run `R pr-set <N> <K> <status> [--reply "<text>"]`.
 4. **Fix.**
-   - Group `fix` items that touch the same file.
+   - Group `fix` items that touch the same file or the same module. Small items (a comment, a
+     rename, a log line, dead code, a doc line) go into ONE group per app however many files
+     they touch. Aim for 2–3 fixers per review round, never one per comment: each fixer also
+     costs an opus review.
    - For each group: `R fix pr-<N>-<K> --base <PR branch> --pr <N> --item <K[,K2]> --bug "<comment, one line>"`.
    - Spawn `subagent_type: "dev-runner:fixer"` (implement model, default sonnet / medium, in
      the background) with the printed `agent prompt:` line. Groups that share no file run

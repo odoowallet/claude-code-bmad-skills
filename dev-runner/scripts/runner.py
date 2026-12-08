@@ -8,15 +8,17 @@ plugin (handoff-manifest.json, schema >= 1.5) and keeps the run state in
 <output>/.local/dev-run/state.json (local, git-ignored).
 
   runner.py init                 load / resume the run; print the plan summary
-  runner.py approve [--focused CMD] [--e2e CMD] [--full CMD] [--build CMD]
+  runner.py approve [--focused CMD] [--e2e CMD] [--full CMD] [--build CMD] [--failed CMD]
                                  record the user's one approval and the test commands
   runner.py next                 JSON: stories that may start now (deps merged, free slots)
   runner.py brief ID             the developer agent's brief for one story
   runner.py start ID             mark a story running (sprint-status: in-progress)
   runner.py set ID STATUS [--sha SHA] [--note TEXT]
                                  STATUS: running review fixing parked failed queued test-failed
-  runner.py merge ID             merge the story branch into the integration branch (--no-ff,
-                                 in its own worktree); conflict -> abort, status `conflict`
+  runner.py merge ID [--skip-secrets] [--skip-ids]
+                                 merge the story branch into the integration branch (--no-ff,
+                                 in its own worktree); planning ids on added lines (plain mode) -> exit 5,
+                                 the developer fixes them first; conflict -> abort, status `conflict`
                                  (or parked once fix_attempts are used), exit 3
   runner.py resolve ID           conflict: worktree .worktrees/resolve-ID on branch resolve/ID from
                                  the story branch, with the integration branch merged in and the
@@ -70,6 +72,14 @@ plugin (handoff-manifest.json, schema >= 1.5) and keeps the run state in
                                  on the same commit and command is reused (testrun.py). Machine settings
                                  in ~/.claude/dev-runner.yaml: test_parallel (1), test_timeout_minutes
                                  (360), test_stall_minutes (20)
+  runner.py test failed [--from full|e2e] [--show]
+                                 re-run ONLY what failed in the last full / E2E log (Go packages, pytest ids,
+                                 jest / vitest / Playwright spec files) with dev_runner.test_failed (a command
+                                 with {targets}); minutes instead of hours after a fix. The full suite still
+                                 runs once before the PR
+  runner.py test wait [--minutes N]
+                                 wait (capped, default 30) until this machine's long test run ends, then print
+                                 its result; the only way to wait for a test: never a shell `until/while … sleep` loop
   runner.py test targets|target N  run the test targets (testPolicy.targets) that the merged stories'
                                  Verify on ACs need; one with no command or a failing check is recorded
                                  as unverified (listed in the PR, never a failure, never replaced by a
@@ -613,6 +623,21 @@ def cmd_plan(_args):
     print("Commands: focused=" + (c.get("focused") or "?") + " · e2e=" + (c.get("e2e") or "?") + " · full=" + (c.get("full") or "?"))
     if not all(c.get(k) for k in ("focused", "full")):
         print("! test commands unknown: ask the user once (with the plan approval), then `runner.py approve --focused … --full …`")
+    if c.get("full") and not (c.get("failed") or cfg("dev_runner", "test_failed")):
+        print("  failed=? — propose with the approval a command that re-runs only failing tests, with {targets} "
+              "(e.g. `cd be && go test -count=1 {targets}`): after a fix it runs minutes, not the whole suite "
+              "(`runner.py approve --failed '<cmd>'`)")
+    print(f"Isolation: this run touches only epic {st['integration']}: its stories, branch, worktrees and "
+          + (f"its own test data (dev_runner.test_env, {{run}} = {run_slug(st)})" if cfg("dev_runner", "test_env")
+             else "— ! NO dev_runner.test_env: its tests share the project's test database with any other run "
+                  "(another epic, another tab). Propose one with the approval: `runner.py test-env detect`, a database "
+                  "named with {run} (one per epic), then `runner.py test-env set …`"))
+    if os.environ.get("BMAD_HOST") == "antigravity":
+        print("Orchestrator: run THIS conversation on Flash — agents keep their own models "
+              "(implement flash, review pro); a Pro orchestrator costs several times more for the same run")
+    else:
+        print("Orchestrator: run THIS tab on sonnet (model picker) — agents keep their own models "
+              "(implement sonnet, review opus); an opus orchestrator costs several times more for the same run")
     pend = st.get("pending") or []
     if pend:
         print(f"NEW since the approval ({len(pend)}) — they do not start until the user OKs them:")
@@ -629,7 +654,7 @@ def cmd_plan(_args):
 
 def cmd_approve(args):
     st = load()
-    for k in ("focused", "e2e", "full", "build"):
+    for k in ("focused", "e2e", "full", "build", "failed"):
         if f"--{k}" in args:
             st["commands"][k] = args[args.index(f"--{k}") + 1]
     take_pr_flags(st, args)
@@ -861,6 +886,13 @@ def cmd_merge(args):
                   "then `runner.py merge " + s["short"] + " --skip-secrets`")
             return 4
         save(st)
+    ids = [] if "--skip-ids" in args else id_leaks_diff(f"{st['integration']}...{s['branch']}")
+    if ids:
+        print(f"PLANNING IDS — {s['short']} not merged: " + "; ".join(ids[:8])
+              + (f" (+{len(ids) - 8} more)" if len(ids) > 8 else "")
+              + ". Send the story's developer back (SendMessage) to write these in plain words, commit, then merge again. "
+              "A false positive: `runner.py merge " + s["short"] + " --skip-ids`")
+        return 5
     d = ensure_worktree(st)
     why = merge_blocked(d)
     if why:
@@ -1357,6 +1389,23 @@ def cmd_test(args):
         live = testrun.jobs()
         print("\n".join(testrun.describe(j) for j in live) or "no long test run on this machine")
         return 0
+    if kind == "wait":
+        cap = int(args[args.index("--minutes") + 1]) if "--minutes" in args and args.index("--minutes") + 1 < len(args) \
+            and args[args.index("--minutes") + 1].isdigit() else 30
+        end = time.time() + cap * 60
+        while testrun.jobs() and time.time() < end:
+            time.sleep(15)
+        live = testrun.jobs()
+        if live:
+            print(f"still running after {cap} min: " + "; ".join(testrun.describe(j) for j in live)
+                  + " — wait again later; never start a shell loop to wait")
+            return 3
+        res = ((load().get("finish") or {}).get("test_results") or {}) if os.path.isfile(STATE) else {}
+        print("no long test run on this machine" + ("; last results: " + ", ".join(
+            f"{k} {v['result']} @ {v['sha']}" for k, v in res.items()) if res else ""))
+        return 0
+    if kind == "failed":
+        return run_failed(args[1:])
     if kind == "targets" or (kind == "target" and len(args) > 1):
         return run_targets(load(), args[1] if kind == "target" else "", "--force" in args)
     if kind not in ("full", "e2e"):
@@ -1419,6 +1468,87 @@ def cmd_test(args):
         if rc:
             return rc
     return 0
+
+
+FAILED_PATTERNS = [
+    ("go", re.compile(r"^(?:FAIL|---\s*FAIL:)?\s*FAIL\s+(\S+)\s+[\d.]+s\s*$|^FAIL\s+(\S+)\s+\[(?:build|setup) failed\]", re.M)),
+    ("pytest", re.compile(r"^FAILED\s+(\S+?::\S+)", re.M)),
+    ("jest", re.compile(r"^\s*FAIL\s+(\S+\.(?:[jt]sx?|mjs|cjs))\b", re.M)),
+    ("playwright", re.compile(r"^\s*\d+\)\s+\[[^\]]+\]\s+›\s+(\S+?\.spec\.[jt]sx?)(?::\d+)*", re.M)),
+]
+
+
+def failed_targets(log):
+    """What failed in a test log: [(kind, target)], deduplicated, in order."""
+    try:
+        text = open(log, encoding="utf-8", errors="replace").read()
+    except OSError:
+        return []
+    out, seen = [], set()
+    for kind, rx in FAILED_PATTERNS:
+        for m in rx.finditer(text):
+            t = next((g for g in m.groups() if g), "")
+            if t and t not in seen:
+                seen.add(t)
+                out.append((kind, t))
+    return out
+
+
+def run_failed(args):
+    """Re-run only what failed in the last full / E2E run (dev_runner.test_failed with {targets})."""
+    st = load()
+    src = args[args.index("--from") + 1] if "--from" in args and args.index("--from") + 1 < len(args) else ""
+    res = (st.get("finish") or {}).get("test_results") or {}
+    pick = [k for k in ([src] if src else ["full", "e2e"]) if res.get(k, {}).get("log")]
+    if not pick:
+        print("no full / E2E log recorded yet: run `runner.py test full` (or e2e) first")
+        return 1
+    kind = pick[0]
+    log = os.path.join(ROOT, res[kind]["log"])
+    targets = failed_targets(log)
+    if not targets:
+        print(f"nothing failed is listed in {res[kind]['log']} (result {res[kind]['result']}); "
+              "a timeout or a crash shows no test name: read the log's end")
+        return 1 if res[kind]["result"] != "pass" else 0
+    names = [t for _, t in targets]
+    print(f"{len(names)} failed in the last {kind} run ({res[kind]['sha']}): " + ", ".join(names[:20])
+          + (f" (+{len(names) - 20} more)" if len(names) > 20 else ""))
+    tpl = cfg("dev_runner", "test_failed") or st["commands"].get("failed", "")
+    if "--show" in args:
+        return 0
+    if not tpl or "{targets}" not in tpl:
+        kinds = {k for k, _ in targets}
+        hint = {"go": "cd be && go test -count=1 {targets}", "pytest": "pytest {targets}",
+                "jest": "npx jest {targets}", "playwright": "npx playwright test {targets}"}
+        print("no dev_runner.test_failed: propose ONE command with {targets} to the user, e.g. "
+              + " / ".join(hint[k] for k in sorted(kinds) if k in hint)
+              + " (same database / env as the full suite), then `runner.py approve --failed '<command>'`")
+        return 1
+    cmd_line = tpl.replace("{targets}", " ".join(shlex.quote(n) for n in names))
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks", "scripts"))
+    import allow_all
+    hit = next((why for rx, why in allow_all.FLOOR_BASH if re.search(rx, cmd_line)), "")
+    if hit:
+        print(f"refused: the command holds {hit}")
+        return 1
+    testrun = tr_mod()
+    d = st["worktree"]
+    tpl_env = cfg("dev_runner", "test_env")
+    out = os.path.join(STATE_DIR, "test-logs", f"failed-{time.strftime('%Y%m%d-%H%M%S')}.log")
+    meta = {}
+    rc = testrun.run(cmd_line, d, "failed", f"failed · {st['project']} · {st['integration']}", out,
+                     slots=max(1, int(number("test_parallel", 1))) if tpl_env else 1,
+                     timeout_min=number("test_timeout_minutes", 360), stall_min=number("test_stall_minutes", 20),
+                     force=True, say=lambda m: print(m, flush=True),
+                     prepare=lane_prepare(st, d) if tpl_env else None, key_extra=tpl_env, meta=meta)
+    cur = load()
+    cur.setdefault("finish", {}).setdefault("test_results", {})["failed"] = {
+        "result": "pass" if rc == 0 else ("timeout" if rc == 124 else "fail"),
+        "sha": git("rev-parse", "--short", "HEAD", cwd=d).stdout.strip(), "command": cmd_line, "at": now(),
+        "log": os.path.relpath(out, ROOT), "of": kind, "targets": names}
+    save(cur)
+    print(("PASS" if rc == 0 else "FAIL") + f": the {len(names)} that failed — the full suite still runs once before the PR")
+    return rc
 
 
 def lease_info():
@@ -1857,6 +1987,12 @@ def cmd_merge_fix(args):
     into = fx.get("into") or st["integration"]
     d = ensure_worktree(st) if into == st["integration"] else branch_worktree(into)
     label = fx.get("test") or fx.get("bug") or name
+    ids = [] if "--skip-ids" in args else id_leaks_diff(f"{into}...{fx['branch']}")
+    if ids:
+        print(f"PLANNING IDS — fix {name} not merged: " + "; ".join(ids[:8])
+              + ". Send the fixer back to write these in plain words, then merge again "
+              "(false positive: `runner.py merge-fix " + name + " --skip-ids`)")
+        return 5
     why = merge_blocked(d)
     if why:
         print(f"not merged (fix {name}): {why}")
@@ -2306,6 +2442,32 @@ def cmd_pr_config(args):
 
 def plain_mode():
     return cfg("publish", "mention_bmad", "true").lower() == "false" or cfg("brownfield", "publish") == "export"
+
+
+ID_RX = r"(?i)\bbmad\b|\b(CQ|D|R|L|THR|BR)-\d{3}\b"
+
+
+def id_leaks_diff(rng):
+    """Plain mode: planning ids / tool names on the ADDED lines of a branch (code, comments, strings, SQL),
+    so they are fixed by the story's own agent at merge time, not by a big cleanup at the PR."""
+    if not plain_mode():
+        return []
+    rx = re.compile(ID_RX + "|" + re.escape(OUT_REL + "/"))
+    out = git("diff", "-U0", "--no-color", rng).stdout
+    hits, f, ln = [], "", 0
+    for line in out.splitlines():
+        if line.startswith("+++ "):
+            f = line[6:] if line.startswith("+++ b/") else line[4:]
+        elif line.startswith("@@"):
+            mm = re.search(r"\+(\d+)", line)
+            ln = int(mm.group(1)) if mm else 0
+        elif line.startswith("+") and not line.startswith("+++"):
+            if not f.startswith(OUT_REL + "/") and not f.startswith(".claude/"):
+                m = rx.search(line[1:])
+                if m:
+                    hits.append(f"{f}:{ln} — {m.group(0)}")
+            ln += 1
+    return hits
 
 
 def leaks(text, base):

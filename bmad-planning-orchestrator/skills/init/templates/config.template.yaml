@@ -201,7 +201,11 @@ dev_runner:
   test_focused: ""            # e.g. "pixi run test {paths}" — empty: asked once when the run is approved
   test_e2e: ""                # e.g. "pixi run e2e"
   test_full: ""               # e.g. "pixi run test"
-  test_env: ""                # isolated test environments, so several test runs can share the machine:
+  test_failed: ""             # re-run only what failed in the last full run, with {targets}
+                              #   (failing Go packages / pytest ids / spec files), e.g. "cd be && go test -count=1 {targets}"
+  test_env: ""                # one run = one epic: give each run its own test data so epics running at the
+                              #   same time never collide (recommended whenever tests use a database);
+                              #   isolated test environments, so several test runs can share the machine:
                               #   KEY=value pairs with {run} (this run's name), {lane} (the slot) and
                               #   {port:N}, e.g. "TEST_DB=app_{run}_test API_PORT={port:8092} REDIS_DB={lane}"
                               #   (/dev-runner: runner.py test-env detect proposes one)

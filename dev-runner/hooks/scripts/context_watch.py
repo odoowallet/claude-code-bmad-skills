@@ -140,6 +140,9 @@ def main():
     tokens, runner = size(tp)
     if not runner or tokens < limit:
         return 0
+    d = state_dir()
+    if not d or not os.path.isfile(os.path.join(d, "state.json")):
+        return 0   # no dev run in this project: a long planning or plugin-work session is not a run to hand over
     mark = os.path.join(os.path.expanduser("~"), ".claude", "dev-runner", "context-warned.json")
     try:
         seen = json.load(open(mark, encoding="utf-8"))
