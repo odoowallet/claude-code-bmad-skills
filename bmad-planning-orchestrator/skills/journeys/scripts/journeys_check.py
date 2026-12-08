@@ -5,7 +5,11 @@ Reads <output>/journeys.md and every story file, and reports:
   - each journey's steps and which stories cover them (story line `**Journey:** J-01 steps 2-3`);
   - steps no story covers;
   - journeys with no planned E2E (a story whose `E2E affected` names `journey:<slug>`);
-  - stories pointing at a journey or step that does not exist.
+  - stories pointing at a journey or step that does not exist;
+  - Needs (what must be true first): every need has a maker (`J-00 step N`, `J-NN`, `seed`,
+    `outside: …`, `CQ-NNN`); a journey maker and its step exist; no cycle between journeys;
+    a `seed` maker has a seed command (evidence.seed or the Demo data line); a journey whose
+    steps need something but has no Needs table is reported.
 Exit 0 = clean, 1 = a critical journey has a gap (FAIL), 2 = other gaps (CONCERNS).
 
 Usage:
@@ -46,8 +50,17 @@ def parse_journeys(text):
         for row in re.finditer(r"^\|\s*(\d+)\s*\|([^|]*)\|([^|]*)\|([^|]*)\|", body, re.M):
             steps.append({"n": int(row.group(1)), "do": row.group(2).strip(), "expect": row.group(3).strip(),
                           "screen": row.group(4).strip().strip("`")})
+        needs = []
+        nm = re.search(r"\*\*Needs:?\*\*:?\s*\n(.*?)(?=^\s*\|\s*#\s*\||^##\s|^\s*-\s*\*\*|\Z)", body, re.S | re.M)
+        for row in re.finditer(r"^\|([^|\n]*)\|([^|\n]*)\|([^|\n]*)\|([^|\n]*)\|", nm.group(1) if nm else "", re.M):
+            cells = [c.strip() for c in row.groups()]
+            if cells[0].lower() == "need" or set(cells[0]) <= set("-: "):
+                continue
+            needs.append({"need": cells[0], "kind": cells[1].lower(), "by": cells[2], "source": cells[3]})
         slug = field("Slug") or re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
         out.append({"id": jid, "title": title, "slug": slug, "persona": field("Persona"),
+                    "kind": (field("Kind") or "main").split()[0].lower(), "needs": needs,
+                    "has_needs": bool(nm),
                     "goal": field("Goal"), "priority": (field("Priority") or "important").split()[0].lower(),
                     "start": field("Start"), "data": field("Data"), "done": field("Done when"),
                     "steps": steps, "branches": re.findall(r"\*\*(J-\d+[a-z])\s*·\s*([^:*]+):\*\*\s*(.+)", body)})
@@ -72,13 +85,82 @@ def parse_refs(text):
     return refs
 
 
+KINDS = {"people", "records", "state", "outside", "time"}
+
+
+def check_needs(journeys, text, seed_cfg):
+    """→ (problems that block a critical journey, other problems), each 'J-01: …'."""
+    by_id = {j["id"]: j for j in journeys}
+    has_seed = bool(seed_cfg) or bool(re.search(r"^\*\*Demo data:\*\*.*`[^`\n]* [^`\n]*`", text, re.M))
+    hard, soft, edges = [], [], {}
+    for j in journeys:
+        if not j["has_needs"]:
+            if j["kind"] != "setup":
+                soft.append(f"{j['id']}: no Needs table (what must be true before step 1, and what makes it)")
+            continue
+        for n in j["needs"]:
+            by, label = n["by"], f"{j['id']}: need \"{n['need']}\""
+            if n["kind"] and n["kind"] not in KINDS:
+                soft.append(f"{label}: kind '{n['kind']}' is not one of {', '.join(sorted(KINDS))}")
+            if not by or by in ("?", "—", "-") or "{{" in by:
+                (hard if j["priority"] == "critical" else soft).append(f"{label}: no maker")
+                continue
+            if re.search(r"\bCQ-\d+", by) and not re.search(r"J-\d+|seed|outside", by, re.I):
+                (hard if j["priority"] == "critical" else soft).append(f"{label}: made by an open question ({by})")
+            for mid, step in re.findall(r"(J-\d+[a-z]?)(?:\s+steps?\s+(\d+))?", by):
+                m = by_id.get(mid)
+                if not m:
+                    hard.append(f"{label}: maker {mid} is not in journeys.md")
+                    continue
+                if step and int(step) not in [s["n"] for s in m["steps"]]:
+                    hard.append(f"{label}: {mid} has no step {step}")
+                if mid != j["id"]:
+                    edges.setdefault(j["id"], set()).add(mid)
+            if re.search(r"\bseed\b", by, re.I) and not has_seed:
+                soft.append(f"{label}: made by the seed, but there is no seed command (evidence.seed or a `command` on the Demo data line)")
+            if not n["source"] or "{{" in n["source"]:
+                soft.append(f"{label}: no source (path:line, a document, or [Inference])")
+    # cycles between journeys
+    seen, stack = set(), []
+
+    def visit(a):
+        if a in stack:
+            hard.append("needs cycle: " + " → ".join(stack[stack.index(a):] + [a]))
+            return
+        if a in seen:
+            return
+        seen.add(a)
+        stack.append(a)
+        for b in sorted(edges.get(a, ())):
+            visit(b)
+        stack.pop()
+    for a in sorted(edges):
+        visit(a)
+    return hard, soft, edges
+
+
+def seed_cmd():
+    for c in [os.path.join(ROOT, "bmad-output", "config.yaml")] + sorted(glob.glob(os.path.join(ROOT, "*", "config.yaml"))):
+        try:
+            t = open(c, encoding="utf-8").read()
+        except OSError:
+            continue
+        m = re.search(r"^evidence:\s*$(.*?)(?=^\S|\Z)", t, re.S | re.M)
+        s = re.search(r"^\s+seed:\s*['\"]?([^'\"#\n]*)", m.group(1), re.M) if m else None
+        if s and s.group(1).strip():
+            return s.group(1).strip()
+    return ""
+
+
 def main():
     out = out_dir()
     jf = os.path.join(out, "journeys.md")
     if not os.path.isfile(jf):
         print("no journeys.md — run bmad:journeys")
         return 2
-    journeys = parse_journeys(open(jf, encoding="utf-8").read())
+    jtext = open(jf, encoding="utf-8").read()
+    journeys = parse_journeys(jtext)
+    need_hard, need_soft, need_edges = check_needs(journeys, jtext, seed_cmd())
     stories = sorted(glob.glob(os.path.join(out, "**", "*.story.md"), recursive=True))
     cover, e2e, bad = {}, {}, []
     by_id = {j["id"]: j for j in journeys}
@@ -107,23 +189,29 @@ def main():
         if (gaps or not planned) and stories:
             fail |= crit
             concern |= not crit
-        report.append({"id": j["id"], "title": j["title"], "priority": j["priority"], "steps": len(j["steps"]),
+        report.append({"id": j["id"], "title": j["title"], "kind": j["kind"], "priority": j["priority"], "steps": len(j["steps"]),
+                       "needs": len(j["needs"]), "needs_journeys": sorted(need_edges.get(j["id"], ())),
                        "uncovered_steps": gaps, "e2e_planned_in": planned,
                        "stories": sorted({x for (jid, _), v in cover.items() if jid == j["id"] for x in v})})
     if "--json" in sys.argv:
-        print(json.dumps({"journeys": report, "problems": bad}, ensure_ascii=False, indent=2))
+        print(json.dumps({"journeys": report, "problems": bad, "needs_fail": need_hard, "needs_concerns": need_soft},
+                         ensure_ascii=False, indent=2))
     else:
         print(f"{len(journeys)} journey(s), {len(stories)} story file(s)")
         for r in report:
             mark = "✓" if not r["uncovered_steps"] and r["e2e_planned_in"] else ("✗" if r["priority"] == "critical" else "!")
-            print(f"{mark} {r['id']} {r['title']} [{r['priority']}] · {r['steps']} steps · stories {', '.join(r['stories']) or '—'}"
+            print(f"{mark} {r['id']} {r['title']} [{r['priority']}{', setup' if r['kind'] == 'setup' else ''}] · {r['steps']} steps · stories {', '.join(r['stories']) or '—'}"
                   + (f" · steps not covered: {r['uncovered_steps']}" if r["uncovered_steps"] else "")
                   + (f" · E2E in {', '.join(r['e2e_planned_in'])}" if r["e2e_planned_in"] else " · no story plans its E2E (journey:<slug>)"))
         for b in bad:
             print("! " + b)
+        for b in need_hard:
+            print("✗ " + b)
+        for b in need_soft:
+            print("! " + b)
         if not stories:
             print("(no stories yet: coverage is checked once epics-and-stories has run)")
-    return 1 if fail else (2 if concern or bad else 0)
+    return 1 if fail or need_hard else (2 if concern or bad or need_soft else 0)
 
 
 if __name__ == "__main__":

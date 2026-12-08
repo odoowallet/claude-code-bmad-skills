@@ -49,7 +49,7 @@ plugin (handoff-manifest.json, schema >= 1.5) and keeps the run state in
                                  viewports); list the before / after screenshots of every merged
                                  story's UI affected screens and prepare the base worktree; build
                                  <output>/evidence/index.md from the images that exist
-  runner.py tour plan [J-01|slug …] [--no-video] [--slow MS] [--dir PATH] | tour index
+  runner.py tour plan [J-01|slug …] [--only] [--no-video] [--slow MS] [--dir PATH] | tour index
                                  film the journeys (<output>/journeys.md) on the running app, no dev run
                                  needed: the evidence agent starts the app, loads evidence.seed, walks
                                  each journey with the project's Playwright, records a video with a
@@ -3144,8 +3144,19 @@ def tours_finish(ev, ev_dir, journeys, apps, seed):
     return rows
 
 
+def tour_after(ev, j, journeys, seed):
+    """Ids of the planned tours that must pass before this one (they make its data)."""
+    ids = {x["id"] for x in journeys}
+    out = []
+    for n in j.get("needs") or []:
+        if seed and re.search(r"\bseed\b", n["by"], re.I):
+            continue
+        out += [m for m in re.findall(r"J-\d+[a-z]?", n["by"]) if m in ids and m != j["id"] and m not in out]
+    return out
+
+
 def cmd_tour(args):
-    """tour plan [J-01|slug …] [--no-video] [--slow MS] [--dir PATH] | tour index — no run state needed."""
+    """tour plan [J-01|slug …] [--only] [--no-video] [--slow MS] [--dir PATH] | tour index — no run state needed."""
     sub = args[0] if args and args[0] in ("plan", "index") else "plan"
     rest = args[1:] if args and args[0] in ("plan", "index") else args
     ev = ev_mod()
@@ -3166,6 +3177,9 @@ def cmd_tour(args):
         return 1
     apps = detected_apps()
     seed = cfg("evidence", "seed")
+    added, order_problems = {}, []
+    if "--only" not in rest:
+        journeys, added, order_problems = ev.with_makers(alljs, journeys, seed)
     ev_dir = os.path.join(OUT, "evidence")
     exclude(os.path.join(OUT_REL, "evidence"))
     exclude_any(".dev-runner-evidence/")
@@ -3186,12 +3200,14 @@ def cmd_tour(args):
         i = rest.index("--dir")
         where = os.path.realpath(os.path.join(ROOT, rest[i + 1])) if i + 1 < len(rest) else ROOT
     tour_list, problems = ev.tour_shots(journeys, apps)
+    problems += order_problems
     reuse = {a["app"]: bool(a["url"] and port_busy(a["url"])) for a in apps}
     plan = {"mode": "tour", "evidence_dir": ev_dir, "apps": apps, "shots": [], "problems": problems,
             "worktrees": {"after": where, "before": ""}, "seed": seed, "reuse_server": reuse,
             "video": {"on": video, "size": {"width": 1280, "height": 720}, "slow_mo": slow, "captions": True},
             "tours": [{"journey": j["id"], "title": j["title"], "slug": j["slug"], "persona": j["persona"],
-                       "data": j["data"], "start": j["start"], "done": j["done"],
+                       "data": j["data"], "start": j["start"], "done": j["done"], "kind": j.get("kind", "main"),
+                       "needs": j.get("needs", []), "after": tour_after(ev, j, journeys, seed),
                        "video_file": f"tours/{j['slug']}/tour.webm" if video else "",
                        "times_file": f"tours/{j['slug']}/steps.json" if video else "",
                        "shots": [x for x in tour_list if x["slug"] == j["slug"]]} for j in journeys]}
@@ -3202,7 +3218,13 @@ def cmd_tour(args):
           + (f", video on (1280×720, {slow} ms between actions)" if video else ", screenshots only")
           + f" → {os.path.relpath(os.path.join(ev_dir, 'tours'), ROOT)}/")
     for j in journeys:
-        print(f"  {j['id']} {j['title']} — {len(j['steps'])} step(s) · as {j['persona'] or '?'}")
+        print(f"  {j['id']} {j['title']} — {len(j['steps'])} step(s) · as {j['persona'] or '?'}"
+              + (" · setup" if j.get("kind") == "setup" else "")
+              + (f" · added: {', '.join(added[j['id']])} needs it first" if j["id"] in added else ""))
+    unmade = [f"{j['id']}: {n['need']}" for j in journeys for n in j.get("needs", [])
+              if not n["by"] or (re.search(r"\bseed\b", n["by"], re.I) and not seed and not re.search(r"J-\d+", n["by"]))]
+    if unmade:
+        print("  ! needs nothing in this plan makes (no maker, or seed-only with no evidence.seed): " + "; ".join(unmade[:6]))
     print(f"  code: {os.path.relpath(where, ROOT) or '.'} (the checkout as it is now)")
     for a in apps:
         print(f"  app {a['app'] or '.'}: start `{a['start'] or '?'}` · {a['url'] or 'URL ?'} · tool {a['tool'] or 'none'}"
@@ -3257,6 +3279,10 @@ def cmd_evidence(args):
     before = cfg("evidence", "before", "auto").lower() != "off"
     shot_list, problems = ev.shots(stories, apps, before)
     journeys = run_journeys(st)
+    if journeys:
+        alljs = ev.parse_journeys(read_text(os.path.join(OUT, "journeys.md")))
+        journeys, _, order_problems = ev.with_makers(alljs, journeys, cfg("evidence", "seed"))
+        problems += order_problems
     tour_list, tour_problems = ev.tour_shots(journeys, apps)
     problems += tour_problems
     if sub == "index":
@@ -3294,7 +3320,8 @@ def cmd_evidence(args):
             "video": {"on": cfg("evidence", "video", "tour").lower() == "always", "size": {"width": 1280, "height": 720},
                       "slow_mo": 400, "captions": True},
             "tours": [{"journey": j["id"], "title": j["title"], "slug": j["slug"], "persona": j["persona"],
-                       "data": j["data"],
+                       "data": j["data"], "kind": j.get("kind", "main"), "needs": j.get("needs", []),
+                       "after": tour_after(ev, j, journeys, cfg("evidence", "seed")),
                        "video_file": f"tours/{j['slug']}/tour.webm" if cfg("evidence", "video", "tour").lower() == "always" else "",
                        "times_file": f"tours/{j['slug']}/steps.json" if cfg("evidence", "video", "tour").lower() == "always" else "",
                        "shots": [x for x in tour_list if x["slug"] == j["slug"]]} for j in journeys]}

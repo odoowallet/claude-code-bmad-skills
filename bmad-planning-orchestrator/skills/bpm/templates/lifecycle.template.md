@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | {{as-is \| to-be}} |
+| **Status** | {{as-is \| as-documented \| to-be}} |
 | **Mapped at** | commit `{{COMMIT_SHA}}` · {{DATE}} |
 | **Where the state lives** | {{e.g. orders.status (enum OrderStatus, src/order/order.entity.ts:12)}} |
 | **Changed by** | {{BP-003 Approve order · BP-007 Refund · cron release-holds}} |

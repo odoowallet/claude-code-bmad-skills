@@ -4,6 +4,42 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.45.0] — 2026-12-08
+
+### Added: `bmad:bpm` From doc — maps from a flow analysis someone already wrote
+- New intent for when the flows are already analysed outside BMAD (an HTML page with lanes and
+  rules, Markdown per flow, a JSON data file, an SOP). The source is copied unchanged into
+  `<output>/sources/<slug>/` (with `SOURCE.md`) on the user's OK; each flow becomes a BP with
+  `Status: as-documented`: roles → lanes, rules → BR-NN quoting the document's own reference
+  verbatim, waits on other flows → message flows, "done when" → end events.
+- Every "not stated yet" point in the document becomes a CQ, never a guess. With code, a Gap
+  table compares "as documented" with "as built".
+- `REFERENCE.md` §7 maps document elements to BPMN; `index.md` template gains **Source
+  documents** and **Rules for every process**; `bpm_check.py` accepts `as-documented`.
+- `bmad:journeys` reads these maps: a flow analysis document goes through `bmad:bpm` From doc
+  first, so journeys, PRD and stories share one set of maps.
+
+### Added: `bmad:journeys` Needs and setup journeys — what must be true first
+- Every journey gets a **Needs** table: what must be true before step 1, in five kinds every
+  domain has (`people`, `records`, `state`, `outside`, `time`), each with its **maker** and a
+  source. Needs are derived, not asked: on existing code, the new read-only
+  `scripts/prereq-discover.sh <handler files>` lists the guards behind each step (role / scope
+  checks, not-found lookups and foreign keys, status guards, config and outside calls, validity
+  windows), and `--creates <Name>` lists the screens, writes, seeds and events that make a
+  record. Without code, the BP maps, PRD rules and source documents give them. Only what
+  neither answers becomes a CQ.
+- Makers: a person on a screen → a step of a **setup journey** (`Kind: setup`, `J-00`, outside
+  the 3–7 limit, with its own E2E and tour); seed / migration → `seed`; another journey →
+  `J-NN`; an outside system → `outside: …`.
+- Personas get a **Scope** column (where, what limit, approves what) and rows for people with
+  no login.
+- `journeys_check.py`: a need with no maker on a critical journey, a maker journey or step that
+  does not exist, or a needs cycle → FAIL; a `seed` maker with no seed command, a missing
+  Needs table or source → CONCERNS.
+- `bmad:epics-and-stories` orders setup journey steps first and has the seed story make every
+  `seed` need; `bmad:architecture` fills Demo & test data from them; `bmad:bpm` From doc treats
+  groundwork flows as the makers.
+
 ## [0.44.0] — 2026-12-08
 
 ### Changed: D2 is the main diagram for lifecycles, integrations and the landscape

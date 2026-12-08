@@ -79,7 +79,10 @@ dev-side companion of the `bmad` planning plugin: `bmad` plans and writes
    project's Playwright and records a **video with a caption per step**, plus one screenshot
    per step. Open `evidence/tours/index.html`: the video beside the step list, click a step to
    jump there. No journeys yet on an existing app → planning tab: `bmad:journeys` **From code**.
-   `evidence.video: always` films the end-of-epic tours too.
+   `evidence.video: always` films the end-of-epic tours too. Each journey's **Needs** (what must
+   be true first: accounts and grants, catalog, an open period…) say which journey or seed makes
+   them; the tour films those **setup journeys** first, on the same data, and skips a tour whose
+   setup stopped. `--only` films just the ones you name.
 
    Every stop shows one card: done, missing, next step, continue or stop.
    `/dev-runner:status` shows it too.

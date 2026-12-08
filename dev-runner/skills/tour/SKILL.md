@@ -26,11 +26,14 @@ Write every `R …` out in full, as its own shell call. Long commands follow "Lo
    to write them in the planning tab: `bmad:journeys` (new work) or `bmad:journeys` **From
    code** (an existing app: it finds the main flows in the code and the demo data in the seeds).
 2. **Plan.** `R tour plan` films every journey; give ids or slugs to film some
-   (`R tour plan J-01 J-03`). Options: `--no-video` (screenshots only), `--slow 600` (slower
+   (`R tour plan J-01 J-03`). The plan adds, first, the journeys whose steps make what the
+   chosen ones need (each journey's **Needs**: setup journeys, or a refund needing a sale),
+   unless the seed makes it; `--only` films exactly the ones named. Options: `--no-video` (screenshots only), `--slow 600` (slower
    actions; default 400 ms), `--dir <path>` (another checkout, e.g. the run's integration
    worktree `.worktrees/<integration>`).
 3. **Show the plan and get one OK.** Relay: the journeys and steps, how each app starts and its
-   URL, whether it is already running (reused), the login, and the **demo data command**: it
+   URL, whether it is already running (reused), the login, the journeys added for their Needs and
+   any need nothing makes (`!` line: a planning gap → `bmad:journeys`), and the **demo data command**: it
    writes to the app's local data, so the user must agree. Wrong port or start command →
    `R evidence set <app> url|start <value>`, then plan again.
 4. **Film.** Spawn `subagent_type: "dev-runner:evidence"` with the printed `agent prompt:` line.
