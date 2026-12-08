@@ -283,12 +283,54 @@ def parse_journeys(text):
         steps = [{"n": int(r.group(1)), "do": r.group(2).strip(), "expect": r.group(3).strip(),
                   "screen": r.group(4).strip().strip("`")}
                  for r in re.finditer(r"^\|\s*(\d+)\s*\|([^|]*)\|([^|]*)\|([^|]*)\|", body, re.M)]
+        needs = []
+        nm = re.search(r"\*\*Needs:?\*\*:?\s*\n(.*?)(?=^\s*\|\s*#\s*\||^##\s|^\s*-\s*\*\*|\Z)", body, re.S | re.M)
+        for r in re.finditer(r"^\|([^|\n]*)\|([^|\n]*)\|([^|\n]*)\|([^|\n]*)\|", nm.group(1) if nm else "", re.M):
+            c = [x.strip() for x in r.groups()]
+            if c[0].lower() != "need" and not set(c[0]) <= set("-: "):
+                needs.append({"need": c[0], "kind": c[1].lower(), "by": c[2], "source": c[3]})
         out.append({"id": jid, "title": title, "slug": slug(field("Slug") or title), "persona": field("Persona"),
+                    "kind": (field("Kind") or "main").split()[0].lower(), "needs": needs,
                     "goal": field("Goal"), "priority": (field("Priority") or "important").split()[0].lower(),
                     "start": field("Start"), "data": field("Data"), "done": field("Done when"), "steps": steps,
                     "branches": [{"id": b[0], "name": b[1].strip(), "text": b[2].strip()}
                                  for b in re.findall(r"\*\*(J-\d+[a-z])\s*·\s*([^:*]+):\*\*\s*(.+)", body)]})
     return out
+
+
+def with_makers(alljs, chosen, seed):
+    """The chosen journeys plus the journeys their Needs say make the data first, in dependency order.
+    A need made by `J-00 step 3 · seed` is left to the seed when there is a seed command.
+    → (ordered journeys, {added id: [ids that need it]}, problems)."""
+    by_id = {j["id"]: j for j in alljs}
+
+    def deps(j):
+        out = []
+        for n in j.get("needs") or []:
+            if seed and re.search(r"\bseed\b", n["by"], re.I):
+                continue
+            for mid in re.findall(r"J-\d+[a-z]?", n["by"]):
+                if mid != j["id"] and mid in by_id and mid not in out:
+                    out.append(mid)
+        return out
+    order, added, problems, state = [], {}, [], {}
+
+    def visit(jid, path):
+        if state.get(jid) == "done":
+            return
+        if state.get(jid) == "open":
+            problems.append("needs cycle: " + " → ".join(path[path.index(jid):] + [jid]) + " (order kept as written)")
+            return
+        state[jid] = "open"
+        for d in deps(by_id[jid]):
+            if d not in {c["id"] for c in chosen}:
+                added.setdefault(d, []).append(jid)
+            visit(d, path + [jid])
+        state[jid] = "done"
+        order.append(by_id[jid])
+    for j in chosen:
+        visit(j["id"], [])
+    return order, added, problems
 
 
 def parse_journey_refs(text):
@@ -376,8 +418,13 @@ def tour_md(ev_dir, j, apps, seed):
         a = next((x for x in apps if x["app"] == name), apps[0] if len(apps) == 1 else None)
         if a:
             lines.append(f"- Start `{a['app'] or 'the app'}`: `{a['start'] or '?'}` (in `{a['dir']}`) → {a['url'] or 'URL ?'}")
+    needs = j.get("needs") or []
     lines += [f"- Demo data: `{seed}`" if seed else "- Demo data: no seed command (`evidence.seed`) — create the records below by hand",
-              f"- Log in as: {j['persona'] or '—'}", f"- Data used: {j['data'] or '—'}", "", "## Steps", ""]
+              f"- Log in as: {j['persona'] or '—'}", f"- Data used: {j['data'] or '—'}", ""]
+    if needs:
+        lines += ["Must be true first (and what makes it):", ""] + [
+            f"- [ ] {n['need']} — {n['by'] or '?'}" for n in needs] + [""]
+    lines += ["## Steps", ""]
     for s in j["steps"]:
         img = f"tours/{j['slug']}/{s['n']:02d}.png"
         lines += [f"### {s['n']}. {s['do']}", "", f"- [ ] I see: {s['expect']}", f"- Screen: `{s['screen']}`",

@@ -1,6 +1,6 @@
 ---
 name: bmad-journeys
-description: "Planning skill that writes journeys.md: the 3–7 end-to-end user journeys that ARE the product, in plain words with real personas and concrete data. Each journey is the acceptance script the user approves before code, the E2E test the dev side writes from it, and the guided tour (one screenshot per step) the developer walks through by hand at the end of an epic, so the people building with AI still understand and can use what was built. Runs after the PRD / tech-spec (and EXPERIENCE.md when there is one), before architecture and stories. Use when the user says \"user journeys\", \"journeys\", \"acceptance scenarios\", \"end-to-end scenarios\", \"how will people use it\", \"E2E scenarios\", \"walkthrough\", \"guided tour\", \"demo script\", \"hành trình người dùng\", \"kịch bản sử dụng\", \"kịch bản e2e\", \"kịch bản nghiệm thu\", \"người dùng sẽ dùng thế nào\". On existing code with no PRD: \"what is the main flow\", \"flow chính của app\", \"journeys from the code\", \"luồng chạy full ứng dụng\", \"kịch bản demo từ code\" → From code.…"
+description: "Planning skill that writes journeys.md: the 3–7 end-to-end user journeys that ARE the product, in plain words with real personas and concrete data. Each journey is the acceptance script the user approves before code, the E2E test the dev side writes from it, and the guided tour (one screenshot per step) the developer walks through by hand at the end of an epic, so the people building with AI still understand and can use what was built. Runs after the PRD / tech-spec (and EXPERIENCE.md when there is one), before architecture and stories. Use when the user says \"user journeys\", \"journeys\", \"acceptance scenarios\", \"end-to-end scenarios\", \"how will people use it\", \"E2E scenarios\", \"walkthrough\", \"guided tour\", \"demo script\", \"hành trình người dùng\", \"kịch bản sử dụng\", \"kịch bản e2e\", \"kịch bản nghiệm thu\", \"người dùng sẽ dùng thế nào\", \"setup journey\", \"what must exist first\", \"dữ liệu nền\", \"cần có trước\".…"
 ---
 
 > **Antigravity:** this skill's own files (REFERENCE.md, scripts/, templates/, examples) are in `${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/skills/journeys/`; a relative path below means that folder.
@@ -27,6 +27,9 @@ into E2E specs and tours.
 - `prd.md` (user stories and FRs) or `tech-spec.md`;
 - `EXPERIENCE.md` flows, when UX ran. Reuse its flows; do not invent different ones;
 - `business-processes/*.md` and `project-documentation.md` on an existing project;
+- a flow analysis someone already wrote (BA HTML / MD / JSON, SOP, workbook): run `bmad-bpm`
+  **From doc** first, then read the `business-processes/` it writes. Never read the same document
+  a second way here: one set of maps feeds journeys, PRD and stories;
 - `current-ui.md` for the routes that already exist.
 
 ## From code (existing app, no PRD)
@@ -36,7 +39,9 @@ code, read-only, and write them as journeys the user confirms.
 
 1. **Read what exists**, in this order:
    - `business-processes/` (`bmad-bpm`): BPMN maps and their steps. Run `bmad-bpm` first
-     when there are none and the code is more than a few screens;
+     when there are none and the code is more than a few screens (**From doc** when a flow
+     analysis document exists). `as-documented` maps give the steps, rules and roles; the
+     code gives the screens and data;
    - `project-documentation.md` (`bmad-document-project`), `current-ui.md` (`bmad-ux` Adopt);
    - front-end routes and menus (Glob / Grep the router, pages folder, nav config);
    - existing E2E specs (`e2e/`, `tests/`, `cypress/`): they often already walk a main flow;
@@ -51,12 +56,13 @@ code, read-only, and write them as journeys the user confirms.
      and raised as a CQ;
    - the Data reuses records from the seed / fixtures (cite the file). Nothing there →
      invent realistic values and say "to create" in **Demo data**.
-4. **Demo data and start.** Record the existing seed command and how the app starts
+4. **Needs and setup** (next section): derive them from the handlers of every step.
+5. **Demo data and start.** Record the existing seed command and how the app starts
    (package.json / pixi tasks / README) in the Demo data line; offer to write `evidence.seed`
    in `config.yaml` (on the user's OK only).
-5. **Status line.** Write `**Status:** as-built (from code at commit <sha>)` under the title,
+6. **Status line.** Write `**Status:** as-built (from code at commit <sha>)` under the title,
    so later readers know these describe today's app, not a plan.
-6. Get the user's OK and log it as a decision, as in Create step 6.
+7. Get the user's OK and log it as a decision, as in Create step 7.
 
 **Seeing it run:** a journey written from code can be played on the running app at once:
 in a dev tab, `/dev-runner-tour` starts the app, loads the demo data, walks each journey with
@@ -71,6 +77,8 @@ this skill only writes the journeys.
    - Priority `critical` means the product is useless without it. `important` and `nice`
      are the other two levels.
    - More than 7 means some are steps or branches of another journey.
+   - `as-documented` maps (`bmad-bpm` From doc) exist: a journey follows a BP's main path
+     across the lanes; the BP's waits on other flows and its exceptions give the branches.
 2. **Personas.** One row per role that appears, with the demo account it uses. Accounts are
    referred to by name or login state, never by a password.
 3. **Per journey**, from `templates/journeys.template.md`:
@@ -84,13 +92,36 @@ this skill only writes the journeys.
    - **Done when**: the observable end state.
 4. **Open questions** (what happens when…?) → `bmad-cq`. Never guess a business rule into a
    step.
-5. **Demo data.** List what the journeys need to exist: personas, records, settings. Say how
-   it will exist:
+5. **Needs and setup** (next section): what must be true before each journey, and what makes it.
+6. **Demo data.** List what the needs marked `seed` require. Say how it will exist:
    - a seed command that already exists, recorded in `config.yaml` → `evidence.seed`;
    - or "to plan": `bmad-architecture` then adds a **Demo & test data** section, and
      `bmad-epics-and-stories` makes a story for it in the first epic.
-6. Show the journeys to the user and get an explicit OK. They are the acceptance contract.
+7. Show the journeys to the user and get an explicit OK. They are the acceptance contract.
    Save them, and log the OK as a decision (`scripts/update-status.sh decision`).
+
+## Needs and setup (what must be true first)
+
+Selling needs stock and a seller allowed to sell; a loan needs a product and an approver; a visit
+needs a doctor's schedule. Every journey has needs like these, and the plan must say what makes
+each one true, or tours and E2E run on missing data. Derive them; do not ask what the code or a
+document already says. Method, kinds and table format: [REFERENCE.md §1](REFERENCE.md).
+
+1. **Needs per journey.** Code exists: for each step, find its handler (screen → route →
+   handler) and run
+   `bash "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/skills/journeys/scripts/prereq-discover.sh" <handler files>`.
+   Each guard that can stop the step is a need (`people`, `records`, `state`, `outside`,
+   `time`), in plain words, cited. No code: take them from BP maps, PRD rules and the source
+   document.
+2. **Maker per need.**
+   `bash "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/skills/journeys/scripts/prereq-discover.sh" --creates <Name>`
+   lists where it is created. A person on a screen → a step of a **setup journey** (`J-00`,
+   `Kind: setup`); seed / migration / import → `seed`; another journey → `J-NN`; an outside
+   system → `outside: …`. Nothing found → a CQ (only now, and only that question).
+3. **Write the setup journey(s)** from the person-made needs, in dependency order, with the same
+   concrete data the main journeys use. They do not count toward the 3–7.
+4. **Personas** get a Scope column (where, what limit, approves what); people with no login
+   (a walk-in customer) get a row too.
 
 ## How the rest of the plan uses journeys
 
@@ -100,10 +131,11 @@ this skill only writes the journeys.
   - The story that completes a journey lists `journey:<slug>` under **E2E affected**. The
     dev side then writes `e2e/journeys/<slug>.spec.ts` from the steps.
 - **Readiness** (`bmad-readiness-check`) runs `journeys_check.py`:
-  - a critical journey with an uncovered step or no planned E2E → FAIL;
+  - a critical journey with an uncovered step, no planned E2E or a need with no maker → FAIL;
   - any other gap → CONCERNS.
 - **Dev** (dev-runner):
   - writes each journey's E2E from its steps;
+  - runs a journey's setup journeys (or the seed) before it, in the Needs order;
   - at the end of an epic, captures a **tour**: one screenshot per step, in
     `evidence/tours/<slug>.md`, with a checkbox per step;
   - stops on the card **walkthrough** until the developer has followed the tours by hand on
@@ -125,6 +157,8 @@ folder. Test titles, file names and PR text use the journey's title and slug onl
   - every step names a screen;
   - the data is concrete;
   - every critical journey has at least one branch;
+  - every journey has its Needs, each with a maker and a source; setup journeys exist for the
+    person-made ones;
   - no step describes code.
   Then run
   `bash "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/skills/journeys/scripts/journeys_check.py"`.

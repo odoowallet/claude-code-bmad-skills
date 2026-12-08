@@ -1,5 +1,20 @@
 # Changelog — dev-runner
 
+## [0.22.0] — 2026-12-08
+
+### Added: tours run what a journey needs first
+- `runner.py tour plan` (and the end-of-epic tours) read each journey's **Needs** table from
+  `journeys.md` (bmad 0.45.0): a need made by another journey (a setup journey such as
+  "create accounts, approve grants, add the catalog, open the period", or a refund needing a
+  sale) puts that journey first in the plan, unless the need is also marked `seed` and
+  `evidence.seed` exists. Cycles are reported and the written order kept. `--only` films just
+  the journeys named.
+- The plan lists the journeys added and the needs nothing makes (a planning gap). Each tour in
+  the plan carries `kind`, `needs` and `after`.
+- The evidence agent runs tours in order on the same data, never resets it between tours, and
+  skips a tour whose setup tour stopped ("blocked by J-NN step N").
+- `evidence/tours/<slug>.md` lists the needs to check before starting by hand.
+
 ## [0.21.0] — 2026-12-08
 
 ### Added: no stale "not done" on an open PR

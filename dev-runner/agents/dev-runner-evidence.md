@@ -53,7 +53,10 @@ The brief gives the path of `evidence-plan.json`. It holds:
 
 A tour is one journey walked like a person would, with one screenshot after each step.
 1. Load the demo data first when the plan has a `seed` command. Run it once, in the after
-   worktree.
+   worktree. Then run the tours **in the plan's order, on the same data**: a setup tour
+   (`kind: setup`) does the real actions that make what later tours need (accounts, grants,
+   catalog, opening a period). Never reset the data between tours, and never create that data
+   another way.
 2. Write one test per tour in the capture spec:
    - log in as the persona (the login state or the auth setup);
    - do each step's action with the journey's data, in order: click, type, choose;
@@ -63,7 +66,9 @@ A tour is one journey walked like a person would, with one screenshot after each
 4. A step that cannot be done (the button is missing, or the expected text never appears):
    - shoot the screen as it is;
    - stop that tour;
-   - report the step number and what you saw. That is a finding, not a failure of yours.
+   - report the step number and what you saw. That is a finding, not a failure of yours;
+   - skip every later tour whose `after` lists it: report "blocked by J-NN step N", not a
+     second finding.
 5. Mock nothing in a tour. It shows the real app with the demo data.
 
 ## Video tours (the plan's `video.on`)

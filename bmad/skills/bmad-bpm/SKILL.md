@@ -18,7 +18,8 @@ it, and shows where it differs from the plan.
 
 Planning only. Read code with Read / Grep / Glob and the read-only discovery script.
 Never run, build, test, or edit code. Never "fix" a gap you find — record it (CQ, claim,
-or a to-be proposal). Output goes only to `{outputFolder}/business-processes/`.
+or a to-be proposal). Output goes only to `{outputFolder}/business-processes/` (and, in From
+doc, an unchanged copy of the source under `{outputFolder}/sources/`).
 
 ## Inputs
 
@@ -113,11 +114,47 @@ BPMN", read each BP flowchart and write the BPMN model from it (lanes → lanes,
 lanes → participants, diamonds → gateways, dashed exception edges → boundary events),
 keep the step numbers, remove the Mermaid block, build, check.
 
+## From doc (a flow analysis written outside BMAD)
+
+A BA, the client or another tool already analysed the flows: an HTML page with lanes and
+rules, Markdown per flow, a JSON data file, an SOP, a spreadsheet. Turn it into BP / LC maps
+so `bmad-journeys`, the PRD and stories read one set of maps. The document is the source;
+the code (if any) is only compared with it. Mapping rules: [REFERENCE.md §7](REFERENCE.md).
+
+1. **Locate the source.** Prefer the data behind a page (the `.md` per flow, the `.json`)
+   over the rendered HTML. A source outside the project: with the user's OK, copy it
+   unchanged into `{outputFolder}/sources/<slug>/` and write `SOURCE.md` there (where it came
+   from, who wrote it, version / date). Never edit, reformat or "fix" the source.
+2. **Inventory** and show it: flows, roles, steps per flow, rules, the document's own open
+   points ("not stated yet", "?", "TBD"), waits on other flows, timing (time of day, shifts).
+   Agree the process list with the user: usually one BP per flow; a flow over ~25 steps
+   splits into sub-processes. Keep the document's numbering in the BP name or a column.
+3. **Draw each BP** (Create step 4) with `Status: as-documented`:
+   - lanes = the document's roles, external systems = participants;
+   - each step keeps the document's wording in the explanation, and every rule becomes a
+     BR-NN that quotes the document's own reference (handbook section, SOP line, meeting
+     note) **verbatim**;
+   - Source cell: `{outputFolder}/sources/<slug>/<file>#<anchor>`, plus the original reference;
+   - a wait on another flow → message flow / call to that BP; "done when" → end events.
+4. **Open points become CQs.** Every "not stated yet" item in the document → `bmad-cq` Raise
+   (with its source), listed under **Open points**. Never fill one with a guess.
+5. **Compare with the code** when code exists (read-only, Create step 3): a Gap table "as
+   documented vs as built". A contradiction is a CQ, never a silent pick. No code yet → say
+   so in the header; the maps are the target.
+6. **Index** (Create step 8): the landscape follows the document's order (e.g. the hours of
+   a working day) and lists the source documents. Then build, `bpm_check.py`, Validate.
+
+**Next:** `bmad-journeys` reads `business-processes/` and turns the main flows into 3–7
+journeys with concrete data. Flows the document marks as groundwork (master data, opening a
+period, granting access, receiving stock) are the makers of the journeys' Needs: they become
+setup journeys. Keep their BRs, so the setup steps carry the same rules.
+
 ## Update
 
 Re-run discovery on changed paths (`git diff --name-only <last-mapped-commit>` — the
 commit is recorded in each map's header), re-trace affected maps only, bump their
-version line, keep IDs stable. Edit BP models, then re-run `bpmn_build.py`. `scripts/claims-lint.sh <map> --decay` shows which
+version line, keep IDs stable. `as-documented` maps: a new version of the source document →
+copy it into `sources/<slug>/`, diff it with the old copy, re-trace the flows it changed. Edit BP models, then re-run `bpmn_build.py`. `scripts/claims-lint.sh <map> --decay` shows which
 checked facts went stale.
 
 ## To-be
