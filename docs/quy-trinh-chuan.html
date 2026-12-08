@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Quy trình chuẩn</title>
+<meta name="claude:search" content="Hướng dẫn quy trình chuẩn dùng plugin BMAD và dev-runner trong Claude Code, vẽ như bản đồ tuyến tàu: tab lập kế hoạch và tab chạy dev gặp nhau ở PR cuối. Gồm cài đặt, các bước, việc người dùng phải làm, tình huống thường gặp và bảng lệnh. Tài liệu tham khảo cho nhóm phát triển phần mềm.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -421,6 +422,8 @@ const cases=[
  ["Full test chạy hàng giờ, sửa xong lại phải chạy lại","Đặt `test_failed`: sau khi sửa chỉ chạy lại package/test lỗi (`runner.py test failed`). Full suite chạy lại một lần trước PR","dev"],
  ["Hai epic chạy cùng lúc, test đè dữ liệu nhau","`test_env` với `{run}`: mỗi epic một database test riêng. Mỗi lượt chạy chỉ đụng epic của mình","dev"],
  ["Tác vụ nền “Wait for …” chạy hàng giờ","Vòng chờ tự chế không bao giờ xong; bản 0.19.0 cấm kiểu này (`runner.py test wait`). Dừng nó trong danh sách tác vụ nền","dev"],
+ ["Tác vụ nền không tên (chỉ hiện `cd /Users/…`) chạy gần một giờ","Thường là full test gõ tay. Từ 0.20.0 hook test guard chặn lệnh nền không có mô tả và full suite gõ tay; full suite chỉ qua `runner.py test full` (dùng lại kết quả đã pass trên cùng commit). Tắt bằng `dev_runner.test_guard: off`","dev"],
+ ["Đã sửa và push, PR vẫn ghi “chưa làm / chưa kiểm được”","Comment hay mô tả viết trước bản sửa. Từ 0.21.0 `runner.py publish` báo `STALE:` các dòng đã cũ; sửa mô tả bằng `publish --body-file`, đăng comment cập nhật bằng chứng khi bạn OK","dev"],
  ["Không biết làm gì tiếp","`/bmad:next` hoặc `/dev-runner:status`","cả hai"]];
 document.getElementById("cases").innerHTML=cases.map(([a,b,c])=>`<tr><td data-l="Tình huống">${esc(a)}</td><td data-l="Làm gì">${code(b)}</td><td data-l="Tab"><span class="tag">${esc(c)}</span></td></tr>`).join("");
 

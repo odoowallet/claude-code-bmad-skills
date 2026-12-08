@@ -208,6 +208,8 @@ Không có tiến trình điều phối chạy ngầm. **Chính tab Claude bạn
 | Full test chạy hàng giờ, sửa xong lại phải chạy lại | Đặt `test_failed`: sau mỗi lần sửa plugin chỉ chạy lại package/test lỗi (`runner.py test failed`), vài phút. Full suite chạy lại **một lần** trước PR |
 | Hai epic chạy cùng lúc, test đè dữ liệu nhau | Đặt `test_env` với `{run}` (database riêng cho mỗi epic). Mỗi lượt chạy chỉ đụng epic của mình |
 | Thấy tác vụ nền "Wait for …" chạy hàng giờ | Vòng chờ tự chế, không bao giờ xong. Bản 0.19.0 cấm kiểu này (dùng `runner.py test wait`). Dừng nó trong danh sách tác vụ nền |
+| Tác vụ nền không tên (chỉ hiện `cd /Users/…`) chạy gần một giờ | Thường là full test gõ tay. Từ 0.20.0 hook test guard chặn lệnh nền không có mô tả và full suite gõ tay; full suite chỉ qua `runner.py test full` (dùng lại kết quả đã pass trên cùng commit). Tắt bằng `dev_runner.test_guard: off` |
+| Đã sửa và push, PR vẫn ghi "chưa làm / chưa kiểm được" | Comment hay mô tả viết trước bản sửa. Từ 0.21.0 `runner.py publish` báo `STALE:` các dòng đã cũ; sửa mô tả bằng `publish --body-file`, đăng comment cập nhật bằng chứng khi bạn OK |
 | Không biết làm gì tiếp | Tab kế hoạch: `/bmad:next`. Tab dev: `/dev-runner:status` |
 
 ## 6. Checklist trước khi mở PR cuối
