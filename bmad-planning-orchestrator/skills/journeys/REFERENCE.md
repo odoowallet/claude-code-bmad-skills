@@ -54,8 +54,9 @@ also creates it, so tours can skip ahead.
 - Written like any journey (`Kind: setup`), one persona per step allowed (the admin creates a
   person, the owner approves the grant). Steps in the order the needs allow: a need's maker
   comes before the step that needs it.
-- One setup journey per independent chain is fine (`J-00` configuration, `J-00b` opening a
-  period). They do not count toward the 3–7 main journeys.
+- One setup journey per independent chain is fine: `J-00` for configuration, the next free
+  number for another (`J-08` opening a period). Never a letter suffix: `J-00b` reads as branch b
+  of J-00. They do not count toward the 3–7 main journeys.
 - Each setup step names the main journeys it unlocks in its "The app shows" column only when
   that helps the reader; the Needs tables carry the real links.
 - Priority: the highest priority of the journeys that need it.
