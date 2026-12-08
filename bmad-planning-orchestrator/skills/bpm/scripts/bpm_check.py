@@ -5,7 +5,7 @@ Usage (from the project root, or with CLAUDE_PROJECT_DIR set):
   python3 -I bpm_check.py [file-or-folder ...]   default: <output>/business-processes/
 
 Checks every BP-*.md / LC-*.md / INT-*.md:
-  - header has Status and a "Mapped at" commit
+  - header has Status (as-is / as-documented / to-be) and a "Mapped at" commit
   - BP: a "## BPMN model" JSON block that is structurally sound (bpmn_build.validate: lanes,
         ids, reachable nodes, end events, labeled gateway branches, message ends); every
         step number "n" has a Steps row and vice versa; every X-boundary has an Exceptions
@@ -95,8 +95,8 @@ def check_file(path):
     issues = []
     if re.search(r"\{\{[^}]+\}\}", text):
         issues.append("template placeholders {{…}} still present")
-    if not re.search(r"\*\*Status\*\*\s*\|\s*(as-is|to-be)", text, re.I):
-        issues.append("header: Status (as-is / to-be) missing")
+    if not re.search(r"\*\*Status\*\*\s*\|\s*(as-is|as-documented|to-be)", text, re.I):
+        issues.append("header: Status (as-is / as-documented / to-be) missing")
     if not re.search(r"\*\*Mapped at\*\*\s*\|\s*commit\s*`?[0-9a-f]{7,40}", text, re.I):
         issues.append("header: 'Mapped at' commit missing")
     if base.startswith("BP-"):

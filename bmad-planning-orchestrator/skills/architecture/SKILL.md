@@ -52,7 +52,8 @@ Always ask which intent applies if ambiguous; never blindly one-shot.
 5. Lock the cross-cutting decisions (API style, data model, state, naming, security) as **ADRs** using the ADR template.
 6. Map **every** FR and NFR to a design decision in the NFR/FR coverage matrix. No orphans.
 7. Fill `architecture.template.md` → `bmad-output/architecture.md`. When `journeys.md` exists,
-   fill **Demo & test data** from its personas and data, and record the seed command in
+   fill **Demo & test data** from its personas, data and every need marked `seed` (the setup
+   journeys show what people make by hand; the seed makes the rest), and record the seed command in
    `config.yaml` → `evidence.seed` once it exists.
 8. Log each ADR as a strategic **D-ID** in `decision-log.md` (`update-status.sh decision --class strategic --affects "ARCH:ADR-00X,..."`) and write the D-ID into the ADR header; tag sections that rest on an accepted decision `(implements D-NNN)` — see `${CLAUDE_PLUGIN_ROOT}/resources/decision-traceability.md`.
 9. Validate (below).

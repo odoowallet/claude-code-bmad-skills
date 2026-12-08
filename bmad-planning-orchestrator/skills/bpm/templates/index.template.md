@@ -1,7 +1,7 @@
 # Business Processes — {{PROJECT_NAME}}
 
 Mapped at commit `{{COMMIT_SHA}}` · {{DATE}} · by `bmad:bpm`. Maps describe what the code
-does (as-is) unless marked to-be.
+does (as-is) unless marked to-be or as-documented (drawn from a source document).
 
 ## Landscape
 
@@ -41,6 +41,20 @@ the VS Code "BPMN Editor" extension or demo.bpmn.io.
 | Process | Code modules | PRD requirements | Stories |
 |---|---|---|---|
 | BP-003 | {{src/order, src/inventory}} | {{FR-021, FR-022}} | {{2.3, 2.4}} |
+
+## Source documents
+
+<!-- From doc only; delete otherwise. -->
+| Document | Copy | Version / date | Written by |
+|---|---|---|---|
+| {{Business flows of one day}} | `{{sources/<slug>/}}` | {{v3 · 2026-12-01}} | {{BA team}} |
+
+## Rules for every process
+
+<!-- Rules the source document states once for all flows; each BP cites them. Delete if none. -->
+| BR | Rule (plain words) | Source |
+|---|---|---|
+| {{BR-G1}} | {{Nobody approves their own request}} | {{sources/<slug>/rules.md#general — "Handbook 2246"}} |
 
 ## Glossary
 

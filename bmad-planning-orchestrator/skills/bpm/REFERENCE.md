@@ -136,7 +136,7 @@ The script only lists candidates with `path:line`; you decide what is a business
 
 ## 6. Validate checklist (used by readiness-auditor, domain `artifact`)
 
-- [ ] Every BP / LC / INT file has a header: status (as-is / to-be), mapped-at commit, scope.
+- [ ] Every BP / LC / INT file has a header: status (as-is / as-documented / to-be), mapped-at commit, scope.
 - [ ] Each BP has a BPMN model that follows §2 (right element per fact, labeled gateway branches, exceptions as boundary events, external systems as participants, ≤ ~25 nodes) and a current `.bpmn` (`bpm_check.py`).
 - [ ] Each LC / INT has a D2 block (§2a) and a Mermaid fallback (§2b) with the same states / `T#` / message numbers (`bpm_check.py`).
 - [ ] Every diagram number has a table row and vice versa (`bpm_check.py`).
@@ -148,6 +148,35 @@ The script only lists candidates with `path:line`; you decide what is a business
 - [ ] `index.md` lists every map, the landscape, and the process × module × FR matrix.
 - [ ] Load-bearing facts carry C-IDs (3–7 per map) checked at the mapped commit.
 - [ ] Explanations are readable by a non-developer.
+- [ ] From doc: every flow, rule and open point of the source document is in a map, a BR or a CQ (§7); the source copy is unchanged.
+
+## 7. From doc: reading a flow analysis written outside BMAD
+
+| In the document | In the maps |
+|---|---|
+| A flow / branch ("Opening the day", "Sale") | One BP (a sub-process when over ~25 steps); the document's number kept in the name |
+| A role / department column or lane | A lane; an outside system or party → a participant |
+| A step | A typed task with `n`; the document's wording in the explanation |
+| "Wait until step X of flow Y" | A message flow or intermediate catch event to BP-Y; the Steps row says which step |
+| "Only when …" / "one of two steps" | An exclusive / inclusive gateway with labeled branches |
+| Steps in any order, or in parallel | A parallel gateway, or an ad-hoc sub-process |
+| A rule with its reference | BR-NN, the rule in plain words, the reference quoted verbatim |
+| "Not stated yet", "?", "TBD", a question to the client | A CQ (Raise) + an **Open points** row; no step or rule guessed |
+| "Done when …" | End event(s) and the **Outcomes** header line |
+| An exception / incident rule ("stop the affected task") | A boundary event `X#` + an Exceptions row |
+| A status that moves across flows (order, shift, stock item) | An LC map |
+| A general rule that applies to every flow | One BR in `index.md` (**Rules for every process**), cited by each BP that relies on it |
+| Time of day, shift, deadline | A timer event; the landscape in `index.md` follows the document's order |
+| A groundwork flow (master data, access, opening a period, first stock) | A BP like the others; `bmad:journeys` uses it as the maker of Needs (setup journey) |
+
+- **Header:** `Status | as-documented`, `Mapped at | commit <sha>` of the project, plus a
+  `Source document | sources/<slug>/ (version / date)` row.
+- **Source cell:** the project-root path of the copied file with an anchor
+  (`bmad-output/sources/<slug>/06-sale.md#step-3`), then the document's own reference in
+  quotes. JSON data: `file.json#<flow>/<step>`. A rendered HTML only: the heading text as anchor.
+- **Quotes:** keep the document's terms; add a plain explanation beside them, never instead of them.
+- **Code exists:** the Gap table compares the document with the code. A step with no code is
+  `not built`; code with no step in the document is `undocumented`. Both are CQs or FR proposals.
 
 > ---
 > Part of the **BMAD Planning & Orchestrator** plugin — a Claude Code harness for the **BMAD Method** by the **BMAD Code Organization** (https://github.com/bmad-code-org/BMAD-METHOD). All methodology credit belongs to the BMAD Code Organization.

@@ -81,7 +81,7 @@ Không nhớ bước nào thì gõ **`/bmad:next`**. Nó chỉ đúng bước k�
 | # | Bước | Lệnh | Ai quyết |
 |---|---|---|---|
 | 1 | Yêu cầu | `bmad:prd` (Quick Flow: `bmad:tech-spec`) | PO / lead chốt |
-| 1b | **Hành trình người dùng** | `bmad:journeys`: 3–7 hành trình chính, có người dùng cụ thể, **dữ liệu thật** (tên, giá, số lượng) và từng bước "làm gì → thấy gì → màn hình nào" | PO / lead **duyệt bằng lời**: đây là kịch bản nghiệm thu |
+| 1b | **Hành trình người dùng** | `bmad:journeys`: 3–7 hành trình chính, có người dùng cụ thể, **dữ liệu thật** (tên, giá, số lượng) và từng bước "làm gì → thấy gì → màn hình nào". Mỗi hành trình có bảng **Cần có trước** (người & quyền, danh mục, trạng thái, hệ thống ngoài, thời gian) lấy từ điều kiện trong code / tài liệu, kèm cái gì tạo ra nó; việc người làm qua màn hình gom thành **hành trình nền** J-00 | PO / lead **duyệt bằng lời**: đây là kịch bản nghiệm thu |
 | 2 | Kiến trúc | `bmad:architecture` (Enterprise: thêm `bmad:devops`, `bmad:threat-model`). Có mục **Demo & test data**: một lệnh dựng app kèm dữ liệu mẫu và tài khoản cho từng vai | lead chốt |
 | 2b | **Giao diện** (chỉ khi dự án có giao diện) | `bmad:ux` hỏi hai thẻ. **Thẻ 1, giao diện đến từ đâu:** đã có trong code (chạy Adopt, màn mới bám theo giao diện hiện tại) · có thiết kế nơi khác như Figma, ảnh chụp (ghi làm nguồn, không vẽ lại) · chưa có gì. **Thẻ 2, làm tới đâu:** **Sketch** (wireframe đơn giản bằng chữ + file `wireframe.html` bấm thử được + câu hỏi làm / không làm) hoặc **Full** (thêm `DESIGN.md`: token, component, WCAG). Plugin khuyến nghị Sketch khi chưa có PRD duyệt hay chưa có quyết định làm, Full khi đã quyết làm. Sketch xong mà quyết làm thì nâng lên Full, giữ nguyên wireframe | PO / lead **mở `wireframe.html`, bấm thử các màn**, rồi chọn Go / Go kèm chỉnh sửa / No-go. Chưa Go thì chưa chia story |
 | 3 | Chia story | `bmad:epics-and-stories`. Mỗi story gồm phạm vi file, AC **dạng ví dụ Given / When / Then với số liệu thật**, dòng **Journey** (story làm được bước nào của hành trình nào), cách test, dòng E2E, dòng **UI affected** (màn hình nào, trạng thái nào, màn hình mẫu) và dòng **Security**. Story nhạy cảm có thêm AC bảo mật và test bảo mật | lead duyệt |
@@ -150,7 +150,7 @@ Nhận một app đang chạy mà không rõ người dùng đi qua những bư�
 |---|---|---|---|---|
 | 1 | kế hoạch | `bmad:document-project` | Quét code: stack, module, cách chạy app, dữ liệu mẫu có sẵn (seed, fixture) | — |
 | 2 | kế hoạch | `bmad:bpm` | Vẽ quy trình bằng BPMN, vòng đời / tích hợp bằng D2 (`business-processes/*.bpmn`, mở `bpmn-viewer.html`, D2 cần `bpmn_build.py --serve`), mỗi bước dẫn nguồn code | Bấm từng bước, chỉ chỗ sai nghiệp vụ |
-| 3 | kế hoạch | `bmad:journeys` **from code** (*"flow chính của app là gì?"*) | Đề xuất 3–7 hành trình từ BPMN, route, menu, E2E có sẵn; xếp flow chính là `critical`; mỗi bước là màn hình có thật, dẫn nguồn code; dữ liệu lấy từ seed; ghi `Status: as-built` | Chọn flow, sửa tên, chốt ưu tiên, "ok" |
+| 3 | kế hoạch | `bmad:journeys` **from code** (*"flow chính của app là gì?"*) | Đề xuất 3–7 hành trình từ BPMN, route, menu, E2E có sẵn; xếp flow chính là `critical`; mỗi bước là màn hình có thật, dẫn nguồn code; dữ liệu lấy từ seed; **Cần có trước** quét từ điều kiện trong handler (`prereq-discover.sh`), cái gì tạo ra nó quét bằng `--creates`; ghi `Status: as-built` | Chọn flow, sửa tên, chốt ưu tiên, "ok" |
 | 4 | dev | **`/dev-runner:tour`** (hoặc `/dev-runner:tour J-01`) | In kế hoạch (lệnh chạy app, cổng, vai đăng nhập, lệnh nạp dữ liệu mẫu). Sau khi OK: nạp dữ liệu, đi từng bước bằng Playwright của dự án, **quay video có chú thích "Bước 2/5: …"**, chụp ảnh từng bước | OK lệnh chạy app và lệnh nạp dữ liệu (nó ghi vào dữ liệu local) |
 
 Kết quả nằm trong `bmad-output/evidence/tours/`:
@@ -203,6 +203,8 @@ Không có tiến trình điều phối chạy ngầm. **Chính tab Claude bạn
 | Agent hỏi quyền hoài | Kiểm tra chế độ **Auto** dưới ô chat và `dev_runner.allow_all: true` trong config. Vẫn hỏi thì chạy `bmad:preflight --for dev` |
 | Muốn biết agent đã chạy lệnh gì | `/dev-runner:status`, rồi nhờ tóm tắt log |
 | Được nhắc "context đã …k token" | Đợi xong bước đang chạy, mở tab mới, gõ `/dev-runner:continue`. Không mất gì |
+| Đã có tài liệu phân tích luồng (HTML / MD / JSON của BA), muốn làm journeys | `bmad:bpm` "vẽ từ tài liệu phân tích `<đường dẫn>`" (From doc: BP `as-documented`, chỗ chưa nói thành CQ) → `bmad:journeys` |
+| Hành trình chạy không được vì thiếu dữ liệu nền (chưa có người, chưa có hàng, chưa mở ca…) | Tab kế hoạch: `bmad:journeys` Update để thêm **Cần có trước** và hành trình nền J-00 (quét điều kiện trong code, chỉ hỏi chỗ code không trả lời). `/dev-runner:tour` tự quay J-00 trước |
 | Có code sẵn, muốn biết flow chính chạy thế nào | `bmad:document-project` → `bmad:bpm` → `bmad:journeys` from code → `/dev-runner:tour` (video từng bước với dữ liệu mẫu) |
 | Muốn quay lại video sau khi sửa | `/dev-runner:tour` (hoặc `/dev-runner:tour J-01`). Ô tick đã đánh được giữ nguyên |
 | Full test chạy hàng giờ, sửa xong lại phải chạy lại | Đặt `test_failed`: sau mỗi lần sửa plugin chỉ chạy lại package/test lỗi (`runner.py test failed`), vài phút. Full suite chạy lại **một lần** trước PR |

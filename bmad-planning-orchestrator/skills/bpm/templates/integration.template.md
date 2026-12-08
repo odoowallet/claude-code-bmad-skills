@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | {{as-is \| to-be}} |
+| **Status** | {{as-is \| as-documented \| to-be}} |
 | **Mapped at** | commit `{{COMMIT_SHA}}` · {{DATE}} |
 | **Systems** | {{Our backend · Payment gateway (VNPay) · Webhook endpoint}} |
 | **Used by** | {{BP-003 step 6 · BP-007}} |

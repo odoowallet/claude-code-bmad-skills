@@ -33,6 +33,7 @@ Nhóm nhỏ thì một người có thể kiêm nhiều vai, nhưng mỗi phần
 |---|---|---|
 | Tìm hiểu thị trường, nghiệp vụ | `bmad:research`, `bmad:product-brief`, `bmad:brainstorm` | `research-report.md`, `product-brief.md` |
 | Vẽ quy trình nghiệp vụ hiện có | `bmad:bpm` | sơ đồ BPMN (quy trình) + D2 (vòng đời, tích hợp; kèm bản Mermaid cho GitHub) kèm nguồn |
+| Đưa tài liệu phân tích luồng có sẵn (HTML / MD / JSON) vào kế hoạch | `bmad:bpm` From doc ("vẽ từ tài liệu phân tích") | BP `as-documented` trích nguồn tài liệu, chỗ chưa nói thành CQ; sau đó `bmad:journeys` |
 | Viết yêu cầu | `bmad:prd` (tính năng nhỏ: `bmad:tech-spec`) | `prd.md` / `tech-spec.md` |
 | Chốt câu hỏi mở | `bmad:cq`: thẻ các phương án kèm đề xuất của AI; chốt tạm là xong, không hỏi lại | `cq-log.md`, `decision-log.md` |
 | Đổi yêu cầu giữa chừng | `bmad:correct-course` | story được sửa, quyết định được ghi lại |

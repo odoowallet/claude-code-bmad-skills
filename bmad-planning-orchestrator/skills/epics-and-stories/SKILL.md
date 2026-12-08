@@ -112,7 +112,10 @@ vs. completion rate. See [REFERENCE.md](REFERENCE.md) for the split heuristics.
    needs a story, and every journey needs a story that plans its E2E. When journeys.md says
    **Demo data: to plan** (or architecture has a Demo & test data section not built yet),
    epic 1 gets a story for the demo data and persona accounts, because the walkthrough and the
-   E2E both depend on it.
+   E2E both depend on it. Setup journeys (`Kind: setup`) are covered like any journey: their
+   steps come first in the order, because every main journey's Needs point at them, and the
+   seed story creates every need marked `seed`. A need with no maker or a needs cycle stops
+   `ready-for-dev` for the stories of that journey.
 7. **Set status** — `backlog` while drafting; flip to `ready-for-dev` only when every section
    is complete, ACs are testable, scope is declared, the conflict check is clean, and
    `## Clarifications (CQ)` lists **no Open CQ** (Provisional is fine — cite it). Open CQ →
