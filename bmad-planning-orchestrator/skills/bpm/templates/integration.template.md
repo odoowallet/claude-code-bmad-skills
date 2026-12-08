@@ -10,6 +10,28 @@
 
 ## Diagram
 
+D2 is the main diagram (open `bpmn-viewer.html`); the Mermaid block below is the fallback that
+GitHub and a plain `file://` page show. Keep both in step: the same messages, in the same order.
+
+```d2
+shape: sequence_diagram
+U: "{{Customer}}" {shape: person}
+API: "{{Our backend}}"
+PG: "{{Payment gateway}}"
+U -> API: "1. {{Pay order}}"
+API -> PG: "2. {{Create payment (idempotency key = orderId)}}"
+PG -> API: "3. {{redirect URL}}" {style.stroke-dash: 3}
+API -> U: "4. {{redirect}}" {style.stroke-dash: 3}
+success: "{{success}}" {
+  PG -> API: "5. {{webhook PAID (signed)}}" {style.stroke-dash: 6}
+  API -> API: "6. {{mark order PAID}}"
+}
+failure: "{{failure / timeout}}" {
+  PG -> API: "7. {{webhook FAILED}}" {style.stroke-dash: 6}
+  API -> API: "8. {{mark PAYMENT_FAILED}}"
+}
+```
+
 ```mermaid
 sequenceDiagram
   autonumber

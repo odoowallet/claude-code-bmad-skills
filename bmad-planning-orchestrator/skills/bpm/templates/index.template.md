@@ -5,6 +5,17 @@ does (as-is) unless marked to-be.
 
 ## Landscape
 
+```d2
+direction: right
+BP1: "BP-001 {{Register customer}}"
+BP2: "BP-002 {{Place order}}"
+BP3: "BP-003 {{Approve order}}"
+BP4: "BP-004 {{Ship order}}"
+BP7: "BP-007 {{Refund}}"
+BP1 -> BP2 -> BP3 -> BP4
+BP3 -> BP7: "{{rejected}}" {style.stroke-dash: 4}
+```
+
 ```mermaid
 flowchart LR
   BP1["BP-001 {{Register customer}}"] --> BP2["BP-002 {{Place order}}"]

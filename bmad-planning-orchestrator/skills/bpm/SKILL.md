@@ -4,8 +4,9 @@ description: |
   Business Process Mapping. Scans an existing codebase and planning docs READ-ONLY and
   redraws its business processes as BPMN 2.0 diagrams (.bpmn files with pools, lanes,
   gateways, boundary / timer / message events; open in Camunda Modeler, VS Code or a
-  generated browser viewer) plus Mermaid state diagrams (entity lifecycles: order,
-  invoice, ticket…) and sequence diagrams (integrations between systems). Every
+  generated browser viewer) plus D2 state diagrams (entity lifecycles: order,
+  invoice, ticket…) and sequence diagrams (integrations between systems), each with a
+  Mermaid fallback for GitHub. Every
   step is numbered, explained in plain language, and cited to code or docs
   ([Source: file:line]) or marked [Inference]. Produces as-is maps, optional to-be maps
   for new features, and a gap table; contradictions become CQs, load-bearing facts
@@ -13,7 +14,8 @@ description: |
 
   Use when the user says "map the business processes", "draw the business flow", "vẽ
   lại quy trình nghiệp vụ", "quét code vẽ flow", "sơ đồ nghiệp vụ", "BPM", "process
-  map", "BPMN", "vẽ BPMN", "chuyển sang BPMN", "xuất file .bpmn", "state diagram of the
+  map", "BPMN", "vẽ BPMN", "chuyển sang BPMN", "xuất file .bpmn", "D2", "vẽ bằng D2",
+  "chuyển sang D2", "state diagram of the
   order", "vòng đời đơn hàng", "sequence diagram tích hợp",
   "how does checkout actually work", "as-is / to-be process", "/bpm".
 
@@ -55,19 +57,24 @@ or a to-be proposal). Output goes only to `{outputFolder}/business-processes/`.
   index.md                     ← process landscape, process × module × FR matrix, glossary
   BP-NNN-<slug>.md             ← one business process (steps table + rules + exceptions + BPMN model)
   BP-NNN-<slug>.bpmn           ← BPMN 2.0 XML generated from the model (never edited by hand)
-  bpmn-viewer.html             ← every BP in one browser page: pan / zoom, click a step for its explanation
-  LC-NNN-<entity>.md           ← one entity lifecycle (state diagram + transitions table)
-  INT-NNN-<slug>.md            ← one integration (sequence diagram + messages table)
+  bpmn-viewer.html             ← every diagram in one browser page: BPMN (click a step for its
+                                 explanation), D2 lifecycles / integrations / landscape
+  LC-NNN-<entity>.md           ← one entity lifecycle (D2 state diagram + Mermaid fallback + transitions table)
+  INT-NNN-<slug>.md            ← one integration (D2 sequence diagram + Mermaid fallback + messages table)
 ```
 Templates: `${CLAUDE_PLUGIN_ROOT}/skills/bpm/templates/`. Write in
 `languages.document_output` from `config.yaml`. Diagram rules (BPMN model, element
-choice, Mermaid for LC / INT, numbering, size limits): [REFERENCE.md](REFERENCE.md).
+choice, D2 + Mermaid for LC / INT, numbering, size limits): [REFERENCE.md](REFERENCE.md).
 
 **Why BPMN for processes:** developers and BAs open the same `.bpmn` in standard tools
 (Camunda Modeler, the VS Code "BPMN Editor" extension, demo.bpmn.io) or in
 `bpmn-viewer.html`; each element carries its plain-language explanation, rule and source
-as BPMN documentation. Lifecycles and integrations stay Mermaid (BPMN has no state
-machine; sequence diagrams show message order better).
+as BPMN documentation. Lifecycles, integrations and the landscape are drawn in **D2**
+(BPMN has no state machine; sequence diagrams show message order better; D2 lays them out
+more cleanly than Mermaid), each followed by a **Mermaid fallback** with the same states /
+numbers, because GitHub and a page opened from `file://` show only Mermaid. The viewer
+renders D2 (D2.js, WebAssembly) when served over http: `bpmn_build.py --serve` or VS Code
+"Live Preview"; opened as a file it shows the Mermaid version with a note.
 
 ## Create
 
@@ -91,10 +98,12 @@ Use TodoWrite with these steps.
    file: lanes = actors, participants = external systems, typed tasks, gateways with
    labeled branches, boundary events for exceptions / timeouts, message flows), then
    `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/bpm/scripts/bpmn_build.py"`
-   writes the `.bpmn` (with layout) and `bpmn-viewer.html`. LC: `stateDiagram-v2` (every
-   state, transition, guard, and who/what triggers it). INT: `sequenceDiagram` with
-   `autonumber` (sync vs async, retries, idempotency, error replies). Numbers in diagrams
-   match the rows of the tables.
+   writes the `.bpmn` (with layout) and `bpmn-viewer.html` (BPMN + every D2 block). LC: a
+   ```` ```d2 ```` state diagram (every state, transition `T#`, guard, and who/what triggers
+   it), then the `stateDiagram-v2` fallback. INT: a D2 `sequence_diagram` with numbered
+   messages (sync vs async, retries, idempotency, error replies), then the `sequenceDiagram`
+   fallback with `autonumber`. Numbers in diagrams match the rows of the tables; D2 and
+   Mermaid carry the same numbers.
 5. **Explain.** Under each diagram: the steps / transitions / messages table with a
    plain-language explanation per row, a **Business rules** list (BR-NN, each cited),
    **Exceptions**, and **Open points**.
@@ -110,9 +119,14 @@ Use TodoWrite with these steps.
 8. **Index.** Fill `index.md`: landscape diagram (processes and how they hand off), the
    process × module × FR matrix, and a glossary of business terms used in the maps.
 9. **Check:** `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/bpm/scripts/bpm_check.py"`
-   (BPMN model sound, numbering, sources, Mermaid blocks, cited files exist, `.bpmn` not
-   stale), then Validate. Tell the user how to open the result: `bpmn-viewer.html` in a
-   browser, or a `.bpmn` in Camunda Modeler / VS Code "BPMN Editor".
+   (BPMN model sound, numbering, sources, D2 + Mermaid blocks in step, cited files exist,
+   `.bpmn` not stale), then Validate. Tell the user how to open the result:
+   `bpmn_build.py --serve` (prints a localhost link; D2 renders) or `bpmn-viewer.html` in a
+   browser (D2 falls back to Mermaid), or a `.bpmn` in Camunda Modeler / VS Code "BPMN Editor".
+
+**Existing Mermaid-only LC / INT maps** (made before D2): on "chuyển sang D2" / "convert to
+D2", write the D2 block from each Mermaid block (same state IDs, same `T#` / message
+numbers), keep the Mermaid block below it as the fallback, rebuild, check.
 
 **Existing Mermaid BP maps** (made before BPMN): on "chuyển sang BPMN" / "convert to
 BPMN", read each BP flowchart and write the BPMN model from it (lanes → lanes, external

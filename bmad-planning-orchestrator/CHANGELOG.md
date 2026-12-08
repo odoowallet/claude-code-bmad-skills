@@ -4,6 +4,23 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.44.0] — 2026-12-08
+
+### Changed: D2 is the main diagram for lifecycles, integrations and the landscape
+- `bmad:bpm` LC / INT maps and the `index.md` landscape are drawn in **D2** (cleaner layout
+  than Mermaid): state diagrams, `sequence_diagram` with numbered messages, success / failure
+  groups. A **Mermaid fallback** with the same states and numbers stays below each D2 block,
+  because GitHub, IDE previews and pages opened from `file://` show only Mermaid.
+  BP maps stay BPMN.
+- `bpmn-viewer.html` now shows every diagram: BPMN (bpmn-js) plus each D2 block, rendered
+  with D2.js (WebAssembly). D2.js needs the page served over http:
+  `bpmn_build.py --serve [folder] [port]` (127.0.0.1:8765) or VS Code "Live Preview". From
+  `file://` the viewer shows the Mermaid version with a note. Download gives `.bpmn` / `.svg`.
+- `bpm_check.py`: LC / INT need a ```` ```d2 ```` block, and D2 and Mermaid must carry the same
+  transitions (`T#`) / the same number of messages.
+- `bmad:adopt-sdd` Export puts the D2 diagrams (from the cleaned text) in the exported viewer.
+- Existing Mermaid-only LC / INT maps: say "convert to D2" / "chuyển sang D2".
+
 ## [0.43.0] — 2026-12-07
 
 ### Added: journeys from the code — see the main flow of an existing app

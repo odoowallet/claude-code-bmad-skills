@@ -16,6 +16,30 @@
 
 ## Diagram
 
+D2 is the main diagram (open `bpmn-viewer.html`); the Mermaid block below is the fallback that
+GitHub and a plain `file://` page show. Keep both in step: same states, same T# labels.
+
+```d2
+direction: down
+classes: {
+  state: {style: {border-radius: 12; fill: "#eef4ff"; stroke: "#2f6fde"}}
+  end: {shape: circle; width: 26; height: 26; label: ""; style.fill: "#1d2733"}
+}
+start: {class: end; style.fill: "#ffffff"; style.stroke: "#1d2733"}
+NEW: "{{Mới}}" {class: state}
+PENDING_APPROVAL: "{{Chờ duyệt}}" {class: state}
+APPROVED: "{{Đã duyệt}}" {class: state}
+CANCELLED: "{{Đã hủy}}" {class: state; style.fill: "#fdecec"; style.stroke: "#c0392b"}
+done: {class: end}
+start -> NEW
+NEW -> PENDING_APPROVAL: "T1 submit [total > limit]"
+NEW -> APPROVED: "T2 submit [total <= limit] / auto-approve"
+PENDING_APPROVAL -> APPROVED: "T3 approve [role=manager]"
+PENDING_APPROVAL -> CANCELLED: "T4 after 24h (cron)" {style.stroke-dash: 4}
+APPROVED -> done
+CANCELLED -> done
+```
+
 ```mermaid
 stateDiagram-v2
   state "{{Mới}}" as NEW
