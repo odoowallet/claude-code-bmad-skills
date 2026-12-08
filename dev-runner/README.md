@@ -69,6 +69,11 @@ dev-side companion of the `bmad` planning plugin: `bmad` plans and writes
    suite runs once more before the PR. Merges refuse planning ids on added lines (plain mode), so
    the story's own developer fixes them in minutes.
 
+   **Test guard.** While a run exists, a hook denies a hand-typed whole-suite run (the full
+   suite goes through `runner.py test full`, which reuses a pass on the same commit) and any
+   background command without a `description`, so every long task in the list has a name.
+   `dev_runner.test_guard: off` turns it off.
+
    **Film the main flows: `/dev-runner:tour`.** Any time, with or without a run (an app that
    already exists too): it starts the app, loads the demo data, walks each journey with the
    project's Playwright and records a **video with a caption per step**, plus one screenshot
