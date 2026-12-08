@@ -202,6 +202,8 @@ dev_runner:
   test_e2e: ""                # e.g. "pixi run e2e"
   test_full: ""               # e.g. "pixi run test"
   test_failed: ""             # re-run only what failed in the last full run, with {targets}
+  # test_guard: on            # during a run: deny a hand-typed whole-suite run (use runner.py test full)
+                              #   and background commands with no description; off to disable
                               #   (failing Go packages / pytest ids / spec files), e.g. "cd be && go test -count=1 {targets}"
   test_env: ""                # one run = one epic: give each run its own test data so epics running at the
                               #   same time never collide (recommended whenever tests use a database);

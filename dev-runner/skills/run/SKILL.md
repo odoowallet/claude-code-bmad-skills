@@ -233,6 +233,14 @@ run stands:
    `unverified` is not a failure: go on, it is listed in the PR for a person to check. Never run
    a cheaper target in its place, and never change the app so that it runs somewhere else.
    `R finish-set tests pass` (or `fail` while a fix is open).
+
+   **Extra final-PR requirements** (a project rule's PR gate: builds, a smoke re-run, chosen E2E
+   specs, evidence): do exactly what the rule lists at that level, no more. Run each step
+   yourself, in the background with a `description` that names it. Do not hand the gate to one
+   general-purpose agent. Reuse results already recorded on the same commit (`R test status`).
+   The full suite is never re-run by hand, and never run on the base branch "to compare": to
+   check whether a failure is new, re-run only the failing packages there. The test guard hook
+   denies a hand-typed whole-suite run and a background command without a description.
 2. **Security**:
    - `R secrets final` scans the whole batch.
    - `R deps` names the project's dependency audit command: run it in the integration
