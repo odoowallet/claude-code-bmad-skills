@@ -105,7 +105,9 @@ plugin (handoff-manifest.json, schema >= 1.5) and keeps the run state in
                                  dev_runner.finish pr|merged: push the integration branch (never forced;
                                  as dev_runner.pr_branch) and open the PR → dev_runner.pr_base when there
                                  is none (body: <output>/.local/dev-run/pr-body.md). --yes records the
-                                 user's one OK; the permission hook always asks for that call
+                                 user's one OK; the permission hook always asks for that call. PR already
+                                 open: --body-file F replaces its description; new commits pushed → it lists
+                                 the description / your comments' "pending / not verified" lines they settle
   runner.py pr-config [--pr-base B] [--pr-branch NAME] [--finish report|pr|merged]
                                  this run's PR settings (also accepted by `approve`); without flags it
                                  shows them and where each comes from: this run > config.yaml > handoff
@@ -2538,6 +2540,7 @@ def cmd_publish(args):
         print("no git remote: nothing to push to")
         return 1
     sha = local_sha(st)
+    prev = fin.get("pushed")
     if fin.get("pushed") != sha:
         r = git("push", "-u", "origin", f"{st['integration']}:refs/heads/{head}", cwd=d)
         if r.returncode:
@@ -2588,8 +2591,88 @@ def cmd_publish(args):
         print(f"opened PR #{fin['pr']}: {url}")
     else:
         print(f"PR #{fin['pr']} updated: {fin.get('url', '')}")
+        if "--body-file" in args:
+            bf = args[args.index("--body-file") + 1]
+            body = open(bf, encoding="utf-8").read()
+            if TODO in body:
+                print(f"refused: {bf} still has `{TODO} … -->` gap(s): fill them first")
+                return 1
+            body = re.sub(r"^#\s+.+\n+", "", body, count=1)
+            bad = leaks(body, base)
+            if bad:
+                print(f"refused: the description holds {', '.join(bad[:8])} — rewrite {bf}")
+                return 1
+            tmp = os.path.join(STATE_DIR, "pr-body.send.md")
+            open(tmp, "w", encoding="utf-8").write(body)
+            gh("pr", "edit", str(fin["pr"]), "--body-file", tmp)
+            fin["body_at"] = now()
+            print(f"PR #{fin['pr']} description replaced from {bf}")
+        elif prev and prev != sha:
+            stale_pending(fin["pr"], prev, sha)
     save(st)
     return 0
+
+
+PENDING_HEAD = re.compile(r"pending|out of scope|not (yet )?(verified|done|checked)|unverified|follow[- ]?up|open points|"
+                          r"chưa (kiểm|làm|xong|có)|còn (thiếu|mở|lại)|ngoài phạm vi", re.I)
+
+
+def pending_lines(text):
+    """Lines under a 'pending / not verified / out of scope' heading (or bold lead-in), up to the next heading."""
+    out, inside = [], False
+    for line in (text or "").splitlines():
+        if re.match(r"^\s*#{1,6}\s", line):
+            inside = bool(PENDING_HEAD.search(line))
+            continue
+        if inside and line.strip().startswith(("-", "*", "|")) and len(line.strip()) > 3:
+            out.append(line.strip())
+    return out
+
+
+def toks_of(text):
+    """Ids and code names: R05, TXT-01-031, order_id, path/file.go (trailing punctuation dropped)."""
+    return [w.rstrip(".:/-") for w in re.findall(r"[A-Za-z][A-Za-z0-9_.:/-]*\d[A-Za-z0-9_.:/-]*|[a-z]+_[a-z0-9_]+", text)]
+
+
+def stale_pending(n, prev, sha):
+    """New commits went to an open PR. The description and the evidence comments were written before them:
+    list their 'pending / not verified' lines that the new commits seem to settle (shared review-item key,
+    id or code name), so the session updates them instead of leaving 'not done' on a fixed item."""
+    log = git("log", "--format=%h %s%n%b", f"{prev}..{sha}").stdout
+    files = git("diff", "--name-only", prev, sha).stdout
+    if not log.strip():
+        return
+    try:
+        info = json.loads(gh("pr", "view", str(n), "--json", "body,comments"))
+        me = gh("api", "user", "--jq", ".login").strip()
+    except SystemExit:
+        return
+    src = [("description", info.get("body") or "")]
+    for c in info.get("comments") or []:
+        if (c.get("author") or {}).get("login") == me:
+            src.append((f"your comment of {(c.get('createdAt') or '')[:16].replace('T', ' ')}", c.get("body") or ""))
+    hay = log + "\n" + files
+    common = {}
+    for w in toks_of(hay):
+        common[w] = common.get(w, 0) + 1
+    n_commits = max(1, len(re.findall(r"^[0-9a-f]{7,} ", log, re.M)))
+    hits = []
+    for where, text in src:
+        for line in pending_lines(text):
+            toks = set(toks_of(line))
+            # a token every new commit carries (the ticket of the whole epic) proves nothing
+            shared = sorted(w for w in toks if w in common and not (n_commits > 1 and common[w] >= n_commits * 2))
+            if shared:
+                hits.append((where, line, shared))
+    if not hits:
+        return
+    print(f"STALE: the PR text was written before these commits ({prev[:9]}..{sha[:9]}), and still lists as "
+          "pending / not verified:")
+    for where, line, shared in hits[:12]:
+        print(f"  - [{where}] {line[:160]}   ← new commits touch {', '.join(shared[:4])}")
+    print("  Check each one. Settled → edit pr-body.md and run `runner.py publish --body-file <file>` (replaces the "
+          "description), and post a short evidence update (what is now done, at which commit, how it was checked) "
+          "with the user's OK. Never leave 'not done' on an item a pushed commit fixed.")
 
 
 def pr_snapshot(st, n):
