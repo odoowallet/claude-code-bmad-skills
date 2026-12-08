@@ -105,7 +105,7 @@ def check_needs(journeys, text, seed_cfg):
             if not by or by in ("?", "—", "-") or "{{" in by:
                 (hard if j["priority"] == "critical" else soft).append(f"{label}: no maker")
                 continue
-            if re.search(r"\bCQ-\d+", by) and not re.search(r"J-\d+|seed|outside", by, re.I):
+            if re.search(r"\bCQ-[A-Z]?\d+", by) and not re.search(r"J-\d+|seed|outside", by, re.I):
                 (hard if j["priority"] == "critical" else soft).append(f"{label}: made by an open question ({by})")
             for mid, step in re.findall(r"(J-\d+[a-z]?)(?:\s+steps?\s+(\d+))?", by):
                 m = by_id.get(mid)
