@@ -1,5 +1,18 @@
 # Changelog — dev-runner
 
+## [0.21.0] — 2026-12-08
+
+### Added: no stale "not done" on an open PR
+Seen on a real PR: a review item was fixed and pushed, but the evidence comment written before
+the fix still said "not done, see R05", because `publish` only pushed new commits.
+- `runner.py publish`, PR already open, new commits pushed: reads the description and your own
+  comments, and prints `STALE:` for each "pending / not verified / out of scope / chưa kiểm /
+  chưa làm" line that the new commits touch (same review-item key, id or code name).
+- `runner.py publish --body-file F` on an open PR replaces its description (TODO and leak checks
+  as when opening).
+- `finish`: on `STALE:`, update the description and draft a short evidence update to post with
+  the user's OK.
+
 ## [0.20.0] — 2026-12-08
 
 ### Added: test guard — no hour-long nameless runs
