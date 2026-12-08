@@ -61,7 +61,12 @@ Do not define a shell function or alias for it.
      - BLOCKING → one more round via SendMessage to the same fixer; still failing, or
        `NEEDS-DECISION` → `R fix-set … parked --note "…"`, and the reply explains what is open.
    - Then run the tests covering the changed files, plus `R secrets final`, in the PR
-     branch's worktree.
+     branch's worktree: only the touched packages / spec files, in the background with a
+     `description` (for example "Tests, PR fix 3, orders package"). Never the whole suite and
+     never a "baseline" run on the base branch. A project rule that wants its PR gate again
+     after fixes (builds, the smoke of the touched tasks, E2E specs): re-run only the parts the
+     fixes touch, yourself, not through one general-purpose agent. The test guard hook denies
+     a hand-typed whole-suite run.
 5. **Replies.** `R pr-replies <N>` writes `<output>/.local/dev-run/pr-<N>-replies.md`:
    - one reply per item, for example "Fixed in `<sha>`: …", the answer to a question, or the
      reason for disagreeing, with its source;

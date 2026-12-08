@@ -1,5 +1,24 @@
 # Changelog — dev-runner
 
+## [0.20.0] — 2026-12-08
+
+### Added: test guard — no hour-long nameless runs
+Seen on a real epic: after PR fixes, one general-purpose "PR gate" agent ran the whole backend
+suite by hand twice (once on the base branch "to compare", once on the epic, `-p 1`), 58 min and
+322k tokens, while the task list showed only `cd /Users/…`.
+- New PreToolUse hook `test_guard.py` (Bash / PowerShell, main tab and agents), active only while
+  the project has a dev run:
+  - a background command without a `description` is denied, so every long task shows its name;
+  - a hand-typed whole-suite run is denied: the configured `dev_runner.test_full` command, or
+    `go test ./...`, bare `pytest`, `cargo test`, `flutter test`, `mvn test`, `gradle test`,
+    `npm test`, `dotnet test` with no package / file / filter. Named packages and files pass. The
+    reason points to `runner.py test full` (reuses a pass on the same commit) or
+    `runner.py test failed`.
+  - `dev_runner.test_guard: off` turns it off.
+- `run` and `pr-fix`: a project's extra PR-gate rule is done step by step in the session, only
+  what the rule lists, reusing results on the same commit. Never a full "baseline" run on the
+  base branch; after PR fixes only the touched packages / specs.
+
 ## [0.19.0] — 2026-12-08
 
 ### Changed: shorter runs, same checks

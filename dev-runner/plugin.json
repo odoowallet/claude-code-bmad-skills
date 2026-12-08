@@ -2,7 +2,7 @@
   "name": "dev-runner",
   "displayName": "Dev Runner",
   "description": "Runs the stories of a planning handoff (handoff-manifest.json) wave after wave: one developer agent (sonnet) per story in its own worktree, an opus reviewer, local --no-ff merges into the integration branch, conflict-zone tests, E2E and the full suite once at the end. One approval. Then, behind one permission prompt (the one OK), it pushes the integration branch (never forced) and opens the PR; optionally it follows CI and review comments until the PR is merged (auto-merge opt-in). Never deploys. Optional allow_all permission hook with a safety floor and a command log.",
-  "version": "0.19.0",
+  "version": "0.20.0",
   "author": {
     "name": "Nguyen Xuan Thu",
     "url": "https://github.com/odoowallet"
