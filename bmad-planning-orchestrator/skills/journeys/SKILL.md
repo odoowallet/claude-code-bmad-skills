@@ -15,7 +15,7 @@ description: |
   "flow chính của app", "journeys from the code", "luồng chạy full ứng dụng", "kịch bản demo
   từ code" → From code. Intents: Create, From code, Update, Validate. PLANS only — never
   writes tests or code, never runs the app.
-allowed-tools: Read, Write, Edit, Bash, Glob, Grep, TodoWrite
+allowed-tools: Read, Write, Edit, Bash, Glob, Grep, TodoWrite, Agent
 effort: medium
 ---
 
@@ -137,7 +137,26 @@ document already says. Method, kinds and table format: [REFERENCE.md §1](REFERE
 4. **Personas** get a Scope column (where, what limit, approves what); people with no login
    (a walk-in customer) get a row too.
 
-## How the rest of the plan uses journeys
+## Large projects: fan out, then merge
+
+More than ~3 journeys on a large codebase: write them in parallel, one read-only subagent per
+1–2 journeys. Order matters, or the parts will not merge ([REFERENCE.md §3](REFERENCE.md)):
+
+1. **Fix the shared frame first**, in `journeys.md`, before any subagent starts: the Personas
+   table (one name per person, with scope and demo login), the demo location (branch, tenant,
+   store), and the agreed list of main journey titles. Subagents use these; they never invent
+   people or places.
+2. **Brief** each subagent from `templates/fanout-brief.md` (fill every placeholder; one file per
+   agent under `{outputFolder}/.local/journeys-parts/`). Spawn them in one message
+   (`general-purpose`, read-only by the brief). Each writes its part and replies in 5 lines.
+3. **Write the setup journeys** from the parts' `### Setup makers` lists (merge, order by need,
+   one step per screen), with the frame's people and data.
+4. **Merge**: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/journeys/scripts/journeys_assemble.py" {outputFolder}/.local/journeys-parts --order "<titles>"`
+   numbers the main journeys, turns every raw maker into `J-00 step N` / `J-NN` / `seed (…)` /
+   a CQ id, and names the branches. Fix each "unresolved maker" (add the missing setup step, or
+   `--map "/route=J-00 step N"`), then re-run with `--write` and run `journeys_check.py`.
+
+
 
 - **Stories** (`bmad:epics-and-stories`):
   - Each story carries `**Journey:** J-01 steps 2–3` (or `none`).

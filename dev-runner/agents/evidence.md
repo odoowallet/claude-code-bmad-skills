@@ -61,13 +61,36 @@ A tour is one journey walked like a person would, with one screenshot after each
    - wait for the step's expected result;
    - `page.screenshot({ path: <evidence_dir>/<file>, fullPage: true })` for that step.
 3. Shoot the after side only.
-4. A step that cannot be done (the button is missing, or the expected text never appears):
+4. **Never hang, always keep the evidence.** In every tour test:
+   - `test.setTimeout(<timeouts.tour_ms>)`; every wait for a step's expected result uses
+     `{ timeout: <timeouts.step_ms> }` (plan's `timeouts`, default 30 s). No bare `waitForTimeout`
+     loops, no `networkidle` waits without a timeout.
+   - Before the first `goto`, collect failures and start a trace:
+     ```js
+     const http = [], cons = [];
+     page.on('response', async r => { if (r.status() < 400) return; let body = '';
+       if (!/\/(auth|login|session|token|otp)/i.test(r.url())) { try { body = (await r.text()).slice(0, 500); } catch {} }
+       http.push({ t: Date.now(), method: r.request().method(), url: r.url(), status: r.status(), body }); });
+     page.on('requestfailed', r => http.push({ t: Date.now(), method: r.method(), url: r.url(), status: 0, body: r.failure()?.errorText || '' }));
+     page.on('console', m => { if (m.type() === 'error') cons.push(m.text().slice(0, 300)); });
+     page.on('pageerror', e => cons.push('pageerror: ' + String(e).slice(0, 300)));
+     await page.context().tracing.start({ screenshots: true, snapshots: true });
+     ```
+   - Wrap the steps in `try / catch`. In the catch (a step that cannot be done, or a timeout):
+     write `<evidence_dir>/tours/<slug>/failure.json` with `{ journey, slug, step, do, expected,
+     seen, timeout, waiting_for, at: new Date().toISOString(), url: page.url(), screenshot:
+     "tours/<slug>/<nn>.png", http: http.slice(-20), console: cons.slice(-20), trace:
+     "tours/<slug>/trace.zip" }`, where `seen` is the error message or the first 300 characters of
+     the visible main text. Then `tracing.stop({ path: <evidence_dir>/tours/<slug>/trace.zip })`.
+     A tour that passes: `tracing.stop()` with no path, and delete an old `failure.json`.
+   - Never write cookies, request headers, passwords or tokens into the file.
+5. A step that cannot be done (the button is missing, or the expected text never appears):
    - shoot the screen as it is;
    - stop that tour;
    - report the step number and what you saw. That is a finding, not a failure of yours;
    - skip every later tour whose `after` lists it: report "blocked by J-NN step N", not a
      second finding.
-5. Mock nothing in a tour. It shows the real app with the demo data.
+6. Mock nothing in a tour. It shows the real app with the demo data.
 
 ## Video tours (the plan's `video.on`)
 

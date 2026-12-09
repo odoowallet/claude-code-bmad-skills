@@ -419,6 +419,8 @@ const cases=[
  ["Muốn biết agent đã chạy gì","`/dev-runner:status`, rồi nhờ tóm tắt log","dev"],
  ["Đã có tài liệu phân tích luồng (HTML / MD / JSON của BA), muốn làm journeys","`bmad:bpm` \"vẽ từ tài liệu phân tích `<đường dẫn>`\" (From doc: BP `as-documented`, chỗ chưa nói thành CQ) → `bmad:journeys`","kế hoạch"],
 ["Hành trình chạy không được vì thiếu dữ liệu nền (chưa có người, chưa có hàng, chưa mở ca…)","Tab kế hoạch: `bmad:journeys` Update để thêm bảng **Cần có trước** và hành trình nền J-00 (quét điều kiện trong code, chỉ hỏi chỗ code không trả lời). `/dev-runner:tour` tự quay J-00 trước","kế hoạch → dev"],
+["Dự án lớn, nhiều hành trình","`bmad:journeys` tự chia agent: chốt trước bộ nhân vật, chi nhánh demo và tên hành trình; mỗi agent soạn 1–2 hành trình theo brief mẫu; `journeys_assemble.py` gộp và đánh số","kế hoạch"],
+["Tour bị kẹt hoặc dừng giữa chừng","Mỗi bước có hạn nên không treo. `R tour failures` → `evidence/tours/<slug>/failure.md`: request lỗi, console, log server, trace và mục Cần có trước bị thiếu. Thiếu nền → hành trình nền / seed; bug → `/dev-runner:fix <tên> --report <failure.md>`; hành trình sai → `bmad:journeys` Update","dev"],
 ["Có code sẵn, muốn biết flow chính chạy thế nào","`bmad:document-project` → `bmad:bpm` → `bmad:journeys` from code → `/dev-runner:tour`: video từng bước với dữ liệu mẫu","kế hoạch → dev"],
  ["Muốn quay lại video sau khi sửa","`/dev-runner:tour` (hoặc `/dev-runner:tour J-01` cho một hành trình). Ô tick đã đánh được giữ nguyên","dev"],
  ["Full test chạy hàng giờ, sửa xong lại phải chạy lại","Đặt `test_failed`: sau khi sửa chỉ chạy lại package/test lỗi (`runner.py test failed`). Full suite chạy lại một lần trước PR","dev"],
