@@ -36,8 +36,15 @@ Write every `R …` out in full, as its own shell call. Long commands follow "Lo
    (checklist + video link; your ticks are kept) and `evidence/tours/index.html`.
 6. **Report, short:** per journey, steps reached or where it stopped and why; the paths to
    open: `evidence/tours/index.html` in a browser (video beside the step list; click a step
-   to jump there) and the `.md` checklists. A journey that stopped is a finding: a bug →
-   `/dev-runner-fix` (needs a run) or `bmad-investigate`; a journey that no longer matches the
-   app → planning tab (`bmad-journeys` Update).
+   to jump there) and the `.md` checklists. A journey that stopped is a finding. `R tour index`
+   wrote `evidence/tours/<slug>/failure.md` for it: the step, the failed requests and their error
+   codes, console errors, the matching lines of the app's log (`evidence.server_log`), the
+   trace, and the **Need** the error points to. `R tour failures` lists them with their kind:
+   - `needs`: a Need is not met → film its setup journey first or run the seed, then again;
+   - `app-bug` → `/dev-runner-fix <name> --report <failure.md>` (needs a run) or `bmad-investigate`;
+   - `check` / `journey`: the journey misses a Need or no longer matches the app → planning tab
+     (`bmad-journeys` Update), unless the screen is plainly broken (then fix).
+   Every step and tour has a time limit (`evidence.step_timeout_ms`, default 30000;
+   `evidence.tour_timeout_ms`, default 900000), so a stuck tour ends as a failure with a report.
 
 Everything goes under `<output>/evidence/` (git-ignored). Nothing is committed or pushed.

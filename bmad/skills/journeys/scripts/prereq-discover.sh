@@ -3,6 +3,8 @@
 #
 #   prereq-discover.sh <handler file or dir> ...          what a step NEEDS before it can succeed
 #   prereq-discover.sh --creates <Name> [src-dir ...]     where a <Name> record is CREATED (its maker)
+#   prereq-discover.sh --grants <perm|role> [src-dir ...] who holds a permission and what grants it
+#                                                          (permissions stored as data, not in code)
 #
 # A journey step only succeeds when the world is already in a certain shape: the person has the
 # right role / scope, the records it reads exist, they are in the right state, the config and
@@ -60,6 +62,25 @@ if [ "${1:-}" = "--creates" ]; then
     "(on|handle|consume|subscribe|cron|schedule|job|worker)[A-Za-z_]*.*${N}[A-Za-z_]*(Created|Approved|Opened)?" -i
   echo "Next: pick the maker for each need — a screen a person uses (setup journey step), a seed, another"
   echo "journey, or an outside system. No maker found → a CQ."
+  exit 0
+fi
+
+if [ "${1:-}" = "--grants" ]; then
+  NAME="${2:-}"
+  [ -z "$NAME" ] && { echo "usage: prereq-discover.sh --grants <permission or role> [src-dir ...]" >&2; exit 2; }
+  shift 2
+  DIRS=("$@"); [ ${#DIRS[@]} -eq 0 ] && DIRS=(".")
+  Q=$(printf '%s' "$NAME" | sed 's/[][\.*^$/]/\\&/g')
+  echo "prereq-discover --grants ${NAME} — read-only, in: ${DIRS[*]}"
+  echo ""
+  section "DATA (migrations / SQL / seeds that grant it: who has it without a screen)" \
+    "(insert|values|grant|update).*${Q}|${Q}.*(role|grant|permission)" -i
+  section "CONFIG (role maps, policy files, YAML / JSON)" \
+    "${Q}"
+  section "SCREENS / ROUTES that grant or request it (a person does it → a setup journey step)" \
+    "(grant|assign|role|permission|access).*${Q}|${Q}.*(grant|assign|request)" -i
+  echo "Next: the role that holds it is the need's \"people\" fact; who gives that role is its maker"
+  echo "(a setup step on a screen, or seed when only data grants it)."
   exit 0
 fi
 

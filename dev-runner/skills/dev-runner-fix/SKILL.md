@@ -27,14 +27,16 @@ Long commands follow "Long commands" in `${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/con
 
 Write every `R …` out in full, as its own shell call (for example `bash "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/dev-runner}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/dev-runner}/scripts/runner.py" next`). No shell function or alias for it and nothing chained after it except read-only look-arounds (`git log`, `git worktree list | grep …`): the permission hook approves it in exactly those forms.
 
-1. **Get the problem in one line**: symptom, where it shows, and the failing test if any. If
+1. **Get the problem in one line**: symptom, where it shows, and the failing test if any. A tour
+   that stopped has a ready report: `evidence/tours/<slug>/failure.md` (`R tour failures` lists
+   them). Pass it with `--report <path>` below; the fixer reproduces from it. If
    the user names an investigation case file (for example from `bmad-investigate`), read it
    and take the symptom, evidence and suspected components from it. Ask one question only if
    you cannot tell what is wrong.
 2. **Where to fix.**
    - A dev run exists (`R status --line` works) → fix on its integration branch:
      `R fix <short-name> --bug "<one line>"` (add `--test "<test>"` if one fails, and
-     `--story <id>` if the bug belongs to a story).
+     `--story <id>` if the bug belongs to a story, `--report <failure.md>` for a stopped tour).
    - No run → tell the user the fix needs a run state for its integration branch, and
      suggest `/dev-runner-run`, or fixing directly in a normal session. Stop.
 3. Spawn `subagent_type: "dev-runner-fixer"` (implement model, default sonnet / medium)

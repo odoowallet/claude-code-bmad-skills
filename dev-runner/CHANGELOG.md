@@ -1,5 +1,22 @@
 # Changelog — dev-runner
 
+## [0.23.0] — 2026-12-08
+
+### Added: a stuck or stopped tour leaves a report to fix from
+- Time limits: every tour step (`evidence.step_timeout_ms`, default 30 s) and every tour
+  (`evidence.tour_timeout_ms`, default 15 min). A stuck tour ends as a failure, never a hang. The
+  plans carry `timeouts`.
+- The evidence agent records the failed requests (method, URL, status, start of the body; never
+  for auth endpoints), console and page errors and a Playwright trace, and writes
+  `tours/<slug>/failure.json` when a step cannot be done or times out.
+- `runner.py tour index` writes `tours/<slug>/failure.md`: step, expected / seen, screenshot,
+  failed requests, console errors, the matching lines of the app's own log
+  (`evidence.server_log`, a path or glob; secrets masked), the trace command, and the journey
+  **Need** whose cited source file checks the error code. It classifies the stop: `needs`,
+  `app-bug`, `check` or `journey`, with the next step for each.
+- `runner.py tour failures` lists every stopped tour. `runner.py fix NAME --report <failure.md>`
+  hands the report to the fixer, which reproduces from it.
+
 ## [0.22.0] — 2026-12-08
 
 ### Added: tours run what a journey needs first
