@@ -171,6 +171,8 @@ More than ~3 journeys on a large codebase: write them in parallel, one read-only
   - runs a journey's setup journeys (or the seed) before it, in the Needs order;
   - at the end of an epic, captures a **tour**: one screenshot per step, in
     `evidence/tours/<slug>.md`, with a checkbox per step;
+  - films each **branch** as a sub-flow tour once its main journey passes (the main steps up to
+    "at step N", then the condition, then the result), so write every branch in that form;
   - stops on the card **walkthrough** until the developer has followed the tours by hand on
     the running app;
   - surprises during the walkthrough go to `bmad:investigate` (bugs) or `bmad:cq` /

@@ -4,6 +4,13 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.46.1] — 2026-12-10
+
+- `config.yaml` template: `evidence.secrets` (`show` default: tour reports keep the login, passwords
+  and OTPs as typed, local / dev data; `mask` hides them).
+- `bmad:journeys`: branches are filmed as sub-flow tours by dev-runner 0.24.0, so each must read
+  "at step N, condition → what the user sees".
+
 ## [0.46.0] — 2026-12-08
 
 ### Added: `bmad:journeys` fan-out for large projects, and the merge script
