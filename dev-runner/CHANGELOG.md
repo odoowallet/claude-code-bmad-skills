@@ -1,5 +1,22 @@
 # Changelog — dev-runner
 
+## [0.24.0] — 2026-12-10
+
+### Added: tours check the setup first, record the values entered, end in one full report
+- `runner.py tour plan` prints `! setup not scanned` for every main journey with no **Needs** table,
+  and when there is neither a setup journey nor `evidence.seed`. The plan carries `gaps`. The tour
+  skill recommends `bmad:journeys` Update before filming.
+- The evidence agent writes `tours/<slug>/steps.json` for every tour (with or without video), in a
+  `finally`: per step `t`, `ok`, `inputs` (field label → exact value typed or chosen; secrets as
+  `***`) and `made` (what the step created). `times_file` is always set in the plans.
+- `tours/<slug>.md` lists the values to enter and what each step creates.
+- `tours/index.html` is now the full report: a Summary (when, commit, app start commands, demo data
+  command, run order, each journey's result: passed / stopped at step N / blocked / incomplete /
+  not run, why it stopped and the next step, the setup data needed and its maker, warnings, how to
+  run it again) and one page per journey (the stop with expected / seen, failed requests, console
+  errors, failure.md and trace; video beside the steps; values entered per step; Needs; branches).
+  Field names that look like secrets are masked again when the report is written.
+
 ## [0.23.0] — 2026-12-08
 
 ### Added: a stuck or stopped tour leaves a report to fix from

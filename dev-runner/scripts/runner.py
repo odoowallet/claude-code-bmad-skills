@@ -3111,14 +3111,15 @@ def port_busy(url):
         return False
 
 
-def tours_finish(ev, ev_dir, journeys, apps, seed):
+def tours_finish(ev, ev_dir, journeys, apps, seed, problems=None):
     """Write tours/<slug>.md (never overwriting ticks; adds the Video section), tours/index.md and
-    tours/index.html; convert each tour.webm to tour.mp4 when ffmpeg is on PATH."""
+    tours/index.html (the full report: summary, setup, results, why a tour stopped, values entered);
+    convert each tour.webm to tour.mp4 when ffmpeg is on PATH."""
     import shutil
     tours_dir = os.path.join(ev_dir, "tours")
     os.makedirs(tours_dir, exist_ok=True)
     ff = shutil.which("ffmpeg")
-    rows = []
+    rows, results = [], {}
     for j in journeys:
         webm = os.path.join(tours_dir, j["slug"], "tour.webm")
         mp4 = os.path.join(tours_dir, j["slug"], "tour.mp4")
@@ -3135,6 +3136,7 @@ def tours_finish(ev, ev_dir, journeys, apps, seed):
         done, total = ev.ticks(tp)
         v = ev.tour_video(ev_dir, j["slug"])
         fl = ev.failure_md(ROOT, ev_dir, j, cfg("evidence", "server_log"))
+        results[j["slug"]] = fl
         rows.append(f"- [{j['title']}]({j['slug']}.md) — {len(j['steps'])} step(s), {done}/{total} ticked"
                     + (f" · [video]({v})" if v else "")
                     + (f" · **stopped at step {fl['step']}** ({fl['kind']}): [failure]({j['slug']}/failure.md)" if fl else ""))
@@ -3144,7 +3146,14 @@ def tours_finish(ev, ev_dir, journeys, apps, seed):
              "Open [index.html](index.html) in a browser to watch each tour (video + steps). Then start the app,",
              "load the demo data, and follow each tour by hand. Tick what you saw; tell Claude what surprised you.", ""]
             + rows + [""]))
-        open(os.path.join(tours_dir, "index.html"), "w", encoding="utf-8").write(ev.tours_html(ev_dir, journeys))
+        import datetime
+        head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True)
+        ctx = {"generated": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
+               "commit": head.stdout.strip() if head.returncode == 0 else "", "code": os.path.basename(ROOT),
+               "apps": apps, "seed": seed, "gaps": ev.scan_gaps(journeys, seed), "problems": problems or [],
+               "results": results, "after": {j["id"]: tour_after(ev, j, journeys, seed) for j in journeys}}
+        open(os.path.join(tours_dir, "index.html"), "w", encoding="utf-8").write(
+            ev.tours_html(ev_dir, journeys, "Tours — full report", ctx))
     return rows
 
 
@@ -3215,7 +3224,7 @@ def cmd_tour(args):
     exclude(os.path.join(OUT_REL, "evidence"))
     exclude_any(".dev-runner-evidence/")
     if sub == "index":
-        rows = tours_finish(ev, ev_dir, journeys, apps, seed)
+        rows = tours_finish(ev, ev_dir, journeys, apps, seed, ev.tour_shots(journeys, apps)[1] + order_problems)
         vids = sum(1 for j in journeys if ev.tour_video(ev_dir, j["slug"]))
         print(f"{os.path.relpath(os.path.join(ev_dir, 'tours', 'index.html'), ROOT)} — {len(journeys)} tour(s), {vids} video(s)")
         for r_ in rows:
@@ -3232,8 +3241,9 @@ def cmd_tour(args):
         where = os.path.realpath(os.path.join(ROOT, rest[i + 1])) if i + 1 < len(rest) else ROOT
     tour_list, problems = ev.tour_shots(journeys, apps)
     problems += order_problems
+    gaps = ev.scan_gaps(journeys, seed)
     reuse = {a["app"]: bool(a["url"] and port_busy(a["url"])) for a in apps}
-    plan = {"mode": "tour", "evidence_dir": ev_dir, "apps": apps, "shots": [], "problems": problems,
+    plan = {"mode": "tour", "evidence_dir": ev_dir, "apps": apps, "shots": [], "problems": problems, "gaps": gaps,
             "worktrees": {"after": where, "before": ""}, "seed": seed, "reuse_server": reuse,
             "timeouts": tour_timeouts(),
             "video": {"on": video, "size": {"width": 1280, "height": 720}, "slow_mo": slow, "captions": True},
@@ -3241,7 +3251,7 @@ def cmd_tour(args):
                        "data": j["data"], "start": j["start"], "done": j["done"], "kind": j.get("kind", "main"),
                        "needs": j.get("needs", []), "after": tour_after(ev, j, journeys, seed),
                        "video_file": f"tours/{j['slug']}/tour.webm" if video else "",
-                       "times_file": f"tours/{j['slug']}/steps.json" if video else "",
+                       "times_file": f"tours/{j['slug']}/steps.json",
                        "shots": [x for x in tour_list if x["slug"] == j["slug"]]} for j in journeys]}
     os.makedirs(STATE_DIR, exist_ok=True)
     pp = os.path.join(STATE_DIR, "tour-plan.json")
@@ -3255,6 +3265,8 @@ def cmd_tour(args):
               + (f" · added: {', '.join(added[j['id']])} needs it first" if j["id"] in added else ""))
     unmade = [f"{j['id']}: {n['need']}" for j in journeys for n in j.get("needs", [])
               if not n["by"] or (re.search(r"\bseed\b", n["by"], re.I) and not seed and not re.search(r"J-\d+", n["by"]))]
+    for g in gaps:
+        print("  ! setup not scanned — " + g)
     if unmade:
         print("  ! needs nothing in this plan makes (no maker, or seed-only with no evidence.seed): " + "; ".join(unmade[:6]))
     print(f"  code: {os.path.relpath(where, ROOT) or '.'} (the checkout as it is now)")
@@ -3356,7 +3368,7 @@ def cmd_evidence(args):
                        "data": j["data"], "kind": j.get("kind", "main"), "needs": j.get("needs", []),
                        "after": tour_after(ev, j, journeys, cfg("evidence", "seed")),
                        "video_file": f"tours/{j['slug']}/tour.webm" if cfg("evidence", "video", "tour").lower() == "always" else "",
-                       "times_file": f"tours/{j['slug']}/steps.json" if cfg("evidence", "video", "tour").lower() == "always" else "",
+                       "times_file": f"tours/{j['slug']}/steps.json",
                        "shots": [x for x in tour_list if x["slug"] == j["slug"]]} for j in journeys]}
     os.makedirs(STATE_DIR, exist_ok=True)
     json.dump(plan, open(os.path.join(STATE_DIR, "evidence-plan.json"), "w", encoding="utf-8"), indent=2, ensure_ascii=False)

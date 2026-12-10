@@ -82,7 +82,20 @@ dev-side companion of the `bmad` planning plugin: `bmad` plans and writes
    `evidence.video: always` films the end-of-epic tours too. Each journey's **Needs** (what must
    be true first: accounts and grants, catalog, an open period…) say which journey or seed makes
    them; the tour films those **setup journeys** first, on the same data, and skips a tour whose
-   setup stopped. `--only` films just the ones you name.
+   setup stopped. `--only` films just the ones you name. Before filming, the plan warns when a
+   journey has no Needs (the setup data was never scanned: `bmad:journeys` Update first), so a
+   tour does not stop on missing data that looks like a bug.
+
+   **Redo it by hand with the same data.** At each step the evidence agent records the exact
+   values it typed or chose (field → value; secrets masked) and what the step created ("Đơn
+   SO-0012"). The `.md` checklist lists them under each step.
+
+   **One report at the end.** `evidence/tours/index.html` opens from disk:
+   - a **Summary**: when and which commit, how each app starts, the demo data command, the run
+     order, every journey's result (passed / stopped at step N and why / blocked / not run) with
+     the next step, the setup data needed and what makes it, warnings, how to run it again;
+   - a **page per journey**: the stop (expected / seen, failed requests, next step, trace), the
+     video beside the steps, each step's screenshot and values entered, Needs and branches.
 
    **A tour that gets stuck or stops** never hangs: each step and tour has a time limit. The
    evidence agent keeps the failed requests (with their error codes), console errors and a

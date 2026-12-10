@@ -8,8 +8,9 @@ parse_ui(text)           the story's `UI affected` line → [{app, route, states
 shots(...)               the screenshot list for a batch: story × screen × state × viewport ×
                          before / after (+ the reference screen once)
 index_md(...)            evidence/index.md from the PNGs that exist
-tour_md / tours_html     evidence/tours/<slug>.md (checklist per step) and tours/index.html (each
-                         tour's video with a clickable step list, when a video was recorded)
+tour_md / tours_html     evidence/tours/<slug>.md (checklist per step, values to enter) and
+                         tours/index.html (the full report: summary, setup, results, why a tour
+                         stopped, each tour's video with a clickable step list and the values entered)
 """
 import glob
 import html
@@ -375,13 +376,65 @@ def tour_video(ev_dir, slug_):
     return ""
 
 
-def tour_times(ev_dir, slug_):
-    """tours/<slug>/steps.json written by the tour test: [{"n": 1, "t": 0.0}, …] (seconds into the video)."""
+def tour_steps(ev_dir, slug_):
+    """tours/<slug>/steps.json written by the tour test, one entry per step reached:
+    {"n": 1, "t": 0.0, "ok": true, "inputs": [{"field": "Customer", "value": "Nguyễn Văn A"}], "made": "Order SO-0012"}
+    (t = seconds into the video; inputs = what was typed or chosen; made = what the step created).
+    → {n: entry}; secrets in inputs are masked."""
     try:
         data = json.load(open(os.path.join(ev_dir, "tours", slug_, "steps.json"), encoding="utf-8"))
-        return {int(x["n"]): float(x["t"]) for x in data if "n" in x and "t" in x}
-    except (OSError, ValueError, TypeError, KeyError):
+    except (OSError, ValueError, TypeError):
         return {}
+    out = {}
+    for x in data if isinstance(data, list) else []:
+        try:
+            n = int(x["n"])
+        except (KeyError, ValueError, TypeError):
+            continue
+        ins = []
+        for i in x.get("inputs") or []:
+            if isinstance(i, dict):
+                f, v = str(i.get("field", "")), str(i.get("value", ""))
+                ins.append({"field": f, "value": "***" if SECRET_FIELD.search(f) else redact(v)})
+        out[n] = {"t": float(x["t"]) if isinstance(x.get("t"), (int, float)) else None,
+                  "ok": x.get("ok", True) is not False, "inputs": ins, "made": redact(str(x.get("made") or ""))}
+    return out
+
+
+def tour_times(ev_dir, slug_):
+    """{step n: seconds into the video} from steps.json."""
+    return {n: s["t"] for n, s in tour_steps(ev_dir, slug_).items() if s["t"] is not None}
+
+
+def scan_gaps(journeys, seed):
+    """Before a tour: what the plan does not know yet about the data the journeys need.
+    → list of plain-English lines (empty = the needs were scanned)."""
+    gaps = []
+    main = [j for j in journeys if j.get("kind") != "setup"]
+    bare = [j for j in main if not j.get("needs")]
+    if bare:
+        gaps.append("no Needs table (what must exist first was never scanned): "
+                    + ", ".join(f"{j['id']} {j['title']}" for j in bare)
+                    + " — planning tab: bmad:journeys Update scans the code for the setup data, then plan again")
+    if main and not seed and not any(j.get("kind") == "setup" for j in journeys):
+        gaps.append("no setup journey and no seed command (evidence.seed): the tours run on whatever data the app has now")
+    return gaps
+
+
+def tour_status(ev_dir, j, stopped):
+    """→ {state, reached, total, step}. state: passed | stopped | partial | blocked | not-run.
+    stopped = {journey id: step} of the tours that stopped (failure.json)."""
+    total = len(j["steps"])
+    shots = [s["n"] for s in j["steps"] if os.path.isfile(os.path.join(ev_dir, "tours", j["slug"], f"{s['n']:02d}.png"))]
+    if j["id"] in stopped:
+        st = stopped[j["id"]]
+        return {"state": "stopped", "reached": len([n for n in shots if st is None or n < st]), "total": total, "step": st}
+    blockers = [a for a in j.get("after", []) if a in stopped]
+    if blockers and not shots:
+        return {"state": "blocked", "reached": 0, "total": total, "step": None, "by": blockers}
+    if shots and len(shots) == total:
+        return {"state": "passed", "reached": total, "total": total, "step": None}
+    return {"state": "partial" if shots else "not-run", "reached": len(shots), "total": total, "step": None}
 
 
 def video_lines(ev_dir, j):
@@ -406,6 +459,7 @@ def add_video(path, ev_dir, j):
 
 def tour_md(ev_dir, j, apps, seed):
     """evidence/tours/<slug>.md — the guided tour a person follows by hand (checkbox per step)."""
+    rec = tour_steps(ev_dir, j["slug"])
     app_names = []
     for s in j["steps"]:
         a = s["screen"].rpartition(":")[0] if ":/" in s["screen"] else ""
@@ -427,7 +481,13 @@ def tour_md(ev_dir, j, apps, seed):
     lines += ["## Steps", ""]
     for s in j["steps"]:
         img = f"tours/{j['slug']}/{s['n']:02d}.png"
-        lines += [f"### {s['n']}. {s['do']}", "", f"- [ ] I see: {s['expect']}", f"- Screen: `{s['screen']}`",
+        r = rec.get(s["n"]) or {}
+        lines += [f"### {s['n']}. {s['do']}", ""]
+        if r.get("inputs"):
+            lines += ["- Enter exactly:"] + [f"  - {i['field']}: `{i['value']}`" for i in r["inputs"]]
+        if r.get("made"):
+            lines.append(f"- Creates: {r['made']}")
+        lines += [f"- [ ] I see: {s['expect']}", f"- Screen: `{s['screen']}`",
                   f"![step {s['n']}]({j['slug']}/{s['n']:02d}.png)" if os.path.isfile(os.path.join(ev_dir, img)) else "- _(no screenshot)_", ""]
     if j["branches"]:
         lines += ["## Also try", ""] + [f"- [ ] **{b['name']}**: {b['text']}" for b in j["branches"]] + [""]
@@ -441,6 +501,7 @@ def tour_md(ev_dir, j, apps, seed):
 
 # ---------------------------------------------------------------- tour failures → a report to fix from
 SECRET = re.compile(r"(?i)(password|passwd|pin|otp|token|secret|authorization|cookie|api[_-]?key)(\"?\s*[:=]\s*)(\"[^\"]*\"|\S+)")
+SECRET_FIELD = re.compile(r"(?i)password|passwd|mật khẩu|\bpin\b|\botp\b|token|secret|api[_ -]?key|cvv|card number|số thẻ")
 
 
 def redact(s):
@@ -574,88 +635,230 @@ def ticks(path):
     return len(re.findall(r"^\s*- \[[xX]\]", t, re.M)), len(re.findall(r"^\s*- \[[ xX]\]", t, re.M))
 
 
-def tours_html(ev_dir, journeys, title="Tours"):
-    """evidence/tours/index.html: per tour its video (if any) with the steps beside it; click a step to
-    jump the video there; the step's screenshot shows under it. Opens from disk, no server, no CDN."""
+def tour_failure(ev_dir, slug_):
+    """failure.json of a stopped tour, secrets masked, cut to what a summary shows; or None."""
+    try:
+        f = json.load(open(os.path.join(ev_dir, "tours", slug_, "failure.json"), encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return {"step": f.get("step"), "do": redact(f.get("do", "")), "expected": redact(f.get("expected", "")),
+            "seen": redact(f.get("seen", "")), "timeout": bool(f.get("timeout")),
+            "waiting_for": redact(f.get("waiting_for", "")), "at": f.get("at", ""), "url": f.get("url", ""),
+            "http": [{"method": h.get("method", ""), "url": h.get("url", ""), "status": h.get("status", ""),
+                      "body": redact(h.get("body", ""))[:200]} for h in (f.get("http") or [])[-8:]],
+            "console": [redact(c)[:300] for c in (f.get("console") or [])[-5:]],
+            "trace": f.get("trace", "")}
+
+
+def tours_html(ev_dir, journeys, title="Tours", ctx=None):
+    """evidence/tours/index.html — the full report of a tour run, opened from disk (no server, no CDN):
+    - Summary: when, which code, how each app starts, the demo data command, the run order, every
+      tour's result (passed / stopped at step N and why / blocked / not run), the setup data the
+      journeys need and what makes it, warnings, how to run it again;
+    - one page per tour: the stop (step, expected / seen, failed requests, the Need it points to, the
+      next step), the video beside the steps (click a step to jump there), each step's screenshot,
+      the exact values typed at each step and what it created, the Needs table.
+    ctx (from runner.py): generated, commit, code, apps, seed, gaps, problems, results {slug: failure_md result},
+    after {id: [ids]}."""
+    ctx = ctx or {}
+    results = ctx.get("results") or {}
+    stopped = {j["id"]: (results[j["slug"]] or {}).get("step") for j in journeys if results.get(j["slug"])}
     tours = []
     for j in journeys:
-        times = tour_times(ev_dir, j["slug"])
+        rec = tour_steps(ev_dir, j["slug"])
         steps = []
         for s in j["steps"]:
             img = f"{j['slug']}/{s['n']:02d}.png"
+            r = rec.get(s["n"]) or {}
             steps.append({"n": s["n"], "do": s["do"], "expect": s["expect"], "screen": s["screen"],
-                          "t": times.get(s["n"]), "img": img if os.path.isfile(os.path.join(ev_dir, "tours", img)) else ""})
-        tours.append({"slug": j["slug"], "title": j["title"], "persona": j.get("persona", ""), "goal": j.get("goal", ""),
-                      "data": j.get("data", ""), "video": tour_video(ev_dir, j["slug"]), "steps": steps,
-                      "md": f"{j['slug']}.md"})
-    data = json.dumps(tours, ensure_ascii=False).replace("</", "<\\/")
-    return """<!DOCTYPE html>
+                          "t": r.get("t"), "inputs": r.get("inputs") or [], "made": r.get("made") or "",
+                          "img": img if os.path.isfile(os.path.join(ev_dir, "tours", img)) else ""})
+        jj = dict(j, after=(ctx.get("after") or {}).get(j["id"], []))
+        st = tour_status(ev_dir, jj, stopped)
+        fl = tour_failure(ev_dir, j["slug"]) if j["id"] in stopped else None
+        if fl:
+            res = results.get(j["slug"]) or {}
+            fl.update({"kind": res.get("kind", ""), "next": res.get("next", ""), "report": f"{j['slug']}/failure.md",
+                       "trace": os.path.relpath(os.path.join(ev_dir, fl["trace"]), os.path.join(ev_dir, "tours"))
+                       if fl.get("trace") else ""})
+        tours.append({"id": j["id"], "slug": j["slug"], "title": j["title"], "kind": j.get("kind", "main"),
+                      "priority": j.get("priority", ""), "persona": j.get("persona", ""), "goal": j.get("goal", ""),
+                      "start": j.get("start", ""), "data": j.get("data", ""), "done": j.get("done", ""),
+                      "needs": [dict(n, source=(n.get("source") or "").strip("` ")) for n in j.get("needs") or []],
+                      "branches": j.get("branches") or [], "after": jj["after"],
+                      "video": tour_video(ev_dir, j["slug"]), "steps": steps, "md": f"{j['slug']}.md",
+                      "status": st, "failure": fl})
+    report = {"title": title, "generated": ctx.get("generated", ""), "commit": ctx.get("commit", ""),
+              "code": ctx.get("code", ""), "seed": ctx.get("seed", ""), "gaps": ctx.get("gaps") or [],
+              "problems": ctx.get("problems") or [],
+              "apps": [{"app": a.get("app") or ".", "start": a.get("start") or "", "url": a.get("url") or "",
+                        "dir": a.get("dir") or "", "login": a.get("login") or a.get("auth_setup") or ""}
+                       for a in ctx.get("apps") or []],
+              "tours": tours}
+    data = json.dumps(report, ensure_ascii=False).replace("</", "<\\/")
+    return TOURS_HTML.replace("__TITLE__", html.escape(title)).replace("__DATA__", data)
+
+
+TOURS_HTML = """<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>%(title)s</title>
+<title>__TITLE__</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
+  :root { --line: #d8dde3; --mute: #5b6672; --ok: #1f7a4d; --bad: #b42318; --warn: #9a6700; --info: #2f6fde; }
   body { margin: 0; font: 14px/1.5 system-ui, sans-serif; color: #1d2733; background: #f6f7f9; }
-  header { padding: 10px 16px; background: #fff; border-bottom: 1px solid #d8dde3; display: flex; gap: 12px; align-items: center; }
+  header { position: sticky; top: 0; z-index: 2; padding: 10px 16px; background: #fff; border-bottom: 1px solid var(--line);
+           display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
   header h1 { font-size: 16px; margin: 0; }
-  select { font: inherit; padding: 3px 8px; }
-  main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; padding: 16px; }
-  .card { background: #fff; border: 1px solid #d8dde3; border-radius: 8px; padding: 12px 14px; }
-  video { width: 100%%; border-radius: 6px; background: #000; }
-  .meta { color: #5b6672; margin: 8px 0 0; }
-  ol { margin: 0; padding: 0; list-style: none; }
-  li { padding: 8px 10px; border-radius: 6px; cursor: pointer; border: 1px solid transparent; }
-  li:hover { background: #f0f3f6; }
-  li.on { border-color: #2f6fde; background: #eef4ff; }
-  li b { display: block; }
-  li span { color: #5b6672; font-size: 13px; }
-  .shot { width: 100%%; margin-top: 12px; border: 1px solid #d8dde3; border-radius: 6px; }
-  .none { color: #5b6672; padding: 40px; text-align: center; border: 1px dashed #c4cbd3; border-radius: 6px; }
+  nav { display: flex; gap: 6px; flex-wrap: wrap; }
+  nav button { font: inherit; padding: 3px 10px; border: 1px solid var(--line); background: #fff; border-radius: 14px; cursor: pointer; }
+  nav button.on { border-color: var(--info); background: #eef4ff; }
+  .wrap { padding: 16px; max-width: 1400px; margin: 0 auto; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin-bottom: 16px; }
+  .card h2 { font-size: 15px; margin: 0 0 8px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #eef0f3; vertical-align: top; }
+  th { color: var(--mute); font-weight: 600; font-size: 13px; }
+  code { background: #f0f3f6; padding: 1px 4px; border-radius: 4px; font-size: 13px; word-break: break-all; }
+  .badge { display: inline-block; padding: 0 8px; border-radius: 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .passed { background: #e3f4ea; color: var(--ok); } .stopped { background: #fde8e7; color: var(--bad); }
+  .blocked, .partial { background: #fff4d6; color: var(--warn); } .not-run { background: #eef0f3; color: var(--mute); }
+  .warn { border-left: 4px solid var(--warn); } .bad { border-left: 4px solid var(--bad); }
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 16px; }
+  video { width: 100%; border-radius: 6px; background: #000; }
+  .meta { color: var(--mute); margin: 4px 0; }
+  ol.steps { margin: 0; padding: 0; list-style: none; }
+  ol.steps li { padding: 8px 10px; border-radius: 6px; cursor: pointer; border: 1px solid transparent; }
+  ol.steps li:hover { background: #f0f3f6; }
+  ol.steps li.on { border-color: var(--info); background: #eef4ff; }
+  ol.steps li.fail { border-left: 4px solid var(--bad); }
+  ol.steps li.skip { opacity: .55; }
+  ol.steps b { display: block; } ol.steps .sub { color: var(--mute); font-size: 13px; display: block; }
+  .inputs { margin: 4px 0 0; font-size: 13px; } .inputs div { padding-left: 8px; }
+  .shot { width: 100%; margin-top: 12px; border: 1px solid var(--line); border-radius: 6px; }
+  .none { color: var(--mute); padding: 40px; text-align: center; border: 1px dashed #c4cbd3; border-radius: 6px; }
+  a { color: var(--info); }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
-<header><h1>%(title)s</h1><select id="pick"></select><a id="md">checklist</a></header>
-<main>
-  <section class="card"><div id="player"></div><p class="meta" id="meta"></p><img id="shot" class="shot" alt="" hidden></section>
-  <aside class="card"><ol id="steps"></ol></aside>
-</main>
+<header><h1 id="h"></h1><nav id="nav"></nav></header>
+<div class="wrap" id="view"></div>
 <script>
-const TOURS = %(data)s;
-const pick = document.getElementById('pick');
-TOURS.forEach((t, i) => { const o = document.createElement('option'); o.value = i; o.textContent = t.title; pick.appendChild(o); });
-let video = null;
-function el(tag, text) { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; return e; }
-function select(t, i) {
-  const s = t.steps[i];
-  document.querySelectorAll('#steps li').forEach((li, k) => li.classList.toggle('on', k === i));
-  const shot = document.getElementById('shot');
-  shot.hidden = !s.img; if (s.img) shot.src = s.img;
+const R = __DATA__;
+const LABEL = { passed: 'passed', stopped: 'stopped', partial: 'incomplete', blocked: 'blocked', 'not-run': 'not run' };
+function el(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) { if (k === 'class') e.className = v; else if (k.startsWith('on')) e[k] = v; else e.setAttribute(k, v); }
+  for (const k of kids.flat()) if (k != null && k !== '') e.append(k instanceof Node ? k : String(k));
+  return e;
 }
-function show(k) {
-  const t = TOURS[k];
-  const p = document.getElementById('player'); p.innerHTML = '';
-  if (t.video) { video = el('video'); video.src = t.video; video.controls = true; p.appendChild(video); }
-  else { video = null; p.appendChild(el('div', 'No video recorded for this tour. Use the steps and screenshots.')).className = 'none'; }
-  document.getElementById('meta').textContent = [t.persona && 'Who: ' + t.persona, t.goal && 'Goal: ' + t.goal, t.data && 'Data: ' + t.data].filter(Boolean).join(' · ');
-  document.getElementById('md').href = t.md;
-  const ol = document.getElementById('steps'); ol.innerHTML = '';
-  t.steps.forEach((s, i) => {
-    const li = el('li'); li.appendChild(el('b', s.n + '. ' + s.do)); li.appendChild(el('span', 'Sees: ' + s.expect + ' · ' + s.screen));
-    li.onclick = () => { select(t, i); if (video && s.t != null) { video.currentTime = s.t; video.play(); } };
-    ol.appendChild(li);
+const code = t => el('code', {}, t);
+function badge(st) {
+  let t = LABEL[st.state] || st.state;
+  if (st.state === 'stopped') t += ' at step ' + st.step;
+  if (st.state === 'blocked') t += ' by ' + (st.by || []).join(', ');
+  return el('span', { class: 'badge ' + st.state }, t);
+}
+function table(head, rows) {
+  return el('table', {}, el('tr', {}, head.map(h => el('th', {}, h))), rows.map(r => el('tr', {}, r.map(c => el('td', {}, c)))));
+}
+function card(title, cls, ...kids) { return el('div', { class: 'card ' + (cls || '') }, title ? el('h2', {}, title) : '', ...kids); }
+function go(k) { location.hash = k; }
+
+function summary() {
+  const v = []; const T = R.tours;
+  const n = s => T.filter(t => t.status.state === s).length;
+  v.push(card('Result', '', el('p', {}, `${T.length} journey(s): `, el('b', {}, n('passed') + ' passed'), ', ',
+      el('b', {}, n('stopped') + ' stopped'), ', ', n('blocked') + ' blocked, ', n('partial') + ' incomplete, ', n('not-run') + ' not run.'),
+    el('p', { class: 'meta' }, [R.generated && 'Made ' + R.generated, R.commit && 'code at ' + R.commit, R.code && 'in ' + R.code].filter(Boolean).join(' · ')),
+    table(['#', 'Journey', 'Kind', 'Result', 'Steps', 'Why it stopped / next', 'Video'], T.map((t, i) => [
+      String(i + 1), el('a', { href: '#' + t.slug }, t.id + ' · ' + t.title), t.kind + (t.priority ? ' · ' + t.priority : ''),
+      badge(t.status), t.status.reached + ' / ' + t.status.total,
+      t.failure ? el('span', {}, el('b', {}, t.failure.kind || '?'), ': ', t.failure.seen || '', el('br'), el('span', { class: 'meta' }, t.failure.next || '')) : '',
+      t.video ? el('a', { href: t.video }, 'video') : '—']))));
+  if (R.gaps.length || R.problems.length)
+    v.push(card('Check before trusting the result', 'warn', el('ul', {}, R.gaps.concat(R.problems).map(g => el('li', {}, g)))));
+  v.push(card('Before you run (setup)', '',
+    el('p', {}, 'Run in this order. Each step must work before the next one; a setup journey makes the data the later journeys need.'),
+    el('ol', {},
+      R.apps.map(a => el('li', {}, 'Start ', code(a.app), ': ', code(a.start || '?'), a.dir ? [' in ', code(a.dir)] : '', ' → ', a.url || 'URL ?',
+        a.login ? [' · login state ', code(a.login)] : '')),
+      el('li', {}, R.seed ? ['Load the demo data: ', code(R.seed), ' (writes to the app\\'s local data)'] : 'No seed command (evidence.seed): create the setup data by hand, through the setup journeys below.'),
+      T.map(t => el('li', {}, el('a', { href: '#' + t.slug }, t.id + ' · ' + t.title), t.kind === 'setup' ? ' (setup)' : '',
+        t.after.length ? ' — after ' + t.after.join(', ') : '', t.persona ? ' — as ' + t.persona : '')))));
+  const needs = [];
+  T.forEach(t => t.needs.forEach(nd => {
+    const f = needs.find(x => x.need === nd.need && x.by === nd.by);
+    if (f) f.for.push(t.id); else needs.push({ need: nd.need, kind: nd.kind, by: nd.by, for: [t.id], source: nd.source });
+  }));
+  if (needs.length) v.push(card('Setup data the journeys need', '',
+    table(['Must be true first', 'Kind', 'Made by', 'Needed by', 'Source'], needs.map(x => [x.need, x.kind, x.by || '— (nothing makes it)', x.for.join(', '), x.source]))));
+  v.push(card('Run it again', '',
+    el('ul', {}, el('li', {}, 'All tours, with video: in a dev tab, ', code('/dev-runner:tour')),
+      el('li', {}, 'One journey and what it needs first: ', code('/dev-runner:tour J-01'), ' (', code('--only'), ' for just that one)'),
+      el('li', {}, 'By hand: start the apps, load the demo data, then open each journey here and type the values listed under each step, in order.'),
+      el('li', {}, 'Stopped tours: ', code('runner.py tour failures'), ' lists each report and the next step.'))));
+  return v;
+}
+
+function tour(t) {
+  const v = [];
+  const st = t.status, f = t.failure;
+  v.push(card(t.id + ' · ' + t.title, '', el('p', {}, badge(st), ' ', st.reached + ' / ' + st.total + ' steps', ' · ', el('a', { href: t.md }, 'checklist')),
+    el('p', { class: 'meta' }, [t.persona && 'Who: ' + t.persona, t.goal && 'Goal: ' + t.goal, t.start && 'Start: ' + t.start].filter(Boolean).join(' · ')),
+    t.data ? el('p', {}, el('b', {}, 'Data: '), t.data) : '',
+    t.done ? el('p', {}, el('b', {}, 'Done when: '), t.done) : ''));
+  if (f) v.push(card('Stopped at step ' + f.step + (f.kind ? ' (' + f.kind + ')' : ''), 'bad',
+    table(['', ''], [['Step', f.do || ''], ['Expected', f.expected || ''],
+      ['Seen', (f.seen || '') + (f.timeout ? ' — timed out waiting for ' + (f.waiting_for || '?') : '')],
+      ['Page', f.url ? code(f.url) : ''], ['When', f.at || ''], ['Next', f.next || '']]),
+    f.http.length ? [el('h2', {}, 'Failed requests'), table(['Method', 'URL', 'Status', 'Body (start)'], f.http.map(h => [h.method, code(h.url), String(h.status), h.body]))] : '',
+    f.console.length ? [el('h2', {}, 'Console errors'), el('pre', {}, f.console.join('\\n'))] : '',
+    el('p', {}, el('a', { href: f.report }, 'Full report (failure.md)'), f.trace ? [' · trace: ', code('npx playwright show-trace ' + f.trace)] : '')));
+  if (st.state === 'blocked') v.push(card('Not run', 'warn', el('p', {}, 'It needs ' + st.by.join(', ') + ' first, and that tour stopped.')));
+  if (t.needs.length) v.push(card('Must be true first', '', table(['Need', 'Kind', 'Made by', 'Source'], t.needs.map(n => [n.need, n.kind, n.by || '—', n.source]))));
+  const left = el('div', { class: 'card' }), right = el('div', { class: 'card' });
+  let video = null;
+  if (t.video) { video = el('video', { src: t.video, controls: '' }); left.append(video); }
+  else left.append(el('div', { class: 'none' }, 'No video for this tour. Use the steps and screenshots.'));
+  const shot = el('img', { class: 'shot', alt: '' }); shot.hidden = true; left.append(shot);
+  right.append(el('h2', {}, 'Steps, with the exact values entered'));
+  const ol = el('ol', { class: 'steps' }); right.append(ol);
+  const lis = t.steps.map((s, i) => {
+    const failed = f && s.n === f.step, skipped = f && s.n > f.step;
+    const li = el('li', { class: (failed ? 'fail' : '') + (skipped ? ' skip' : '') },
+      el('b', {}, (failed ? '✗ ' : s.img ? '✓ ' : '') + s.n + '. ' + s.do),
+      s.inputs.length ? el('div', { class: 'inputs' }, 'Enter:', s.inputs.map(x => el('div', {}, x.field + ': ', code(x.value)))) : '',
+      s.made ? el('span', { class: 'sub' }, 'Creates: ' + s.made) : '',
+      el('span', { class: 'sub' }, 'Sees: ' + s.expect + ' · ' + s.screen));
+    li.onclick = () => { pick(i); if (video && s.t != null) { video.currentTime = s.t; video.play(); } };
+    ol.append(li); return li;
   });
-  if (video) video.ontimeupdate = () => {
-    let cur = -1; t.steps.forEach((s, i) => { if (s.t != null && video.currentTime >= s.t) cur = i; });
-    if (cur >= 0 && !document.querySelectorAll('#steps li')[cur].classList.contains('on')) select(t, cur);
-  };
-  if (t.steps.length) select(t, 0);
-  location.hash = t.slug;
+  function pick(i) { lis.forEach((li, k) => li.classList.toggle('on', k === i)); const s = t.steps[i]; shot.hidden = !s.img; if (s.img) shot.src = s.img; }
+  if (video) video.ontimeupdate = () => { let cur = -1; t.steps.forEach((s, i) => { if (s.t != null && video.currentTime >= s.t) cur = i; });
+    if (cur >= 0 && !lis[cur].classList.contains('on')) pick(cur); };
+  if (t.steps.length) pick(f ? Math.max(0, t.steps.findIndex(s => s.n === f.step)) : 0);
+  v.push(el('div', { class: 'grid' }, left, right));
+  if (t.branches.length) v.push(card('Also try', '', el('ul', {}, t.branches.map(b => el('li', {}, el('b', {}, b.name + ': '), b.text)))));
+  return v;
 }
-pick.onchange = () => show(+pick.value);
-const start = Math.max(0, TOURS.findIndex(t => t.slug === location.hash.slice(1)));
-pick.value = start; if (TOURS.length) show(start);
+
+function render() {
+  const k = decodeURIComponent(location.hash.slice(1));
+  const t = R.tours.find(x => x.slug === k);
+  document.getElementById('h').textContent = R.title;
+  const nav = document.getElementById('nav'); nav.innerHTML = '';
+  nav.append(el('button', { class: t ? '' : 'on', onclick: () => go('') }, 'Summary'));
+  R.tours.forEach(x => nav.append(el('button', { class: x === t ? 'on' : '', onclick: () => go(x.slug), title: x.title },
+    (x.status.state === 'passed' ? '✓ ' : x.status.state === 'stopped' ? '✗ ' : '') + x.id)));
+  const view = document.getElementById('view'); view.innerHTML = '';
+  view.append(...(t ? tour(t) : summary()));
+  window.scrollTo(0, 0);
+}
+window.onhashchange = render; render();
 </script>
 </body>
 </html>
-""" % {"title": html.escape(title), "data": data}
+"""

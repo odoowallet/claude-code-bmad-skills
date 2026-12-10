@@ -59,7 +59,16 @@ A tour is one journey walked like a person would, with one screenshot after each
    - log in as the persona (the login state or the auth setup);
    - do each step's action with the journey's data, in order: click, type, choose;
    - wait for the step's expected result;
-   - `page.screenshot({ path: <evidence_dir>/<file>, fullPage: true })` for that step.
+   - `page.screenshot({ path: <evidence_dir>/<file>, fullPage: true })` for that step;
+   - **record the step** so a person can redo it by hand with the same values: push
+     `{ n, t, ok: true, inputs: [{ field, value }], made }` to a `rec` list, where `field` is the
+     label the user sees ("Khách hàng", "Số lượng"), `value` is exactly what was typed or chosen
+     (the option's visible text), `made` is what the step created as the app shows it ("Đơn
+     SO-0012", "Tài khoản lan@demo") or `''`, and `t` is seconds since the test started. A secret
+     (password, PIN, OTP, token, card number) is written as `"***"`, never the value.
+   - Write `rec` to the tour's `times_file` (`tours/<slug>/steps.json`) in a `finally`, so it is
+     there when the tour stops too. The step that failed is pushed with `ok: false` and the
+     inputs it had already entered.
 3. Shoot the after side only.
 4. **Never hang, always keep the evidence.** In every tour test:
    - `test.setTimeout(<timeouts.tour_ms>)`; every wait for a step's expected result uses
@@ -114,11 +123,11 @@ evidence plan with `evidence.video: always`. Same tours as above, filmed:
    const caption = (t) => page.evaluate(t => { sessionStorage.setItem('__tour_cap', t);
      const d = document.getElementById('__tour_cap'); if (d) d.textContent = t; }, t);
    ```
-4. **Per step:** record `{ n, t: (Date.now() - t0) / 1000 }` (`t0` = the test's start), set the
+4. **Per step:** record `{ n, t: (Date.now() - t0) / 1000, ok, inputs, made }` (`t0` = the test's start; Tours step 2), set the
    caption `Step n/total: <do>` (in the journey's language: `Bước n/total: …` for Vietnamese),
    do the action with the journey's data, wait for the expected result, pause about 1.2 s so a
    viewer can read it, then take the step's screenshot.
-5. **At the end:** write the times to the tour's `times_file` (JSON list), then
+5. **At the end:** `steps.json` is written by the `finally` (Tours step 2), then
    `await page.close(); await page.video().saveAs(<evidence_dir>/<video_file>)`.
 6. A step that fails: caption `Stopped at step n: <what you saw>`, pause 2 s, save the video
    anyway, and report it. The video of a broken journey is the most useful one.
