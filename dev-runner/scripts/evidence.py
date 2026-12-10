@@ -299,6 +299,51 @@ def parse_journeys(text):
     return out
 
 
+BRANCH_AT = re.compile(r"(?i)^\s*(?:at|from)\s+step\s+(\d+)|^\s*(?:ở|tại|từ)\s+bước\s+(\d+)")
+
+
+def branch_tours(j):
+    """A journey's branches (`**J-01a · Out of stock:** at step 2, stock 0 → "Hết hàng"`) as tours of their
+    own: the main steps before the branch point, replayed with the same kind of data, then the branch step
+    (the main step done under the condition, expecting what the branch says). Tour fields as parse_journeys,
+    plus kind "branch", parent, at, condition. → (tours, problems)."""
+    out, problems = [], []
+    if j.get("kind") == "branch":
+        return out, problems
+    for b in j.get("branches") or []:
+        m = BRANCH_AT.match(b["text"])
+        rest = b["text"][m.end():] if m else ""
+        cond, arrow, expect = rest.lstrip(" ,:").partition("→") if "→" in rest else rest.lstrip(" ,:").partition("->")
+        at = int(m.group(1) or m.group(2)) if m else 0
+        main = {s["n"]: s for s in j["steps"]}
+        if not m or not arrow or at not in main:
+            problems.append(f"branch {b['id']} {b['name']}: write it as \"at step N, condition → what the user sees\" "
+                            f"with N a step of {j['id']} (planning tab: bmad:journeys Update)")
+            continue
+        letter = b["id"][len(j["id"]):]
+        steps = [dict(s) for s in j["steps"] if s["n"] < at]
+        steps.append({"n": at, "do": f"{main[at]['do']} — {cond.strip()}", "expect": expect.strip(),
+                      "screen": main[at]["screen"]})
+        out.append(dict(j, id=b["id"], title=f"{j['title']} — {b['name']}", slug=f"{j['slug']}-{letter}",
+                        kind="branch", parent=j["id"], at=at, condition=cond.strip(), steps=steps, branches=[],
+                        done=expect.strip(), goal=f"{b['name']}: {b['text']}"))
+    return out, problems
+
+
+def add_branches(order, alljs, want_branch_ids, all_of):
+    """Insert branch tours right after their main journey. want_branch_ids: branch ids asked for by name;
+    all_of: main journey ids whose every branch is wanted (--branches). → (tours, problems)."""
+    out, problems = [], []
+    for j in order:
+        out.append(j)
+        bt, pr = branch_tours(j)
+        bt = [b for b in bt if b["id"] in want_branch_ids or j["id"] in all_of]
+        if bt or j["id"] in all_of:
+            problems += pr
+        out += bt
+    return out, problems
+
+
 def with_makers(alljs, chosen, seed):
     """The chosen journeys plus the journeys their Needs say make the data first, in dependency order.
     A need made by `J-00 step 3 · seed` is left to the seed when there is a seed command.
@@ -380,7 +425,8 @@ def tour_steps(ev_dir, slug_):
     """tours/<slug>/steps.json written by the tour test, one entry per step reached:
     {"n": 1, "t": 0.0, "ok": true, "inputs": [{"field": "Customer", "value": "Nguyễn Văn A"}], "made": "Order SO-0012"}
     (t = seconds into the video; inputs = what was typed or chosen; made = what the step created).
-    → {n: entry}; secrets in inputs are masked."""
+    n = 0 is the login (account, password, OTP, or the saved login state used).
+    → {n: entry}; secrets masked only when evidence.secrets is mask."""
     try:
         data = json.load(open(os.path.join(ev_dir, "tours", slug_, "steps.json"), encoding="utf-8"))
     except (OSError, ValueError, TypeError):
@@ -395,7 +441,7 @@ def tour_steps(ev_dir, slug_):
         for i in x.get("inputs") or []:
             if isinstance(i, dict):
                 f, v = str(i.get("field", "")), str(i.get("value", ""))
-                ins.append({"field": f, "value": "***" if SECRET_FIELD.search(f) else redact(v)})
+                ins.append({"field": f, "value": "***" if SECRET_FIELD.search(f) and not SHOW_SECRETS else redact(v)})
         out[n] = {"t": float(x["t"]) if isinstance(x.get("t"), (int, float)) else None,
                   "ok": x.get("ok", True) is not False, "inputs": ins, "made": redact(str(x.get("made") or ""))}
     return out
@@ -410,7 +456,7 @@ def scan_gaps(journeys, seed):
     """Before a tour: what the plan does not know yet about the data the journeys need.
     → list of plain-English lines (empty = the needs were scanned)."""
     gaps = []
-    main = [j for j in journeys if j.get("kind") != "setup"]
+    main = [j for j in journeys if j.get("kind") not in ("setup", "branch")]
     bare = [j for j in main if not j.get("needs")]
     if bare:
         gaps.append("no Needs table (what must exist first was never scanned): "
@@ -466,7 +512,9 @@ def tour_md(ev_dir, j, apps, seed):
         if a not in app_names:
             app_names.append(a)
     lines = [f"# Tour: {j['title']}", "",
-             f"**Who:** {j['persona'] or '—'} · **Goal:** {j['goal'] or '—'}", ""] + video_lines(ev_dir, j) + [
+             f"**Who:** {j['persona'] or '—'} · **Goal:** {j['goal'] or '—'}", ""] + (
+             [f"**Branch of {j['parent']}:** redo its steps 1–{j['at'] - 1} with the values below, then at step "
+              f"{j['at']}: {j['condition']}.", ""] if j.get("kind") == "branch" else []) + video_lines(ev_dir, j) + [
              "## Before you start", ""]
     for name in app_names:
         a = next((x for x in apps if x["app"] == name), apps[0] if len(apps) == 1 else None)
@@ -474,7 +522,9 @@ def tour_md(ev_dir, j, apps, seed):
             lines.append(f"- Start `{a['app'] or 'the app'}`: `{a['start'] or '?'}` (in `{a['dir']}`) → {a['url'] or 'URL ?'}")
     needs = j.get("needs") or []
     lines += [f"- Demo data: `{seed}`" if seed else "- Demo data: no seed command (`evidence.seed`) — create the records below by hand",
-              f"- Log in as: {j['persona'] or '—'}", f"- Data used: {j['data'] or '—'}", ""]
+              f"- Log in as: {j['persona'] or '—'}"] + [
+              f"  - {i['field']}: `{i['value']}`" for i in (rec.get(0) or {}).get("inputs", [])] + [
+              f"- Data used: {j['data'] or '—'}", ""]
     if needs:
         lines += ["Must be true first (and what makes it):", ""] + [
             f"- [ ] {n['need']} — {n['by'] or '?'}" for n in needs] + [""]
@@ -504,7 +554,14 @@ SECRET = re.compile(r"(?i)(password|passwd|pin|otp|token|secret|authorization|co
 SECRET_FIELD = re.compile(r"(?i)password|passwd|mật khẩu|\bpin\b|\botp\b|token|secret|api[_ -]?key|cvv|card number|số thẻ")
 
 
+# evidence.secrets: show (default: local / dev data, the evidence folder is git-ignored; a person must be
+# able to log in and redo each step with the same account, password and OTP) | mask (before sharing).
+SHOW_SECRETS = True
+
+
 def redact(s):
+    if SHOW_SECRETS:
+        return s or ""
     return SECRET.sub(lambda m: m.group(1) + m.group(2) + "***", s or "")
 
 
@@ -570,6 +627,9 @@ def server_log_lines(root, globs, f, limit=50):
 def classify(f, hits):
     """→ (kind, next step). kind: needs | app-bug | check | journey."""
     http = f.get("http") or []
+    if f.get("arrange") == "failed":
+        return "needs", (f"the branch's condition could not be made on the app: {f.get('condition') or '?'}. Planning tab: "
+                         "bmad:journeys Update — say what makes it (a setup step, the seed, or another journey), then film again.")
     if hits:
         n = hits[0][0]
         return "needs", (f"a need is probably not met: \"{n['need']}\", made by {n['by'] or '?'}. Make it true "
@@ -682,6 +742,8 @@ def tours_html(ev_dir, journeys, title="Tours", ctx=None):
                        "trace": os.path.relpath(os.path.join(ev_dir, fl["trace"]), os.path.join(ev_dir, "tours"))
                        if fl.get("trace") else ""})
         tours.append({"id": j["id"], "slug": j["slug"], "title": j["title"], "kind": j.get("kind", "main"),
+                      "parent": j.get("parent", ""), "condition": j.get("condition", ""), "at": j.get("at"),
+                      "login": (rec.get(0) or {}).get("inputs", []),
                       "priority": j.get("priority", ""), "persona": j.get("persona", ""), "goal": j.get("goal", ""),
                       "start": j.get("start", ""), "data": j.get("data", ""), "done": j.get("done", ""),
                       "needs": [dict(n, source=(n.get("source") or "").strip("` ")) for n in j.get("needs") or []],
@@ -751,7 +813,7 @@ const LABEL = { passed: 'passed', stopped: 'stopped', partial: 'incomplete', blo
 function el(tag, attrs, ...kids) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) { if (k === 'class') e.className = v; else if (k.startsWith('on')) e[k] = v; else e.setAttribute(k, v); }
-  for (const k of kids.flat()) if (k != null && k !== '') e.append(k instanceof Node ? k : String(k));
+  for (const k of kids.flat(Infinity)) if (k != null && k !== '') e.append(k instanceof Node ? k : String(k));
   return e;
 }
 const code = t => el('code', {}, t);
@@ -798,6 +860,7 @@ function summary() {
   v.push(card('Run it again', '',
     el('ul', {}, el('li', {}, 'All tours, with video: in a dev tab, ', code('/dev-runner:tour')),
       el('li', {}, 'One journey and what it needs first: ', code('/dev-runner:tour J-01'), ' (', code('--only'), ' for just that one)'),
+      el('li', {}, 'Sub-flows (branches) after their main flow: ', code('/dev-runner:tour J-01 --branches'), ', or one branch: ', code('/dev-runner:tour J-01a'), ' (', code('--only'), ': without replaying J-01 first)'),
       el('li', {}, 'By hand: start the apps, load the demo data, then open each journey here and type the values listed under each step, in order.'),
       el('li', {}, 'Stopped tours: ', code('runner.py tour failures'), ' lists each report and the next step.'))));
   return v;
@@ -808,6 +871,9 @@ function tour(t) {
   const st = t.status, f = t.failure;
   v.push(card(t.id + ' · ' + t.title, '', el('p', {}, badge(st), ' ', st.reached + ' / ' + st.total + ' steps', ' · ', el('a', { href: t.md }, 'checklist')),
     el('p', { class: 'meta' }, [t.persona && 'Who: ' + t.persona, t.goal && 'Goal: ' + t.goal, t.start && 'Start: ' + t.start].filter(Boolean).join(' · ')),
+    t.parent ? el('p', {}, el('b', {}, 'Branch of '), el('a', { href: '#' + (R.tours.find(x => x.id === t.parent) || {}).slug }, t.parent),
+      ': its steps 1–' + (t.at - 1) + ' first, then at step ' + t.at + ': ' + t.condition) : '',
+    t.login.length ? el('p', {}, el('b', {}, 'Log in: '), t.login.map((x, i) => [i ? ' · ' : '', x.field + ' ', code(x.value)])) : '',
     t.data ? el('p', {}, el('b', {}, 'Data: '), t.data) : '',
     t.done ? el('p', {}, el('b', {}, 'Done when: '), t.done) : ''));
   if (f) v.push(card('Stopped at step ' + f.step + (f.kind ? ' (' + f.kind + ')' : ''), 'bad',
@@ -841,7 +907,10 @@ function tour(t) {
     if (cur >= 0 && !lis[cur].classList.contains('on')) pick(cur); };
   if (t.steps.length) pick(f ? Math.max(0, t.steps.findIndex(s => s.n === f.step)) : 0);
   v.push(el('div', { class: 'grid' }, left, right));
-  if (t.branches.length) v.push(card('Also try', '', el('ul', {}, t.branches.map(b => el('li', {}, el('b', {}, b.name + ': '), b.text)))));
+  if (t.branches.length) v.push(card('Branches (sub-flows)', '', el('ul', {}, t.branches.map(b => {
+    const bt = R.tours.find(x => x.id === b.id);
+    return el('li', {}, bt ? [el('a', { href: '#' + bt.slug }, b.id), ' ', badge(bt.status), ' '] : [b.id, ' (not filmed) '], el('b', {}, b.name + ': '), b.text);
+  })), el('p', { class: 'meta' }, 'Film them once this journey passes: ', code('/dev-runner:tour ' + t.id + ' --branches'), '; one alone: ', code('/dev-runner:tour ' + (t.branches[0] || {}).id + ' --only'))));
   return v;
 }
 

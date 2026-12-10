@@ -7,15 +7,23 @@
   and when there is neither a setup journey nor `evidence.seed`. The plan carries `gaps`. The tour
   skill recommends `bmad:journeys` Update before filming.
 - The evidence agent writes `tours/<slug>/steps.json` for every tour (with or without video), in a
-  `finally`: per step `t`, `ok`, `inputs` (field label → exact value typed or chosen; secrets as
-  `***`) and `made` (what the step created). `times_file` is always set in the plans.
+  `finally`: per step `t`, `ok`, `inputs` (field label → exact value typed or chosen) and `made`
+  (what the step created). `times_file` is always set in the plans.
 - `tours/<slug>.md` lists the values to enter and what each step creates.
 - `tours/index.html` is now the full report: a Summary (when, commit, app start commands, demo data
   command, run order, each journey's result: passed / stopped at step N / blocked / incomplete /
   not run, why it stopped and the next step, the setup data needed and its maker, warnings, how to
   run it again) and one page per journey (the stop with expected / seen, failed requests, console
   errors, failure.md and trace; video beside the steps; values entered per step; Needs; branches).
-  Field names that look like secrets are masked again when the report is written.
+- Sub-flows: each journey branch (`J-01a · …: at step N, condition → result`) is a tour of its own:
+  the main steps before N, the condition made true on the app, then the branch's result.
+  `tour plan J-01 --branches` films every branch after its main journey (blocked if it stopped);
+  `tour plan J-01a` films one branch after its main journey; `--only` films it alone. A condition
+  the agent cannot make on the app stops with `arrange: failed`, classified as a planning gap.
+  The report links each branch from its main journey, with its result.
+- `evidence.secrets: show` (default) keeps the login (step 0: account, password, OTP) and every
+  value as typed in steps.json, the checklists, failure reports and index.html: local / dev data,
+  and the evidence folder is git-ignored. `mask` hides them before a report is shared.
 
 ## [0.23.0] — 2026-12-08
 

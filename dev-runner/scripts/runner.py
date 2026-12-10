@@ -3083,6 +3083,7 @@ EV_ENV = os.path.join(STATE_DIR, "evidence-env.json")
 def ev_mod():
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import evidence
+    evidence.SHOW_SECRETS = cfg("evidence", "secrets", "show").strip().lower() != "mask"
     return evidence
 
 
@@ -3168,6 +3169,7 @@ def tour_failures():
     ev = ev_mod()
     jpath = os.path.join(OUT, "journeys.md")
     js = ev.parse_journeys(read_text(jpath)) if os.path.isfile(jpath) else []
+    js = [x for j in js for x in [j] + ev.branch_tours(j)[0]]
     ev_dir = os.path.join(OUT, "evidence")
     n = 0
     for j in js:
@@ -3185,7 +3187,7 @@ def tour_failures():
 def tour_after(ev, j, journeys, seed):
     """Ids of the planned tours that must pass before this one (they make its data)."""
     ids = {x["id"] for x in journeys}
-    out = []
+    out = [j["parent"]] if j.get("parent") in ids else []
     for n in j.get("needs") or []:
         if seed and re.search(r"\bseed\b", n["by"], re.I):
             continue
@@ -3194,7 +3196,9 @@ def tour_after(ev, j, journeys, seed):
 
 
 def cmd_tour(args):
-    """tour plan [J-01|slug …] [--only] [--no-video] [--slow MS] [--dir PATH] | tour index — no run state needed."""
+    """tour plan [J-01|J-01a|slug …] [--branches] [--only] [--no-video] [--slow MS] [--dir PATH] | tour index |
+    tour failures — no run state needed. A branch id (J-01a) films that sub-flow after its main journey;
+    --branches films every branch of the chosen journeys after each one; --only: exactly the ones named."""
     if args and args[0] == "failures":
         return tour_failures()
     sub = args[0] if args and args[0] in ("plan", "index") else "plan"
@@ -3211,16 +3215,37 @@ def cmd_tour(args):
         if flag in rest:
             i = rest.index(flag)
             want = [w for w in want if w != (rest[i + 1] if i + 1 < len(rest) else None)]
-    journeys = [j for j in alljs if not want or j["id"] in want or j["slug"] in want]
-    if not journeys:
-        print("no journey matches " + " ".join(want) + " — have: " + ", ".join(f"{j['id']} {j['slug']}" for j in alljs))
+    only = "--only" in rest
+    bwant = [w for w in want if re.match(r"^J-\d+[a-z]$", w)]
+    mwant = [w for w in want if w not in bwant]
+    parents = {re.match(r"J-\d+", b).group(0) for b in bwant}
+    by_id = {j["id"]: j for j in alljs}
+    journeys = [j for j in alljs if not want or j["id"] in mwant or j["slug"] in mwant or (j["id"] in parents and not only)]
+    allb = {b["id"] for j in alljs for b in ev.branch_tours(j)[0]}
+    missing = [w for w in bwant if w not in allb]
+    if (not journeys and not bwant) or missing:
+        print("no journey matches " + " ".join(missing or want) + " — have: "
+              + ", ".join(f"{j['id']} {j['slug']}" for j in alljs) + (" · branches: " + ", ".join(sorted(allb)) if allb else ""))
         return 1
     apps = detected_apps()
     seed = cfg("evidence", "seed")
     added, order_problems = {}, []
-    if "--only" not in rest:
+    if not only:
         journeys, added, order_problems = ev.with_makers(alljs, journeys, seed)
+    all_of = {j["id"] for j in journeys if j["id"] in mwant or j["slug"] in mwant or not want} if "--branches" in rest else set()
+    journeys, bproblems = ev.add_branches(journeys, alljs, set(bwant), all_of)
+    order_problems += bproblems
+    for pid in sorted(parents) if only else []:
+        journeys += [b for b in ev.branch_tours(by_id[pid])[0] if b["id"] in bwant]
     ev_dir = os.path.join(OUT, "evidence")
+    if sub == "index":   # also report the branches already filmed
+        have, out = {j["id"] for j in journeys}, []
+        for j in journeys:
+            out.append(j)
+            if j.get("kind") != "branch":
+                out += [b for b in ev.branch_tours(j)[0]
+                        if b["id"] not in have and os.path.isdir(os.path.join(ev_dir, "tours", b["slug"]))]
+        journeys = out
     exclude(os.path.join(OUT_REL, "evidence"))
     exclude_any(".dev-runner-evidence/")
     if sub == "index":
@@ -3244,12 +3269,14 @@ def cmd_tour(args):
     gaps = ev.scan_gaps(journeys, seed)
     reuse = {a["app"]: bool(a["url"] and port_busy(a["url"])) for a in apps}
     plan = {"mode": "tour", "evidence_dir": ev_dir, "apps": apps, "shots": [], "problems": problems, "gaps": gaps,
+            "secrets": "show" if ev.SHOW_SECRETS else "mask",
             "worktrees": {"after": where, "before": ""}, "seed": seed, "reuse_server": reuse,
             "timeouts": tour_timeouts(),
             "video": {"on": video, "size": {"width": 1280, "height": 720}, "slow_mo": slow, "captions": True},
             "tours": [{"journey": j["id"], "title": j["title"], "slug": j["slug"], "persona": j["persona"],
                        "data": j["data"], "start": j["start"], "done": j["done"], "kind": j.get("kind", "main"),
                        "needs": j.get("needs", []), "after": tour_after(ev, j, journeys, seed),
+                       "parent": j.get("parent", ""), "at": j.get("at"), "condition": j.get("condition", ""),
                        "video_file": f"tours/{j['slug']}/tour.webm" if video else "",
                        "times_file": f"tours/{j['slug']}/steps.json",
                        "shots": [x for x in tour_list if x["slug"] == j["slug"]]} for j in journeys]}
@@ -3262,6 +3289,8 @@ def cmd_tour(args):
     for j in journeys:
         print(f"  {j['id']} {j['title']} — {len(j['steps'])} step(s) · as {j['persona'] or '?'}"
               + (" · setup" if j.get("kind") == "setup" else "")
+              + (f" · branch of {j['parent']}: steps 1–{j['at'] - 1}, then at step {j['at']}: {j['condition']}"
+                 if j.get("kind") == "branch" else "")
               + (f" · added: {', '.join(added[j['id']])} needs it first" if j["id"] in added else ""))
     unmade = [f"{j['id']}: {n['need']}" for j in journeys for n in j.get("needs", [])
               if not n["by"] or (re.search(r"\bseed\b", n["by"], re.I) and not seed and not re.search(r"J-\d+", n["by"]))]

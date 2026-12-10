@@ -64,8 +64,13 @@ A tour is one journey walked like a person would, with one screenshot after each
      `{ n, t, ok: true, inputs: [{ field, value }], made }` to a `rec` list, where `field` is the
      label the user sees ("Khách hàng", "Số lượng"), `value` is exactly what was typed or chosen
      (the option's visible text), `made` is what the step created as the app shows it ("Đơn
-     SO-0012", "Tài khoản lan@demo") or `''`, and `t` is seconds since the test started. A secret
-     (password, PIN, OTP, token, card number) is written as `"***"`, never the value.
+     SO-0012", "Tài khoản lan@demo") or `''`, and `t` is seconds since the test started.
+   - **Record the login as step 0**: `{ n: 0, t, ok, inputs: [{ field: "Tài khoản", value }, { field:
+     "Mật khẩu", value }, { field: "OTP", value }], made: '' }`, with the values really used (from the
+     auth-setup file, `.env` or the seed's demo accounts), or `{ field: "Login", value: "saved state
+     <file>" }` when a login state file was used. The plan's `secrets` decides: `show` (default: local /
+     dev data, the folder is git-ignored) writes passwords, PINs and OTPs as typed, so a person can redo
+     the tour; `mask` writes `"***"` for them.
    - Write `rec` to the tour's `times_file` (`tours/<slug>/steps.json`) in a `finally`, so it is
      there when the tour stops too. The step that failed is pushed with `ok: false` and the
      inputs it had already entered.
@@ -92,14 +97,29 @@ A tour is one journey walked like a person would, with one screenshot after each
      "tours/<slug>/trace.zip" }`, where `seen` is the error message or the first 300 characters of
      the visible main text. Then `tracing.stop({ path: <evidence_dir>/tours/<slug>/trace.zip })`.
      A tour that passes: `tracing.stop()` with no path, and delete an old `failure.json`.
-   - Never write cookies, request headers, passwords or tokens into the file.
-5. A step that cannot be done (the button is missing, or the expected text never appears):
+   - Never write cookies or request headers into the file. Passwords and OTPs go only in `steps.json`,
+     as the plan's `secrets` says.
+5. **Branch tours** (`kind: "branch"`, with `parent`, `at`, `condition`): a sub-flow of a main
+   journey. Its `after` lists the parent: run it only when the parent tour passed in this session
+   (or the plan has no parent, `--only`). Then:
+   - redo the parent's steps 1 to `at - 1` like a person, with the journey's data. Where the app
+     forbids a duplicate (same code, same phone), use a new value of the same kind and record it;
+   - make the `condition` true the way a person would, on the app: sell or adjust the stock to 0,
+     log in as the persona without the permission, enter the duplicate, let the time window pass by
+     choosing a past date. Only a network or server condition ("mất mạng", "server error") may use
+     `page.route` (offline, HTTP 500), and only for that step;
+   - do step `at` and wait for the branch's expected result (the message, the disabled button);
+   - a condition you cannot make on the app without editing data behind it: stop, write
+     `failure.json` with `arrange: "failed"` and `condition`, and report it. That is a planning gap
+     (the branch needs a maker), not a bug.
+6. A step that cannot be done (the button is missing, or the expected text never appears):
    - shoot the screen as it is;
    - stop that tour;
    - report the step number and what you saw. That is a finding, not a failure of yours;
    - skip every later tour whose `after` lists it: report "blocked by J-NN step N", not a
      second finding.
-6. Mock nothing in a tour. It shows the real app with the demo data.
+7. Mock nothing in a tour (except a branch's network / server condition, above). It shows the real
+   app with the demo data.
 
 ## Video tours (the plan's `video.on`)
 
@@ -154,8 +174,9 @@ Command output is what this job spends its tokens on, not the screenshots. So:
 
 - Never edit application code, tests, or the story files. Mock only in the capture spec
   (`page.route`), and only to reach a state.
-- No passwords in files. When there is no login state, use the auth-setup file if one
-  exists; otherwise shoot only public screens and report the rest as "needs login".
+- Passwords and OTPs only in a tour's `steps.json` (step 0, as the plan's `secrets` says), never in
+  the capture spec or the config: read them from the auth-setup file, `.env` or the seed. When there
+  is no login state and no account to use, shoot only public screens and report the rest as "needs login".
 - One command per shell call. Never push, commit or install anything globally.
 - Report contents:
   - shots taken and shots missing, each missing one with its reason;

@@ -87,8 +87,16 @@ dev-side companion of the `bmad` planning plugin: `bmad` plans and writes
    tour does not stop on missing data that looks like a bug.
 
    **Redo it by hand with the same data.** At each step the evidence agent records the exact
-   values it typed or chose (field → value; secrets masked) and what the step created ("Đơn
-   SO-0012"). The `.md` checklist lists them under each step.
+   values it typed or chose (field → value) and what the step created ("Đơn SO-0012"), and the
+   login it used (account, password, OTP) as step 0. The `.md` checklist lists them under each
+   step. `evidence.secrets: show` (default: local / dev data, the evidence folder is git-ignored)
+   shows passwords and OTPs as typed; set `mask` before sharing a report.
+
+   **Sub-flows.** Each branch of a journey (`J-01a · Out of stock: at step 2, …`) is a tour too:
+   the main steps up to the branch point, the condition made true on the app, then the branch's
+   result. `/dev-runner:tour J-01 --branches` films the main flow and then its branches (a branch
+   runs only if the main flow passed); `J-01a` films one branch after its main flow; `J-01a --only`
+   films the branch alone; an independent sub-flow written as its own journey: `J-05 --only`.
 
    **One report at the end.** `evidence/tours/index.html` opens from disk:
    - a **Summary**: when and which commit, how each app starts, the demo data command, the run
