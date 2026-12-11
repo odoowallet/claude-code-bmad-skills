@@ -116,7 +116,8 @@ what the user has, then hand over to the normal flow (`bmad:help` routes each st
 | An existing PRD / BRD | `bmad:prd` (Update / Validate) | a normalised PRD with FR / NFR ids; gaps become CQs |
 | A BA's documents (BRD, use cases, user stories, process descriptions) | `bmad:spec` or `bmad:prd` from them, then `bmad:bpm` | a PRD citing the BA's documents, plus process maps for the BA to confirm |
 | Spec-kit / SDD specs, plans, tasks | `bmad:adopt-sdd` | the existing specs brought into one plan, read-only |
-| Running code | `bmad:document-project` → `bmad:bpm` → `bmad:ux` Adopt (UI) | the system, processes and UI as built |
+| Running code | `bmad:document-project` → `bmad:setup-map` → `bmad:bpm` → `bmad:ux` Adopt (UI) | the system, its setup order, the flows named, processes and UI as built |
+| Running code, and the wish to watch the main flows run | `bmad:document-project` → `bmad:setup-map` → `bmad:journeys` From code → `/dev-runner:tour` (dev tab) | the setup journey and the main flows, filmed step by step with a video |
 
 Then the flow is:
 1. requirements (`bmad:prd` or `bmad:tech-spec`);

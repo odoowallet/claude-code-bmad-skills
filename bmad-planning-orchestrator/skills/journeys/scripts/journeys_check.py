@@ -42,6 +42,7 @@ def parse_journeys(text):
     parts = re.split(r"^##\s+(J-\d+)\s*·\s*(.+)$", text, flags=re.M)
     for i in range(1, len(parts) - 2, 3):
         jid, title, body = parts[i], parts[i + 1].strip(), parts[i + 2]
+        body = re.split(r"^##\s", body, maxsplit=1, flags=re.M)[0]   # a journey ends at any ## heading (Code findings, Open questions)
 
         def field(name):
             m = re.search(r"^\s*-\s*\*\*" + name + r":\*\*\s*(.+)$", body, re.M)
@@ -105,6 +106,9 @@ def check_needs(journeys, text, seed_cfg):
             if not by or by in ("?", "—", "-") or "{{" in by:
                 (hard if j["priority"] == "critical" else soft).append(f"{label}: no maker")
                 continue
+            if not re.match(r"\s*`?(J-\d+|seed|outside\b|CQ-)", by, re.I):
+                soft.append(f"{label}: maker '{by}' is not J-NN [step N] / seed / outside: … / CQ-NNN"
+                            " (a setup-map maker? translate it: REFERENCE §1)")
             if re.search(r"\bCQ-[A-Z]?\d+", by) and not re.search(r"J-\d+|seed|outside", by, re.I):
                 (hard if j["priority"] == "critical" else soft).append(f"{label}: made by an open question ({by})")
             for mid, step in re.findall(r"(J-\d+[a-z]?)(?:\s+steps?\s+(\d+))?", by):
@@ -161,6 +165,12 @@ def main():
     jtext = open(jf, encoding="utf-8").read()
     journeys = parse_journeys(jtext)
     need_hard, need_soft, need_edges = check_needs(journeys, jtext, seed_cmd())
+    broken = len(re.findall(r"\[Broken:", jtext))
+    if broken:
+        if not re.search(r"^##\s+Code findings", jtext, re.M):
+            need_soft.append(f"{broken} [Broken: …] step(s) but no '## Code findings' section")
+        if not re.search(r"\*\*Status:\*\*[^\n]*\(partial\)", jtext):
+            need_soft.append(f"{broken} [Broken: …] step(s) but the Status line does not say 'as-built (partial)'")
     stories = sorted(glob.glob(os.path.join(out, "**", "*.story.md"), recursive=True))
     cover, e2e, bad = {}, {}, []
     by_id = {j["id"]: j for j in journeys}

@@ -1,0 +1,24 @@
+# skill	what it does and produces (en)	what it does and produces (vi) — read by hooks/scripts/suggest-next.sh and bmad:next
+bmad:init	set up BMAD planning for this project: pick the size (Quick Flow / BMad Method / Enterprise), create config.yaml, project-context.md and decision-log.md	khởi tạo lập kế hoạch BMAD cho dự án: chọn quy mô (Quick Flow / BMad Method / Enterprise), tạo config.yaml, project-context.md và decision-log.md
+(confirm track with the user)	confirm the project size (Quick Flow, BMad Method or Enterprise) so the next steps fit	xác nhận quy mô dự án (Quick Flow, BMad Method hay Enterprise) để các bước sau đúng tầm
+bmad:prd	write the product requirements (prd.md): functional and non-functional requirements, priorities	viết tài liệu yêu cầu sản phẩm (prd.md): yêu cầu chức năng, phi chức năng, độ ưu tiên
+bmad:tech-spec	write the technical spec (tech-spec.md) for this small project	viết đặc tả kỹ thuật (tech-spec.md) cho dự án nhỏ này
+bmad:journeys	write 3–7 user journeys (journeys.md) with real people and data: the acceptance script, the E2E tests and the tour	viết 3–7 hành trình người dùng (journeys.md) với người và dữ liệu cụ thể: kịch bản nghiệm thu, E2E và tour
+bmad:ux	plan the screens and flows (EXPERIENCE.md, DESIGN.md)	thiết kế màn hình và luồng thao tác (EXPERIENCE.md, DESIGN.md)
+bmad:architecture	design the architecture (architecture.md): components, data, decisions	thiết kế kiến trúc (architecture.md): thành phần, dữ liệu, quyết định kỹ thuật
+bmad:devops	plan build, deploy and environments (devops-plan.md)	lập kế hoạch build, triển khai và môi trường (devops-plan.md)
+bmad:threat-model	plan security: threats, risks and mitigations (threat-model.md)	lập kế hoạch bảo mật: mối đe dọa, rủi ro, biện pháp (threat-model.md)
+bmad:epics-and-stories	break the plan into epics and story files ready for developers	chia kế hoạch thành epic và các file story sẵn sàng cho dev
+bmad:cq	decide the open questions that block stories (cq-log.md)	chốt các câu hỏi còn mở đang chặn story (cq-log.md)
+bmad:sprint-planning	order the stories and group them into waves (sprint-status.yaml)	sắp thứ tự story và chia thành các đợt (sprint-status.yaml)
+bmad:parallel-plan	find which stories can run in parallel without conflicts (parallelization-plan.md)	tìm các story chạy song song được mà không đụng nhau (parallelization-plan.md)
+bmad:handoff	hand the ready stories to the dev tool (handoff-manifest.json + dev-run-prompt.md)	bàn giao story đã sẵn sàng cho công cụ dev (handoff-manifest.json + dev-run-prompt.md)
+bmad:adopt-sdd	bring the existing specs (SDD) into the plan (sdd-map.md)	đưa các spec có sẵn (SDD) vào kế hoạch (sdd-map.md)
+bmad:advisory	get an advisory review of the plan	xin ý kiến tư vấn về kế hoạch
+bmad:consolidate	plan the cleanup of piled-up migrations and tests	lập kế hoạch dọn migration và test bị dồn
+bmad:night	keep planning unattended overnight, then read the morning report	để lập kế hoạch tự chạy qua đêm, sáng đọc báo cáo
+bmad:report	write the report of what was done, ready to paste into a task or PR	viết báo cáo phần đã làm, dán thẳng vào task hoặc PR
+bmad:retrospective	review the finished epic and record the lessons (lessons-learned.md)	nhìn lại epic vừa xong và ghi bài học (lessons-learned.md)
+bmad:setup-map	list what must be set up before the app is usable and name its business flows (system-setup.md, flow-catalog.md)	liệt kê những gì phải thiết lập trước khi dùng được app và đặt tên các luồng nghiệp vụ (system-setup.md, flow-catalog.md)
+bmad:bpm	redraw the business processes from the code (BPMN maps)	vẽ lại quy trình nghiệp vụ từ code (sơ đồ BPMN)
+bmad:document-project	document the existing code (project-documentation.md)	ghi lại hiện trạng code có sẵn (project-documentation.md)

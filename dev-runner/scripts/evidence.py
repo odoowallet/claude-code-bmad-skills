@@ -277,6 +277,7 @@ def parse_journeys(text):
     parts = re.split(r"^##\s+(J-\d+)\s*·\s*(.+)$", text, flags=re.M)
     for i in range(1, len(parts) - 2, 3):
         jid, title, body = parts[i], parts[i + 1].strip(), parts[i + 2]
+        body = re.split(r"^##\s", body, maxsplit=1, flags=re.M)[0]   # a journey ends at any ## heading (Code findings, Open questions)
 
         def field(name):
             m = re.search(r"^\s*-\s*\*\*" + name + r":\*\*\s*(.+)$", body, re.M)

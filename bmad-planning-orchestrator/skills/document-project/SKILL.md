@@ -164,9 +164,10 @@ Then **propose** the zones (legacy code, legacy documents, new code) to the user
 treat them as decided: `bmad:init` writes `brownfield:` to `config.yaml` after the user
 confirms (if the workspace exists, hand the proposal to its Update intent).
 
-Offer `bmad:bpm` next when the scan found business flows worth drawing (routes, jobs,
-status fields, external calls): it redraws them as annotated process, state, and
-sequence diagrams.
+Offer `bmad:setup-map` next when the user wants to understand or watch the existing app (what
+must be set up first, the flows named), then `bmad:bpm` when the scan found business flows worth
+drawing (routes, jobs, status fields, external calls): it redraws them as annotated process,
+state, and sequence diagrams.
 
 If spec / plan / task documents were found, also ask whether to keep them as a separate
 world (`legacy_docs_mode: protect`, the default) or bring them under the BMAD plan with
@@ -229,6 +230,9 @@ document — do not fix it.
 
 Once `project-documentation.md` is written, it becomes the brownfield input for:
 
+- **bmad:setup-map** — what must be set up before the app is usable (start, first admin,
+  organization, roles, users, settings, master data) and the business flows named; the usual
+  next step when the user wants to understand or watch the existing app.
 - **bmad:init** — seed `project-context.md` with the detected stack and constraints.
 - **bmad:prd** — ground truth for existing capabilities and integration constraints.
 - **bmad:architecture** — baseline architecture to evolve rather than design from scratch.

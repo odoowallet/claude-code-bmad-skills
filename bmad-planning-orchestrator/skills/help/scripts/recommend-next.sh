@@ -93,10 +93,15 @@ elif [ "${HAS_PRD:-0}" != "1" ] && [ "${HAS_SPEC:-0}" != "1" ]; then
   if [ "$TRACK" = "quick-flow" ]; then
     SKILL="bmad:tech-spec"
     WHY="No tech-spec yet. Quick Flow needs a tech-spec (no PRD)."
+    if [ -f "$OUT/project-documentation.md" ] && [ ! -f "$OUT/system-setup.md" ]; then
+      NOTE="Existing code: bmad:setup-map first (optional) lists what must be set up before the app is usable and names the business flows; then bmad:journeys From code and /dev-runner:tour show the main flows step by step on video."
+    fi
   else
     SKILL="bmad:prd"
     WHY="No PRD yet. This track requires a PRD before solutioning."
-    if [ -f "$OUT/project-documentation.md" ] && [ ! -d "$OUT/business-processes" ]; then
+    if [ -f "$OUT/project-documentation.md" ] && [ ! -f "$OUT/system-setup.md" ]; then
+      NOTE="Existing code: run bmad:setup-map first (optional) — what must be set up before the app is usable (start, first admin, organization, roles, users, settings, master data) and the business flows named in the users' words. Then bmad:bpm, bmad:journeys From code, and /dev-runner:tour to watch the main flows run step by step on video."
+    elif [ -f "$OUT/project-documentation.md" ] && [ ! -d "$OUT/business-processes" ]; then
       NOTE="Existing code: run bmad:bpm first (optional) to map the business processes as built — the PRD then starts from real rules, states, and integrations. To see the main flow run end to end: bmad:journeys From code, then /dev-runner:tour (video per journey)."
     fi
   fi

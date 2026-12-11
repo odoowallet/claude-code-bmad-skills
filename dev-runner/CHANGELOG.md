@@ -1,5 +1,14 @@
 # Changelog — dev-runner
 
+## [0.24.1] — 2026-12-11
+
+- `runner.py tour plan` prints `· no setup map` on an existing, documented app
+  (`project-documentation.md` present) when `<output>/system-setup.md` is missing
+  (bmad 0.47.0 `bmad:setup-map`); the tour skill recommends it on an existing app. Information
+  only: filming goes on.
+- `evidence.py parse_journeys`: a journey ends at any `## ` heading, so a `## Code findings` or
+  `## Open questions` section after the last journey is no longer read as its steps.
+
 ## [0.24.0] — 2026-12-10
 
 ### Added: tours check the setup first, record the values entered, end in one full report

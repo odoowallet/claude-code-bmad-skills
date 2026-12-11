@@ -11,12 +11,19 @@ Apps and where their screens / handlers live: {{apps}}
 Business process maps (if any): {{bp_folder}}
 Existing UI walks (E2E specs) worth reading: {{e2e}}
 Seeds / fixtures / demo data: {{seeds}}
+Setup map and flow catalog (bmad:setup-map; "none" if absent): {{setup_map}} — use its flow names,
+its roles for people, and look a need up there first; translate its makers with REFERENCE §1
+"Makers from the setup map" into the grammar below.
 Write in: {{language}}.
 
 RULES
 - Never edit, create, run, build or test anything in the project. Read with Read / Grep / Glob and
   run only the two read-only scripts below.
 - Never write a password, token or secret. Name accounts by login or role.
+- Broken or unfinished code: write the step as a person would do it with `[Broken: … · path:line]`
+  in its comment, list it under `### Code findings`, and go on. Reading budget about 40 files or
+  3,000 lines per journey; out of budget → `[Broken: not traced — budget]` on the rest and say so
+  ({{plugin_root}}/resources/reading-broken-code.md).
 - Use ONLY the people below (same names, same roles, same scope) and the demo location
   {{demo_location}}. A role you need that is missing: use "<role> (new)" and say so in your reply.
 
@@ -49,6 +56,7 @@ FOR EACH JOURNEY ASSIGNED TO YOU
    - `J:<main journey title>` or `J:<title> (step N)`;
    - `seed: <file or command>` — no person does it (seed, migration, CLI, background job);
    - `outside: <system> sandbox|stub|default`;
+   - `outside: set by <who> (secret)` — a password, token or key: never a SETUP step, never a value;
    - `CQ: <question>` — only when neither code nor documents answer.
 
 WRITE your result to {{part_file}} (the planning folder; nothing else is written), then reply
@@ -59,4 +67,6 @@ find. The file holds, in this order:
   `| Need | Kind | Made by | Source |`, the steps table with source comments, Branches, Done when);
 - `### Setup makers`: every SETUP maker you used, one line each, in the order they must happen:
   `<what> · <who> · <app:/route> · [Source: …] · also seed: …`;
-- `### Notes`: gaps between the code and the journey, in one line each.
+- `### Notes`: gaps between the code and the journey, in one line each;
+- `### Code findings`: what looked wrong while reading, one row each:
+  `| what looks wrong | path:line | high · medium · low | effect on the journey |`.

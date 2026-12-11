@@ -34,8 +34,14 @@ One command for "what now?": see the next step, confirm it, run it.
    is installed (`/dev-runner:continue` to resume), or paste that file, or say "continue the
    run" in the running one. Offer to show the prompt text, and the map (`/bmad:next map`). Then stop. Never paste
    it into a session or start the run yourself.
-5. **Confirm once.** In the user's language, show the step, the reason in one or two
-   sentences, and the notes as short bullets. Then ask ONE question, with
+5. **Confirm once.** In the user's language, show the step in three parts, so someone new to
+   BMAD knows what will happen: **what it does and what file it produces** (the skill's line in
+   `${CLAUDE_PLUGIN_ROOT}/skills/help/next-steps.tsv`, English or Vietnamese column), **why now**
+   (the router's reason in one or two plain sentences, no jargon such as "track" or
+   "project-context" without saying what it is), and **what to type** (`/<skill>`; when the router
+   names no skill but an action in brackets, such as `(confirm track with the user)`, say the
+   action in plain words and what to type instead: tell Claude the size, or `/bmad:init`). Then the
+   notes as short bullets. Then ask ONE question, with
    AskUserQuestion when available:
    - **Run it now** (Recommended);
    - **Show the whole map**;
@@ -44,7 +50,9 @@ One command for "what now?": see the next step, confirm it, run it.
    If a note names a more blocking item (open CQs, oversized stories, a missing
    `current-ui.md`), offer it as a second option to run instead.
 6. **On yes**, invoke that skill with the Skill tool (`bmad:<skill>`), passing any words the
-   user added after `/bmad:next`, and follow it. On "map", run step 2. On "not now", stop.
+   user added after `/bmad:next`, and follow it. For a bracketed action, do it in the
+   conversation (for the track: ask the size and record it with `bmad:init`); never call a skill
+   named after the bracket. On "map", run step 2. On "not now", stop.
 7. **After the step finishes**, end with one line: the next step from the router (the nudge
    hook shows it too), so `/bmad:next` can be typed again.
 

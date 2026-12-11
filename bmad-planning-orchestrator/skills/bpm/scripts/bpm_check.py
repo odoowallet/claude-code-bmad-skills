@@ -2,7 +2,7 @@
 """BMAD Planning & Orchestrator — business-process map checker (advisory, read-only).
 
 Usage (from the project root, or with CLAUDE_PROJECT_DIR set):
-  python3 -I bpm_check.py [file-or-folder ...]   default: <output>/business-processes/
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/bpm/scripts/bpm_check.py" [file-or-folder ...]   default: <output>/business-processes/
 
 Checks every BP-*.md / LC-*.md / INT-*.md:
   - header has Status (as-is / as-documented / to-be) and a "Mapped at" commit
@@ -16,7 +16,8 @@ Checks every BP-*.md / LC-*.md / INT-*.md:
   - LC: every T# on a transition has a Transitions row and vice versa; [*] start and end
   - INT: autonumber on; table rows == number of messages in the diagram
   - every table row has a Source cell with path:line, a doc anchor, or [Inference]
-  - cited files exist (path relative to the project root)
+  - cited files exist (path relative to the project root); [Broken: …] steps need a "(partial)" Status
+    and a "## Code findings" section
 Exit 0 always (advisory) unless no maps found (1). PLANNING ONLY.
 """
 import glob
@@ -72,6 +73,8 @@ def check_sources(rows, issues, label):
         if "[Inference]" in src:
             continue
         m = SRC_RE.search(src)
+        if not m and "[Broken" in src:  # a step that could not be traced (resources/reading-broken-code.md)
+            continue
         if not m and "#" not in src:
             issues.append("%s row %s: no source (path:line, doc#anchor, or [Inference])" % (label, r[0]))
             continue
@@ -99,6 +102,12 @@ def check_file(path):
         issues.append("header: Status (as-is / as-documented / to-be) missing")
     if not re.search(r"\*\*Mapped at\*\*\s*\|\s*commit\s*`?[0-9a-f]{7,40}", text, re.I):
         issues.append("header: 'Mapped at' commit missing")
+    broken = len(re.findall(r"\[Broken:", re.sub(r"<!--.*?-->", "", text, flags=re.S)))
+    if broken:
+        if not re.search(r"\*\*Status\*\*\s*\|[^|\n]*\(partial\)", text, re.I):
+            issues.append("%d [Broken: …] step(s) but the Status row does not say '(partial)', e.g. 'as-is (partial)'" % broken)
+        if not re.search(r"^##\s+Code findings", text, re.M):
+            issues.append("%d [Broken: …] step(s) but no '## Code findings' section" % broken)
     if base.startswith("BP-"):
         model, err = bpmn_build.model_of(text)
         if err:
