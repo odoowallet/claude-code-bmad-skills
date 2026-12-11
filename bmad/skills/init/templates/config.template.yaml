@@ -194,6 +194,8 @@ evidence:
                               #   tour's failure.md gets its matching lines (secrets masked)
   # step_timeout_ms: 30000    # a tour step that waits longer stops with a failure report (never hangs)
   # tour_timeout_ms: 900000
+  secrets: "show"             # show = tour reports keep the login, passwords and OTPs as typed (local / dev
+                              #   data; evidence/ is git-ignored) so anyone can redo a tour · mask = hide them
 
 # Dev side — read by the dev-runner companion plugin (/dev-runner:run), never by planning.
 dev_runner:
