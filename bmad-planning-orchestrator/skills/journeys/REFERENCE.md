@@ -45,6 +45,22 @@ Merge needs that several journeys share; keep one row per need per journey (the 
 | An outside system | `outside: <system> sandbox` or `outside: stub` | a test account / stub to arrange; none known → CQ |
 | Nothing found | `CQ-NNN` | an open question; the journey is not ready |
 
+### Makers from the setup map (`bmad:setup-map`)
+
+`system-setup.md` writes makers in its own grammar. Translate them; never copy them as they are
+(`journeys_check.py` warns on a maker outside the journeys grammar).
+
+| Setup map Made by | Need's Made by |
+|---|---|
+| `screen: app:/route` (also `· runtime`) | `J-00 step N` (the setup step on that screen) |
+| `screen: … · seed (x)` | `J-00 step N · seed` |
+| `seed (x)`, `migration`, `cli: <data command>` | `seed` (the command goes on the Demo data line / `evidence.seed`) |
+| `env: NAME`, `cli: <start / ops command>` | `outside: environment (NAME)` |
+| `outside: <system>` | `outside: <system> sandbox` or `outside: stub` |
+| `runtime` (no screen) | `outside: set in the app's database` when the value is known, else the row's CQ |
+| `CQ-NNN` | `CQ-NNN` |
+| any maker (this row wins over all the others, `env:` included), when the item is a secret (password, token, key…) | `outside: set by <who> (secret)`: never a `J-00` step, the tour cannot type it |
+
 A person-made need is a setup step even when a seed could fake it: the people who will run the
 product must see how it is set up. Add `seed` beside it (`J-00 step 3 · seed`) when the seed
 also creates it, so tours can skip ahead.

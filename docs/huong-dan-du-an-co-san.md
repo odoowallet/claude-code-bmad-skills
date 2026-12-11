@@ -70,11 +70,34 @@ Quy trình (BP) là BPMN: mở `bpmn-viewer.html` bằng trình duyệt (cần i
 
 ## 2c. Xem flow chính chạy từng bước, có video (nên làm)
 
+Thứ tự: **thiết lập hệ thống → đặt tên luồng → hành trình → quay video**. Làm thiết lập trước để lúc quay, tour không dừng vì thiếu người dùng, vai trò hay cài đặt.
+
+0. Tab kế hoạch, nói: **"setup trước khi chạy"** hoặc **"quét setup"** (`/bmad:setup-map`). Claude chỉ đọc code, không chạy app, rồi viết hai file:
+   - `bmad-output/system-setup.md`: những gì phải có trước khi dùng được chương trình, theo đúng thứ tự làm.
+     - **L0 môi trường:** lệnh chạy, cổng, dịch vụ cần có (DB, Redis, mail). Biến môi trường **chỉ ghi tên**; Claude không đọc file `.env` thật và không ghi giá trị bí mật.
+     - **L1 khởi tạo:** admin đầu tiên, migration, lệnh seed. **L2 tổ chức:** công ty, chi nhánh, kho.
+     - **L3 vai trò và quyền:** ma trận vai trò × quyền theo phân hệ. **L4 người dùng:** tạo, mời, gán vai trò.
+     - **L5 cài đặt:** mỗi cài đặt kèm câu "bật thì luồng nào đổi thế nào". **L6 danh mục:** sản phẩm, bảng giá, thuế, đánh số chứng từ.
+     - Mỗi mục ghi ai/cái gì tạo ra nó (màn hình, seed, biến môi trường, lệnh, hệ thống ngoài) và mục nào phải làm trước.
+   - `bmad-output/flow-catalog.md`: **danh mục luồng nghiệp vụ** với tên gợi ý theo dạng "Động từ + Đối tượng" (Lập đơn bán, Duyệt hoàn tiền). Tên lấy từ menu, tiêu đề trang, nút bấm, không lấy từ tên class. Mỗi luồng ghi vai trò thực hiện, màn hình bắt đầu, khi nào xong, độ ưu tiên và các mục setup nó cần.
+   - Bạn sửa tên, gộp, bỏ, chọn luồng `critical`, rồi "ok" một lần. Đã chạy `bpm` trước thì mỗi quy trình BP là một luồng và giữ nguyên tên. Từ đó `bpm`, `journeys`, tour và tài liệu đều dùng chung tên này.
+   - **Chưa có SDD:** vẫn chạy y nguyên, chỉ trích từ code; tên nào không có nhãn giao diện nào làm chứng thì ghi `[Inference]`, và Claude hỏi bạn những tên đó trước. Hai file này trở thành tài liệu mô tả đầu tiên của chương trình. **Có SDD:** tên tính năng trong SDD được ưu tiên; chỗ SDD và code lệch nhau thành CQ.
+   - **Bí mật:** mật khẩu, token, key, DSN chỉ ghi tên, kèm "secret, do <ai> đặt". Claude không bao giờ hỏi giá trị, URL được ghi bỏ phần user/mật khẩu. Script kiểm tra báo FAIL nếu thấy giá trị.
+   - Cột *Needs setup* của mỗi luồng ghi mục setup nào luồng đó không chạy được nếu thiếu, kèm lý do (`S-02 (guard: file:dòng)` hoặc `[Inference]`). Chính cột này quyết định J-00 có những bước nào.
+   - Kiểm tra: `bash "<thư mục plugin>/scripts/py.sh" "<thư mục plugin>/skills/setup-map/scripts/setup_check.py"` in ra toàn bộ thứ tự thiết lập (để dán vào file) và các chỗ thiếu.
 1. Tab kế hoạch, nói: **"flow chính của app là gì?"** (`bmad:journeys` **from code**). Claude đọc sơ đồ BPMN ở bước 2b, route, menu, E2E có sẵn và file seed/fixture, rồi đề xuất 3–7 hành trình, flow chính đánh dấu `critical`. Mỗi bước là một màn hình có thật, dẫn nguồn code, kèm dữ liệu mẫu.
    - **Cần có trước:** Claude tự quét điều kiện trong handler của từng bước (kiểm quyền, phạm vi chi nhánh / tenant, "không tìm thấy", kiểm trạng thái, cấu hình, hạn dùng) bằng `prereq-discover.sh`, rồi tìm cái gì tạo ra từng thứ (`--creates <Tên>`): người làm qua màn hình → bước của **hành trình nền J-00**; seed / migration → `seed`; hành trình khác → `J-NN`; hệ thống ngoài → sandbox. Chỉ chỗ code không trả lời mới thành CQ.
+   - Có `flow-catalog.md` thì hành trình lấy đúng các luồng `critical` / `important` và giữ nguyên tên; vai trò lấy từ ma trận L3. **Hành trình nền J-00** đi theo thứ tự thiết lập ở bước 0 và gồm các mục làm trên màn hình mà luồng được chọn ghi ở cột *Needs setup* (cần có mới chạy được), kể cả khi code của bước không lộ ra. Mục không luồng nào cần thì chỉ nằm trong bản đồ, để tour ngắn gọn.
    - Bạn chọn, sửa, rồi "ok".
 2. Tab dev, gõ **`/dev-runner:tour`** (hoặc `/dev-runner:tour J-01`). Claude in kế hoạch: lệnh chạy app, cổng, vai đăng nhập, lệnh nạp dữ liệu mẫu (`evidence.seed`), và các hành trình nền được thêm vào trước vì hành trình bạn chọn cần chúng (`--only` để quay đúng cái đã chọn). Bạn OK, rồi Claude nạp dữ liệu, đi từng bước bằng Playwright của dự án và **quay video có chú thích từng bước**, chụp ảnh mỗi bước.
 3. Mở `bmad-output/evidence/tours/index.html` bằng trình duyệt: video nằm cạnh danh sách bước, bấm bước nào thì video nhảy tới đó. File `tours/<tên>.md` là checklist để tự đi lại bằng tay.
+
+**Khi code lỗi hoặc dở dang lúc dịch ngược.** Đọc code không cần biên dịch, nên code lỗi không làm Claude dừng. Quy tắc chung cho setup-map, bpm và journeys là *không sửa, không dừng*:
+- Bước nào code dở dang (`TODO`, hàm rỗng), trỏ tới code đã xoá, hay không lần ra được (gọi động, kế thừa, event) thì được ghi `[Broken: lý do · file:dòng]` rồi Claude đi tiếp sang bước hoặc luồng khác. File mang trạng thái `as-built (partial)` / `as-is (partial)`.
+- Điều gì trông như lỗi (trạng thái không bao giờ đạt tới, quyền không được kiểm) được ghi vào mục **Code findings**. Đó chỉ là nghi ngờ khi đọc; bạn chọn cái nào cần thì mới chuyển sang `bmad:investigate`. Không có gì bị sửa.
+- Mỗi luồng có giới hạn đọc (khoảng 40 file); hết giới hạn thì luồng đó dừng với `[Broken: not traced — budget]`. Mỗi luồng được ghi ra file riêng ngay khi xong, nên phiên bị ngắt chỉ mất một luồng; lần cập nhật sau quét lại các luồng `partial` trước.
+- Tour sau đó cho biết bước `[Broken]` có thật sự hỏng khi chạy hay không.
+Chi tiết: `resources/reading-broken-code.md` trong plugin.
 
 Hành trình dừng giữa chừng là một phát hiện: lỗi thì `bmad:investigate`, app không còn đúng hành trình thì cập nhật `bmad:journeys`. Plugin không tự cài Playwright; lần đầu quay video, Playwright tải bộ ghi hình riêng của nó vào dự án.
 

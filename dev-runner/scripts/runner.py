@@ -3296,6 +3296,13 @@ def cmd_tour(args):
               if not n["by"] or (re.search(r"\bseed\b", n["by"], re.I) and not seed and not re.search(r"J-\d+", n["by"]))]
     for g in gaps:
         print("  ! setup not scanned — " + g)
+    if os.path.exists(os.path.join(OUT, "project-documentation.md")) and not os.path.exists(os.path.join(OUT, "system-setup.md")):
+        print("  · no setup map (system-setup.md): bmad:setup-map in the planning tab lists what must exist first"
+              " (start, first admin, organization, roles, users, settings, master data) in order")
+    secrets = [f"{j['id']}: {n['need']} ({n['by']})" for j in journeys for n in j.get("needs", [])
+               if re.search(r"outside:.*\(secret\)", n["by"], re.I)]
+    if secrets:
+        print("  ! set before filming, by the person who holds them (the tour never types a secret): " + "; ".join(secrets[:8]))
     if unmade:
         print("  ! needs nothing in this plan makes (no maker, or seed-only with no evidence.seed): " + "; ".join(unmade[:6]))
     print(f"  code: {os.path.relpath(where, ROOT) or '.'} (the checkout as it is now)")

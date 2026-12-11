@@ -26,8 +26,9 @@ Write every `R …` out in full, as its own shell call. Long commands follow "Lo
 `${CLAUDE_PLUGIN_ROOT}/skills/run/SKILL.md`.
 
 1. **Journeys first.** The tour films `<output>/journeys.md`. None → stop and tell the user
-   to write them in the planning tab: `bmad:journeys` (new work) or `bmad:journeys` **From
-   code** (an existing app: it finds the main flows in the code and the demo data in the seeds).
+   to write them in the planning tab: `bmad:journeys` (new work), or on an existing app
+   `bmad:setup-map` (what must be set up first, and the flows named) then `bmad:journeys`
+   **From code** (it finds the main flows in the code and the demo data in the seeds).
 2. **Plan.** `R tour plan` films every journey; give ids or slugs to film some
    (`R tour plan J-01 J-03`). The plan adds, first, the journeys whose steps make what the
    chosen ones need (each journey's **Needs**: setup journeys, or a refund needing a sale),
@@ -50,9 +51,15 @@ Write every `R …` out in full, as its own shell call. Long commands follow "Lo
    in the planning tab, `bmad:journeys` Update (it reads each step's code guards and writes the
    Needs and a setup journey that makes them through the app's own screens). Film anyway only
    if the user says so, and say the results may show missing data, not bugs.
+   A `· no setup map` line (shown on an existing, documented app) means nobody listed the app's whole setup (start, first admin,
+   organization, roles, users, settings, master data). On an existing app recommend
+   `bmad:setup-map` first in the planning tab: `J-00` then follows its setup order. Information
+   only: filming goes on.
 4. **Show the plan and get one OK.** Relay: the journeys and steps, how each app starts and its
    URL, whether it is already running (reused), the login, the journeys added for their Needs and
-   any need nothing makes (`!` line: a planning gap → `bmad:journeys`), the branches and where each
+   any need nothing makes (`!` line: a planning gap → `bmad:journeys`), the secrets someone must
+   set before filming (`! set before filming` line: `outside: set by <who> (secret)` needs; ask
+   the user to confirm they are set, never ask for their values), the branches and where each
    leaves the main flow, and the **demo data command**: it
    writes to the app's local data, so the user must agree. Wrong port or start command →
    `R evidence set <app> url|start <value>`, then plan again.

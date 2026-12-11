@@ -49,6 +49,14 @@
 |---|---|---|---|
 | {{threshold}} | {{PRD:FR-021 says 5,000,000}} | {{code uses 10,000,000}} | {{CQ-013}} |
 
+## Code findings
+
+<!-- Only when something looked wrong or a step could not be traced ([Broken: …] in Source; then the
+     Status is "as-is (partial)"). Record only, never fix. -->
+
+| # | What looks wrong | Where | Confidence | Effect on the flow |
+|---|---|---|---|---|
+
 ## Open points
 
 - {{none | CQ-NNN — question}}

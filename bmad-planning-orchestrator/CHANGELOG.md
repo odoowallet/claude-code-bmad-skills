@@ -4,6 +4,102 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.47.0] — 2026-12-11
+
+### Added: `bmad:setup-map` — what must be set up first, and the flows named
+On an existing app, the first step before BPMN maps, journeys and tours (read-only).
+- `system-setup.md`: what must exist before anyone can use the app, in seven layers and in order:
+  L0 how it starts (start command, URL, services, env variable **names**; a real `.env` is never
+  read and no secret value is written), L1 first admin / migrations / seed, L2 organization,
+  L3 roles × permissions, L4 users, L5 settings (each with the flows it changes), L6 master data.
+  Each item (`S-NN`) has a maker (`screen:`, `seed`, `env:`, `cli:`, `migration`, `outside:`,
+  `runtime`, CQ) and what must come first.
+- `flow-catalog.md`: the business flows (`F-NN`) named verb + business object in the users' words,
+  taken from menus, page titles and buttons, with actor, start, end, priority, the setup they need
+  (Needs setup, which decides what goes into `J-00`),
+  the code alias, and the BP / journey ids filled in later. Entry points in no flow are listed for
+  the user to decide. One confirmation, logged as a decision.
+- Names are given once. Precedence: decided D-ID > SDD feature name > existing BP name > UI
+  words; two that disagree → CQ. The catalog has a Spec column for the SDD id.
+- Works with or without an SDD: without one, the code is the only source and these files become
+  the app's first written description; with one, its feature names win and conflicts become CQs.
+- `scripts/setup-discover.sh` (setup layers; `--flows` for UI words; never prints a line that may
+  carry a secret) and `scripts/setup_check.py` (ids, makers, sources, the setup order and cycles, secret
+  values, code-like flow names, links to BP / J ids, share of inferred names).
+
+### Added: reading broken code (`resources/reading-broken-code.md`)
+Shared by `bmad:setup-map`, `bmad:bpm` and `bmad:journeys` From code: never fix, never stop.
+- A step that is unfinished, points at missing code or cannot be traced is written with
+  `[Broken: <why> · path:line]` and the work goes on; the file's Status gets `(partial)`.
+- `## Code findings`: what looked wrong while reading (record only; `bmad:investigate` for the
+  ones the user picks). Added to the BP process template and both setup-map templates.
+- A reading budget per flow (~40 files / 3,000 lines; per module in setup-map), part files under
+  `.local/setup-parts/`, `.local/bpm-parts/`, `.local/journeys-parts/`
+  written at once, Update re-scans `partial` work first; where to look when the trace breaks
+  (Odoo, Django, Spring, Laravel, NestJS, Rails, front end); one question per critical flow about
+  steps done outside the app.
+- `bpm_check.py` accepts `[Broken: …]` as a source and wants `(partial)` + Code findings with it;
+  `journeys_check.py` does the same and warns on a maker outside its grammar.
+
+### Secrets in the setup map
+- The shared `scripts/mask.py` holds the one list of secret words, and `scripts/mask-filter.sh`
+  runs it (a wider word list when there is no Python). `setup-discover.sh`, `prereq-discover.sh`
+  and `bpm-discover.sh` never print a line that may carry a secret: it prints
+  `path:line: [secret line hidden: NAMES]` instead (a secret word in any name, also inside one
+  word such as `PGPASSWORD` / `JWTSecret` / `matKhau`; a Vietnamese secret phrase; an account call
+  or `Hash::make` with a literal; an SQL insert into a users table in any case, schema or
+  Vietnamese name; a password on a command line; an e-mail or `admin` login followed by a value that looks like a password). A
+  setting about a secret with harmless values stays visible, and so do menu / i18n / settings
+  keys with a lowercase key value, role lists, `AuthorizationGuard` and `chart_of_accounts`. The
+  marker prints a word only from a place where only a name can be (the left side of an
+  assignment, an object key, a `--flag=` / `-D` name, an XML tag or `name="…"`, an env read, a
+  member or a call); every other word shows as `a value`. With no Python a
+  wider awk word list runs. URL credentials are masked on the rest. The output folder is
+  left out by path, not by folder name, and only a BMAD config names it. `setup_check.py` judges the
+  values in planning docs: FAIL on a credential-looking value or 4+ digits next to a secret name
+  that is not a setting, on a credential in a URL or a private key; CONCERN when unsure; env
+  names, `process.env.X`, `${X}`, citations, ids, paths, i18n keys and `auto-generated` pass; an
+  account row's Default (first admin, users) FAILs when a part looks like a password or a login
+  is followed by a common one (`admin / admin`); labels, e-mails, role keys and paths pass. Its findings never repeat the value.
+  `--self-test` covers every audit example (114 cases). Secrets
+  are never asked for and never a `J-00` step (a Need made by `outside: set by <who> (secret)`).
+  A setting about a secret (minimum length, lifetime, on / off) is not one and passes.
+
+### Fixed (journeys)
+- `journeys_check.py` (and `setup_check.py`): a journey ends at any `## ` heading, so
+  `## Code findings` / `## Open questions` rows are not read as steps.
+- `bmad:journeys`: the "How the rest of the plan uses journeys" heading, lost in 0.46.0, is back;
+  the fan-out merge copies the parts' Code findings into `journeys.md`.
+
+### Changed
+- `bmad:journeys` From code: reads `flow-catalog.md` and `system-setup.md` first; main journeys
+  come from the critical / important flows with the same names; personas from the L3 roles; a
+  need's maker is looked up in the setup map first and translated (REFERENCE §1 "Makers from the
+  setup map"); each Needs-setup entry becomes a cited Need row (so `journeys_check.py` sees it and
+  a tour of one journey films `J-00` first); `J-00` follows the setup order and holds only the
+  screen items those Needs point to, and writes `J-00 step N` back into the map. The fan-out brief
+  names the setup map.
+- `bmad:bpm` Create: the process list starts from the flow catalog (same names, lanes from roles,
+  gateways cite the setting behind them) and writes BP ids back; with no catalog it names the
+  processes and a later `bmad:setup-map` keeps those names.
+- `bmad:document-project` hand-off, `bmad:help` (router note, workflow map, entry points) point to
+  `bmad:setup-map` on existing code.
+
+### Changed: the next-step line says what to do, what comes out, and what to type
+- `hooks/scripts/suggest-next.sh` reads `skills/help/next-steps.tsv` (one plain line per skill,
+  English and Vietnamese: what the step does and the file it produces) and shows
+  "<what it does> · why now · type /<skill>". The Vietnamese line says what the step does and
+  what to type; the reason is shown by `/bmad:next`.
+- An output folder with notes only (brainstorm, research, audits) and no `config.yaml` /
+  `project-context.md` is not a BMAD project yet: `/bmad:init` is offered once as optional (in
+  English and Vietnamese), then the hook stays quiet, and replies no longer end with a
+  next-step line.
+- A folder with `config.yaml` but no `project-context.md` (init stopped half-way) says "finish
+  /bmad:init". A project with no track yet says "confirm the project size" instead of a broken
+  `/(confirm …)` command. Control characters are stripped before the JSON line, and the line is
+  no longer cut by bytes (which could split a Vietnamese letter).
+- `bmad:next` shows the same three parts (what / why now / what to type) from the same table.
+
 ## [0.46.1] — 2026-12-10
 
 - `config.yaml` template: `evidence.secrets` (`show` default: tour reports keep the login, passwords

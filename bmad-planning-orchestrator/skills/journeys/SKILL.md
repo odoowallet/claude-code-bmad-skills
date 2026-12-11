@@ -32,15 +32,19 @@ The same text runs from the idea to the release.
 
 ## Scope Law
 
-This skill reads the planning documents and writes `<output>/journeys.md`. It never writes
-tests, seed scripts or code, and never starts the app. The dev side (dev-runner) turns journeys
+This skill reads the planning documents and writes `<output>/journeys.md`, part files under
+`<output>/.local/journeys-parts/`, and, when `bmad:setup-map` ran, write-backs into its files: the
+Journey column of `flow-catalog.md`, `· J-00 step N` in a `system-setup.md` Made by, and a row for
+a need the map lacks. It never writes tests, seed scripts or code, and never starts the app.
+Broken or unfinished code is marked, never fixed ([reading-broken-code.md](${CLAUDE_PLUGIN_ROOT}/resources/reading-broken-code.md)). The dev side (dev-runner) turns journeys
 into E2E specs and tours.
 
 ## Inputs
 
 - `prd.md` (user stories and FRs) or `tech-spec.md`;
 - `EXPERIENCE.md` flows, when UX ran. Reuse its flows; do not invent different ones;
-- `business-processes/*.md` and `project-documentation.md` on an existing project;
+- `business-processes/*.md`, `project-documentation.md`, `system-setup.md` and `flow-catalog.md`
+  (`bmad:setup-map`) on an existing project;
 - a flow analysis someone already wrote (BA HTML / MD / JSON, SOP, workbook): run `bmad:bpm`
   **From doc** first, then read the `business-processes/` it writes. Never read the same document
   a second way here: one set of maps feeds journeys, PRD and stories;
@@ -52,6 +56,10 @@ The app already runs and nobody wrote down how people use it. Find the main flow
 code, read-only, and write them as journeys the user confirms.
 
 1. **Read what exists**, in this order:
+   - `flow-catalog.md` and `system-setup.md` (`bmad:setup-map`): the flows with their agreed
+     names, the roles, and the setup order. Run `bmad:setup-map` first when they are missing:
+     without it the setup journey only holds what some guard showed, and a tour can stop on a
+     setting nobody listed;
    - `business-processes/` (`bmad:bpm`): BPMN maps and their steps. Run `bmad:bpm` first
      when there are none and the code is more than a few screens (**From doc** when a flow
      analysis document exists). `as-documented` maps give the steps, rules and roles; the
@@ -60,22 +68,32 @@ code, read-only, and write them as journeys the user confirms.
    - front-end routes and menus (Glob / Grep the router, pages folder, nav config);
    - existing E2E specs (`e2e/`, `tests/`, `cypress/`): they often already walk a main flow;
    - seed / fixture / factory files and demo accounts: the demo data the journeys can reuse.
-2. **Propose the main flows.** Rank candidate journeys by how central they are: the BP
-   happy path that creates the core record (an order, a loan, a ticket) is `critical`;
-   approvals, refunds and reports come next. Show 3–7 with one line each and let the user
-   pick, rename and set priority.
+2. **Propose the main flows.** With a flow catalog, the candidates are its `critical` and
+   `important` flows, with the same names and priorities (the user already confirmed them);
+   write each journey's id into the catalog's Journey column. Without one, rank candidate
+   journeys by how central they are: the BP happy path that creates the core record (an order,
+   a loan, a ticket) is `critical`; approvals, refunds and reports come next. Show 3–7 with one
+   line each and let the user pick, rename and set priority.
 3. **Write each journey** as in Create step 3, with two differences:
    - every step's Screen is a route that exists, cited `[Source: path:line]` in an HTML
      comment after the row; a step you could not find in the code is marked `[Inference]`
-     and raised as a CQ;
+     and raised as a CQ; a step whose code is unfinished or whose trace broke is written as the
+     user would do it, with `[Broken: … · path:line]` in its comment, and the journey goes on
+     (the tour will show whether it really works);
+   - a `critical` journey: take the steps done outside the app from its BP map's "Outside the
+     system" lane; only when there is no BP map, ask once (a paper approval, a phone call) and add
+     them with Screen `—`;
    - the Data reuses records from the seed / fixtures (cite the file). Nothing there →
      invent realistic values and say "to create" in **Demo data**.
-4. **Needs and setup** (next section): derive them from the handlers of every step.
+4. **Needs and setup** (next section): derive them from the handlers of every step; with a
+   setup map, start the setup journey from it (Needs step 3).
 5. **Demo data and start.** Record the existing seed command and how the app starts
    (package.json / pixi tasks / README) in the Demo data line; offer to write `evidence.seed`
    in `config.yaml` (on the user's OK only).
 6. **Status line.** Write `**Status:** as-built (from code at commit <sha>)` under the title,
-   so later readers know these describe today's app, not a plan.
+   so later readers know these describe today's app, not a plan; `as-built (partial)` while a
+   step is `[Broken: …]`, with a `## Code findings` section listing what looked wrong (the user
+   may send some to `bmad:investigate`).
 7. Get the user's OK and log it as a decision, as in Create step 7.
 
 **Seeing it run:** a journey written from code can be played on the running app at once:
@@ -127,14 +145,26 @@ document already says. Method, kinds and table format: [REFERENCE.md §1](REFERE
    Each guard that can stop the step is a need (`people`, `records`, `state`, `outside`,
    `time`), in plain words, cited. No code: take them from BP maps, PRD rules and the source
    document.
-2. **Maker per need.**
+2. **Maker per need.** A setup map exists: look the need up there first and translate its
+   Made by with the table in [REFERENCE.md §1](REFERENCE.md) (`screen:` → `J-00 step N`,
+   `env:` → `outside: environment`, …). Otherwise, or when it is not there,
    `bash "${CLAUDE_PLUGIN_ROOT}/skills/journeys/scripts/prereq-discover.sh" --creates <Name>`
    lists where it is created. A person on a screen → a step of a **setup journey** (`J-00`,
    `Kind: setup`); seed / migration / import → `seed`; another journey → `J-NN`; an outside
    system → `outside: …`. Nothing found → a CQ (only now, and only that question).
 3. **Write the setup journey(s)** from the person-made needs, in dependency order, with the same
-   concrete data the main journeys use. They do not count toward the 3–7.
-4. **Personas** get a Scope column (where, what limit, approves what); people with no login
+   concrete data the main journeys use. They do not count toward the 3–7. With a setup map:
+   - each S-id in the journey's flow's **Needs setup** becomes a **Need row** of the journey:
+     the item in plain words, its kind (L2 / L6 → `records`, L3 / L4 → `people`, L0 / L5 →
+     `outside`, L1 → `records`), the translated maker, and the flow's why as Source. So
+     `journeys_check.py` sees it and a tour of that one journey films `J-00` first;
+   - `J-00` holds the `screen:` items those Needs point to, in the map's **Setup order**; the
+     map row gets `· J-00 step N` in its Made by. Items no flow needs stay out, so tours stay short;
+   - a secret item (password, token, key…) is never a `J-00` step: the tour cannot type it.
+     Its Need's maker is `outside: set by <who> (secret)`; a pure `runtime` item is never a step
+     either;
+   - a need found here that the map lacks → add the row to `system-setup.md` too.
+4. **Personas** come from the setup map's roles (L3) when it exists, and get a Scope column (where, what limit, approves what); people with no login
    (a walk-in customer) get a row too.
 
 ## Large projects: fan out, then merge
@@ -155,8 +185,11 @@ More than ~3 journeys on a large codebase: write them in parallel, one read-only
    numbers the main journeys, turns every raw maker into `J-00 step N` / `J-NN` / `seed (…)` /
    a CQ id, and names the branches. Fix each "unresolved maker" (add the missing setup step, or
    `--map "/route=J-00 step N"`), then re-run with `--write` and run `journeys_check.py`.
+5. **Code findings**: `journeys_assemble.py` moves each part's `### Code findings` and `### Notes`
+   into `.local/journeys-parts/_tails.md`; copy the findings rows into one `## Code findings`
+   section at the end of `journeys.md` (numbered again), and the notes into the CQs or the reply.
 
-
+## How the rest of the plan uses journeys
 
 - **Stories** (`bmad:epics-and-stories`):
   - Each story carries `**Journey:** J-01 steps 2–3` (or `none`).
@@ -186,8 +219,9 @@ folder. Test titles, file names and PR text use the journey's title and slug onl
 
 ## Update / Validate
 
-- **Update**: change the steps, data or branches. Re-run the coverage check and tell the user
-  which stories it affects (`bmad:correct-course` if they are already ready-for-dev).
+- **Update**: change the steps, data or branches; on journeys written From code, re-trace the
+  `[Broken: …]` steps first (the Status says `(partial)`). Re-run the coverage check and tell the
+  user which stories it affects (`bmad:correct-course` if they are already ready-for-dev).
 - **Validate**: delegate to the `readiness-auditor` agent (domain `artifact`). Check:
   - every step names a screen;
   - the data is concrete;
@@ -200,7 +234,8 @@ folder. Test titles, file names and PR text use the journey's title and slug onl
 
 ## Next
 
-After **From code**: `/dev-runner:tour` (dev tab) to film the journeys on the running app;
+After **From code**: run `setup_check.py` (`bmad:setup-map`) when a setup map exists, then
+`/dev-runner:tour` (dev tab) to film the journeys on the running app;
 then the normal path (PRD or tech-spec for new work, `bmad:architecture`, stories).
 
 Recommend `bmad:architecture`, or `bmad:epics-and-stories` on Quick Flow. Mention the Demo

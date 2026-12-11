@@ -50,6 +50,7 @@ This file maps every skill in the BMAD Planning & Orchestrator plugin to its ups
 | `bmad:consolidate` | *(extension — no direct upstream skill)* | Cross-phase / post-epic hygiene | Read-only scan of redundant migrations and tests → `consolidation/consolidation-plan.md` (CF-NN, user-decided migration cut-off, Approved removals) → cleanup stories in their own batch with a before/after verification contract; Pre-release collapse of a batch's unreleased migrations; Verify compares the dev tool's reports; never edits, migrates or runs tests |
 | `bmad:retrospective` | `bmad-retrospective` | Cross-phase / post-epic (SM) | Epic retrospective from planning-side evidence only; sourced L-NNN lessons in `lessons-learned.md` (observed → promoted → retired); human-gated promotion with a D-ID; feeds L-IDs into next-epic stories. L-ID ledger adapted from bmad-swarm |
 | `bmad:night` | *(extension — adapts bmad-swarm's `/sleep` night mode to planning only)* | Cross-phase runtime | Unattended planning behind a fail-closed floor hook (edits only inside the output folder; no code / tests / git writes / ready-for-dev); Night Ladder fork / propose / park; deterministic morning report |
+| `bmad:setup-map` | *(extension — brownfield analysis; builds on `bmad-document-project`)* | Phase 1: Analysis (brownfield) | Read-only scan → `system-setup.md` (seven setup layers in order, each item with a maker, roles × permissions, settings that change a flow; env variable names only) and `flow-catalog.md` (business flows named in the users' words, F-ids reused by bpm / journeys / tours); `setup-discover.sh` + `setup_check.py` |
 | `bmad:bpm` | *(extension — analysis phase, Mary the Business Analyst; builds on `bmad-document-project`)* | Phase 1: Analysis (brownfield) / Phase 2–3 (to-be) | Read-only scan → annotated business-process maps: BPMN 2.0 processes with pools / lanes (BP, `.bpmn` + browser viewer), entity lifecycles as D2 state diagrams (LC), integrations as D2 sequence diagrams (INT), each with a Mermaid fallback; numbered steps with plain-language explanations, cited to code; business rules (BR-NN), exceptions, gap table vs PRD / SDD; From doc imports an existing flow analysis document as `as-documented` maps; `bpm-discover.sh` + `bpmn_build.py` + `bpm_check.py` |
 | `bmad:adopt-sdd` | *(extension — builds on upstream `bmad-document-project`)* | Phase 1–4: Brownfield adoption | Brings existing SDD specs / plans / tasks (spec-kit, Kiro, OpenSpec, Taskmaster, home-grown) under the BMAD plan as a cited source: `sdd-map.md`, adopted FR / ADR / stories, CQs for gaps, `sdd_sync.py` coverage and optional status write-back to SDD task markers; SDD content stays read-only |
 | `bmad:builder` | `bmad-bmb-builder` | Meta / tooling | Scaffolds and validates new planning/orchestration skills for this plugin; enforces scope law |
@@ -61,7 +62,7 @@ This file maps every skill in the BMAD Planning & Orchestrator plugin to its ups
 ```
 Phase 1: Analysis (optional)
   bmad:product-brief, bmad:research, bmad:brainstorm,
-  bmad:document-project, bmad:bpm, bmad:adopt-sdd (brownfield), bmad:prfaq, bmad:spec
+  bmad:document-project, bmad:setup-map, bmad:bpm, bmad:adopt-sdd (brownfield), bmad:prfaq, bmad:spec
 
 Phase 2: Planning (required)
   Quick Flow:     bmad:tech-spec

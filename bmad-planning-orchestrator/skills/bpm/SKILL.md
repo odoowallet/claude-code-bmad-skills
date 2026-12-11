@@ -41,8 +41,11 @@ it, and shows where it differs from the plan.
 
 Planning only. Read code with Read / Grep / Glob and the read-only discovery script.
 Never run, build, test, or edit code. Never "fix" a gap you find — record it (CQ, claim,
-or a to-be proposal). Output goes only to `{outputFolder}/business-processes/` (and, in From
-doc, an unchanged copy of the source under `{outputFolder}/sources/`).
+or a to-be proposal). Output goes only to `{outputFolder}/business-processes/`, part files under
+`{outputFolder}/.local/bpm-parts/`, the BP column of `flow-catalog.md` when `bmad:setup-map` ran,
+and (in From doc) an unchanged copy of the source under `{outputFolder}/sources/`. Broken or
+unfinished code is marked and skipped, never fixed:
+[reading-broken-code.md](${CLAUDE_PLUGIN_ROOT}/resources/reading-broken-code.md).
 
 ## Inputs
 
@@ -91,13 +94,23 @@ Use TodoWrite with these steps.
 2. **Agree the process list with the user.** Group entry points into business processes
    (e.g. "Place order", "Approve order", "Refund"), entities with a lifecycle (Order,
    Invoice), and integrations (Payment gateway, ERP). Propose IDs and names; the user
-   trims or renames. Big codebase → fan out one read-only subagent per module/process,
-   each returning the steps table for its process with citations.
+   trims or renames. A `flow-catalog.md` (`bmad:setup-map`) exists: start from its flows and
+   keep their names (no second naming round), take lanes from its L3 roles in
+   `system-setup.md`, cite the L5 setting behind a gateway, and write each BP id into the
+   catalog's BP column. No catalog yet: name the processes here; a later `bmad:setup-map`
+   keeps these names. Big codebase → fan out one read-only subagent per module/process,
+   each with a reading budget, writing its steps table with citations to
+   `{outputFolder}/.local/bpm-parts/<process>.md` at once (a lost session loses one process).
 3. **Trace each process** from its trigger to every end state: actors (lanes), numbered
    steps, decisions with their **business rule** (thresholds, roles, time limits), data
    read/written, state changes, external calls, exception paths (failure, cancel,
    timeout, retry, compensation), SLAs / timers. Cite every step `[Source: path:line]`;
-   anything not visible in code or docs is `[Inference]`.
+   anything not visible in code or docs is `[Inference]`. A step whose code is unfinished,
+   missing or impossible to follow (dynamic dispatch: see the guide's §4) is drawn as the business
+   would do it with `[Broken: … · path:line]` in Source; the map's Status becomes
+   `as-is (partial)` and what looked wrong goes under `## Code findings`. Never stop on one
+   process: move to the next. For a `critical` process, ask once about steps done outside the
+   app and draw them in an "Outside the system" lane.
 4. **Draw** with the templates. BP: write the **BPMN model** (JSON at the end of the BP
    file: lanes = actors, participants = external systems, typed tasks, gateways with
    labeled branches, boundary events for exceptions / timeouts, message flows), then
@@ -119,6 +132,8 @@ Use TodoWrite with these steps.
      commit with the file(s) (`resources/claims-table.md`).
    - Rule missing from the PRD → propose an FR (do not edit the PRD without the user).
    - Sensitive data / trust boundary crossed → note for `bmad:threat-model`.
+   - Code findings (suspected defects) → shown to the user at the end; `bmad:investigate`
+     only for the ones the user picks. Update re-traces `partial` maps first.
    - Decision taken while mapping (scope, naming) → D-ID.
 8. **Index.** Fill `index.md`: landscape diagram (processes and how they hand off), the
    process × module × FR matrix, and a glossary of business terms used in the maps.

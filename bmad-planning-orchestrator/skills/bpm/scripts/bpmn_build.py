@@ -2,7 +2,7 @@
 """BMAD Planning & Orchestrator — BPMN 2.0 builder for business-process maps.
 
 Usage (from the project root, or with CLAUDE_PROJECT_DIR set):
-  python3 -I bpmn_build.py [BP-file-or-folder ...]   default: <output>/business-processes/
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/bpm/scripts/bpmn_build.py" [BP-file-or-folder ...]   default: <output>/business-processes/
 
 For every BP-*.md that holds a "## BPMN model" ```json block, writes next to it:
   BP-NNN-<slug>.bpmn     BPMN 2.0 XML with diagram layout (BPMNDI), opens in Camunda
