@@ -76,8 +76,14 @@ module here) and a part file under `.local/setup-parts/` (REFERENCE §3).
 2. **Write the setup items** in `system-setup.md` from `templates/system-setup.template.md`, one
    row per thing that must be set (layers and what counts: [REFERENCE.md §1](REFERENCE.md)):
    - **L0** how each app starts (command, URL, services) and the env variable names; take what
-     `project-documentation.md` already says and cite it, scan only what it lacks;
-   - **L1** first admin / install / migrations / seed; **L2** organization;
+     `project-documentation.md` already says and cite it, scan only what it lacks; also **the UI
+     language**: which languages each app has, how a person switches (a menu, a profile setting,
+     a cookie / localStorage key; cite the i18n setup) and how complete each translation is;
+   - **L1** first admin / install / migrations / seed; **L2** organization. Mark the L1 items that
+     have **no screen** (the first admin, a first legal record loaded by a command): together they
+     are the **bootstrap**, the smallest start a user guide films from. Offer to record that command
+     as `evidence.bootstrap` (and the language switch as `evidence.ui_language`, the locale as
+     `evidence.ui_locale`) in config.yaml; the seed stays `evidence.seed` for test runs;
    - **L3** roles: the role × permission matrix, grouped by module
      (`bash "${CLAUDE_PLUGIN_ROOT}/skills/journeys/scripts/prereq-discover.sh" --grants <role>`
      shows who grants what);
@@ -150,7 +156,9 @@ apply fixes only after the user agrees.
 - **`/dev-runner:tour`** (dev tab) films `J-00` before any journey whose Needs point at it, then
   the journey, with a video and a screenshot per step. Secrets are never written into journeys,
   so the tour cannot type them: a secret item is a Need made by `outside: set by <who> (secret)`
-  (never a `J-00` step), which the person who holds it sets before filming.
+  (never a `J-00` step), which the person who holds it sets before filming. `--guide` films the
+  user guide from the **bootstrap** only (never the seed), so every screen item of the map is shown
+  being made, in the app's UI language.
 
 ## Plain mode
 

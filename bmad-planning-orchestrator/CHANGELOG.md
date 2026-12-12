@@ -4,6 +4,38 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.48.0] — 2026-12-12
+
+Tracks BMAD Method v6.x (no upstream change).
+
+### Added: one project map, BA documents checked against the code, BPMN drawn without overlaps
+- `scripts/project_map.py` writes `<output>/map.html` (self-contained): the phases in order, the
+  roles and the journey steps each one acts in, then per flow / journey its BP / LC / INT maps, its
+  steps (linked to the user guide, `guide.html#slug/n`, when it exists) and the setup items it needs
+  with their makers, with links both ways. It lists the mismatches it finds: a flow with no map or
+  no journey, a map no journey uses, a Need with no maker, the BA notes per flow. `bmad:bpm` runs it
+  at the end of Create / Update.
+- `bmad:bpm` **BA compare** intent + `skills/bpm/scripts/ba_overlay.py`: notes on the BA documents
+  without editing them (`ba-compare/ba-notes.json` → `ba-compare/index.html`). Each note quotes the
+  BA text, says what the code does (file:line), its kind (missing / extra / differs: rule, number,
+  order, role / matches) and severity (money, compliance, permissions first), and **why** only from
+  a recorded source (commit, story, D-ID, CQ, comment, issue); none → "no recorded reason found".
+  Important differences become CQs; who is right stays with the user. Quotes that no longer match
+  are listed as moved or changed.
+- `bmad:bpm` viewer: `bpmn-viewer.html` draws the maps itself as SVG swimlanes (no CDN, works from
+  file://). Boxes are sized from their text, labels wrap, edge labels get their own place, loops go
+  around lanes; the `.bpmn` gets the same layout, so Camunda shows it too. `bpm_check.py` reports
+  any two boxes that overlap. The bpmn-js view stays as an option.
+- `bmad:journeys`: steps double as a user guide. One person, one screen, one action per step; a
+  step done for many records is written once with a `**Repeat step N:**` table; a **Say** column
+  (5th) holds the guide's voice-over line; `## Pronunciation` fixes how abbreviations are read; a
+  seed shortcut is never written as a step's result; the Start line says how to switch the app's
+  language. `journeys_check.py` flags steps that are too long or name 3+ people, and steps leaning
+  on the seed; it ignores Repeat tables when counting steps.
+- `bmad:setup-map`: L0 records the app's UI languages and how to switch them; L1 marks the items
+  with no screen (the **bootstrap** a user guide starts from) and offers `evidence.bootstrap`,
+  `evidence.ui_language`, `evidence.ui_locale`.
+
 ## [0.47.0] — 2026-12-11
 
 ### Added: `bmad:setup-map` — what must be set up first, and the flows named

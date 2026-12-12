@@ -7,7 +7,8 @@ Usage (from the project root, or with CLAUDE_PROJECT_DIR set):
 Checks every BP-*.md / LC-*.md / INT-*.md:
   - header has Status (as-is / as-documented / to-be) and a "Mapped at" commit
   - BP: a "## BPMN model" JSON block that is structurally sound (bpmn_build.validate: lanes,
-        ids, reachable nodes, end events, labeled gateway branches, message ends); every
+        ids, reachable nodes, end events, labeled gateway branches, message ends) and whose computed
+        layout has no overlapping node / label boxes; every
         step number "n" has a Steps row and vice versa; every X-boundary has an Exceptions
         row; the generated .bpmn exists and is not older than the .md
   - LC / INT: a ```d2 block (main diagram) and a ```mermaid block (fallback for GitHub) of the
@@ -115,6 +116,11 @@ def check_file(path):
             return name, issues
         issues += ["BPMN model: " + e for e in bpmn_build.validate(model)]
         nodes = model.get("nodes", [])
+        if not bpmn_build.validate(model):
+            try:
+                issues += ["layout: " + o for o in bpmn_build.overlaps(bpmn_build.layout(model))]
+            except Exception as e:      # a model the layout cannot place is a model problem, not a crash
+                issues.append("layout failed: %s" % e)
         if len(nodes) > 30:
             issues.append("BPMN model has %d nodes — split into sub-processes (call nodes)" % len(nodes))
         nums = {str(n["n"]) for n in nodes if n.get("n")}

@@ -36,6 +36,56 @@ def out_dir():
     return os.path.join(ROOT, "bmad-output")
 
 
+REPEAT_HEAD = re.compile(r"^\s*[-*]?\s*\*\*(?:Repeat step|Lặp lại bước)\s+(\d+)[^*]*\*\*:?\s*(.*)$", re.M | re.I)
+
+
+def parse_repeats(body):
+    """`**Repeat step N:** note` + the table under it → ({N: rows}, body without those blocks).
+    Same rule as dev-runner's evidence.py (kept in sync by hand)."""
+    out, cut = {}, []
+    for m in REPEAT_HEAD.finditer(body):
+        lines, used = [], 0
+        for ln in body[m.end():].splitlines(keepends=True):
+            if not ln.strip():
+                if lines:
+                    break
+                used += len(ln)
+                continue
+            if not ln.lstrip().startswith("|"):
+                break
+            used += len(ln)
+            lines.append(ln)
+        rows = [ln for ln in lines if not re.match(r"^\s*\|[\s:|-]+\|\s*$", ln)]
+        out[int(m.group(1))] = max(0, len(rows) - 1)
+        cut.append((m.start(), m.end() + used))
+    for a, b in reversed(cut):
+        body = body[:a] + body[b:]
+    return out, body
+
+
+def check_guide(journeys):
+    """Steps a person can follow in a guide: one person, one screen, one action; a step repeated for many
+    records is written once with a Repeat table; a seed shortcut is never a step's result.
+    → (concerns, info)."""
+    soft, info = [], []
+    nosay = 0
+    for j in journeys:
+        names = [p.split()[-1] for p in re.split(r"[,;]\s*", re.sub(r"<!--.*?-->", "", j.get("persona") or "")) if p.split()]
+        for s in j["steps"]:
+            who = {n for n in names if re.search(r"(?<!\w)" + re.escape(n) + r"(?!\w)", s["do"])}
+            if len(who) >= 3 or len(s["do"]) > 220:
+                soft.append(f"{j['id']} step {s['n']}: too much for one step ({len(who)} person(s), {len(s['do'])} characters):"
+                            " split it (one person, one screen, one action) or write it once with a **Repeat step "
+                            f"{s['n']}:** table")
+            if re.search(r"(?i)\bseed\b|seed sẵn|cấp sẵn|màn (?:này )?trống", s["expect"] + " " + s["do"]):
+                soft.append(f"{j['id']} step {s['n']}: a seed shortcut is written into the step; a step says what a person does"
+                            " and sees. Put the shortcut on the Demo data line")
+            nosay += not s.get("say")
+    if nosay:
+        info.append(f"guide: {nosay} step(s) have no Say line (the voice-over of the user guide; a draft is read from the step)")
+    return soft, info
+
+
 def parse_journeys(text):
     """journeys.md → [{id, title, slug, persona, priority, start, data, steps: [{n, do, expect, screen}], branches}]"""
     out = []
@@ -47,10 +97,12 @@ def parse_journeys(text):
         def field(name):
             m = re.search(r"^\s*-\s*\*\*" + name + r":\*\*\s*(.+)$", body, re.M)
             return re.sub(r"<!--.*?-->", "", m.group(1)).strip() if m else ""
+        repeats, plain = parse_repeats(body)   # a Repeat table's rows are data, not steps
         steps = []
-        for row in re.finditer(r"^\|\s*(\d+)\s*\|([^|]*)\|([^|]*)\|([^|]*)\|", body, re.M):
+        for row in re.finditer(r"^\|\s*(\d+)\s*\|([^|\n]*)\|([^|\n]*)\|([^|\n]*)\|(?:([^|\n]*)\|)?", plain, re.M):
             steps.append({"n": int(row.group(1)), "do": row.group(2).strip(), "expect": row.group(3).strip(),
-                          "screen": row.group(4).strip().strip("`")})
+                          "screen": row.group(4).strip().strip("`"), "say": (row.group(5) or "").strip(),
+                          "repeat": repeats.get(int(row.group(1)))})
         needs = []
         nm = re.search(r"\*\*Needs:?\*\*:?\s*\n(.*?)(?=^\s*\|\s*#\s*\||^##\s|^\s*-\s*\*\*|\Z)", body, re.S | re.M)
         for row in re.finditer(r"^\|([^|\n]*)\|([^|\n]*)\|([^|\n]*)\|([^|\n]*)\|", nm.group(1) if nm else "", re.M):
@@ -165,6 +217,8 @@ def main():
     jtext = open(jf, encoding="utf-8").read()
     journeys = parse_journeys(jtext)
     need_hard, need_soft, need_edges = check_needs(journeys, jtext, seed_cmd())
+    guide_soft, guide_info = check_guide(journeys)
+    need_soft += guide_soft
     broken = len(re.findall(r"\[Broken:", jtext))
     if broken:
         if not re.search(r"^##\s+Code findings", jtext, re.M):
@@ -204,7 +258,8 @@ def main():
                        "uncovered_steps": gaps, "e2e_planned_in": planned,
                        "stories": sorted({x for (jid, _), v in cover.items() if jid == j["id"] for x in v})})
     if "--json" in sys.argv:
-        print(json.dumps({"journeys": report, "problems": bad, "needs_fail": need_hard, "needs_concerns": need_soft},
+        print(json.dumps({"journeys": report, "problems": bad, "needs_fail": need_hard, "needs_concerns": need_soft,
+                          "info": guide_info},
                          ensure_ascii=False, indent=2))
     else:
         print(f"{len(journeys)} journey(s), {len(stories)} story file(s)")
@@ -219,6 +274,8 @@ def main():
             print("✗ " + b)
         for b in need_soft:
             print("! " + b)
+        for b in guide_info:
+            print("· " + b)
         if not stories:
             print("(no stories yet: coverage is checked once epics-and-stories has run)")
     return 1 if fail or need_hard else (2 if concern or bad or need_soft else 0)

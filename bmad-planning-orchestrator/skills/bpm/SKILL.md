@@ -23,7 +23,7 @@ description: |
   luồng nghiệp vụ vào" → From doc.
 
   Intents: Create (scan + draw), From doc, Update (re-scan changed areas), Validate, To-be
-  (target process for new work). Plans only — reads code, never writes or runs it.
+  (target process for new work), BA compare (BA documents vs code, as notes over the unchanged documents). Plans only — reads code, never writes or runs it.
 effort: medium
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, TodoWrite, Agent
 ---
@@ -41,7 +41,7 @@ it, and shows where it differs from the plan.
 
 Planning only. Read code with Read / Grep / Glob and the read-only discovery script.
 Never run, build, test, or edit code. Never "fix" a gap you find — record it (CQ, claim,
-or a to-be proposal). Output goes only to `{outputFolder}/business-processes/`, part files under
+or a to-be proposal). Output goes only to `{outputFolder}/business-processes/`, `{outputFolder}/ba-compare/`, `{outputFolder}/map.html`, part files under
 `{outputFolder}/.local/bpm-parts/`, the BP column of `flow-catalog.md` when `bmad:setup-map` ran,
 and (in From doc) an unchanged copy of the source under `{outputFolder}/sources/`. Broken or
 unfinished code is marked and skipped, never fixed:
@@ -64,8 +64,8 @@ unfinished code is marked and skipped, never fixed:
   index.md                     ← process landscape, process × module × FR matrix, glossary
   BP-NNN-<slug>.md             ← one business process (steps table + rules + exceptions + BPMN model)
   BP-NNN-<slug>.bpmn           ← BPMN 2.0 XML generated from the model (never edited by hand)
-  bpmn-viewer.html             ← every diagram in one browser page: BPMN (click a step for its
-                                 explanation), D2 lifecycles / integrations / landscape
+  bpmn-viewer.html             ← every diagram in one browser page: BPMN drawn as swimlanes, offline
+                                 (click a step for its explanation), D2 lifecycles / integrations / landscape
   LC-NNN-<entity>.md           ← one entity lifecycle (D2 state diagram + Mermaid fallback + transitions table)
   INT-NNN-<slug>.md            ← one integration (D2 sequence diagram + Mermaid fallback + messages table)
 ```
@@ -75,7 +75,8 @@ choice, D2 + Mermaid for LC / INT, numbering, size limits): [REFERENCE.md](REFER
 
 **Why BPMN for processes:** developers and BAs open the same `.bpmn` in standard tools
 (Camunda Modeler, the VS Code "BPMN Editor" extension, demo.bpmn.io) or in
-`bpmn-viewer.html`; each element carries its plain-language explanation, rule and source
+`bpmn-viewer.html` (drawn by the page itself, no internet; long labels wrap and boxes grow to fit,
+so text never overlaps; `bpm_check.py` reports any overlap); each element carries its plain-language explanation, rule and source
 as BPMN documentation. Lifecycles, integrations and the landscape are drawn in **D2**
 (BPMN has no state machine; sequence diagrams show message order better; D2 lays them out
 more cleanly than Mermaid), each followed by a **Mermaid fallback** with the same states /
@@ -142,6 +143,9 @@ Use TodoWrite with these steps.
    `.bpmn` not stale), then Validate. Tell the user how to open the result:
    `bpmn_build.py --serve` (prints a localhost link; D2 renders) or `bpmn-viewer.html` in a
    browser (D2 falls back to Mermaid), or a `.bpmn` in Camunda Modeler / VS Code "BPMN Editor".
+10. **Project map.** `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/project_map.py"`
+    writes `{outputFolder}/map.html`: one page linking phases, flows, journeys, maps, setup items
+    ([REFERENCE.md §8](REFERENCE.md)). Run it again after Update. Tell the user the path.
 
 **Existing Mermaid-only LC / INT maps** (made before D2): on "chuyển sang D2" / "convert to
 D2", write the D2 block from each Mermaid block (same state IDs, same `T#` / message
@@ -186,6 +190,27 @@ the code (if any) is only compared with it. Mapping rules: [REFERENCE.md §7](RE
 journeys with concrete data. Flows the document marks as groundwork (master data, opening a
 period, granting access, receiving stock) are the makers of the journeys' Needs: they become
 setup journeys. Keep their BRs, so the setup steps carry the same rules.
+
+## BA compare (BA documents vs the code)
+
+The BA wrote requirements in markdown, often in another repo. Show where the code differs, on the
+BA text itself, without touching it. The BA files are a cited source: never edit, reformat or
+"fix" them. Output: `{outputFolder}/ba-compare/ba-notes.json` + `index.html`.
+
+1. Ask where the BA folder is (`ba_root`); list its files; agree the scope (a folder, a module).
+2. Read BA text, then the code for it. Money, compliance and permissions first (severity high);
+   wording-only differences go in ONE low note per section.
+3. One note per difference: an exact **quote** from the BA text (never line numbers), the file,
+   `kind`, `severity`, code `file:line`, what the code does. Why it differs: `git log -S` /
+   `git blame` on the code, then commits, stories, D-IDs, CQs, comments. Found → `why.evidence`.
+   Not found → `why.none`, shown as "no recorded reason found". Never invent a reason.
+   Never decide who is right: raise a `bmad:cq` per important difference and put its id in `cq`.
+4. Write the notes, then
+   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/bpm/scripts/ba_overlay.py"`.
+   Quotes no longer found are listed as "quote moved or changed": re-read, fix the quote.
+   Then run `project_map.py` so the map shows the note counts per flow.
+
+Note fields, schema example and the severity / kind rules: [REFERENCE.md §9](REFERENCE.md).
 
 ## Update
 
