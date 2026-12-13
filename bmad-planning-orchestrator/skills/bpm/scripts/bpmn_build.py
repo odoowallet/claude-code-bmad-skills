@@ -817,7 +817,7 @@ def build_xml(text, declaration=True):
             if n.get("interrupting") is False:
                 attrs += ' cancelActivity="false"'
         x.append('    <bpmn:%s %s>' % (tag, attrs))
-        doc = n.get("doc") or docs.get(n.get("n") or n["id"])
+        doc = n.get("doc") or docs.get(str(n["n"]) if n.get("n") is not None else n["id"])
         if doc:
             x.append('      <bpmn:documentation>%s</bpmn:documentation>' % esc(doc))
         for fid in inc.get(n["id"], []):
@@ -1206,10 +1206,12 @@ async function showAlt() {
   if (!altOn || !cur) return;
   try {
     if (!window.BpmnJS) await loadScript('__CDN__');
-    if (!viewer) viewer = new BpmnJS({ container: '#canvas' });
-    viewer.get('eventBus').on('element.click', e => { const bo = e.element.businessObject || {};
-      $('t').textContent = bo.name || bo.id || 'Details'; const doc = (bo.documentation || []).map(x => x.text).join('\n');
-      $('d').textContent = doc || 'No explanation recorded for this element.'; });
+    if (!viewer) {
+      viewer = new BpmnJS({ container: '#canvas' });
+      viewer.get('eventBus').on('element.click', e => { const bo = e.element.businessObject || {};
+        $('t').textContent = bo.name || bo.id || 'Details'; const doc = (bo.documentation || []).map(x => x.text).join('\n');
+        $('d').textContent = doc || 'No explanation recorded for this element.'; });
+    }
     await viewer.importXML(cur.xml); viewer.get('canvas').zoom('fit-viewport');
   } catch (err) { canvas.innerHTML = '<div id="err">bpmn-js view failed: ' + err.message + '</div>'; }
 }
@@ -1273,6 +1275,11 @@ async function show(i) {
   download(svg || d.d2 || d.mermaid, d.file.replace(/\.md$/, '.svg'), 'image/svg+xml');
 }
 pick.onchange = () => show(+pick.value);
+const openFromHash = () => {
+  const idx = DIAGRAMS.findIndex(d => encodeURIComponent(d.file) === location.hash.slice(1));
+  if (idx >= 0 && (!cur || cur.file !== DIAGRAMS[idx].file)) { pick.value = idx; show(idx); }
+};
+window.addEventListener('hashchange', openFromHash);
 const start = Math.max(0, DIAGRAMS.findIndex(d => encodeURIComponent(d.file) === location.hash.slice(1)));
 pick.value = start;
 if (DIAGRAMS.length) show(start);

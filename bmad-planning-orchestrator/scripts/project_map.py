@@ -35,17 +35,31 @@ def plain(s):
 def output_folder(args):
     if args.output:
         return args.output
-    cfg = args.config or "config.yaml"
-    for cand in (cfg, os.path.join(os.environ.get("CLAUDE_PROJECT_DIR", "."), cfg),
-                 os.path.join(os.environ.get("CLAUDE_PROJECT_DIR", "."), ".claude", "bmad", "config.yaml")):
-        m = re.search(r"^output_folder:\s*[\"']?([^\"'#\n]+?)[\"']?\s*(?:#.*)?$", read(cand), re.M)
+    import glob as _g
+    proj = os.environ.get("CLAUDE_PROJECT_DIR", ".")
+    cands = []
+    if args.config:
+        cands += [args.config, os.path.join(proj, args.config)]
+    for base in (os.getcwd(), proj):
+        cands += [os.path.join(base, "bmad-output", "config.yaml"),
+                  os.path.join(base, "config.yaml"),
+                  os.path.join(base, ".claude", "bmad", "config.yaml")]
+        cands += sorted(_g.glob(os.path.join(base, "*", "config.yaml")))
+    seen = set()
+    for cand in cands:
+        ap = os.path.abspath(cand)
+        if ap in seen or not os.path.isfile(ap):
+            continue
+        seen.add(ap)
+        m = re.search(r"^\s*output_folder:\s*[\"']?([^\"'#\n]+?)[\"']?\s*(?:#.*)?$", read(ap), re.M)
         if m:
-            base = os.path.dirname(os.path.abspath(cand))
-            p = m.group(1).strip()
-            for b in (os.getcwd(), base, os.environ.get("CLAUDE_PROJECT_DIR", ".")):
+            p = re.sub(r"^\{project-root\}/?", "", m.group(1).strip())
+            if os.path.isabs(p):
+                return p
+            for b in (os.getcwd(), proj, os.path.dirname(ap)):
                 if os.path.isdir(os.path.join(b, p)):
                     return os.path.join(b, p)
-            return os.path.join(base, p)
+            return os.path.join(proj, p)
     return "bmad-output"
 
 
@@ -63,6 +77,32 @@ def table_rows(text):
 
 # ---------- parsers ----------
 
+REPEAT_HEAD = re.compile(r"^\s*[-*]?\s*\*\*(?:Repeat step|Lặp lại bước)\s+\d+[^*]*\*\*:?.*$", re.M | re.I)
+
+
+def strip_repeats(body):
+    """Remove `**Repeat step N:**` tables so their data rows are never mistaken for journey steps."""
+    cut = []
+    for m in REPEAT_HEAD.finditer(body):
+        tail = body[m.end():]
+        seen_tbl, used = False, 0
+        for ln in tail.splitlines(keepends=True):
+            if not ln.strip():
+                if seen_tbl:
+                    break
+                used += len(ln)
+                continue
+            if not ln.lstrip().startswith("|"):
+                break
+            seen_tbl = True
+            used += len(ln)
+        cut.append((m.start(), m.end() + used))
+    out = body
+    for a, b in reversed(cut):
+        out = out[:a] + out[b:]
+    return out
+
+
 def parse_journeys(text):
     out = []
     parts = re.split(r"^##\s+(J-\d+)\s*·\s*(.+)$", text, flags=re.M)
@@ -70,17 +110,20 @@ def parse_journeys(text):
         jid, title, body = parts[i], parts[i + 1].strip(), parts[i + 2]
         body = re.split(r"^##\s", body, maxsplit=1, flags=re.M)[0]
 
-        def field(name):
-            m = re.search(r"^\s*-\s*\*\*" + name + r":\*\*\s*(.+)$", body, re.M)
-            return plain(m.group(1)) if m else ""
-        nm = re.search(r"\*\*Needs:?\*\*:?\s*\n(.*?)(?=^\s*\|\s*#\s*\||^##\s|^\s*-\s*\*\*|\Z)", body, re.S | re.M)
+        def field(*names):
+            for name in names:
+                m = re.search(r"^\s*-\s*\*\*" + name + r":\*\*\s*(.+)$", body, re.M | re.I)
+                if m:
+                    return plain(m.group(1))
+            return ""
+        nm = re.search(r"\*\*(?:Needs|Cần có trước):?\*\*:?\s*\n(.*?)(?=^\s*\|\s*(?:#|Bước|STT)\s*\||^##\s|^\s*-\s*\*\*|\Z)", body, re.S | re.M | re.I)
         needs = []
         for c in table_rows(nm.group(1) if nm else ""):
-            if len(c) >= 3 and c[0].lower() != "need":
+            if len(c) >= 3 and c[0].lower() not in ("need", "cần có", "cần có trước"):
                 needs.append({"need": plain(c[0]), "by": plain(c[2]), "s": S_ID.findall(" ".join(c)),
                               "made_j": [x for x in J_ID.findall(c[2])]})
         steps = []
-        lines = body.splitlines()
+        lines = strip_repeats(body).splitlines()
         for k, ln in enumerate(lines):
             m = re.match(r"^\|\s*(\d+)\s*\|([^|]*)\|([^|]*)\|([^|]*)\|", ln)
             if m and not any(s["n"] == int(m.group(1)) for s in steps):
@@ -88,7 +131,7 @@ def parse_journeys(text):
                 steps.append({"n": int(m.group(1)), "do": plain(m.group(2)), "shows": plain(m.group(3)),
                               "screen": plain(m.group(4)), "bp": sorted(set(BP_ID.findall(ln + " " + note)))})
         out.append({"id": jid, "title": plain(title), "slug": slug(field("Slug") or title),
-                    "kind": (field("Kind") or "main").split()[0].lower(), "persona": field("Persona"),
+                    "kind": (field("Kind", "Loại") or "main").split()[0].lower(), "persona": field("Persona", "Nhân vật", "Vai trò"),
                     "needs": needs, "steps": steps, "bp": sorted(set(BP_ID.findall(body)))})
     return out
 
@@ -114,26 +157,31 @@ def parse_catalog(text):
         return ""
     out = []
     for r in rows[rows.index(head) + 1:]:
-        if re.match(r"^F-\d+", r[0]):
-            out.append({"id": r[0], "name": plain(g(r, "flow")), "group": plain(g(r, "module", "group")),
-                        "actor": plain(g(r, "actor")), "s": S_ID.findall(g(r, "needs setup")),
-                        "bp": sorted(set(BP_ID.findall(g(r, "bp")))), "j": J_ID.findall(g(r, "journey"))})
+        fid = plain(r[0])
+        if re.match(r"^F-\d+", fid):
+            out.append({"id": fid, "name": plain(g(r, "flow", "luồng")), "group": plain(g(r, "module", "group", "phân hệ")),
+                        "actor": plain(g(r, "actor", "vai trò")), "s": S_ID.findall(g(r, "needs setup", "cần setup")),
+                        "bp": sorted(set(BP_ID.findall(g(r, "bp")))), "j": J_ID.findall(g(r, "journey", "hành trình"))})
     return out
 
 
 def parse_setup(text):
     rows = table_rows(text)
-    head = next((r for r in rows if r and r[0].lower() == "id" and len(r) > 3), None)
+    head = next((r for r in rows if r and plain(r[0]).lower() == "id" and len(r) > 3), None)
     if not head:
         return {}
-    col = {h.lower(): i for i, h in enumerate(head)}
+    col = {plain(h).lower(): i for i, h in enumerate(head)}
     out = {}
     for r in rows[rows.index(head) + 1:]:
-        if re.match(r"^S-\d+$", r[0]):
-            def g(n):
-                return r[col[n]] if n in col and col[n] < len(r) else ""
-            out[r[0]] = {"layer": plain(g("layer")), "what": plain(g("what must be set")) or plain(r[2] if len(r) > 2 else ""),
-                         "maker": plain(g("made by")), "flows": re.findall(r"F-\d+", g("affects flows"))}
+        sid = plain(r[0])
+        if re.match(r"^S-\d+$", sid):
+            def g(*names):
+                for n in names:
+                    if n in col and col[n] < len(r):
+                        return r[col[n]]
+                return ""
+            out[sid] = {"layer": plain(g("layer", "tầng")), "what": plain(g("what must be set", "cần thiết lập")) or plain(r[2] if len(r) > 2 else ""),
+                        "maker": plain(g("made by", "tạo bởi")), "flows": re.findall(r"F-\d+", g("affects flows", "ảnh hưởng luồng"))}
     return out
 
 
@@ -202,6 +250,8 @@ def build(folder):
                 bp_to_j.setdefault(b, set()).add(j)
         for s in f["s"]:
             s_to_f.setdefault(s, []).append(f["id"])
+            for j in f["j"]:
+                s_to_j.setdefault(s, set()).add(j)
     for j in J:
         for b in j["bp"]:
             bp_to_j.setdefault(b, set()).add(j["id"])
@@ -211,10 +261,13 @@ def build(folder):
         for nd in j["needs"]:
             for s in nd["s"]:
                 s_to_j.setdefault(s, set()).add(j["id"])
-    for f in F:                     # journeys of a flow also get the flow's BPs
+    # Also attach flow-level S-NN setup items to journeys that belong to those flows
+    for f in F:
         for jj in f["j"]:
             if jj in jid:
                 jid[jj]["bp"] = sorted(set(jid[jj]["bp"]) | set(f["bp"]))
+                jid[jj].setdefault("setup_ids", [])
+                jid[jj]["setup_ids"] = sorted(set(jid[jj]["setup_ids"]) | set(f["s"]))
     j_flows = {}
     for f in F:
         for jj in f["j"]:

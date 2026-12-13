@@ -9,6 +9,9 @@ their names.
 
 ## How it starts (L0)
 
+- **UI language:** {{UI_LANGUAGES_AND_SWITCH}} <!-- e.g. vi / en — switcher in top-right user menu, stored in localStorage `locale` [Source: path:line] -->
+- **Bootstrap:** `{{BOOTSTRAP_COMMAND}}` <!-- command that initializes only what has no screen (migrations, first admin) on an empty DB; never the full demo seed -->
+
 | App | Start command | URL / port | Services it needs | Source |
 |---|---|---|---|---|
 | {{APP}} | `{{START_COMMAND}}` | {{URL}} | {{SERVICES}} | `[Source: {{path:line}}]` |

@@ -1,22 +1,15 @@
 ---
 name: tour
 description: |
-  Film the app's main flows end to end: for each user journey (journeys.md from planning) it
-  starts the app, loads the demo data, walks the journey step by step with the project's own
-  Playwright and records a video with a caption per step, plus a screenshot per step and a
-  checklist with the exact values entered at each step. It checks first that the setup data
-  each journey needs was scanned, records where and why a stuck tour stopped, and ends with one
-  HTML report (summary, setup, results, failures, how to re-run). `--guide` films a user guide
-  instead: from an empty database, slow, the app in the guide's language, a voice-over per step,
-  pattern steps with a data table, one page per step (guide.html), with the error and its fix hint
-  where a step gets stuck. Works on any checkout, no dev
-  run needed (an existing app, or after a run). Use when the user types /dev-runner:tour or
-  says "hướng dẫn sử dụng", "video hướng dẫn", "làm từ đầu", "lồng tiếng", "user guide",
-  "tutorial video", "voice-over", or
-  says "quay video flow chính", "quay film e2e", "chạy flow phụ", "chạy nhánh", "film the branches", "chạy full ứng dụng từng bước", "demo từng bước
-  với dữ liệu mẫu", "xem flow chính chạy từng bước", "báo cáo html tổng hợp", "record the
-  journeys", "film the main flow", "video walkthrough", "show the app step by step".
-  Never edits application code, never pushes.
+  Film the app's main flows end to end with Playwright: video + captions, step screenshots, values
+  entered, setup check, stuck-step reports + fix hints, and HTML report. `--guide` films a slow
+  user guide from an empty DB (bootstrap only) with voice-over, guide.html, and pattern tables.
+  Works on any checkout (existing app or after a dev run). Never edits app code or pushes.
+  Use when the user types /dev-runner:tour or says "hướng dẫn sử dụng", "video hướng dẫn",
+  "làm từ đầu", "lồng tiếng", "user guide", "tutorial video", "voice-over", "quay video flow chính",
+  "quay film e2e", "chạy flow phụ", "chạy nhánh", "film the branches", "chạy full ứng dụng từng bước",
+  "demo từng bước với dữ liệu mẫu", "xem flow chính chạy từng bước", "báo cáo html tổng hợp",
+  "record the journeys", "film the main flow", "video walkthrough", "show the app step by step".
 allowed-tools: Bash, Read, Agent
 effort: medium
 ---
@@ -89,8 +82,8 @@ Write every `R …` out in full, as its own shell call. Long commands follow "Lo
    It reads the plan, runs the seed once, writes and runs the capture spec, saves the video,
    screenshots, and per step the exact values it typed or chose and what the step created
    (`steps.json`), plus the login (account, password, OTP) as step 0, so a person can redo the
-   journey by hand with the same data. `evidence.secrets: show` (default, local / dev data; the
-   evidence folder is git-ignored) shows them as typed; `mask` hides them before a report is shared.
+   journey by hand with the same data. `evidence.secrets: mask` (default) redacts passwords, PINs,
+   OTPs and tokens in reports; set `evidence.secrets: show` to keep local dev credentials verbatim.
 6. **Index.** `R tour index`: converts each video to mp4 when ffmpeg is installed (else the
    `.webm` stays: Chrome, Edge, Firefox and VS Code play it), writes `evidence/tours/<slug>.md`
    (checklist + video link + values to enter per step; your ticks are kept) and
@@ -108,13 +101,13 @@ Write every `R …` out in full, as its own shell call. Long commands follow "Lo
      the screen, a table of the fields to fill and their values, the repeat table, what you should see.
      A stuck step shows its error card: kind, the failed request (sent / answered / request id), browser
      errors, where in the code, and the fix hint.
-6b. **Fix hints.** When a tour stopped: `R tour triage`, spawn `subagent_type: "dev-runner:tour-triage"`
+6b. **Fix hints & batch fix.** When a tour stopped: `R tour triage`, spawn `subagent_type: "dev-runner:tour-triage"`
    with the printed `agent prompt:` line, then `R tour index` again. Each stuck step gets the cause,
    how to fix, file:line, a test, its confidence and who acts: `fix` (an app bug → offer
-   `/dev-runner:fix` with the report; several → one per bug, the user OKs once), `setup` (missing
-   data → film the setup step), `planning` (the app cannot do what the journey says → a CQ or story in
-   the planning tab, never a code "fix"), `script` (the tour's own spec → film again). Low confidence
-   means "a person must look": say so, never present it as certain.
+   `/dev-runner:fix` with the report, or `R tour fix-all` when there are several bugs so the user
+   OKs once), `setup` (missing data → film the setup step), `planning` (the app cannot do what the
+   journey says → a CQ or story in the planning tab, never a code "fix"), `script` (the tour's own
+   spec → film again). Low confidence means "a person must look": say so, never present it as certain.
 7. **Report, short:** per journey, steps reached or where it stopped and why (with the fix hint); the
    paths to open: `evidence/tours/guide.html` (the guide), `evidence/tours/index.html` (technical
    report) in a browser, and the `.md` checklists. A journey that stopped is a finding. `R tour index`

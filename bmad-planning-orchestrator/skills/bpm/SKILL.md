@@ -1,29 +1,16 @@
 ---
 name: bpm
 description: |
-  Business Process Mapping. Scans an existing codebase and planning docs READ-ONLY and
-  redraws its business processes as BPMN 2.0 diagrams (.bpmn files with pools, lanes,
-  gateways, boundary / timer / message events; open in Camunda Modeler, VS Code or a
-  generated browser viewer) plus D2 state diagrams (entity lifecycles: order,
-  invoice, ticket…) and sequence diagrams (integrations between systems), each with a
-  Mermaid fallback for GitHub. Every
-  step is numbered, explained in plain language, and cited to code or docs
-  ([Source: file:line]) or marked [Inference]. Produces as-is maps, optional to-be maps
-  for new features, and a gap table; contradictions become CQs, load-bearing facts
-  become claims, business rules feed the PRD and story ACs.
-
-  Use when the user says "map the business processes", "draw the business flow", "vẽ
-  lại quy trình nghiệp vụ", "quét code vẽ flow", "sơ đồ nghiệp vụ", "BPM", "process
-  map", "BPMN", "vẽ BPMN", "chuyển sang BPMN", "xuất file .bpmn", "D2", "vẽ bằng D2",
-  "chuyển sang D2", "state diagram of the
-  order", "vòng đời đơn hàng", "sequence diagram tích hợp",
-  "how does checkout actually work", "as-is / to-be process", "/bpm". From an analysis
-  document someone already wrote (flow analysis HTML / MD / JSON, SOP, BA workbook): "map
-  from this document", "import the flow doc", "vẽ từ tài liệu phân tích", "đưa tài liệu
-  luồng nghiệp vụ vào" → From doc.
-
-  Intents: Create (scan + draw), From doc, Update (re-scan changed areas), Validate, To-be
-  (target process for new work), BA compare (BA documents vs code, as notes over the unchanged documents). Plans only — reads code, never writes or runs it.
+  Business Process Mapping (read-only). Scans code & docs to draw BPMN 2.0 swimlanes (.bpmn +
+  offline SVG viewer), D2 state/sequence diagrams (with Mermaid fallback), and BA-vs-code compare
+  overlays, citing `[Source: file:line]`. Plans only — never edits or runs app code.
+  Use when the user says "map the business processes", "draw the business flow", "vẽ lại quy trình
+  nghiệp vụ", "quét code vẽ flow", "sơ đồ nghiệp vụ", "BPM", "process map", "BPMN", "vẽ BPMN",
+  "chuyển sang BPMN", "xuất file .bpmn", "D2", "vẽ bằng D2", "chuyển sang D2", "state diagram",
+  "vòng đời đơn hàng", "sequence diagram tích hợp", "how does checkout actually work", "as-is /
+  to-be process", "/bpm", "map from this document", "import the flow doc", "vẽ từ tài liệu phân
+  tích", "đưa tài liệu luồng nghiệp vụ vào", "BA compare", "đối chiếu tài liệu BA".
+  Intents: Create, From doc, Update, Validate, To-be, BA compare.
 effort: medium
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, TodoWrite, Agent
 ---

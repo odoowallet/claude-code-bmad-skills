@@ -32,7 +32,8 @@ def out_dir():
             continue
         m = re.search(r"^\s*output_folder:\s*['\"]?([^'\"#\s]+)", t, re.M)
         if m and "{{" not in m.group(1):
-            return os.path.join(ROOT, m.group(1))
+            p = re.sub(r"^\{project-root\}/?", "", m.group(1))
+            return p if os.path.isabs(p) else os.path.join(ROOT, p)
     return os.path.join(ROOT, "bmad-output")
 
 
@@ -70,10 +71,19 @@ def check_guide(journeys):
     soft, info = [], []
     nosay = 0
     for j in journeys:
-        names = [p.split()[-1] for p in re.split(r"[,;]\s*", re.sub(r"<!--.*?-->", "", j.get("persona") or "")) if p.split()]
+        raw_p = re.sub(r"<!--.*?-->", "", j.get("persona") or "")
+        names = []
+        for p in re.split(r"[,;]\s*", raw_p):
+            p = re.sub(r"\s+for step\s+\d+.*$|\s*\([^)]*\)\s*$", "", p, flags=re.I).strip()
+            toks = [w for w in p.split() if not w.isdigit()]
+            if toks:
+                names.append(toks[-1])
+        if j.get("alpha_steps"):
+            soft.append(f"{j['id']}: alphanumeric sub-steps ({', '.join(j['alpha_steps'])}) are ignored by tour/map parsers; "
+                        "renumber steps sequentially as integers (1, 2, 3, …)")
         for s in j["steps"]:
-            who = {n for n in names if re.search(r"(?<!\w)" + re.escape(n) + r"(?!\w)", s["do"])}
-            if len(who) >= 3 or len(s["do"]) > 220:
+            who = {n for n in names if len(n) >= 2 and re.search(r"(?<!\w)" + re.escape(n) + r"(?!\w)", s["do"])}
+            if len(who) >= 2 or len(s["do"]) > 220:
                 soft.append(f"{j['id']} step {s['n']}: too much for one step ({len(who)} person(s), {len(s['do'])} characters):"
                             " split it (one person, one screen, one action) or write it once with a **Repeat step "
                             f"{s['n']}:** table")
@@ -94,28 +104,32 @@ def parse_journeys(text):
         jid, title, body = parts[i], parts[i + 1].strip(), parts[i + 2]
         body = re.split(r"^##\s", body, maxsplit=1, flags=re.M)[0]   # a journey ends at any ## heading (Code findings, Open questions)
 
-        def field(name):
-            m = re.search(r"^\s*-\s*\*\*" + name + r":\*\*\s*(.+)$", body, re.M)
-            return re.sub(r"<!--.*?-->", "", m.group(1)).strip() if m else ""
+        def field(*names):
+            for name in names:
+                m = re.search(r"^\s*-\s*\*\*" + name + r":\*\*\s*(.+)$", body, re.M | re.I)
+                if m:
+                    return re.sub(r"<!--.*?-->", "", m.group(1)).strip()
+            return ""
         repeats, plain = parse_repeats(body)   # a Repeat table's rows are data, not steps
         steps = []
         for row in re.finditer(r"^\|\s*(\d+)\s*\|([^|\n]*)\|([^|\n]*)\|([^|\n]*)\|(?:([^|\n]*)\|)?", plain, re.M):
             steps.append({"n": int(row.group(1)), "do": row.group(2).strip(), "expect": row.group(3).strip(),
                           "screen": row.group(4).strip().strip("`"), "say": (row.group(5) or "").strip(),
                           "repeat": repeats.get(int(row.group(1)))})
+        alpha_steps = re.findall(r"^\|\s*(\d+[a-zA-Z])\s*\|", plain, re.M)
         needs = []
-        nm = re.search(r"\*\*Needs:?\*\*:?\s*\n(.*?)(?=^\s*\|\s*#\s*\||^##\s|^\s*-\s*\*\*|\Z)", body, re.S | re.M)
+        nm = re.search(r"\*\*(?:Needs|Cần có trước):?\*\*:?\s*\n(.*?)(?=^\s*\|\s*(?:#|Bước|STT)\s*\||^##\s|^\s*-\s*\*\*|\Z)", body, re.S | re.M | re.I)
         for row in re.finditer(r"^\|([^|\n]*)\|([^|\n]*)\|([^|\n]*)\|([^|\n]*)\|", nm.group(1) if nm else "", re.M):
             cells = [c.strip() for c in row.groups()]
-            if cells[0].lower() == "need" or set(cells[0]) <= set("-: "):
+            if cells[0].lower() in ("need", "cần có", "cần có trước") or set(cells[0]) <= set("-: "):
                 continue
             needs.append({"need": cells[0], "kind": cells[1].lower(), "by": cells[2], "source": cells[3]})
         slug = field("Slug") or re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
-        out.append({"id": jid, "title": title, "slug": slug, "persona": field("Persona"),
-                    "kind": (field("Kind") or "main").split()[0].lower(), "needs": needs,
-                    "has_needs": bool(nm),
-                    "goal": field("Goal"), "priority": (field("Priority") or "important").split()[0].lower(),
-                    "start": field("Start"), "data": field("Data"), "done": field("Done when"),
+        out.append({"id": jid, "title": title, "slug": slug, "persona": field("Persona", "Nhân vật", "Vai trò"),
+                    "kind": (field("Kind", "Loại") or "main").split()[0].lower(), "needs": needs,
+                    "has_needs": bool(nm), "alpha_steps": alpha_steps,
+                    "goal": field("Goal", "Mục tiêu"), "priority": (field("Priority", "Ưu tiên") or "important").split()[0].lower(),
+                    "start": field("Start", "Bắt đầu"), "data": field("Data", "Dữ liệu"), "done": field("Done when", "Xong khi"),
                     "steps": steps, "branches": re.findall(r"\*\*(J-\d+[a-z])\s*·\s*([^:*]+):\*\*\s*(.+)", body)})
     return out
 

@@ -78,9 +78,9 @@ file of a tour goes in its `run_dir` (`tours/<slug>/runs/<stamp>/`: the shots, `
    - **Record the login as step 0**: `{ n: 0, t, ok, inputs: [{ field: "Tài khoản", value }, { field:
      "Mật khẩu", value }, { field: "OTP", value }], made: '' }`, with the values really used (from the
      auth-setup file, `.env` or the seed's demo accounts), or `{ field: "Login", value: "saved state
-     <file>" }` when a login state file was used. The plan's `secrets` decides: `show` (default: local /
-     dev data, the folder is git-ignored) writes passwords, PINs and OTPs as typed, so a person can redo
-     the tour; `mask` writes `"***"` for them.
+     <file>" }` when a login state file was used. The plan's `secrets` decides: `mask` (default: redacts
+     passwords, PINs, OTPs and tokens in reports) writes `"***"` for secret fields; `show` (opt-in via
+     `evidence.secrets: show`) writes them as typed so a person can redo the tour locally.
    - Write `rec` to the tour's `times_file` (`<run_dir>/steps.json`) in a `finally`, so it is
      there when the tour stops too. The step that failed is pushed with `ok: false` and the
      inputs it had already entered.
@@ -89,25 +89,22 @@ file of a tour goes in its `run_dir` (`tours/<slug>/runs/<stamp>/`: the shots, `
    - `test.setTimeout(<timeouts.tour_ms>)`; every wait for a step's expected result uses
      `{ timeout: <timeouts.step_ms> }` (plan's `timeouts`, default 30 s). No bare `waitForTimeout`
      loops, no `networkidle` waits without a timeout.
-   - Before the first `goto`, collect failures and start a trace:
+   - Before the first `goto`, import the shared helpers from `plan.helper_script` (`tour_helpers.mjs` —
+     `attachFailureCapture`, `installTourOverlay`, `setCaption`, `highlight`, `guideFill`, `guidePause`),
+     attach failure capture, and start tracing:
      ```js
-     const http = [], cons = [];
-     const AUTH = /\/(auth|login|session|token|otp|password)/i;
-     const rid = h => h['x-request-id'] || h['x-correlation-id'] || h['request-id'] || h['x-trace-id'] || (h['traceparent'] || '').split('-')[1] || '';
-     page.on('response', async r => { if (r.status() < 400) return; let body = '', req = '';
-       if (!AUTH.test(r.url())) { try { body = (await r.text()).slice(0, 4000); } catch {} req = (r.request().postData() || '').slice(0, 2000); }
-       http.push({ t: Date.now(), method: r.request().method(), url: r.url(), status: r.status(), rid: rid(r.headers()), req, body }); });
-     page.on('requestfailed', r => http.push({ t: Date.now(), method: r.method(), url: r.url(), status: 0,
-       req: AUTH.test(r.url()) ? '' : (r.postData() || '').slice(0, 2000), body: r.failure()?.errorText || '' }));
-     page.on('console', m => { if (m.type() !== 'error') return; const l = m.location() || {};
-       cons.push(m.text().slice(0, 1500) + (l.url ? ` @ ${l.url}:${l.lineNumber}` : '')); });
-     page.on('pageerror', e => cons.push('pageerror: ' + String(e.stack || e).slice(0, 2000)));
+     import { pathToFileURL } from 'node:url';
+     const { attachFailureCapture, installTourOverlay, setCaption, highlight, guideFill, guidePause } =
+       await import(pathToFileURL(plan.helper_script).href);
+     const cap = attachFailureCapture(page);
+     await installTourOverlay(page, { cursor: Boolean(plan.guide?.cursor) });
      await page.context().tracing.start({ screenshots: true, snapshots: true });
      ```
    - Wrap the steps in `try / catch`. In the catch (a step that cannot be done, or a timeout):
+     call `await cap.flush()` first so in-flight HTTP error bodies finish reading, then
      write `<evidence_dir>/<failure_file>` with `{ journey, slug, step, do, expected, as,
      seen, timeout, waiting_for, at: new Date().toISOString(), url: page.url(), screenshot:
-     "<run_dir>/<nn>.png", http: http.slice(-20), console: cons.slice(-20), trace:
+     "<run_dir>/<nn>.png", http: cap.http.slice(-20), console: cap.console.slice(-20), trace:
      "<run_dir>/trace.zip", script_suspect, script_note }`, where `seen` is the error message or the first
      300 characters of the visible main text. Then `tracing.stop({ path: <evidence_dir>/<run_dir>/trace.zip })`.
      A tour that passes: `tracing.stop()` with no path.
@@ -164,13 +161,12 @@ tours":
    look for a language switch on the login page or the user menu and use it; record in step 0's `note`
    how you did it, or that you found none. Labels that stay in another language after that are a
    finding (the app is not fully translated), not your failure.
-3. **Slow enough to follow.** `slowMo` is the plan's `video.slow_mo`. Before each action, highlight the
-   element for `guide.highlight_ms` (a 3 px outline and a soft glow drawn by `page.evaluate`, removed
-   after) and move the mouse to it; type with `locator.pressSequentially(value, { delay: guide.type_delay_ms })`.
-   With `guide.cursor`, add an init script that draws a 18 px round cursor following `mousemove`.
+3. **Slow enough to follow.** `slowMo` is the plan's `video.slow_mo`. Use `highlight(locator, guide.highlight_ms)`,
+   `guideFill(locator, value, { highlightMs: guide.highlight_ms, typeDelayMs: guide.type_delay_ms })`, and
+   `installTourOverlay(page, { cursor: guide.cursor })` from `plan.helper_script`.
 4. **Pause for the voice.** Each shot has `say` and `say_ms` (the voice line and how long it lasts).
-   Set the caption to the `say` text, do the action, wait for the expected result, then wait
-   `max(say_ms, guide.pause_min_ms)` before the screenshot. Record `t` when the caption is set and
+   Call `setCaption(page, say)`, do the action, wait for the expected result, then call
+   `guidePause(page, say_ms, guide.pause_min_ms)` before the screenshot. Record `t` when the caption is set and
    `t_end` after the pause, so the step's clip holds its whole voice line.
 5. **A pattern step** (the shot has `repeat`): do it once with the journey's data; the other rows are
    shown as a table in the guide. Never loop over them.
@@ -185,18 +181,9 @@ evidence plan with `evidence.video: always`. Same tours as above, filmed:
    (it is already running: never start a second one, never stop it).
 2. **Playwright's own ffmpeg** records the video. Missing ("Video rendering requires ffmpeg")
    → `npx playwright install ffmpeg` once, inside the project, like the browser.
-3. **Captions.** Before the first `goto`, add an init script that draws a fixed caption bar at
-   the TOP of every page (video controls cover the bottom) and reads its text from
-   `sessionStorage`, so it survives navigation:
-   ```js
-   await page.addInitScript(() => { const draw = () => { if (!document.body || document.getElementById('__tour_cap')) return;
-     const d = document.createElement('div'); d.id = '__tour_cap';
-     d.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:2147483647;padding:10px 20px;background:rgba(15,23,42,.88);color:#fff;font:600 20px/1.4 system-ui,sans-serif;pointer-events:none';
-     d.textContent = sessionStorage.getItem('__tour_cap') || ''; document.body.appendChild(d); };
-     document.addEventListener('DOMContentLoaded', draw); draw(); });
-   const caption = (t) => page.evaluate(t => { sessionStorage.setItem('__tour_cap', t);
-     const d = document.getElementById('__tour_cap'); if (d) d.textContent = t; }, t);
-   ```
+3. **Captions.** Use `installTourOverlay(page, { cursor: Boolean(plan.guide?.cursor) })` and
+   `await setCaption(page, text)` from `plan.helper_script` (draws a fixed caption bar at the TOP of every
+   page and persists it in `sessionStorage` across navigations).
 4. **Per step:** record `{ n, t: (Date.now() - t0) / 1000, ok, inputs, made }` (`t0` = the test's start; Tours step 2), set the
    caption `Step n/total: <do>` (in the journey's language: `Bước n/total: …` for Vietnamese),
    do the action with the journey's data, wait for the expected result, pause about 1.2 s so a

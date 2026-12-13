@@ -28,13 +28,31 @@ def read(p):
 def output_folder(a):
     if a.output:
         return a.output
+    import glob as _g
     proj = os.environ.get("CLAUDE_PROJECT_DIR", ".")
-    for c in (a.config or "config.yaml", os.path.join(proj, a.config or "config.yaml")):
-        m = re.search(r"^output_folder:\s*[\"']?([^\"'#\n]+?)[\"']?\s*(?:#.*)?$", read(c) or "", re.M)
+    cands = []
+    if a.config:
+        cands += [a.config, os.path.join(proj, a.config)]
+    for base in (os.getcwd(), proj):
+        cands += [os.path.join(base, "bmad-output", "config.yaml"),
+                  os.path.join(base, "config.yaml"),
+                  os.path.join(base, ".claude", "bmad", "config.yaml")]
+        cands += sorted(_g.glob(os.path.join(base, "*", "config.yaml")))
+    seen = set()
+    for c in cands:
+        ap = os.path.abspath(c)
+        if ap in seen or not os.path.isfile(ap):
+            continue
+        seen.add(ap)
+        m = re.search(r"^\s*output_folder:\s*[\"']?([^\"'#\n]+?)[\"']?\s*(?:#.*)?$", read(ap) or "", re.M)
         if m:
-            for b in (os.getcwd(), os.path.dirname(os.path.abspath(c)), proj):
-                if os.path.isdir(os.path.join(b, m.group(1).strip())):
-                    return os.path.join(b, m.group(1).strip())
+            p = re.sub(r"^\{project-root\}/?", "", m.group(1).strip())
+            if os.path.isabs(p):
+                return p
+            for b in (os.getcwd(), proj, os.path.dirname(ap)):
+                if os.path.isdir(os.path.join(b, p)):
+                    return os.path.join(b, p)
+            return os.path.join(proj, p)
     return "bmad-output"
 
 
@@ -256,9 +274,13 @@ def card(n, status, cnt):
     if n.get("searched"):
         bits.append('<div class="mute"><b>Searched:</b> %s</div>' % E(str(n["searched"])))
     if n.get("cq"):
-        bits.append('<div><b>Question:</b> <span class="chip">%s</span></div>' % E(str(n["cq"])))
+        cq = str(n["cq"])
+        bits.append('<div><b>Question:</b> <a class="chip" href="../cq-log.md" target="_blank">%s</a></div>' % E(cq))
     if n.get("journey_step"):
-        bits.append('<div><b>In a tour:</b> <span class="chip">%s</span></div>' % E(str(n["journey_step"])))
+        js = str(n["journey_step"])
+        jm = re.match(r"^([a-z0-9-]+/\d+)$", js.strip())
+        href = "../evidence/tours/guide.html#" + jm.group(1) if jm else "../evidence/tours/guide.html"
+        bits.append('<div><b>In a tour:</b> <a class="chip" href="%s" target="_blank">%s</a></div>' % (E(href), E(js)))
     flags = ""
     if n.get("inference"):
         flags += '<span class="chip">inference (read from code)</span> '
@@ -349,8 +371,9 @@ def main(argv=None):
         if n.get("file") and n["file"] not in files:
             files.append(n["file"])
     if a.all_files and root:
-        base = resolve(files[0]) if files else None
-        rb = os.path.join(os.getcwd(), root) if not os.path.isabs(root) else root
+        rb = root if os.path.isabs(root) else next(
+            (os.path.join(b, root) for b in (os.getcwd(), proj, os.path.dirname(out_dir)) if os.path.isdir(os.path.join(b, root))),
+            os.path.join(proj, root))
         for dp, _, fs in os.walk(rb):
             for f in sorted(fs):
                 if f.endswith(".md"):

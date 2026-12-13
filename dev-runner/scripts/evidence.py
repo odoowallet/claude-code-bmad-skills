@@ -280,9 +280,12 @@ def parse_journeys(text):
         jid, title, body = parts[i], parts[i + 1].strip(), parts[i + 2]
         body = re.split(r"^##\s", body, maxsplit=1, flags=re.M)[0]   # a journey ends at any ## heading (Code findings, Open questions)
 
-        def field(name):
-            m = re.search(r"^\s*-\s*\*\*" + name + r":\*\*\s*(.+)$", body, re.M)
-            return re.sub(r"<!--.*?-->", "", m.group(1)).strip() if m else ""
+        def field(*names):
+            for name in names:
+                m = re.search(r"^\s*-\s*\*\*" + name + r":\*\*\s*(.+)$", body, re.M | re.I)
+                if m:
+                    return re.sub(r"<!--.*?-->", "", m.group(1)).strip()
+            return ""
         # | # | The user does | The app shows | Screen | Say (optional: the guide's voice-over line) |
         repeats, plain = parse_repeats(body)   # a repeat table's rows are data, not steps
         steps = [{"n": int(r.group(1)), "do": r.group(2).strip(), "expect": r.group(3).strip(),
@@ -292,15 +295,15 @@ def parse_journeys(text):
             if s["n"] in repeats:
                 s["repeat"] = repeats[s["n"]]
         needs = []
-        nm = re.search(r"\*\*Needs:?\*\*:?\s*\n(.*?)(?=^\s*\|\s*#\s*\||^##\s|^\s*-\s*\*\*|\Z)", body, re.S | re.M)
+        nm = re.search(r"\*\*(?:Needs|Cần có trước):?\*\*:?\s*\n(.*?)(?=^\s*\|\s*(?:#|Bước|STT)\s*\||^##\s|^\s*-\s*\*\*|\Z)", body, re.S | re.M | re.I)
         for r in re.finditer(r"^\|([^|\n]*)\|([^|\n]*)\|([^|\n]*)\|([^|\n]*)\|", nm.group(1) if nm else "", re.M):
             c = [x.strip() for x in r.groups()]
-            if c[0].lower() != "need" and not set(c[0]) <= set("-: "):
+            if c[0].lower() not in ("need", "cần có", "cần có trước") and not set(c[0]) <= set("-: "):
                 needs.append({"need": c[0], "kind": c[1].lower(), "by": c[2], "source": c[3]})
-        out.append({"id": jid, "title": title, "slug": slug(field("Slug") or title), "persona": field("Persona"),
-                    "kind": (field("Kind") or "main").split()[0].lower(), "needs": needs,
-                    "goal": field("Goal"), "priority": (field("Priority") or "important").split()[0].lower(),
-                    "start": field("Start"), "data": field("Data"), "done": field("Done when"), "steps": steps,
+        out.append({"id": jid, "title": title, "slug": slug(field("Slug") or title), "persona": field("Persona", "Nhân vật", "Vai trò"),
+                    "kind": (field("Kind", "Loại") or "main").split()[0].lower(), "needs": needs,
+                    "goal": field("Goal", "Mục tiêu"), "priority": (field("Priority", "Ưu tiên") or "important").split()[0].lower(),
+                    "start": field("Start", "Bắt đầu"), "data": field("Data", "Dữ liệu"), "done": field("Done when", "Xong khi"), "steps": steps,
                     "branches": [{"id": b[0], "name": b[1].strip(), "text": b[2].strip()}
                                  for b in re.findall(r"\*\*(J-\d+[a-z])\s*·\s*([^:*]+):\*\*\s*(.+)", body)]})
     return out
@@ -479,7 +482,7 @@ def tour_video(ev_dir, slug_):
     return ""
 
 
-NOTE_FIELD = re.compile(r"(?i)^(ghi chú|note|notes|comment)$")
+NOTE_FIELD = re.compile(r"(?i)^(ghi chú.*|note|notes|comment|remark)$")
 
 
 def _read_steps(ev_dir, rel):
@@ -546,20 +549,30 @@ def tour_times(ev_dir, slug_):
     return {n: s["t"] for n, s in tour_steps(ev_dir, slug_).items() if s["t"] is not None}
 
 
-def failure_run(ev_dir, slug_):
-    """The run folder (relative to tours/) whose failure.json is still current: its step was not passed
-    by a newer run. → rel or ''."""
+def failure_runs(ev_dir, slug_):
+    """All run folders (relative to tours/) whose failure.json is still current: its step was not
+    passed by a newer run (one entry per distinct failed step, newest first). → [rel, ...]."""
     view = tour_steps(ev_dir, slug_)
+    seen_steps, out = set(), []
     for rel in reversed(run_dirs(ev_dir, slug_)):
         try:
             f = json.load(open(os.path.join(ev_dir, "tours", rel, "failure.json"), encoding="utf-8"))
         except (OSError, ValueError):
             continue
         st = f.get("step")
+        if st in seen_steps:
+            continue
         cur = view.get(st) if isinstance(st, int) else None
         if cur is None or cur["run"] == rel or not cur["ok"]:
-            return rel
-    return ""
+            seen_steps.add(st)
+            out.append(rel)
+    return out
+
+
+def failure_run(ev_dir, slug_):
+    """The newest run folder (relative to tours/) whose failure.json is still current. → rel or ''."""
+    rels = failure_runs(ev_dir, slug_)
+    return rels[0] if rels else ""
 
 
 def scan_gaps(journeys, seed):
@@ -579,20 +592,23 @@ def scan_gaps(journeys, seed):
 
 def tour_status(ev_dir, j, stopped):
     """→ {state, reached, total, step}. state: passed | stopped | partial | blocked | not-run.
-    stopped = {journey id: step} of the tours that stopped (failure.json)."""
+    stopped = {journey id: step} of the tours that stopped (failure.json).
+    Steps marked `skipped` (seed/exists) are NOT counted as passed."""
     total = len(j["steps"])
     view = tour_steps(ev_dir, j["slug"])
-    shots = [s["n"] for s in j["steps"] if s["n"] in view and view[s["n"]]["ok"]]
+    shots = [s["n"] for s in j["steps"] if s["n"] in view and view[s["n"]]["ok"] and not view[s["n"]].get("skipped")]
+    skipped = [s["n"] for s in j["steps"] if s["n"] in view and view[s["n"]].get("skipped")]
     if j["id"] in stopped:
         st = stopped[j["id"]]
-        return {"state": "stopped", "reached": len([n for n in shots if st is None or n < st]), "total": total, "step": st}
+        return {"state": "stopped", "reached": len([n for n in shots if st is None or n < st]), "total": total, "step": st,
+                "skipped": skipped}
     blockers = [a for a in j.get("after", []) if a in stopped]
-    if blockers and not shots:
+    if blockers and not shots and not skipped:
         return {"state": "blocked", "reached": 0, "total": total, "step": None, "by": blockers}
     if shots and len(shots) == total:
-        return {"state": "passed", "reached": total, "total": total, "step": None}
-    return {"state": "partial" if shots else "not-run", "reached": len(shots), "total": total, "step": None,
-            "missing": [s["n"] for s in j["steps"] if s["n"] not in shots]}
+        return {"state": "passed", "reached": total, "total": total, "step": None, "skipped": []}
+    return {"state": "partial" if (shots or skipped) else "not-run", "reached": len(shots), "total": total, "step": None,
+            "skipped": skipped, "missing": [s["n"] for s in j["steps"] if s["n"] not in shots]}
 
 
 def video_lines(ev_dir, j):
@@ -642,15 +658,18 @@ def tour_md(ev_dir, j, apps, seed):
             f"- [ ] {n['need']} — {n['by'] or '?'}" for n in needs] + [""]
     lines += ["## Steps", ""]
     for s in j["steps"]:
-        img = f"tours/{j['slug']}/{s['n']:02d}.png"
         r = rec.get(s["n"]) or {}
+        img_rel = r.get("img") or (f"{j['slug']}/{s['n']:02d}.png"
+                                   if os.path.isfile(os.path.join(ev_dir, "tours", j["slug"], f"{s['n']:02d}.png")) else "")
         lines += [f"### {s['n']}. {s['do']}", ""]
+        if r.get("skipped"):
+            lines.append(f"- _(Skipped: data already existed — {r['skipped']})_")
         if r.get("inputs"):
             lines += ["- Enter exactly:"] + [f"  - {i['field']}: `{i['value']}`" for i in r["inputs"]]
         if r.get("made"):
             lines.append(f"- Creates: {r['made']}")
         lines += [f"- [ ] I see: {s['expect']}", f"- Screen: `{s['screen']}`",
-                  f"![step {s['n']}]({j['slug']}/{s['n']:02d}.png)" if os.path.isfile(os.path.join(ev_dir, img)) else "- _(no screenshot)_", ""]
+                  f"![step {s['n']}]({img_rel})" if img_rel else "- _(no screenshot)_", ""]
     if j["branches"]:
         lines += ["## Also try", ""] + [f"- [ ] **{b['name']}**: {b['text']}" for b in j["branches"]] + [""]
     lines += ["## Done when", "", f"- [ ] {j['done'] or '—'}", "",
@@ -666,9 +685,9 @@ SECRET = re.compile(r"(?i)(password|passwd|pin|otp|token|secret|authorization|co
 SECRET_FIELD = re.compile(r"(?i)password|passwd|mật khẩu|\bpin\b|\botp\b|token|secret|api[_ -]?key|cvv|card number|số thẻ")
 
 
-# evidence.secrets: show (default: local / dev data, the evidence folder is git-ignored; a person must be
-# able to log in and redo each step with the same account, password and OTP) | mask (before sharing).
-SHOW_SECRETS = True
+# evidence.secrets: mask (default: redact passwords, tokens, cookies and keys in failure.md / HTML) |
+# show (opt-in when you want local dev credentials printed verbatim in the git-ignored evidence folder).
+SHOW_SECRETS = False
 
 
 def redact(s):
@@ -746,23 +765,48 @@ def server_log_lines(root, globs, f, limit=50, noise=None):
             except OSError:
                 continue
             rel = os.path.relpath(fn, root)
-            follow = 0
+            follow_id = 0
+            follow_other = 0
             for ln in lines:
                 if rids and any(r in ln for r in rids):
                     by_id.append(f"{rel}: {redact(ln)[:400]}")
-                    follow = 40
+                    follow_id = 40
+                    follow_other = 0
                     continue
-                if follow and CONT.match(ln):
+                if follow_id and CONT.match(ln):
                     by_id.append(f"{rel}:   {redact(ln)[:400]}")
-                    follow -= 1
+                    follow_id -= 1
                     continue
-                follow = 0
+                follow_id = 0
+                if follow_other and CONT.match(ln):
+                    other.append(f"{rel}:   {redact(ln)[:300]}")
+                    follow_other -= 1
+                    continue
+                follow_other = 0
                 if noise_re.search(ln):
                     continue
                 if any(k in ln for k in keys) or re.search(r"(?i)\b(panic|traceback|fatal|exception)\b", ln):
                     other.append(f"{rel}: {redact(ln)[:300]}")
+                    follow_other = 40
     if by_id:
         return by_id[-limit:], "request id " + ", ".join(rids[:3])
+    # Narrow fallback lines to ±5s around failure timestamp when both carry HH:MM:SS
+    at_m = re.search(r"(\d{2}):(\d{2}):(\d{2})", str(f.get("at") or ""))
+    if other and at_m:
+        at_s = int(at_m.group(1)) * 3600 + int(at_m.group(2)) * 60 + int(at_m.group(3))
+        near = []
+        keep_cont = False
+        for ln in other:
+            tm = re.search(r"(\d{2}):(\d{2}):(\d{2})", ln)
+            if tm:
+                ls = int(tm.group(1)) * 3600 + int(tm.group(2)) * 60 + int(tm.group(3))
+                keep_cont = abs(ls - at_s) <= 5
+                if keep_cont:
+                    near.append(ln)
+            elif keep_cont:
+                near.append(ln)
+        if near:
+            return near[-limit:], "near failure time (±5s), noise dropped"
     return other[-limit:], ("error codes / paths / panics, noise dropped" if other else "")
 
 
@@ -868,12 +912,12 @@ def fix_hint(ev_dir, rel):
     return h if isinstance(h, dict) else None
 
 
-def failure_md(root, ev_dir, j, server_log, noise=None):
-    """failure.md next to the current failure.json of a tour (see failure_run), or None. The report a
+def failure_md(root, ev_dir, j, server_log, noise=None, rel=None):
+    """failure.md next to a current failure.json of a tour (see failure_runs), or None. The report a
     developer fixes from: kind, the failed requests with what was sent and answered and their request
     ids, browser errors with stacks, the server log lines of those request ids, where in the code
     ([Inference]), how to reproduce, and the fix hint when the triage agent wrote one."""
-    rel = failure_run(ev_dir, j["slug"])
+    rel = rel or failure_run(ev_dir, j["slug"])
     if not rel:
         return None
     fp = os.path.join(ev_dir, "tours", rel, "failure.json")
@@ -938,6 +982,8 @@ def failure_md(root, ev_dir, j, server_log, noise=None):
     if f.get("trace"):
         lines += [f"Trace: `npx playwright show-trace {os.path.join(os.path.relpath(ev_dir, root), f['trace'])}`", ""]
     out = os.path.join(os.path.dirname(fp), "failure.md")
+    if kind in ("app-bug", "cors") and not (hint and hint.get("command")):
+        lines += [f"Fix command: `/dev-runner:fix {j['id']} step {step} --report {os.path.relpath(out, root)}`", ""]
     open(out, "w", encoding="utf-8").write("\n".join(lines))
     return {"file": out, "kind": kind, "step": step, "next": nxt, "run": rel, "hint": hint,
             "where": [f"{w}: {hs[0]}" for w, hs in where[:4]]}
@@ -951,9 +997,9 @@ def ticks(path):
     return len(re.findall(r"^\s*- \[[xX]\]", t, re.M)), len(re.findall(r"^\s*- \[[ xX]\]", t, re.M))
 
 
-def tour_failure(ev_dir, slug_):
-    """The current failure.json of a stopped tour, secrets masked, cut to what a page shows; or None."""
-    rel = failure_run(ev_dir, slug_)
+def tour_failure(ev_dir, slug_, rel=None):
+    """A current failure.json of a stopped tour, secrets masked, cut to what a page shows; or None."""
+    rel = rel or failure_run(ev_dir, slug_)
     if not rel:
         return None
     try:
@@ -982,8 +1028,12 @@ def tours_html(ev_dir, journeys, title="Tours", ctx=None):
     ctx (from runner.py): generated, commit, code, apps, seed, gaps, problems, results {slug: failure_md result},
     after {id: [ids]}."""
     ctx = ctx or {}
+    root = ctx.get("root") or ""
     results = ctx.get("results") or {}
-    stopped = {j["id"]: (results[j["slug"]] or {}).get("step") for j in journeys if results.get(j["slug"])}
+    def _res_list(slug_):
+        r = results.get(slug_)
+        return r if isinstance(r, list) else ([r] if r else [])
+    stopped = {j["id"]: (_res_list(j["slug"])[0] or {}).get("step") for j in journeys if _res_list(j["slug"])}
     tours = []
     for j in journeys:
         rec = tour_steps(ev_dir, j["slug"])
@@ -998,13 +1048,17 @@ def tours_html(ev_dir, journeys, title="Tours", ctx=None):
                           "img": r.get("img") or (img if os.path.isfile(os.path.join(ev_dir, "tours", img)) else "")})
         jj = dict(j, after=(ctx.get("after") or {}).get(j["id"], []))
         st = tour_status(ev_dir, jj, stopped)
-        fl = tour_failure(ev_dir, j["slug"]) if j["id"] in stopped else None
-        if fl:
-            res = results.get(j["slug"]) or {}
-            fl.update({"kind": res.get("kind", ""), "next": res.get("next", ""), "report": f"{fl['run']}/failure.md",
-                       "where": res.get("where") or [],
-                       "trace": os.path.relpath(os.path.join(ev_dir, fl["trace"]), os.path.join(ev_dir, "tours"))
-                       if fl.get("trace") else ""})
+        fls = []
+        for res in _res_list(j["slug"]):
+            fl_i = tour_failure(ev_dir, j["slug"], rel=res.get("run"))
+            if fl_i:
+                trace_abs = os.path.join(ev_dir, fl_i["trace"]) if fl_i.get("trace") else ""
+                trace_rel = os.path.relpath(trace_abs, root) if (trace_abs and root) else (
+                    os.path.relpath(trace_abs, os.path.join(ev_dir, "tours")) if trace_abs else "")
+                fl_i.update({"kind": res.get("kind", ""), "next": res.get("next", ""), "report": f"{fl_i['run']}/failure.md",
+                             "where": res.get("where") or [], "trace": trace_rel})
+                fls.append(fl_i)
+        fl = fls[0] if fls else None
         tours.append({"id": j["id"], "slug": j["slug"], "title": j["title"], "kind": j.get("kind", "main"),
                       "parent": j.get("parent", ""), "condition": j.get("condition", ""), "at": j.get("at"),
                       "login": (rec.get(0) or {}).get("inputs", []),
@@ -1013,7 +1067,7 @@ def tours_html(ev_dir, journeys, title="Tours", ctx=None):
                       "needs": [dict(n, source=(n.get("source") or "").strip("` ")) for n in j.get("needs") or []],
                       "branches": j.get("branches") or [], "after": jj["after"],
                       "video": tour_video(ev_dir, j["slug"]), "steps": steps, "md": f"{j['slug']}.md",
-                      "status": st, "failure": fl})
+                      "status": st, "failure": fl, "failures": fls})
     report = {"title": title, "generated": ctx.get("generated", ""), "commit": ctx.get("commit", ""),
               "code": ctx.get("code", ""), "seed": ctx.get("seed", ""), "gaps": ctx.get("gaps") or [],
               "problems": ctx.get("problems") or [],
@@ -1032,44 +1086,54 @@ TOURS_HTML = """<!DOCTYPE html>
 <title>__TITLE__</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-  :root { --line: #d8dde3; --mute: #5b6672; --ok: #1f7a4d; --bad: #b42318; --warn: #9a6700; --info: #2f6fde; }
-  body { margin: 0; font: 14px/1.5 system-ui, sans-serif; color: #1d2733; background: #f6f7f9; }
-  header { position: sticky; top: 0; z-index: 2; padding: 10px 16px; background: #fff; border-bottom: 1px solid var(--line);
-           display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-  header h1 { font-size: 16px; margin: 0; }
+  :root { --line: #e2e8f0; --mute: #64748b; --ok: #15803d; --bad: #b91c1c; --warn: #a16207; --info: #2563eb; --bg: #f8fafc; --ink: #0f172a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14.5px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  header { position: sticky; top: 0; z-index: 5; padding: 12px 20px; background: #fff; border-bottom: 1px solid var(--line);
+           display: flex; gap: 14px; align-items: center; flex-wrap: wrap; box-shadow: 0 1px 3px rgba(15,23,42,.04); }
+  header h1 { font-size: 16px; font-weight: 700; margin: 0; letter-spacing: -.01em; }
+  .top-links { margin-left: auto; display: flex; gap: 8px; }
+  .top-links a { font-size: 13px; font-weight: 600; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); text-decoration: none; color: var(--info); background: #eff6ff; }
   nav { display: flex; gap: 6px; flex-wrap: wrap; }
-  nav button { font: inherit; padding: 3px 10px; border: 1px solid var(--line); background: #fff; border-radius: 14px; cursor: pointer; }
-  nav button.on { border-color: var(--info); background: #eef4ff; }
-  .wrap { padding: 16px; max-width: 1400px; margin: 0 auto; }
-  .card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin-bottom: 16px; }
-  .card h2 { font-size: 15px; margin: 0 0 8px; }
+  nav button { font: inherit; font-size: 13px; padding: 4px 12px; border: 1px solid var(--line); background: #fff; border-radius: 999px; cursor: pointer; }
+  nav button:hover { background: #f1f5f9; }
+  nav button.on { border-color: var(--info); background: #eff6ff; color: var(--info); font-weight: 600; }
+  .wrap { padding: 20px; max-width: 1440px; margin: 0 auto; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .kpi { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; box-shadow: 0 1px 2px rgba(15,23,42,.04); }
+  .kpi b { display: block; font-size: 24px; line-height: 1.2; } .kpi span { font-size: 12.5px; color: var(--mute); }
+  .kpi.k-ok b { color: var(--ok); } .kpi.k-bad b { color: var(--bad); } .kpi.k-warn b { color: var(--warn); }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(15,23,42,.04); }
+  .card h2 { font-size: 15.5px; font-weight: 700; margin: 0 0 10px; }
   table { border-collapse: collapse; width: 100%; }
-  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #eef0f3; vertical-align: top; }
-  th { color: var(--mute); font-weight: 600; font-size: 13px; }
-  code { background: #f0f3f6; padding: 1px 4px; border-radius: 4px; font-size: 13px; word-break: break-all; }
-  .badge { display: inline-block; padding: 0 8px; border-radius: 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
-  .passed { background: #e3f4ea; color: var(--ok); } .stopped { background: #fde8e7; color: var(--bad); }
-  .blocked, .partial { background: #fff4d6; color: var(--warn); } .not-run { background: #eef0f3; color: var(--mute); }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+  th { color: var(--mute); font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .02em; }
+  code { background: #f1f5f9; padding: 2px 6px; border-radius: 5px; font-size: 13px; word-break: break-all; }
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .passed { background: #dcfce7; color: var(--ok); } .stopped { background: #fee2e2; color: var(--bad); }
+  .blocked, .partial { background: #fef3c7; color: var(--warn); } .not-run { background: #f1f5f9; color: var(--mute); }
   .warn { border-left: 4px solid var(--warn); } .bad { border-left: 4px solid var(--bad); }
-  .grid { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 16px; }
-  video { width: 100%; border-radius: 6px; background: #000; }
-  .meta { color: var(--mute); margin: 4px 0; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1.35fr) 440px; gap: 18px; align-items: start; }
+  .grid > .card:first-child { position: sticky; top: 68px; }
+  video { width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; background: #0f172a; box-shadow: 0 4px 14px rgba(15,23,42,.10); }
+  .meta { color: var(--mute); margin: 4px 0; font-size: 13.5px; }
   ol.steps { margin: 0; padding: 0; list-style: none; }
-  ol.steps li { padding: 8px 10px; border-radius: 6px; cursor: pointer; border: 1px solid transparent; }
-  ol.steps li:hover { background: #f0f3f6; }
-  ol.steps li.on { border-color: var(--info); background: #eef4ff; }
-  ol.steps li.fail { border-left: 4px solid var(--bad); }
-  ol.steps li.skip { opacity: .55; }
-  ol.steps b { display: block; } ol.steps .sub { color: var(--mute); font-size: 13px; display: block; }
-  .inputs { margin: 4px 0 0; font-size: 13px; } .inputs div { padding-left: 8px; }
-  .shot { width: 100%; margin-top: 12px; border: 1px solid var(--line); border-radius: 6px; }
-  .none { color: var(--mute); padding: 40px; text-align: center; border: 1px dashed #c4cbd3; border-radius: 6px; }
+  ol.steps li { padding: 10px 12px; border-radius: 8px; cursor: pointer; border: 1px solid transparent; margin-bottom: 4px; }
+  ol.steps li:hover { background: #f1f5f9; }
+  ol.steps li.on { border-color: var(--info); background: #eff6ff; }
+  ol.steps li.fail { border-left: 4px solid var(--bad); background: #fef2f2; }
+  ol.steps li.skip { opacity: .6; }
+  ol.steps b { display: block; } ol.steps .sub { color: var(--mute); font-size: 13px; display: block; margin-top: 2px; }
+  .inputs { margin: 6px 0 0; font-size: 13px; } .inputs div { padding-left: 8px; }
+  .shot { width: 100%; margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; }
+  .none { color: var(--mute); padding: 48px 20px; text-align: center; border: 1px dashed #cbd5e1; border-radius: 10px; }
+  pre { white-space: pre-wrap; word-break: break-word; background: #0f172a; color: #e2e8f0; padding: 8px 10px; border-radius: 6px; font-size: 12.5px; max-height: 240px; overflow: auto; }
   a { color: var(--info); }
-  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } .grid > .card:first-child { position: static; } }
 </style>
 </head>
 <body>
-<header><h1 id="h"></h1><nav id="nav"></nav></header>
+<header><h1 id="h"></h1><nav id="nav"></nav><div class="top-links"><a href="guide.html">User Guide</a><a href="../../map.html">Project Map</a></div></header>
 <div class="wrap" id="view"></div>
 <script>
 const R = __DATA__;
@@ -1096,6 +1160,13 @@ function go(k) { location.hash = k; }
 function summary() {
   const v = []; const T = R.tours;
   const n = s => T.filter(t => t.status.state === s).length;
+  const vids = T.filter(t => t.video).length;
+  v.push(el('div', { class: 'kpis' },
+    el('div', { class: 'kpi' }, el('b', {}, String(T.length)), el('span', {}, 'Journeys')),
+    el('div', { class: 'kpi k-ok' }, el('b', {}, String(n('passed'))), el('span', {}, 'Passed')),
+    el('div', { class: 'kpi k-bad' }, el('b', {}, String(n('stopped'))), el('span', {}, 'Stopped')),
+    el('div', { class: 'kpi k-warn' }, el('b', {}, String(n('partial') + n('blocked'))), el('span', {}, 'Incomplete / Blocked')),
+    el('div', { class: 'kpi' }, el('b', {}, String(vids)), el('span', {}, 'Videos'))));
   v.push(card('Result', '', el('p', {}, `${T.length} journey(s): `, el('b', {}, n('passed') + ' passed'), ', ',
       el('b', {}, n('stopped') + ' stopped'), ', ', n('blocked') + ' blocked, ', n('partial') + ' incomplete, ', n('not-run') + ' not run.'),
     el('p', { class: 'meta' }, [R.generated && 'Made ' + R.generated, R.commit && 'code at ' + R.commit, R.code && 'in ' + R.code].filter(Boolean).join(' · ')),
@@ -1132,52 +1203,69 @@ function summary() {
 
 function tour(t) {
   const v = [];
-  const st = t.status, f = t.failure;
+  const st = t.status, fls = (t.failures && t.failures.length) ? t.failures : (t.failure ? [t.failure] : []), f = fls[0] || null;
+  const par = t.parent ? R.tours.find(x => x.id === t.parent) : null;
   v.push(card(t.id + ' · ' + t.title, '', el('p', {}, badge(st), ' ', st.reached + ' / ' + st.total + ' steps', ' · ', el('a', { href: t.md }, 'checklist')),
     el('p', { class: 'meta' }, [t.persona && 'Who: ' + t.persona, t.goal && 'Goal: ' + t.goal, t.start && 'Start: ' + t.start].filter(Boolean).join(' · ')),
-    t.parent ? el('p', {}, el('b', {}, 'Branch of '), el('a', { href: '#' + (R.tours.find(x => x.id === t.parent) || {}).slug }, t.parent),
+    t.parent ? el('p', {}, el('b', {}, 'Branch of '), par ? el('a', { href: '#' + par.slug }, t.parent) : t.parent,
       ': its steps 1–' + (t.at - 1) + ' first, then at step ' + t.at + ': ' + t.condition) : '',
     t.login.length ? el('p', {}, el('b', {}, 'Log in: '), t.login.map((x, i) => [i ? ' · ' : '', x.field + ' ', code(x.value)])) : '',
     t.data ? el('p', {}, el('b', {}, 'Data: '), t.data) : '',
     t.done ? el('p', {}, el('b', {}, 'Done when: '), t.done) : ''));
-  if (f) v.push(card('Stopped at step ' + f.step + (f.kind ? ' (' + f.kind + ')' : ''), 'bad',
-    table(['', ''], [['Step', f.do || ''], ['Expected', f.expected || ''],
-      ['Seen', (f.seen || '') + (f.timeout ? ' — timed out waiting for ' + (f.waiting_for || '?') : '')],
-      ['Page', f.url ? code(f.url) : ''], ['When', f.at || ''], ['Next', f.next || '']]),
-    f.hint ? [el('h2', {}, 'Fix hint (' + (f.hint.confidence || '?') + ' confidence · ' + (f.hint.route || '?') + ')'),
-      el('p', {}, el('b', {}, 'Cause: '), f.hint.cause || ''), el('ul', {}, (f.hint.fix || []).map(x => el('li', {}, x))),
-      (f.hint.where || []).length ? el('p', {}, 'Where: ', f.hint.where.map(w => [code(w), ' '])) : '',
-      f.hint.question ? el('p', {}, el('b', {}, 'Question for a person: '), f.hint.question) : '',
-      f.hint.command ? el('p', {}, code(f.hint.command)) : ''] : '',
-    f.http.length ? [el('h2', {}, 'Failed requests'), table(['Request', 'Status', 'Request id', 'Sent', 'Answered'], f.http.map(h => [el('span', {}, h.method + ' ', code(h.url)), String(h.status), h.rid ? code(h.rid) : '', h.req ? el('pre', {}, h.req) : '', el('pre', {}, h.body)]))] : '',
-    (f.where || []).length ? [el('h2', {}, 'Where in the code (text search, not proven)'), el('ul', {}, f.where.map(w => el('li', {}, code(w))))] : '',
-    f.console.length ? [el('h2', {}, 'Console errors'), el('pre', {}, f.console.join('\\n'))] : '',
-    el('p', {}, el('a', { href: f.report }, 'Full report (failure.md)'), f.trace ? [' · trace: ', code('npx playwright show-trace ' + f.trace)] : '')));
+  fls.forEach(fx => v.push(card('Stopped at step ' + fx.step + (fx.kind ? ' (' + fx.kind + ')' : ''), 'bad',
+    table(['', ''], [['Step', fx.do || ''], ['Expected', fx.expected || ''],
+      ['Seen', (fx.seen || '') + (fx.timeout ? ' — timed out waiting for ' + (fx.waiting_for || '?') : '')],
+      ['Page', fx.url ? code(fx.url) : ''], ['When', fx.at || ''], ['Next', fx.next || '']]),
+    fx.hint ? [el('h2', {}, 'Fix hint (' + (fx.hint.confidence || '?') + ' confidence · ' + (fx.hint.route || '?') + ')'),
+      el('p', {}, el('b', {}, 'Cause: '), fx.hint.cause || ''), el('ul', {}, (fx.hint.fix || []).map(x => el('li', {}, x))),
+      fx.hint.test ? el('p', {}, el('b', {}, 'Test: '), fx.hint.test) : '',
+      (fx.hint.where || []).length ? el('p', {}, 'Where: ', fx.hint.where.map(w => [code(w), ' '])) : '',
+      fx.hint.question ? el('p', {}, el('b', {}, 'Question for a person: '), fx.hint.question) : '',
+      fx.hint.command ? el('p', {}, code(fx.hint.command)) : ''] : '',
+    fx.http.length ? [el('h2', {}, 'Failed requests'), table(['Request', 'Status', 'Request id', 'Sent', 'Answered'], fx.http.map(h => [el('span', {}, h.method + ' ', code(h.url)), String(h.status), h.rid ? code(h.rid) : '', h.req ? el('pre', {}, h.req) : '', el('pre', {}, h.body)]))] : '',
+    (fx.where || []).length ? [el('h2', {}, 'Where in the code (text search, not proven)'), el('ul', {}, fx.where.map(w => el('li', {}, code(w))))] : '',
+    fx.console.length ? [el('h2', {}, 'Console errors'), el('pre', {}, fx.console.join('\\n'))] : '',
+    el('p', {}, el('a', { href: fx.report }, 'Full report (failure.md)'), fx.trace ? [' · trace: ', code('npx playwright show-trace ' + fx.trace)] : ''))));
   if (st.state === 'blocked') v.push(card('Not run', 'warn', el('p', {}, 'It needs ' + st.by.join(', ') + ' first, and that tour stopped.')));
   if (t.needs.length) v.push(card('Must be true first', '', table(['Need', 'Kind', 'Made by', 'Source'], t.needs.map(n => [n.need, n.kind, n.by || '—', n.source]))));
   const left = el('div', { class: 'card' }), right = el('div', { class: 'card' });
-  let video = null;
+  let video = null, curVideo = t.video || '';
   if (t.video) { video = el('video', { src: t.video, controls: '' }); left.append(video); }
   else left.append(el('div', { class: 'none' }, 'No video for this tour. Use the steps and screenshots.'));
   const shot = el('img', { class: 'shot', alt: '' }); shot.hidden = true; left.append(shot);
   right.append(el('h2', {}, 'Steps, with the exact values entered'));
   const ol = el('ol', { class: 'steps' }); right.append(ol);
+  const failedSteps = new Set(fls.map(x => x.step));
   const lis = t.steps.map((s, i) => {
-    const failed = f && s.n === f.step, skipped = f && s.n > f.step;
+    const failed = failedSteps.has(s.n), skipped = f && !failed && s.n > f.step && !s.img;
     const li = el('li', { class: (failed ? 'fail' : '') + (skipped ? ' skip' : '') },
-      el('b', {}, (failed ? '✗ ' : s.img ? '✓ ' : '') + s.n + '. ' + s.do),
+      el('b', {}, (failed ? '✗ ' : s.skipped ? '⊘ ' : s.img ? '✓ ' : '') + s.n + '. ' + s.do),
       s.inputs.length ? el('div', { class: 'inputs' }, 'Enter:', s.inputs.map(x => el('div', {}, x.field + ': ', code(x.value)))) : '',
       s.made ? el('span', { class: 'sub' }, 'Creates: ' + s.made) : '',
       s.skipped ? el('span', { class: 'sub' }, 'Did nothing: the data was already there (' + s.skipped + ')') : '',
       s.note ? el('span', { class: 'sub' }, 'Note: ' + s.note) : '',
       el('span', { class: 'sub' }, 'Sees: ' + s.expect + ' · ' + s.screen));
-    li.onclick = () => { pick(i); if (video && s.t != null) { if (s.video && !video.src.endsWith(s.video)) video.src = s.video;
-      video.currentTime = s.t; video.play(); } };
+    li.onclick = () => {
+      pick(i);
+      if (video && s.t != null) {
+        if (s.video && curVideo !== s.video) {
+          curVideo = s.video;
+          video.src = s.video;
+          video.addEventListener('loadedmetadata', () => { video.currentTime = s.t; video.play(); }, { once: true });
+          video.load();
+        } else {
+          video.currentTime = s.t; video.play();
+        }
+      }
+    };
     ol.append(li); return li;
   });
   function pick(i) { lis.forEach((li, k) => li.classList.toggle('on', k === i)); const s = t.steps[i]; shot.hidden = !s.img; if (s.img) shot.src = s.img; }
-  if (video) video.ontimeupdate = () => { let cur = -1; t.steps.forEach((s, i) => { if (s.t != null && video.currentTime >= s.t) cur = i; });
-    if (cur >= 0 && !lis[cur].classList.contains('on')) pick(cur); };
+  if (video) video.ontimeupdate = () => {
+    let cur = -1;
+    t.steps.forEach((s, i) => { if (s.t != null && (!s.video || s.video === curVideo) && video.currentTime >= s.t) cur = i; });
+    if (cur >= 0 && !lis[cur].classList.contains('on')) pick(cur);
+  };
   if (t.steps.length) pick(f ? Math.max(0, t.steps.findIndex(s => s.n === f.step)) : 0);
   v.push(el('div', { class: 'grid' }, left, right));
   if (t.branches.length) v.push(card('Branches (sub-flows)', '', el('ul', {}, t.branches.map(b => {
