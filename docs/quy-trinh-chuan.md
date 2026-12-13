@@ -144,20 +144,23 @@ Chọn:      tiếp tục (/dev-runner:continue) · dừng ở đây
 
 ### Dự án đã có code: xem flow chính chạy từng bước, có video
 
-Nhận một app đang chạy mà không rõ người dùng đi qua những bước nào: bốn lệnh sau tìm flow chính trong code (chỉ đọc), rồi quay video app chạy thật với dữ liệu mẫu.
+Nhận một app đang chạy mà không rõ người dùng đi qua những bước nào: năm bước sau quét thiết lập nền, tìm flow chính trong code (chỉ đọc), rồi quay video từng bước kèm trang hướng dẫn và bản đồ tổng hợp.
 
 | # | Tab | Lệnh | Claude làm | Bạn quyết |
 |---|---|---|---|---|
 | 1 | kế hoạch | `bmad:document-project` | Quét code: stack, module, cách chạy app, dữ liệu mẫu có sẵn (seed, fixture) | — |
-| 2 | kế hoạch | `bmad:bpm` | Vẽ quy trình bằng BPMN, vòng đời / tích hợp bằng D2 (`business-processes/*.bpmn`, mở `bpmn-viewer.html`, D2 cần `bpmn_build.py --serve`), mỗi bước dẫn nguồn code | Bấm từng bước, chỉ chỗ sai nghiệp vụ |
-| 3 | kế hoạch | `bmad:journeys` **from code** (*"flow chính của app là gì?"*) | Đề xuất 3–7 hành trình từ BPMN, route, menu, E2E có sẵn; xếp flow chính là `critical`; mỗi bước là màn hình có thật, dẫn nguồn code; dữ liệu lấy từ seed; **Cần có trước** quét từ điều kiện trong handler (`prereq-discover.sh`), cái gì tạo ra nó quét bằng `--creates`; ghi `Status: as-built` | Chọn flow, sửa tên, chốt ưu tiên, "ok" |
-| 4 | dev | **`/dev-runner:tour`** (hoặc `/dev-runner:tour J-01`) | In kế hoạch (lệnh chạy app, cổng, vai đăng nhập, lệnh nạp dữ liệu mẫu). Sau khi OK: nạp dữ liệu, đi từng bước bằng Playwright của dự án, **quay video có chú thích "Bước 2/5: …"**, chụp ảnh từng bước | OK lệnh chạy app và lệnh nạp dữ liệu (nó ghi vào dữ liệu local) |
+| 2 | kế hoạch | `bmad:setup-map` (*"quét setup"*) | Quét thứ tự thiết lập L0–L6 (`system-setup.md`: lệnh chạy, ngôn ngữ UI, bootstrap, vai trò × quyền, cài đặt) và danh mục luồng (`flow-catalog.md`) | Sửa tên luồng, chốt các luồng `critical`, "ok" |
+| 3 | kế hoạch | `bmad:bpm` *(tùy chọn)* | Vẽ quy trình BPMN bằng HTML/SVG tự chứa (`business-processes/bpmn-viewer.html`, không cần mạng cho BPMN), vòng đời/tích hợp D2, mỗi bước dẫn nguồn code | Bấm từng bước, chỉ chỗ sai nghiệp vụ |
+| 4 | kế hoạch | `bmad:journeys` **from code** (*"flow chính của app là gì?"*) | Đề xuất 3–7 hành trình + hành trình nền `J-00` theo thứ tự `setup-map`; mỗi bước có cột **Say** (lời đọc), bảng **Repeat step N** cho bước lặp nhiều bản ghi, bảng **Cần có trước** (`prereq-discover.sh`) | Chọn flow, sửa tên/lời đọc, "ok" |
+| 5 | dev | **`/dev-runner:tour --guide`** (hoặc `/dev-runner:tour J-01`) | In kế hoạch (lệnh chạy app, cổng, ngôn ngữ giao diện, `evidence.bootstrap` trên DB trống hoặc `evidence.seed`). Sau khi OK: đi từng bước bằng Playwright (chậm, tô sáng ô, con trỏ chuột, lồng tiếng), chụp ảnh và cắt clip từng bước | OK lệnh chạy app và bootstrap/seed |
 
-Kết quả nằm trong `bmad-output/evidence/tours/`:
-- `index.html`: mở bằng trình duyệt; video nằm cạnh danh sách bước, bấm bước nào thì video nhảy tới bước đó, ảnh của bước hiện bên dưới;
-- `<tên>.md`: checklist từng bước kèm link video, để bạn tự đi lại bằng tay.
+Kết quả nằm trong `bmad-output/`:
+- `evidence/tours/guide.html`: **trang hướng dẫn video từng bước** — tổng quan KPI, bộ lọc vai trò, mỗi bước một trang với clip video (16:9), lời đọc (lồng tiếng local hoặc giọng trình duyệt), bảng ô cần nhập & bảng lặp, kết quả phải thấy, và thẻ lỗi + gợi ý sửa nếu kẹt;
+- `evidence/tours/index.html`: **trang tổng hợp kỹ thuật** — KPI kết quả, danh sách toàn bộ tour, video cạnh danh sách bước, dữ liệu đã nhập, và mọi thẻ lỗi;
+- `map.html`: **bản đồ tổng hợp toàn dự án** nối hai chiều Setup `S-id` ↔ Luồng `F-id` ↔ BPMN `BP-id` ↔ Journey ↔ từng bước trong `guide.html`;
+- `evidence/tours/<tên>.md`: checklist từng bước kèm ảnh và link video để tự đi lại bằng tay.
 
-Video ở dạng `.webm` (Chrome, Edge, Firefox, VS Code phát được), thêm `.mp4` nếu máy có ffmpeg. Lần đầu, Playwright tải bộ ghi hình riêng vào dự án; dự án không có Playwright thì plugin không tự cài, chỉ báo lệnh cần chạy. Hành trình dừng giữa chừng là một phát hiện: lỗi thì `bmad:investigate` hoặc `/dev-runner:fix`, app không còn đúng hành trình thì cập nhật `bmad:journeys`. Config: `evidence.video: tour` (mặc định) · `always` (quay cả tour cuối epic) · `off`.
+Video ở dạng `.mp4` (tự dùng `ffmpeg` trên máy hoặc bản đi kèm Playwright; nếu không có vẫn phát được `.webm`). Nếu tour bị kẹt ở bất kỳ bước nào (kể cả khi quay chia nhiều phần `--steps`), chạy `R tour triage` để phân tích nguyên nhân + gợi ý sửa (`fix.json`), rồi `R tour fix-all` để sửa hàng loạt các lỗi app sau một lần OK. Config: `evidence.video: tour` (mặc định) · `always` · `off`; `evidence.secrets: mask` (mặc định, che bí mật) · `show`.
 
 ---
 
@@ -206,8 +209,8 @@ Không có tiến trình điều phối chạy ngầm. **Chính tab Claude bạn
 | Đã có tài liệu phân tích luồng (HTML / MD / JSON của BA), muốn làm journeys | `bmad:bpm` "vẽ từ tài liệu phân tích `<đường dẫn>`" (From doc: BP `as-documented`, chỗ chưa nói thành CQ) → `bmad:journeys` |
 | Hành trình chạy không được vì thiếu dữ liệu nền (chưa có người, chưa có hàng, chưa mở ca…) | Tab kế hoạch: `bmad:journeys` Update để thêm **Cần có trước** và hành trình nền J-00 (quét điều kiện trong code, chỉ hỏi chỗ code không trả lời). `/dev-runner:tour` tự quay J-00 trước |
 | Dự án lớn, nhiều hành trình | `bmad:journeys` tự chia agent: chốt trước bộ nhân vật, chi nhánh demo và tên hành trình, mỗi agent soạn 1–2 hành trình theo brief mẫu, rồi `journeys_assemble.py` gộp và đánh số (dòng "unresolved" thì sửa tay hoặc `--map`) |
-| Tour bị kẹt hoặc dừng giữa chừng | Không treo nữa: mỗi bước có hạn (`evidence.step_timeout_ms`). `R tour failures` liệt kê từng tour dừng, kèm `evidence/tours/<slug>/failure.md`: request lỗi và mã lỗi, lỗi console, dòng log server khớp (`evidence.server_log`), trace, và **mục Cần có trước** mà mã lỗi trỏ tới. Thiếu nền → chạy hành trình nền / seed; bug → `/dev-runner:fix <tên> --report <failure.md>`; hành trình sai → `bmad:journeys` Update |
-| Có code sẵn, muốn biết flow chính chạy thế nào | `bmad:document-project` → `bmad:bpm` → `bmad:journeys` from code → `/dev-runner:tour` (video từng bước với dữ liệu mẫu) |
+| Tour bị kẹt hoặc dừng giữa chừng | Không treo nữa: mỗi bước có hạn (`evidence.step_timeout_ms`). `R tour failures` liệt kê mọi bước kẹt (kể cả qua nhiều lần chạy `--steps`), kèm `failure.md` (request lỗi, response, `request_id`, log server khớp, trace, Need trỏ tới — bí mật được che mặc định). Chạy `R tour triage` để ghi gợi ý sửa (`fix.json`), rồi `R tour fix-all` (sửa hàng loạt lỗi app sau 1 lần OK) hoặc `/dev-runner:fix <tên> --report <failure.md>` |
+| Có code sẵn, muốn biết flow chính chạy thế nào | `bmad:document-project` → `bmad:setup-map` → `bmad:bpm` *(tùy chọn)* → `bmad:journeys` from code → `/dev-runner:tour --guide` (ra `guide.html`, `index.html`, `map.html`) |
 | Muốn quay lại video sau khi sửa | `/dev-runner:tour` (hoặc `/dev-runner:tour J-01`). Ô tick đã đánh được giữ nguyên |
 | Full test chạy hàng giờ, sửa xong lại phải chạy lại | Đặt `test_failed`: sau mỗi lần sửa plugin chỉ chạy lại package/test lỗi (`runner.py test failed`), vài phút. Full suite chạy lại **một lần** trước PR |
 | Hai epic chạy cùng lúc, test đè dữ liệu nhau | Đặt `test_env` với `{run}` (database riêng cho mỗi epic). Mỗi lượt chạy chỉ đụng epic của mình |

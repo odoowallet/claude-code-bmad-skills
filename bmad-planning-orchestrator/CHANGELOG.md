@@ -4,6 +4,26 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
 each release notes the upstream line it follows.
 
+## [0.48.1] — 2026-12-13
+
+Tracks BMAD Method v6.x (no upstream change).
+
+### Fixed: brownfield tour contracts, parsers, `project_map.py`, `ba_overlay.py`, `bpmn_build.py` & routing
+- **`project_map.py` & `ba_overlay.py`:** fixed `output_folder()` to read `bmad-output/config.yaml` and
+  indented `paths.output_folder:`; stripped `**Repeat step N:**` tables in `project_map.py` and
+  `setup_check.py` so data rows never become fake steps; cleaned backticks on `S-NN`/`F-NN` and
+  connected `S-NN ↔ J-NN` transitively via `flow-catalog.md`; made `cq` and `journey_step` clickable
+  links in `ba_overlay.py` and fixed `--all-files` root resolution.
+- **`bpmn_build.py`:** fixed `<documentation>` lookup when JSON `"n"` is an integer; fixed duplicate
+  `element.click` listener on `bpmn-js` toggle; added `hashchange` listener.
+- **Templates & Vietnamese parsers:** added `UI language` & `Bootstrap` to `system-setup.template.md`,
+  6 missing `evidence.*` keys to `config.template.yaml`, and `Say` / `Repeat step N` / `Pronunciation`
+  to `journeys/templates/fanout-brief.md`; improved Vietnamese header/field parsing and alphanumeric
+  sub-step diagnostics in `journeys_check.py`.
+- **Routing & Antigravity:** updated `bmad:help` (`recommend-next.sh`, `detect-state.sh`) for the
+  existing-code tour flow and depth-2 UI repos; shortened `bpm` & `journeys` descriptions under 1,024
+  chars so all EN/VI trigger phrases survive Antigravity build; updated Vietnamese docs.
+
 ## [0.48.0] — 2026-12-12
 
 Tracks BMAD Method v6.x (no upstream change).

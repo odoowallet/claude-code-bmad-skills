@@ -64,7 +64,8 @@ def out_dir(arg):
             continue  # another tool's config.yaml (same rule as setup-discover.sh)
         m = re.search(r"^\s*output_folder:\s*['\"]?([^'\"#\s]+)", t, re.M)
         if m and "{{" not in m.group(1):
-            return os.path.join(ROOT, m.group(1))
+            p = re.sub(r"^\{project-root\}/?", "", m.group(1))
+            return p if os.path.isabs(p) else os.path.join(ROOT, p)
     return os.path.join(ROOT, "bmad-output")
 
 
@@ -103,13 +104,36 @@ def ids(cell, prefix):
     return re.findall(prefix + r"-\d+", cell or "")
 
 
+REPEAT_HEAD = re.compile(r"^\s*[-*]?\s*\*\*(?:Repeat step|Lặp lại bước)\s+\d+[^*]*\*\*:?.*$", re.M | re.I)
+
+
+def strip_repeats(body):
+    cut = []
+    for m in REPEAT_HEAD.finditer(body):
+        seen_tbl, used = False, 0
+        for ln in body[m.end():].splitlines(keepends=True):
+            if not ln.strip():
+                if seen_tbl:
+                    break
+                used += len(ln)
+                continue
+            if not ln.lstrip().startswith("|"):
+                break
+            seen_tbl = True
+            used += len(ln)
+        cut.append((m.start(), m.end() + used))
+    for a, b in reversed(cut):
+        body = body[:a] + body[b:]
+    return body
+
+
 def journey_steps(text):
-    """journeys.md → {J-NN: {step numbers}}"""
+    """journeys.md → {J-NN: {step numbers}} (excluding Repeat step data tables)."""
     out = {}
     parts = re.split(r"^##\s+(J-\d+)\b[^\n]*$", text or "", flags=re.M)
     for i in range(1, len(parts) - 1, 2):
         body = re.split(r"^##\s", parts[i + 1], maxsplit=1, flags=re.M)[0]   # ends at any ## heading
-        out[parts[i]] = {int(n) for n in re.findall(r"^\|\s*(\d+)\s*\|", body, re.M)}
+        out[parts[i]] = {int(n) for n in re.findall(r"^\|\s*(\d+)\s*\|", strip_repeats(body), re.M)}
     return out
 
 

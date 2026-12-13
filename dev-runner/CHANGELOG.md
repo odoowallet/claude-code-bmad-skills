@@ -1,5 +1,26 @@
 # Changelog — dev-runner
 
+## [0.25.1] — 2026-12-13
+
+### Fixed: tour video clips, multi-part runs, secrets masking, batch fix & polished HTML pages
+- **ffmpeg discovery & fallback (`guide.py`, `runner.py`):** auto-detects Playwright's bundled `ffmpeg`
+  when `ffmpeg` is not on `PATH` (macOS default); fixes fallback `guide.html` audio/video sync,
+  browser `speechSynthesis` sync + `## Pronunciation` support, and last-step voice truncation.
+- **Multi-part runs (`--steps`) & checklists (`evidence.py`, `runner.py`):** collects **all** unresolved
+  failures per journey across runs (`failure_runs()`), fixes `index.html` multi-run video seeking and
+  `ontimeupdate`, keeps `--steps` from slicing auto-added setup journeys (`J-00`), and fixes `tour_md()`
+  / `cmd_evidence index` screenshot paths for the `runs/<stamp>/` layout.
+- **Triage & security:** adds `runner.py tour fix-all` for one-OK batch fixes of triaged app bugs;
+  masks secrets by default (`evidence.secrets: mask`); ships reusable `scripts/tour_helpers.mjs` for
+  awaited failure capture and learner-pace Playwright visuals; reads `UI language` & `Bootstrap`
+  fallbacks from `system-setup.md`; checks both `127.0.0.1` and `::1` in `port_busy()`; separates
+  `skipped` steps from `passed`.
+- **Polished `guide.html` & `index.html`:** upgraded overview KPIs, sticky 16:9 video player, progress
+  bars, cross-links (`guide.html` ↔ `index.html` ↔ `map.html`), auto-refresh of `map.html` on `tour index`,
+  Vietnamese role picker fix, and keyboard navigation guard on `<video>`/`<select>`.
+- **Antigravity:** shortened `skills/tour/SKILL.md` description under 1,024 chars so all EN/VI trigger
+  phrases survive build.
+
 ## [0.25.0] — 2026-12-12
 
 ### Added: the tours become a user guide, and a stuck step tells how to fix it

@@ -1,20 +1,16 @@
 ---
 name: journeys
 description: |
-  Planning skill that writes journeys.md: the 3–7 end-to-end user journeys that ARE the product,
-  in plain words with real personas and concrete data. Each journey is the acceptance script
-  the user approves before code, the E2E test the dev side writes from it, and the guided tour
-  (one screenshot per step) the developer walks through by hand at the end of an epic, so the
-  people building with AI still understand and can use what was built. Runs after the PRD /
-  tech-spec (and EXPERIENCE.md when there is one), before architecture and stories. Use when
-  the user says "user journeys", "journeys", "acceptance scenarios", "end-to-end scenarios",
-  "how will people use it", "E2E scenarios", "walkthrough", "guided tour", "demo script",
-  "hành trình người dùng", "kịch bản sử dụng", "kịch bản e2e", "kịch bản nghiệm thu",
+  Writes journeys.md: 3–7 end-to-end user journeys in plain words with real personas, concrete
+  data, Say lines for voice-over, and Repeat tables. Each journey is the acceptance script, E2E
+  basis, and guided tour (screenshots + video). Runs after PRD/tech-spec, or directly from code
+  on an existing app. PLANS only — never writes tests/code or runs the app.
+  Use when the user says "user journeys", "journeys", "acceptance scenarios", "end-to-end
+  scenarios", "how will people use it", "E2E scenarios", "walkthrough", "guided tour", "demo
+  script", "hành trình người dùng", "kịch bản sử dụng", "kịch bản e2e", "kịch bản nghiệm thu",
   "người dùng sẽ dùng thế nào", "setup journey", "what must exist first", "dữ liệu nền",
-  "cần có trước". On existing code with no PRD: "what is the main flow",
-  "flow chính của app", "journeys from the code", "luồng chạy full ứng dụng", "kịch bản demo
-  từ code" → From code. Intents: Create, From code, Update, Validate. PLANS only — never
-  writes tests or code, never runs the app.
+  "cần có trước", "what is the main flow", "flow chính của app", "journeys from the code",
+  "luồng chạy full ứng dụng", "kịch bản demo từ code". Intents: Create, From code, Update, Validate.
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, TodoWrite, Agent
 effort: medium
 ---
