@@ -51,7 +51,13 @@ docstring of `scripts/bpmn_build.py`.
   fine (drawn over the top). Message flows connect a node and a participant.
 - **Size:** ≤ ~25 nodes per model. Bigger → split into sub-processes (`BP-003a`) and use a
   `call` node.
-- Viewing: `bpmn-viewer.html` (bpmn-js from unpkg.com — needs internet), Camunda Modeler,
+- Layout: computed from the text. Labels wrap at ~180 px, boxes / columns / lanes grow to fit, gateway
+  conditions get their own label box on the edge, loops run over the top or under the bottom of a
+  lane. The same positions go into the `.bpmn` (with label bounds) and the HTML. Keep labels short
+  anyway: a 90-character label makes a tall box.
+- Viewing: `bpmn-viewer.html` (own SVG swimlane drawing, works offline from `file://`; click a step
+  for its explanation; zoom + / − / Fit; prints cleanly; optional "bpmn-js view" button loads
+  bpmn-js from unpkg.com and needs internet), Camunda Modeler,
   VS Code "BPMN Editor" (bpmn-io), or drag the `.bpmn` onto demo.bpmn.io. GitHub does not
   render `.bpmn`; the BP `.md` tables stay readable there.
 
@@ -180,3 +186,75 @@ The script only lists candidates with `path:line`; you decide what is a business
 
 > ---
 > Part of the **BMAD Planning & Orchestrator** plugin — a Claude Code harness for the **BMAD Method** by the **BMAD Code Organization** (https://github.com/bmad-code-org/BMAD-METHOD). All methodology credit belongs to the BMAD Code Organization.
+
+## 8. Project map (`map.html`)
+
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/project_map.py" [--output DIR] [--config config.yaml]`
+writes `{outputFolder}/map.html` (one file, opens from `file://`, no internet). It only reads; every
+input is optional (`journeys.md`, `flow-catalog.md`, `system-setup.md`, `business-processes/`,
+`evidence/tours/guide.html`, `ba-compare/ba-notes.json`).
+
+- **Tier 1, overview:** the phases in order (Setup = the `setup` journeys, then one phase per
+  flow-catalog group in the order the journeys use them; flows with no journey are listed in their
+  group) and a role x journey grid (which role acts in which journey, with the step numbers).
+- **Tier 2, per flow and journey:** BP / LC / INT chips (open the diagram in `bpmn-viewer.html` with
+  it selected; the `.md` when there is no viewer), journey steps (each number opens
+  `guide.html#<slug>/<n>` when the guide exists; a step's BP comes from the `BP-xxx` in its
+  row or the comment line under it), Needs with S-id chips and their makers.
+- **Tier 3:** links to every planning file.
+- **Both directions:** S-id -> journeys and flows needing it; BP -> journeys and flows; journey -> flows.
+- **Mismatches (top of the page):** flow / journey with no BP map, BP in no journey or flow, flow in no
+  journey, Need with no maker or an S-id missing from `system-setup.md`, and the BA-vs-code note
+  count per flow (a note may carry `flow` (F-id) or `bp`; else its `journey_step` is used).
+
+Under `publish.brownfield: export` the map stays local like the rest of the output folder.
+
+## 9. BA compare: notes and overlay
+
+`ba-notes.json` (written by the AI, never by hand-editing the BA files):
+
+```json
+{
+  "ba_root": "../ba-requirement/docs",
+  "code_commit": "abc1234",
+  "notes": [
+    {
+      "id": "BA-001",
+      "file": "rules/refunds.md",
+      "quote": "within 14 days of purchase",
+      "kind": "differs-number",
+      "severity": "high",
+      "code": ["be/refund.go:42"],
+      "what_code_does": "Accepts a return up to 30 days.",
+      "why": {"evidence": "commit 9f2c: extended after complaints"},
+      "searched": "git log -S 14, be/refund*, stories 3.x",
+      "cq": "CQ-007",
+      "journey_step": "J-02/1",
+      "inference": false,
+      "flow": "F-02"
+    }
+  ]
+}
+```
+
+- `kind`: `missing` (BA has it, code does not: red), `extra` (code has it, BA does not: blue; empty
+  `quote` allowed, it lands in the "code adds" list), `differs-rule`, `differs-number`,
+  `differs-order`, `differs-role` (yellow), `matches` (green tick; use sparingly, for the rules that
+  matter most).
+- `severity`: `high` = money, compliance, permissions; `medium` = behavior; `low` = wording.
+- `why`: `{"evidence": "<commit / story / D-ID / CQ / comment / issue + short text>"}` or
+  `{"none": true}`. Without a recorded reason the page says "no recorded reason found". Never guess one.
+- `searched`: where you looked when claiming `missing` (paths, `git log -S` terms). A `missing` note
+  without it is not credible.
+- `inference: true` when the conclusion comes from reading code, not from a test, a tour or a commit.
+- `quote` must be copied exactly from the BA text. Matching ignores markdown marks, case, table pipes
+  and whitespace, so a quote may cross a line or a table row. A quote that no longer matches is listed as
+  "quote moved or changed" (the BA text was edited): re-read the passage, update the quote.
+- Order of work: read one BA file, trace its rules in code, write that file's notes, next file.
+  Group wording-only differences per section into one `low` note. Raise a CQ for each `high` difference.
+- Run: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/bpm/scripts/ba_overlay.py" [--output DIR] [--ba-root DIR] [--all-files]`
+  writes `{outputFolder}/ba-compare/index.html`: the BA files rendered with highlighted sentences / table
+  rows, notes in the margin, a severity and kind filter, a file list with counts, and the stale-quote list.
+  `ba_root` (note file paths are relative to it) may be set in the JSON or with `--ba-root`;
+  `--all-files` renders every `.md` under it, not only the noted ones.
+- The `ba-compare/` folder follows the same publish rules as the other planning output.

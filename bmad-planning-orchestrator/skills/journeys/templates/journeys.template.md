@@ -35,18 +35,24 @@
 - **Goal:** {{everything the main journeys need, made the way people will make it}}
 - **Priority:** {{the highest priority of the journeys that need it}}
 - **Slug:** {{setup-shop}}
-- **Start:** {{fe-admin:/ · logged in as Quản trị Minh}}
+- **Start:** {{fe-admin:/ · logged in as Quản trị Minh · app language: user menu ▸ Tiếng Việt}}
 - **Data:** {{branch "Central"; cashier Lan; product "Nhẫn 18K 2 chỉ"; price 12.500.000đ valid today; 3 pieces received}}
 
-| # | The user does | The app shows | Screen |
+| # | The user does | The app shows | Screen | Say |
+|---|---|---|---|---|
+| 1 | {{Minh creates branch "Central"}} | {{Branch in the list, status active}} | `{{fe-admin:/branches}}` | {{First, create the branch where the shop sells.}} |
+| 2 | {{Minh creates Lan's account, role cashier at "Central"}} | {{Grant waiting for approval}} | `{{fe-admin:/staff}}` | {{Give Lan the cashier role, so she can sell.}} |
+| 3 | {{The owner approves Lan's grant}} | {{Lan: cashier, active}} | `{{fe-admin:/approvals}}` | {{The owner approves it: nobody grants a role alone.}} |
+| 4 | {{Minh adds product "Nhẫn 18K 2 chỉ"}} | {{Product in the catalog, no price yet}} | `{{fe-admin:/products}}` | {{Add the ring to the catalog.}} |
+| 5 | {{Minh sets 12.500.000đ from today}} | {{Price waiting for approval}} | `{{fe-admin:/prices}}` | {{Set today's price.}} |
+| 6 | {{The owner approves the price}} | {{Price active, valid until tomorrow 08:00}} | `{{fe-admin:/prices}}` | {{The owner approves the price before anyone can sell.}} |
+| 7 | {{Minh receives 3 pieces into "Central"}} | {{Stock 3}} | `{{fe-admin:/stock/receive}}` | {{Receive the stock.}} |
+| 8 | {{Lan opens today's shift at "Central"}} | {{Shift open}} | `{{fe-pos:/shift}}` | {{Lan opens her shift: selling starts here.}} |
+
+**Repeat step 2:** {{the other staff, same screen; the owner approves each (step 3)}}
+| # | Person | Role | Branch |
 |---|---|---|---|
-| 1 | {{Creates branch "Central"}} | {{Branch in the list, status active}} | `{{fe-admin:/branches}}` |
-| 2 | {{Creates Lan's account, role cashier at "Central"}} | {{Grant waiting for approval}} | `{{fe-admin:/staff}}` |
-| 3 | {{Owner approves Lan's grant}} | {{Lan: cashier, active}} | `{{fe-admin:/approvals}}` |
-| 4 | {{Adds product "Nhẫn 18K 2 chỉ"}} | {{Product in the catalog, no price yet}} | `{{fe-admin:/products}}` |
-| 5 | {{Sets 12.500.000đ from today; the owner approves it}} | {{Price active, valid until tomorrow 08:00}} | `{{fe-admin:/prices}}` |
-| 6 | {{Receives 3 pieces into "Central"}} | {{Stock 3}} | `{{fe-admin:/stock/receive}}` |
-| 7 | {{Lan opens today's shift at "Central"}} | {{Shift open}} | `{{fe-pos:/shift}}` |
+| 1 | {{Hùng}} | {{store manager}} | {{Central}} |
 
 - **Done when:** {{J-01 can start: Lan logs in at "Central" and sees the ring in stock}}
 
@@ -67,15 +73,15 @@
 | Need | Kind | Made by | Source |
 |---|---|---|---|
 | {{Lan may sell at "Central"}} | {{people}} | {{J-00 step 3}} | {{`[Source: src/sales/guard.ts:40]`}} |
-| {{"Nhẫn 18K 2 chỉ" has a price valid today}} | {{time}} | {{J-00 step 5 · seed}} | {{`[Source: src/pricing/quote.ts:88]`}} |
-| {{Today's shift is open at "Central"}} | {{state}} | {{J-00 step 7}} | {{`[Source: src/shift/guard.ts:21]`}} |
+| {{"Nhẫn 18K 2 chỉ" has a price valid today}} | {{time}} | {{J-00 step 6 · seed}} | {{`[Source: src/pricing/quote.ts:88]`}} |
+| {{Today's shift is open at "Central"}} | {{state}} | {{J-00 step 8}} | {{`[Source: src/shift/guard.ts:21]`}} |
 | {{Card terminal test account}} | {{outside}} | {{outside: terminal sandbox}} | {{`[Source: src/pay/client.ts:12]`}} |
 
-| # | The user does | The app shows | Screen |
-|---|---|---|---|
-| 1 | {{Opens the sales screen}} | {{Product list with "Nhẫn 18K 2 chỉ", stock 3}} | `{{fe-pos:/pos}}` |
-| 2 | {{Adds the ring to the cart}} | {{Cart total 12.500.000đ}} | `{{fe-pos:/pos}}` |
-| 3 | {{Pays 13.000.000đ in cash}} | {{Change 500.000đ; receipt ready}} | `{{fe-pos:/pos/checkout}}` |
+| # | The user does | The app shows | Screen | Say |
+|---|---|---|---|---|
+| 1 | {{Lan opens the sales screen}} | {{Product list with "Nhẫn 18K 2 chỉ", stock 3}} | `{{fe-pos:/pos}}` | {{Lan opens the sales screen at the counter.}} |
+| 2 | {{Lan adds the ring to the cart}} | {{Cart total 12.500.000đ}} | `{{fe-pos:/pos}}` | {{She adds the ring; the price comes from today's price list.}} |
+| 3 | {{Lan takes 13.000.000đ in cash}} | {{Change 500.000đ; receipt ready}} | `{{fe-pos:/pos/checkout}}` | {{The customer pays cash; the app counts the change.}} |
 
 - **Branches:**
   - **J-01a · {{Out of stock}}:** at step 2, {{stock 0}} → {{"Hết hàng", the button is disabled}}
@@ -83,3 +89,10 @@
 
 <!-- Filled by journeys_check.py / epics-and-stories, not by hand:
      Stories: which story covers which step.  E2E: the planned spec. -->
+
+## Pronunciation
+
+<!-- Optional: how the guide's voice must read abbreviations and codes. -->
+| Text | Say as |
+|---|---|
+| {{POS}} | {{pê-ô-ét}} |

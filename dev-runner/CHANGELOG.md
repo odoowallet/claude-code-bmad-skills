@@ -1,5 +1,40 @@
 # Changelog — dev-runner
 
+## [0.25.0] — 2026-12-12
+
+### Added: the tours become a user guide, and a stuck step tells how to fix it
+- `runner.py tour plan --guide`: films a user guide, not a test run. It starts from an empty
+  database plus `evidence.bootstrap` (only what the app has no screen for) and never runs
+  `evidence.seed`, so the setup journeys make every record on screen. The app runs in the guide's
+  language (`evidence.ui_locale`, switched at step 0 as `evidence.ui_language` says). Actions are slow
+  (900 ms), fields are highlighted before typing, typing is visible, a cursor is drawn, and each step
+  waits as long as its voice line.
+- Voice-over per step from the journey's **Say** column (no Say → a draft line, flagged), made at plan
+  time with macOS `say` (a voice for the language, e.g. Linh), `espeak-ng`, or `evidence.tts`;
+  `## Pronunciation` in journeys.md fixes how abbreviations are read. No voice tool → the page reads
+  the line with the browser's voice. With `ffmpeg`, `tour index` cuts one clip per step with its voice;
+  without it the page plays that part of the run video.
+- `evidence/tours/guide.html` (new, `scripts/guide.py`): overview (start, journeys in order, links to
+  the BPMN viewer, setup map, flow catalog and project map when present), a role picker, and one page
+  per step: clip, voice, who logs in, the screen, a table of the fields and values, the **Repeat**
+  table (a step written once and handed over as data), what you should see; a stuck step shows its
+  error card and fix hint. Vietnamese and English labels.
+- `tour plan J-00 --steps 5-7`: film part of a journey on the data the earlier steps left. Every run
+  writes into `tours/<slug>/runs/<stamp>/`; `tour index` takes each step from the newest run that has
+  it, so a report never has to be assembled by hand.
+- Step records (`steps.json`) carry `as`, `screen`, `t_end`, `note` and `skipped`; a "Note" field is
+  moved out of the inputs; a step that did nothing because the data was already there is `skipped`,
+  not passed.
+- Stuck steps: `failure.json` keeps what each failed request sent and answered (4 KB), its request
+  id, browser errors with location and stack. `failure.md` matches server log lines by request id
+  first (with their stack lines), drops noise (`evidence.log_noise`, default: cancelled requests), lists
+  where in the code the route, error code and browser stack point ([Inference]), and how to reproduce.
+  New kinds: `cors`, `tour-script` (the agent's own locator, after it rechecked it once).
+- `runner.py tour triage` + new agent `tour-triage` (opus, read-only on code): writes `fix.json` per
+  stuck step: cause, fix steps, file:line, the test that proves it, confidence (high / medium / low)
+  and who acts (`fix`, `setup`, `planning` → a CQ or story, never a code "fix", `script`). Shown in
+  failure.md, index.html and guide.html.
+
 ## [0.24.1] — 2026-12-11
 
 - `runner.py tour plan` prints `· no setup map` on an existing, documented app

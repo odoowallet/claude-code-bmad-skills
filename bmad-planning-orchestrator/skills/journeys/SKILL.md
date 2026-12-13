@@ -117,7 +117,18 @@ this skill only writes the journeys.
    - **Data**: the exact records, with real-looking values (names, prices, dates, stock).
      Vague data ("a product") hides the questions that matter.
    - **Steps**: what the person does, then what the app shows, then the screen
-     (`app:/route`), each in the user's words. Aim for 3–10 steps.
+     (`app:/route`), then **Say**: the guide's voice-over line. Each in the user's words. Aim for
+     3–10 steps. The steps double as a user guide, so:
+     - **one person, one screen, one action** per step. "Minh requests, Rashid approves, Tuấn
+       executes" is three steps;
+     - a step done the same way for many records (17 roles, 40 products) is written **once** with
+       one record (the pattern), followed by a `**Repeat step N:** <note>` table holding the other
+       records. The tour films the pattern; the guide hands the table over;
+     - **Say**: one or two short sentences (≤ ~25 words) saying what the person does and why it
+       matters ("Tạo đề nghị cấp vai Thu ngân cho Lina, để Lina được bán hàng"). The user approves
+       them with the journeys; abbreviations the voice would misread go in `## Pronunciation`;
+     - never write a shortcut as a result ("empty because the seed made it"). A seed or
+       bootstrap shortcut goes on the Demo data line; the step says what a person does and sees.
    - **Branches**: the failures that matter, such as out of stock, wrong permission,
      network loss, or a duplicate. Each is written as "at step N, condition → what the user
      sees".
@@ -129,7 +140,9 @@ this skill only writes the journeys.
    - a seed command that already exists, recorded in `config.yaml` → `evidence.seed`;
    - or "to plan": `bmad:architecture` then adds a **Demo & test data** section, and
      `bmad:epics-and-stories` makes a story for it in the first epic.
-7. Show the journeys to the user and get an explicit OK. They are the acceptance contract.
+7. **App language.** Note on the Start line how a person switches the app to the user's language
+   (a menu, a profile setting), or that it has none. The guide films in that language.
+8. Show the journeys to the user and get an explicit OK. They are the acceptance contract.
    Save them, and log the OK as a decision (`scripts/update-status.sh decision`).
 
 ## Needs and setup (what must be true first)

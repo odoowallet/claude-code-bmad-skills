@@ -116,3 +116,29 @@ Guards beyond the step's own files:
 
 > ---
 > Part of the **BMAD Planning & Orchestrator** plugin — a Claude Code harness for the **BMAD Method** by the **BMAD Code Organization** (https://github.com/bmad-code-org/BMAD-METHOD). All methodology credit belongs to the BMAD Code Organization.
+
+## 4. Guide fields: Say, Repeat, Pronunciation
+
+`/dev-runner:tour --guide` turns the journeys into a user guide (one page per step, a clip, a voice
+line, the data to enter). Three optional fields feed it; `journeys_check.py` reads them too.
+
+- **Say** (5th column of the step table): the voice-over of the step, approved with the journeys.
+  One or two sentences, ≤ ~25 words: what the person does and what it is for. No markdown, no
+  codes the voice cannot read. Missing → the guide reads a draft made from the step and marks it.
+- **Repeat step N** (right under the step table): the step is filmed once with the journey's data;
+  the table lists the other records a person enters the same way.
+
+  ```markdown
+  **Repeat step 2:** the other staff, same screen, same approval
+  | # | Person | Role | Unit |
+  |---|---|---|---|
+  | 1 | Maya | Advisor | Central |
+  | 2 | Karim | Cashier | Central |
+  ```
+- **`## Pronunciation`** (once, after the journeys): `| Text | Say as |` rows applied before the voice
+  reads a line: `| MLRO | em-eo-rô |`, `| AED | đi-ram |`.
+
+Checks (`journeys_check.py`, concerns): a step naming 3+ personas or over ~220 characters (split it
+or use a Repeat table); a step whose text leans on the seed ("empty because seeded"). Info: steps
+without Say.
+

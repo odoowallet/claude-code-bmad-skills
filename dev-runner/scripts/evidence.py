@@ -17,6 +17,7 @@ import html
 import json
 import os
 import re
+import subprocess
 
 SKIP = {"node_modules", ".git", ".worktrees", ".claude", ".pixi", "dist", "build", ".next", "coverage",
         "bmad-output", "vendor", ".venv", "venv"}
@@ -282,9 +283,14 @@ def parse_journeys(text):
         def field(name):
             m = re.search(r"^\s*-\s*\*\*" + name + r":\*\*\s*(.+)$", body, re.M)
             return re.sub(r"<!--.*?-->", "", m.group(1)).strip() if m else ""
+        # | # | The user does | The app shows | Screen | Say (optional: the guide's voice-over line) |
+        repeats, plain = parse_repeats(body)   # a repeat table's rows are data, not steps
         steps = [{"n": int(r.group(1)), "do": r.group(2).strip(), "expect": r.group(3).strip(),
-                  "screen": r.group(4).strip().strip("`")}
-                 for r in re.finditer(r"^\|\s*(\d+)\s*\|([^|]*)\|([^|]*)\|([^|]*)\|", body, re.M)]
+                  "screen": r.group(4).strip().strip("`"), "say": (r.group(5) or "").strip()}
+                 for r in re.finditer(r"^\|\s*(\d+)\s*\|([^|\n]*)\|([^|\n]*)\|([^|\n]*)\|(?:([^|\n]*)\|)?", plain, re.M)]
+        for s in steps:
+            if s["n"] in repeats:
+                s["repeat"] = repeats[s["n"]]
         needs = []
         nm = re.search(r"\*\*Needs:?\*\*:?\s*\n(.*?)(?=^\s*\|\s*#\s*\||^##\s|^\s*-\s*\*\*|\Z)", body, re.S | re.M)
         for r in re.finditer(r"^\|([^|\n]*)\|([^|\n]*)\|([^|\n]*)\|([^|\n]*)\|", nm.group(1) if nm else "", re.M):
@@ -298,6 +304,37 @@ def parse_journeys(text):
                     "branches": [{"id": b[0], "name": b[1].strip(), "text": b[2].strip()}
                                  for b in re.findall(r"\*\*(J-\d+[a-z])\s*·\s*([^:*]+):\*\*\s*(.+)", body)]})
     return out
+
+
+REPEAT_HEAD = re.compile(r"^\s*[-*]?\s*\*\*(?:Repeat step|Lặp lại bước)\s+(\d+)[^*]*\*\*:?\s*(.*)$", re.M | re.I)
+
+
+def parse_repeats(body):
+    """`**Repeat step 1:** the other 16 roles, same screens` + a table under it → ({1: {"note", "head", "rows"}}, body without those blocks).
+    The tour films the step once with the journey's data (the pattern); the guide lists the rows to do the
+    same way, so a long setup (17 roles, 40 products) is taught once and handed over as data."""
+    out, cut = {}, []
+    for m in REPEAT_HEAD.finditer(body):
+        tail = body[m.end():]
+        lines, used = [], 0
+        for ln in tail.splitlines(keepends=True):
+            if not ln.strip():
+                if lines:
+                    break
+                used += len(ln)
+                continue
+            if not ln.lstrip().startswith("|"):
+                break
+            used += len(ln)
+            lines.append(ln)
+        cells = [[c.strip() for c in ln.strip().strip("|").split("|")] for ln in lines]
+        cells = [c for c in cells if not all(set(x) <= set("-: ") for x in c)]
+        out[int(m.group(1))] = {"note": m.group(2).strip(), "head": cells[0] if cells else [], "rows": cells[1:]}
+        cut.append((m.start(), m.end() + used))
+    plain = body
+    for a, b in reversed(cut):
+        plain = plain[:a] + plain[b:]
+    return out, plain
 
 
 BRANCH_AT = re.compile(r"(?i)^\s*(?:at|from)\s+step\s+(\d+)|^\s*(?:ở|tại|từ)\s+bước\s+(\d+)")
@@ -414,22 +451,46 @@ def tour_shots(journeys, apps):
     return out, problems
 
 
-def tour_video(ev_dir, slug_):
-    """The recorded video of a tour, relative to evidence/tours/ (mp4 preferred), or ''."""
+def run_dirs(ev_dir, slug_):
+    """A tour's filmings, relative to evidence/tours/, oldest first: the tour folder itself (layout before
+    0.25, or a run with no run folder), then tours/<slug>/runs/<stamp>/ in name order. A run may film only
+    some steps (`tour plan J-00 --steps 5-7`); the report takes each step from the newest run that has it."""
+    base = os.path.join(ev_dir, "tours", slug_)
+    out = [slug_] if os.path.isdir(base) else []
+    rd = os.path.join(base, "runs")
+    if os.path.isdir(rd):
+        out += [f"{slug_}/runs/{d}" for d in sorted(os.listdir(rd)) if os.path.isdir(os.path.join(rd, d))]
+    return out
+
+
+def _run_video(ev_dir, rel):
     for ext in ("mp4", "webm"):
-        if os.path.isfile(os.path.join(ev_dir, "tours", slug_, "tour." + ext)):
-            return f"{slug_}/tour.{ext}"
+        if os.path.isfile(os.path.join(ev_dir, "tours", rel, "tour." + ext)):
+            return f"{rel}/tour.{ext}"
     return ""
 
 
-def tour_steps(ev_dir, slug_):
-    """tours/<slug>/steps.json written by the tour test, one entry per step reached:
-    {"n": 1, "t": 0.0, "ok": true, "inputs": [{"field": "Customer", "value": "Nguyễn Văn A"}], "made": "Order SO-0012"}
-    (t = seconds into the video; inputs = what was typed or chosen; made = what the step created).
-    n = 0 is the login (account, password, OTP, or the saved login state used).
-    → {n: entry}; secrets masked only when evidence.secrets is mask."""
+def tour_video(ev_dir, slug_):
+    """The newest recorded video of a tour, relative to evidence/tours/ (mp4 preferred), or ''."""
+    for rel in reversed(run_dirs(ev_dir, slug_)):
+        v = _run_video(ev_dir, rel)
+        if v:
+            return v
+    return ""
+
+
+NOTE_FIELD = re.compile(r"(?i)^(ghi chú|note|notes|comment)$")
+
+
+def _read_steps(ev_dir, rel):
+    """steps.json of one run → {n: record}. A record:
+    {"n": 1, "t": 12.0, "t_end": 31.5, "ok": true, "skipped": "", "as": "Minh (System Admin)",
+     "screen": "/access-requests", "inputs": [{"field": "Vai", "value": "Reception"}], "note": "", "made": "…"}
+    t / t_end = seconds into the run's video; inputs = what was typed or chosen, field = the label on
+    screen; a free note is never an input (an input called "Note" is moved to note);
+    skipped = "seed" / "exists" when the data was already there and the step did nothing."""
     try:
-        data = json.load(open(os.path.join(ev_dir, "tours", slug_, "steps.json"), encoding="utf-8"))
+        data = json.load(open(os.path.join(ev_dir, "tours", rel, "steps.json"), encoding="utf-8"))
     except (OSError, ValueError, TypeError):
         return {}
     out = {}
@@ -438,19 +499,67 @@ def tour_steps(ev_dir, slug_):
             n = int(x["n"])
         except (KeyError, ValueError, TypeError):
             continue
-        ins = []
+        ins, notes = [], [str(x.get("note") or "")]
         for i in x.get("inputs") or []:
-            if isinstance(i, dict):
-                f, v = str(i.get("field", "")), str(i.get("value", ""))
-                ins.append({"field": f, "value": "***" if SECRET_FIELD.search(f) and not SHOW_SECRETS else redact(v)})
-        out[n] = {"t": float(x["t"]) if isinstance(x.get("t"), (int, float)) else None,
-                  "ok": x.get("ok", True) is not False, "inputs": ins, "made": redact(str(x.get("made") or ""))}
+            if not isinstance(i, dict):
+                continue
+            f, v = str(i.get("field", "")), str(i.get("value", ""))
+            if NOTE_FIELD.match(f.strip()):
+                notes.append(v)
+                continue
+            ins.append({"field": f, "value": "***" if SECRET_FIELD.search(f) and not SHOW_SECRETS else redact(v)})
+        num = lambda k: float(x[k]) if isinstance(x.get(k), (int, float)) else None
+        out[n] = {"t": num("t"), "t_end": num("t_end"), "ok": x.get("ok", True) is not False,
+                  "skipped": str(x.get("skipped") or ""), "as": redact(str(x.get("as") or "")),
+                  "screen": str(x.get("screen") or ""), "inputs": ins,
+                  "note": redact(" · ".join(n_ for n_ in notes if n_)), "made": redact(str(x.get("made") or ""))}
     return out
 
 
+def tour_steps(ev_dir, slug_):
+    """Each step of a tour, taken from the newest run that reached it (see run_dirs, _read_steps), plus
+    run (folder), img (screenshot), video (that run's video), clip (steps/NN.mp4 cut by `tour index`),
+    voice (voice/NN.m4a|wav, the narration). n = 0 is the login. → {n: record}."""
+    view = {}
+    for rel in run_dirs(ev_dir, slug_):
+        recs = _read_steps(ev_dir, rel)
+        for name in os.listdir(os.path.join(ev_dir, "tours", rel)):
+            m = re.match(r"^(\d{2})\.png$", name)
+            if m and int(m.group(1)) not in recs:   # a screenshot with no record (older layout): reached
+                recs[int(m.group(1))] = {"t": None, "t_end": None, "ok": True, "skipped": "", "as": "", "screen": "",
+                                         "inputs": [], "note": "", "made": ""}
+        vid = _run_video(ev_dir, rel)
+        for n, r in recs.items():
+            img = f"{rel}/{n:02d}.png"
+            clip = next((f"{rel}/steps/{n:02d}.{e}" for e in ("mp4", "webm")
+                         if os.path.isfile(os.path.join(ev_dir, "tours", rel, "steps", f"{n:02d}.{e}"))), "")
+            view[n] = dict(r, run=rel, video=vid, clip=clip,
+                           img=img if os.path.isfile(os.path.join(ev_dir, "tours", img)) else "")
+    for n, r in view.items():
+        r["voice"] = next((f"{slug_}/voice/{n:02d}.{e}" for e in ("m4a", "mp3", "wav")
+                           if os.path.isfile(os.path.join(ev_dir, "tours", slug_, "voice", f"{n:02d}.{e}"))), "")
+    return view
+
+
 def tour_times(ev_dir, slug_):
-    """{step n: seconds into the video} from steps.json."""
+    """{step n: seconds into its run's video} from steps.json."""
     return {n: s["t"] for n, s in tour_steps(ev_dir, slug_).items() if s["t"] is not None}
+
+
+def failure_run(ev_dir, slug_):
+    """The run folder (relative to tours/) whose failure.json is still current: its step was not passed
+    by a newer run. → rel or ''."""
+    view = tour_steps(ev_dir, slug_)
+    for rel in reversed(run_dirs(ev_dir, slug_)):
+        try:
+            f = json.load(open(os.path.join(ev_dir, "tours", rel, "failure.json"), encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        st = f.get("step")
+        cur = view.get(st) if isinstance(st, int) else None
+        if cur is None or cur["run"] == rel or not cur["ok"]:
+            return rel
+    return ""
 
 
 def scan_gaps(journeys, seed):
@@ -472,7 +581,8 @@ def tour_status(ev_dir, j, stopped):
     """→ {state, reached, total, step}. state: passed | stopped | partial | blocked | not-run.
     stopped = {journey id: step} of the tours that stopped (failure.json)."""
     total = len(j["steps"])
-    shots = [s["n"] for s in j["steps"] if os.path.isfile(os.path.join(ev_dir, "tours", j["slug"], f"{s['n']:02d}.png"))]
+    view = tour_steps(ev_dir, j["slug"])
+    shots = [s["n"] for s in j["steps"] if s["n"] in view and view[s["n"]]["ok"]]
     if j["id"] in stopped:
         st = stopped[j["id"]]
         return {"state": "stopped", "reached": len([n for n in shots if st is None or n < st]), "total": total, "step": st}
@@ -481,7 +591,8 @@ def tour_status(ev_dir, j, stopped):
         return {"state": "blocked", "reached": 0, "total": total, "step": None, "by": blockers}
     if shots and len(shots) == total:
         return {"state": "passed", "reached": total, "total": total, "step": None}
-    return {"state": "partial" if shots else "not-run", "reached": len(shots), "total": total, "step": None}
+    return {"state": "partial" if shots else "not-run", "reached": len(shots), "total": total, "step": None,
+            "missing": [s["n"] for s in j["steps"] if s["n"] not in shots]}
 
 
 def video_lines(ev_dir, j):
@@ -603,31 +714,125 @@ def match_needs(root, j, toks):
     return hits
 
 
-def server_log_lines(root, globs, f, limit=50):
-    """Lines of the app's own log that mention the failure: its error codes, the failed request
-    paths, or an error / panic / traceback. Only the last 4000 lines of each file are read."""
+LOG_NOISE = r"context canceled|context deadline exceeded after client|client disconnected|broken pipe"
+
+
+def request_ids(f):
+    return [h["rid"] for h in f.get("http") or [] if h.get("rid")]
+
+
+CONT = re.compile(r"^(\s+\S|goroutine \d|Traceback|  File \"|\tat |\s*at \S+ \(|Caused by|panic:)")
+
+
+def server_log_lines(root, globs, f, limit=50, noise=None):
+    """Lines of the app's own log about the failure. First the lines that carry a failed request's
+    request id (X-Request-Id …) with the stack / continuation lines under them; only when none, the
+    lines that name its error codes, request paths, or an error / panic / traceback. Lines matching
+    `noise` (evidence.log_noise; default: cancelled requests left behind by a page change) are dropped.
+    Only the last 4000 lines of each file are read. → (lines, how they were matched)."""
     import glob as _g
+    noise_re = re.compile(noise or LOG_NOISE, re.I)
+    rids = request_ids(f)
     keys = set(error_tokens(f))
     for h in f.get("http") or []:
         path = re.sub(r"^https?://[^/]+", "", h.get("url") or "").split("?")[0]
         if len(path) > 3:
             keys.add(path)
-    out = []
+    by_id, other = [], []
     for pat in [g.strip() for g in (globs or "").split(",") if g.strip()]:
         for fn in sorted(_g.glob(os.path.join(root, pat)))[-3:]:
             try:
                 lines = open(fn, encoding="utf-8", errors="ignore").read().splitlines()[-4000:]
             except OSError:
                 continue
+            rel = os.path.relpath(fn, root)
+            follow = 0
             for ln in lines:
-                if any(k in ln for k in keys) or re.search(r"(?i)\b(panic|traceback|fatal|error)\b", ln):
-                    out.append(f"{os.path.relpath(fn, root)}: {redact(ln)[:300]}")
-    return out[-limit:]
+                if rids and any(r in ln for r in rids):
+                    by_id.append(f"{rel}: {redact(ln)[:400]}")
+                    follow = 40
+                    continue
+                if follow and CONT.match(ln):
+                    by_id.append(f"{rel}:   {redact(ln)[:400]}")
+                    follow -= 1
+                    continue
+                follow = 0
+                if noise_re.search(ln):
+                    continue
+                if any(k in ln for k in keys) or re.search(r"(?i)\b(panic|traceback|fatal|exception)\b", ln):
+                    other.append(f"{rel}: {redact(ln)[:300]}")
+    if by_id:
+        return by_id[-limit:], "request id " + ", ".join(rids[:3])
+    return other[-limit:], ("error codes / paths / panics, noise dropped" if other else "")
+
+
+SRC_EXT = (".go", ".py", ".ts", ".tsx", ".js", ".jsx", ".vue", ".svelte", ".dart", ".java", ".kt", ".rb", ".php",
+           ".cs", ".rs", ".ex", ".exs", ".scala", ".swift")
+
+
+def _git_grep(root, needle, limit=4):
+    try:
+        r = subprocess.run(["git", "grep", "-n", "-I", "-F", "--", needle] + [f"*{e}" for e in SRC_EXT],
+                           cwd=root, capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    out = []
+    for ln in r.stdout.splitlines():
+        if re.search(r"(^|/)(node_modules|vendor|dist|build|\.dev-runner-evidence|testdata)/|_test\.|\.spec\.|\.test\.", ln):
+            continue
+        fn, _, rest = ln.partition(":")
+        num, _, text = rest.partition(":")
+        out.append(f"{fn}:{num}  {text.strip()[:140]}")
+        if len(out) >= limit:
+            break
+    return out
+
+
+def code_hits(root, f):
+    """Where the failure probably lives in the code — read-only text search, an [Inference], not a proof:
+    the route of each failed request (its longest fixed path part), the error codes / messages the
+    response names, and the source files in the browser's stack traces. → [(what, [file:line  text])]."""
+    out, seen = [], set()
+    for h in (f.get("http") or [])[-6:]:
+        path = re.sub(r"^https?://[^/]+", "", h.get("url") or "").split("?")[0]
+        parts = [p for p in path.split("/") if p and not re.search(r"\d|^[0-9a-f-]{16,}$", p)]
+        for k in range(len(parts), 0, -1):   # longest tail of fixed segments that appears in the code
+            needle = "/" + "/".join(parts[-k:])
+            if len(needle) < 6 or needle in seen:
+                continue
+            hits = _git_grep(root, needle)
+            if hits:
+                seen.add(needle)
+                out.append((f"route `{needle}` ({h.get('method', '')} {h.get('status', '')})", hits))
+                break
+    for tok in error_tokens(f)[:4]:
+        if tok not in seen:
+            seen.add(tok)
+            hits = _git_grep(root, tok)
+            if hits:
+                out.append((f"error `{tok}`", hits))
+    for c in f.get("console") or []:
+        for m in re.finditer(r"https?://[^/\s]+/(?:@fs/)?([\w./@-]+\.(?:ts|tsx|js|jsx|vue|svelte|dart)):(\d+)", c):
+            src, line = m.group(1).split("?")[0], m.group(2)
+            cand = [x for x in (src, "src/" + src) if os.path.isfile(os.path.join(root, x))]
+            if not cand:
+                try:
+                    r = subprocess.run(["git", "ls-files", "*" + src.split("/")[-1]], cwd=root, capture_output=True,
+                                       text=True, timeout=10)
+                    cand = [x for x in r.stdout.splitlines() if x.endswith(src.split("/", 1)[-1])][:1]
+                except (OSError, subprocess.SubprocessError):
+                    cand = []
+            key = (cand[0] if cand else src) + ":" + line
+            if cand and key not in seen:
+                seen.add(key)
+                out.append(("browser stack", [key]))
+    return out[:8]
 
 
 def classify(f, hits):
-    """→ (kind, next step). kind: needs | app-bug | check | journey."""
+    """→ (kind, next step). kind: needs | app-bug | cors | check | journey | tour-script."""
     http = f.get("http") or []
+    cons = f.get("console") or []
     if f.get("arrange") == "failed":
         return "needs", (f"the branch's condition could not be made on the app: {f.get('condition') or '?'}. Planning tab: "
                          "bmad:journeys Update — say what makes it (a setup step, the seed, or another journey), then film again.")
@@ -635,19 +840,43 @@ def classify(f, hits):
         n = hits[0][0]
         return "needs", (f"a need is probably not met: \"{n['need']}\", made by {n['by'] or '?'}. Make it true "
                          "(film that setup journey first, or run the seed), then film this tour again.")
+    if any(re.search(r"(?i)cors|access-control-allow", c) for c in cons):
+        return "cors", ("the browser blocked a request (CORS): the server does not allow a header, method or origin the "
+                        "screen sends. App bug: `/dev-runner:fix` with this report.")
     if any((h.get("status") or 0) >= 500 or h.get("status") == 0 for h in http) or \
-            any(c.startswith("pageerror") for c in f.get("console") or []):
+            any(c.startswith("pageerror") for c in cons):
         return "app-bug", "an app error (5xx, network failure or uncaught page error): `/dev-runner:fix` with this report."
     if http:
         return "check", ("a request was refused (4xx) by a guard no Need names: either the journey misses a Need "
                          "(planning tab: bmad:journeys Update) or the app refuses wrongly (`/dev-runner:fix`).")
+    if f.get("script_suspect"):
+        return "tour-script", ("no request failed and the tour's own locator may be wrong: "
+                               + (f.get("script_note") or "the element was not found") + ". Film again; the evidence agent "
+                               "fixes its capture spec first. Not an app bug until a person sees the same on screen.")
     return "journey", ("no request failed: the screen does not show what the journey expects. The app changed "
                        "(planning tab: bmad:journeys Update) or the screen is broken (`/dev-runner:fix`).")
 
 
-def failure_md(root, ev_dir, j, server_log):
-    """evidence/tours/<slug>/failure.md from failure.json (written by the evidence agent), or None."""
-    fp = os.path.join(ev_dir, "tours", j["slug"], "failure.json")
+def fix_hint(ev_dir, rel):
+    """fix.json written by the tour-triage agent next to failure.json, or None:
+    {"route": "fix|setup|planning|script", "confidence": "high|medium|low", "cause": "…",
+     "fix": ["…"], "where": ["file:line"], "test": "…", "command": "…", "question": "…"}."""
+    try:
+        h = json.load(open(os.path.join(ev_dir, "tours", rel, "fix.json"), encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return h if isinstance(h, dict) else None
+
+
+def failure_md(root, ev_dir, j, server_log, noise=None):
+    """failure.md next to the current failure.json of a tour (see failure_run), or None. The report a
+    developer fixes from: kind, the failed requests with what was sent and answered and their request
+    ids, browser errors with stacks, the server log lines of those request ids, where in the code
+    ([Inference]), how to reproduce, and the fix hint when the triage agent wrote one."""
+    rel = failure_run(ev_dir, j["slug"])
+    if not rel:
+        return None
+    fp = os.path.join(ev_dir, "tours", rel, "failure.json")
     try:
         f = json.load(open(fp, encoding="utf-8"))
     except (OSError, ValueError):
@@ -658,11 +887,19 @@ def failure_md(root, ev_dir, j, server_log):
     step = f.get("step")
     lines = [f"# Tour stopped: {j['id']} {j['title']}, step {step}", "",
              f"- **Kind:** {kind}", f"- **Next:** {nxt}",
-             f"- **When:** {f.get('at', '?')} · **Page:** `{f.get('url', '?')}`",
+             f"- **When:** {f.get('at', '?')} · **Page:** `{f.get('url', '?')}`" + (f" · **As:** {f['as']}" if f.get("as") else ""),
              f"- **Step:** {redact(f.get('do', ''))}",
              f"- **Expected:** {redact(f.get('expected', ''))}",
              f"- **Seen:** {redact(f.get('seen', ''))}"
              + (f" (timed out waiting for {redact(f.get('waiting_for', ''))})" if f.get("timeout") else ""), ""]
+    hint = fix_hint(ev_dir, rel)
+    if hint:
+        lines += [f"## Fix hint ({hint.get('confidence', '?')} confidence · {hint.get('route', '?')})", "",
+                  f"- **Cause:** {hint.get('cause', '')}"] + [f"- {x}" for x in hint.get("fix") or []] + (
+                  [f"- **Where:** " + ", ".join(f"`{w}`" for w in hint.get("where") or [])] if hint.get("where") else []) + (
+                  [f"- **Test that proves it:** {hint['test']}"] if hint.get("test") else []) + (
+                  [f"- **Question for a person:** {hint['question']}"] if hint.get("question") else []) + (
+                  [f"- **Run:** `{hint['command']}`"] if hint.get("command") else []) + [""]
     if f.get("screenshot"):
         lines += [f"![step {step}]({os.path.relpath(os.path.join(ev_dir, f['screenshot']), os.path.dirname(fp))})", ""]
     if hits:
@@ -670,22 +907,40 @@ def failure_md(root, ev_dir, j, server_log):
         for n, src, found in hits:
             lines.append(f"- {n['need']} — made by **{n['by'] or '?'}** (`{', '.join(found)}` is checked in `{src}`)")
         lines.append("")
-    if f.get("http"):
-        lines += ["## Failed requests", "", "| Method | URL | Status | Body (start) |", "|---|---|---|---|"]
-        for h in f["http"][-20:]:
-            body = redact(h.get("body", "")).replace("|", "\\|").replace("\n", " ")[:200]
-            lines.append(f"| {h.get('method', '')} | `{h.get('url', '')}` | {h.get('status', '')} | {body} |")
-        lines.append("")
+    for h in (f.get("http") or [])[-8:]:
+        lines += [f"## {h.get('method', '')} `{h.get('url', '')}` → {h.get('status', '')}"
+                  + (f" · request id `{h['rid']}`" if h.get("rid") else ""), ""]
+        if h.get("req"):
+            lines += ["Sent:", "```", redact(str(h["req"]))[:2000], "```"]
+        lines += ["Answered:", "```", redact(str(h.get("body", "")))[:4000] or "(empty)", "```", ""]
     if f.get("console"):
-        lines += ["## Console errors", "", "```"] + [redact(c)[:300] for c in f["console"][-20:]] + ["```", ""]
-    logs = server_log_lines(root, server_log, f)
-    lines += ["## Server log (matching lines)", ""] + (["```"] + logs + ["```"] if logs else [
-        "_none: set `evidence.server_log` in config.yaml (a path or glob of the app's log file) to include it._"]) + [""]
+        lines += ["## Browser errors", "", "```"] + [redact(c)[:2000] for c in f["console"][-12:]] + ["```", ""]
+    where = code_hits(root, f)
+    if where:
+        lines += ["## Where in the code [Inference: text search, not proven]", ""]
+        for what, hs in where:
+            lines.append(f"- {what}:")
+            lines += [f"  - `{x}`" for x in hs]
+        lines.append("")
+    logs, how = server_log_lines(root, server_log, f, noise=noise)
+    lines += [f"## Server log ({how or 'matching lines'})", ""] + (["```"] + logs + ["```"] if logs else [
+        "_none: set `evidence.server_log` in config.yaml (a path or glob of the app's log file) to include it._"
+        if not server_log else "_no line matched the failed requests' ids, codes or paths._"]) + [""]
+    reqs = [h for h in f.get("http") or [] if (h.get("status") or 0) >= 400 and h.get("url")]
+    lines += ["## Reproduce", "", f"1. As {f.get('as') or j.get('persona') or 'the persona'}, open `{f.get('url', '?')}` "
+              f"with the data of the steps before (the tour's steps.json).", f"2. {redact(f.get('do', ''))}"]
+    if reqs:
+        h = reqs[-1]
+        lines += ["3. Or the request alone (add the session cookie / token of that user):", "```",
+                  f"curl -i -X {h.get('method', 'GET')} '{h['url']}'" + (" -H 'Content-Type: application/json' --data '"
+                  + redact(str(h['req']))[:1500].replace("'", "'\\''") + "'" if h.get("req") else ""), "```"]
+    lines.append("")
     if f.get("trace"):
         lines += [f"Trace: `npx playwright show-trace {os.path.join(os.path.relpath(ev_dir, root), f['trace'])}`", ""]
     out = os.path.join(os.path.dirname(fp), "failure.md")
     open(out, "w", encoding="utf-8").write("\n".join(lines))
-    return {"file": out, "kind": kind, "step": step, "next": nxt}
+    return {"file": out, "kind": kind, "step": step, "next": nxt, "run": rel, "hint": hint,
+            "where": [f"{w}: {hs[0]}" for w, hs in where[:4]]}
 
 
 def ticks(path):
@@ -697,18 +952,23 @@ def ticks(path):
 
 
 def tour_failure(ev_dir, slug_):
-    """failure.json of a stopped tour, secrets masked, cut to what a summary shows; or None."""
+    """The current failure.json of a stopped tour, secrets masked, cut to what a page shows; or None."""
+    rel = failure_run(ev_dir, slug_)
+    if not rel:
+        return None
     try:
-        f = json.load(open(os.path.join(ev_dir, "tours", slug_, "failure.json"), encoding="utf-8"))
+        f = json.load(open(os.path.join(ev_dir, "tours", rel, "failure.json"), encoding="utf-8"))
     except (OSError, ValueError):
         return None
     return {"step": f.get("step"), "do": redact(f.get("do", "")), "expected": redact(f.get("expected", "")),
-            "seen": redact(f.get("seen", "")), "timeout": bool(f.get("timeout")),
+            "seen": redact(f.get("seen", "")), "timeout": bool(f.get("timeout")), "as": redact(f.get("as", "")),
             "waiting_for": redact(f.get("waiting_for", "")), "at": f.get("at", ""), "url": f.get("url", ""),
+            "run": rel,
             "http": [{"method": h.get("method", ""), "url": h.get("url", ""), "status": h.get("status", ""),
-                      "body": redact(h.get("body", ""))[:200]} for h in (f.get("http") or [])[-8:]],
-            "console": [redact(c)[:300] for c in (f.get("console") or [])[-5:]],
-            "trace": f.get("trace", "")}
+                      "rid": h.get("rid", ""), "req": redact(str(h.get("req") or ""))[:1500],
+                      "body": redact(str(h.get("body", "")))[:1500]} for h in (f.get("http") or [])[-8:]],
+            "console": [redact(c)[:1200] for c in (f.get("console") or [])[-8:]],
+            "trace": f.get("trace", ""), "hint": fix_hint(ev_dir, rel)}
 
 
 def tours_html(ev_dir, journeys, title="Tours", ctx=None):
@@ -733,13 +993,16 @@ def tours_html(ev_dir, journeys, title="Tours", ctx=None):
             r = rec.get(s["n"]) or {}
             steps.append({"n": s["n"], "do": s["do"], "expect": s["expect"], "screen": s["screen"],
                           "t": r.get("t"), "inputs": r.get("inputs") or [], "made": r.get("made") or "",
-                          "img": img if os.path.isfile(os.path.join(ev_dir, "tours", img)) else ""})
+                          "note": r.get("note") or "", "skipped": r.get("skipped") or "", "as": r.get("as") or "",
+                          "video": r.get("video") or "", "run": r.get("run") or "",
+                          "img": r.get("img") or (img if os.path.isfile(os.path.join(ev_dir, "tours", img)) else "")})
         jj = dict(j, after=(ctx.get("after") or {}).get(j["id"], []))
         st = tour_status(ev_dir, jj, stopped)
         fl = tour_failure(ev_dir, j["slug"]) if j["id"] in stopped else None
         if fl:
             res = results.get(j["slug"]) or {}
-            fl.update({"kind": res.get("kind", ""), "next": res.get("next", ""), "report": f"{j['slug']}/failure.md",
+            fl.update({"kind": res.get("kind", ""), "next": res.get("next", ""), "report": f"{fl['run']}/failure.md",
+                       "where": res.get("where") or [],
                        "trace": os.path.relpath(os.path.join(ev_dir, fl["trace"]), os.path.join(ev_dir, "tours"))
                        if fl.get("trace") else ""})
         tours.append({"id": j["id"], "slug": j["slug"], "title": j["title"], "kind": j.get("kind", "main"),
@@ -881,7 +1144,13 @@ function tour(t) {
     table(['', ''], [['Step', f.do || ''], ['Expected', f.expected || ''],
       ['Seen', (f.seen || '') + (f.timeout ? ' — timed out waiting for ' + (f.waiting_for || '?') : '')],
       ['Page', f.url ? code(f.url) : ''], ['When', f.at || ''], ['Next', f.next || '']]),
-    f.http.length ? [el('h2', {}, 'Failed requests'), table(['Method', 'URL', 'Status', 'Body (start)'], f.http.map(h => [h.method, code(h.url), String(h.status), h.body]))] : '',
+    f.hint ? [el('h2', {}, 'Fix hint (' + (f.hint.confidence || '?') + ' confidence · ' + (f.hint.route || '?') + ')'),
+      el('p', {}, el('b', {}, 'Cause: '), f.hint.cause || ''), el('ul', {}, (f.hint.fix || []).map(x => el('li', {}, x))),
+      (f.hint.where || []).length ? el('p', {}, 'Where: ', f.hint.where.map(w => [code(w), ' '])) : '',
+      f.hint.question ? el('p', {}, el('b', {}, 'Question for a person: '), f.hint.question) : '',
+      f.hint.command ? el('p', {}, code(f.hint.command)) : ''] : '',
+    f.http.length ? [el('h2', {}, 'Failed requests'), table(['Request', 'Status', 'Request id', 'Sent', 'Answered'], f.http.map(h => [el('span', {}, h.method + ' ', code(h.url)), String(h.status), h.rid ? code(h.rid) : '', h.req ? el('pre', {}, h.req) : '', el('pre', {}, h.body)]))] : '',
+    (f.where || []).length ? [el('h2', {}, 'Where in the code (text search, not proven)'), el('ul', {}, f.where.map(w => el('li', {}, code(w))))] : '',
     f.console.length ? [el('h2', {}, 'Console errors'), el('pre', {}, f.console.join('\\n'))] : '',
     el('p', {}, el('a', { href: f.report }, 'Full report (failure.md)'), f.trace ? [' · trace: ', code('npx playwright show-trace ' + f.trace)] : '')));
   if (st.state === 'blocked') v.push(card('Not run', 'warn', el('p', {}, 'It needs ' + st.by.join(', ') + ' first, and that tour stopped.')));
@@ -899,8 +1168,11 @@ function tour(t) {
       el('b', {}, (failed ? '✗ ' : s.img ? '✓ ' : '') + s.n + '. ' + s.do),
       s.inputs.length ? el('div', { class: 'inputs' }, 'Enter:', s.inputs.map(x => el('div', {}, x.field + ': ', code(x.value)))) : '',
       s.made ? el('span', { class: 'sub' }, 'Creates: ' + s.made) : '',
+      s.skipped ? el('span', { class: 'sub' }, 'Did nothing: the data was already there (' + s.skipped + ')') : '',
+      s.note ? el('span', { class: 'sub' }, 'Note: ' + s.note) : '',
       el('span', { class: 'sub' }, 'Sees: ' + s.expect + ' · ' + s.screen));
-    li.onclick = () => { pick(i); if (video && s.t != null) { video.currentTime = s.t; video.play(); } };
+    li.onclick = () => { pick(i); if (video && s.t != null) { if (s.video && !video.src.endsWith(s.video)) video.src = s.video;
+      video.currentTime = s.t; video.play(); } };
     ol.append(li); return li;
   });
   function pick(i) { lis.forEach((li, k) => li.classList.toggle('on', k === i)); const s = t.steps[i]; shot.hidden = !s.img; if (s.img) shot.src = s.img; }
