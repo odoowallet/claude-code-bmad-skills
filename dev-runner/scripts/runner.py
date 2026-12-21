@@ -642,6 +642,9 @@ def cmd_plan(_args):
     if os.environ.get("BMAD_HOST") == "antigravity":
         print("Orchestrator: run THIS conversation on Flash — agents keep their own models "
               "(implement flash, review pro); a Pro orchestrator costs several times more for the same run")
+    elif os.environ.get("BMAD_HOST") == "copilot":
+        print("Orchestrator: run THIS Copilot Chat in Agent mode on a Sonnet-tier model — "
+              "use an Opus-tier model for reviews/audits when available")
     else:
         print("Orchestrator: run THIS tab on sonnet (model picker) — agents keep their own models "
               "(implement sonnet, review opus); an opus orchestrator costs several times more for the same run")
