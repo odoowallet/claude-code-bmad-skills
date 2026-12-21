@@ -66,6 +66,19 @@ cd bmad-antigravity && ./install.sh
 Skills are named `/bmad-prd`, `/dev-runner-run`, … there. See
 [antigravity/README.md](antigravity/README.md) for how the edition is built.
 
+**VS Code GitHub Copilot:** a generated Agent Plugins edition of all four plugins can be
+built with `copilot/build.py` (or published to the `copilot` branch via `copilot/publish.sh`):
+
+```json
+{
+  "chat.plugins.enabled": true,
+  "chat.plugins.marketplaces": ["odoowallet/claude-code-bmad-skills#copilot"]
+}
+```
+
+Or clone the `copilot` branch and run `./install.sh`. Skills are named `/bmad-prd`,
+`/dev-runner-run`, … there. See [copilot/README.md](copilot/README.md) for details.
+
 ---
 
 ## What you get

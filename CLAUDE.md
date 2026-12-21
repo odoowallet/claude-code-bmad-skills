@@ -174,6 +174,13 @@ New hook events, Claude tool names or Claude-only UI wording need a line in the 
 `antigravity/rules/common.md` — see `antigravity/README.md`. Run the build after changing a
 plugin: it validates names, description length (≤ 1024), and leftover `${CLAUDE_PLUGIN_ROOT}`.
 
+### VS Code GitHub Copilot edition
+
+`copilot/build.py` generates a VS Code GitHub Copilot Agent Plugins edition of all four plugins
+from these sources into `dist/copilot/` (gitignored), plus `.github/plugin/marketplace.json`;
+`copilot/publish.sh` commits it to the orphan branch `copilot` (never pushes). Hooks run
+unchanged through `hooks/copilot/adapter.py` with `BMAD_HOST=copilot`. See `copilot/README.md`.
+
 ## Attribution (non-negotiable)
 
 The BMAD Method™ and all its concepts belong to the **BMAD Code Organization**

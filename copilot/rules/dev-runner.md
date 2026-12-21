@@ -1,0 +1,7 @@
+
+**dev-runner specifics.**
+- **Worktrees.** In Claude Code the developer agent gets its own worktree automatically. Here you make it: before invoking `dev-runner-developer` for story `<id>`, run `git worktree add .worktrees/dev-<id> <integration-branch>` from the project root (reuse it when it exists). Start the subagent's prompt with "Your working directory is `<absolute path>`; run every command there and use absolute paths for edits." Remove it with `git worktree remove .worktrees/dev-<id>` after the story is merged or parked. Fixer, resolver and evidence agents get the worktree `runner.py` prepared for them; pass it the same way.
+- **Models.** Keep the orchestrator and developer / fixer / resolver / evidence agents on a Sonnet-tier model, and reviewer / bug-hunter / tour-triage on an Opus-tier model when available.
+- **The one OK.** The push is still behind one explicit approval: VS Code Copilot asks to approve the `git push` terminal command; that prompt is the user's one OK. Never force-push, never deploy. Agents never run `git push` or `gh pr` writes themselves.
+- **allow_all.** When on (`dev_runner.allow_all`), the `PreToolUse` hook answers `allow` for terminal / file tools outside the safety floor; VS Code's own safety confirmations and user deny rules still win. Its machine-wide switch stays `~/.claude/dev-runner.yaml`.
+- The context-size Stop hook of Claude Code does not run here; if the Copilot Chat session gets very long, suggest opening a **New Chat** and running `/dev-runner-continue`.
