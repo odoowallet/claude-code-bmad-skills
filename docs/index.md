@@ -13,7 +13,7 @@ keywords: "Claude Code, BMAD Method, agile planning, AI orchestration, parallel 
 
 <div class="badges">
 <a href="https://github.com/aj-geddes/claude-code-bmad-skills/releases"><img src="https://img.shields.io/badge/plugin-bmad--planning--orchestrator-orange.svg" alt="Plugin" /></a>
-<a href="https://github.com/bmad-code-org/BMAD-METHOD"><img src="https://img.shields.io/badge/method-BMAD%20v6.x-blue.svg" alt="BMAD Method v6.x" /></a>
+<a href="https://github.com/bmad-code-org/BMAD-METHOD"><img src="https://img.shields.io/badge/method-BMAD%20v6.12%20%2B%20v7.2-blue.svg" alt="BMAD Method v6.12 + v7.2 ideas" /></a>
 <a href="https://github.com/aj-geddes/claude-code-bmad-skills/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License" /></a>
 </div>
 
@@ -198,6 +198,16 @@ The plugin ships **20 skills** across four groups:
 <div class="docs-card">
 <h3><a href="./troubleshooting">Troubleshooting</a></h3>
 <p>Common issues and solutions.</p>
+</div>
+
+<div class="docs-card">
+<h3><a href="./quy-trinh-chuan">Quy trình chuẩn (tiếng Việt)</a></h3>
+<p>The standard team workflow on Claude Code, Antigravity and GitHub Copilot: install, plan, run dev, cost limits.</p>
+</div>
+
+<div class="docs-card">
+<h3><a href="./chay-dem">Chạy qua đêm (tiếng Việt)</a></h3>
+<p>Running overnight without stopping or wasting quota: a planning night or a dev night.</p>
 </div>
 
 </div>

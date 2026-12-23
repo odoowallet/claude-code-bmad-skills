@@ -124,6 +124,7 @@ table{font-size:13px}th,td{padding:8px 6px}
     <h1>Lập kế hoạch, chạy dev, rồi mở PR</h1>
     <p class="lead">Hai tab. <b>bmad</b> lập kế hoạch, <b>dev-runner</b> code, test và đưa tới PR. Người làm bốn việc: chốt quyết định, duyệt hành trình và kế hoạch, <b>tự tay đi thử app</b>, rồi OK cho push và merge PR.</p>
     <p style="margin-top:10px;font-weight:600">Ví dụ cụ thể, có lệnh gõ nguyên văn: <a href="#vi-du" style="color:var(--skyInk)">app “Sổ thu chi” (nhỏ)</a> · <a href="#cam-do" style="color:var(--skyInk)">phần mềm tiệm cầm đồ (Next.js + Tauri + sidecar)</a></p>
+    <p style="margin-top:6px">Chạy qua đêm không dừng: <a href="chay-dem.md" style="color:var(--skyInk)">Chạy qua đêm — quy trình và cách chạy hiệu quả</a></p>
     <div class="map" aria-label="Sơ đồ quy trình">
       <div class="lineName"><span class="chip" style="background:var(--plan)"></span>Tab lập kế hoạch · plugin bmad · không nhớ bước thì gõ <code>/bmad:next</code></div>
       <div class="route" style="--n:6;--c:var(--plan)" id="plan"></div>
@@ -195,12 +196,13 @@ table{font-size:13px}th,td{padding:8px 6px}
     <div>
       <h2>Cài đặt, mỗi máy một lần</h2>
       <div class="scroll"><table class="stack">
-        <thead><tr><th>Việc</th><th>VS Code</th><th>Terminal</th></tr></thead>
+        <thead><tr><th>Nơi dùng</th><th>Cài</th><th>Lệnh · quyền</th></tr></thead>
         <tbody>
-          <tr><td data-l="Việc">Marketplace</td><td data-l="VS Code"><code>/plugins</code> → Marketplaces → thêm <code>odoowallet/claude-code-bmad-skills</code></td><td data-l="Terminal"><code>/plugin marketplace add odoowallet/claude-code-bmad-skills</code></td></tr>
-          <tr><td data-l="Việc">Plugin</td><td data-l="VS Code">Plugins → cài <code>bmad</code> và <code>dev-runner</code>, chọn <b>Install for you</b></td><td data-l="Terminal"><code>/plugin install bmad@bmad-method-harness</code>, rồi <code>/plugin install dev-runner@bmad-method-harness</code></td></tr>
-          <tr><td data-l="Việc">Cập nhật</td><td data-l="VS Code">Marketplaces cập nhật <b>trước</b>, rồi từng plugin, rồi mở tab mới</td><td data-l="Terminal"><code>/plugin marketplace update bmad-method-harness</code></td></tr>
-          <tr><td data-l="Việc">Kiểm tra</td><td data-l="VS Code" colspan="2">Tab mới, gõ <code>/bmad:</code> và <code>/dev-runner:</code>: phải thấy danh sách lệnh của cả hai</td></tr>
+          <tr><td data-l="Nơi dùng">Claude Code — VS Code</td><td data-l="Cài"><code>/plugins</code> → Marketplaces → thêm <code>odoowallet/claude-code-bmad-skills</code> → Plugins → cài <code>bmad</code>, <code>dev-runner</code> (<b>Install for you</b>). Cập nhật: Marketplaces <b>trước</b>, rồi từng plugin</td><td data-l="Lệnh · quyền"><code>/bmad:prd</code> · nút <b>Auto</b> dưới ô chat</td></tr>
+          <tr><td data-l="Nơi dùng">Claude Code — Terminal</td><td data-l="Cài"><code>/plugin marketplace add odoowallet/claude-code-bmad-skills</code> → <code>/plugin install bmad@bmad-method-harness</code> → <code>/plugin install dev-runner@bmad-method-harness</code></td><td data-l="Lệnh · quyền"><code>/bmad:prd</code> · <code>claude --permission-mode auto</code> hoặc Shift+Tab</td></tr>
+          <tr><td data-l="Nơi dùng">Google Antigravity</td><td data-l="Cài"><code>git clone --branch antigravity --single-branch https://github.com/odoowallet/claude-code-bmad-skills.git bmad-antigravity</code> → <code>./install.sh</code> → mở lại Antigravity. Cập nhật: <code>git pull</code> → <code>./install.sh</code></td><td data-l="Lệnh · quyền"><code>/bmad-prd</code> · preset <b>Auto</b> · sonnet → Flash, opus → Pro</td></tr>
+          <tr><td data-l="Nơi dùng">GitHub Copilot (VS Code)</td><td data-l="Cài"><code>settings.json</code>: <code>"chat.plugins.enabled": true</code>, <code>"chat.plugins.marketplaces": ["odoowallet/claude-code-bmad-skills#copilot"]</code> → Chat: Open Customizations → Plugins → cài</td><td data-l="Lệnh · quyền"><code>/bmad-prd</code> · chế độ <b>Agent</b> · Sonnet-tier lập kế hoạch, Opus-tier review</td></tr>
+          <tr><td data-l="Nơi dùng">Kiểm tra</td><td data-l="Cài" colspan="2">Cuộc trò chuyện mới, gõ <code>/bmad</code> và <code>/dev-runner</code>: phải thấy danh sách lệnh của cả hai</td></tr>
         </tbody>
       </table></div>
       <p style="margin-top:12px;font-size:14px;color:var(--muted)">Tùy chọn: <code>bmad-cq-gate</code> bắt chốt câu hỏi mở trước khi code; <code>pixi-env</code> cho dự án dùng pixi.</p>
@@ -211,6 +213,10 @@ table{font-size:13px}th,td{padding:8px 6px}
       <p>Cả nhóm chốt chung trong <code>bmad-output/config.yaml</code>:</p>
 <pre>publish:
   mention_bmad: false      # code, commit, PR không nhắc tên công cụ
+stories:
+  ac_style: gwt            # gwt = Given/When/Then; ears = "WHEN … shall …"
+audit:
+  max_rounds: 3            # tối đa 3 lần soát / tài liệu / ngày (đêm: 2)
 testing:
   e2e:
     scope: affected        # chỉ E2E bị ảnh hưởng
@@ -226,6 +232,7 @@ evidence:
 dev_runner:
   allow_all: true          # không hỏi quyền, trừ sàn an toàn; có log
   log: true
+  fix_attempts: 1          # mỗi lỗi tự sửa 1 lần, sau đó gác lại cho người
   walkthrough: before-merge  # người tự đi thử trước khi merge
   finish: pr               # report | pr | merged
   auto_merge: false        # true + finish: merged = tự merge khi
@@ -234,14 +241,14 @@ dev_runner:
   test_full: "pixi run test"
   test_failed: "pixi run test {targets}"  # sửa xong chỉ chạy lại phần lỗi
   test_env: "TEST_DB=app_test_{run}"      # mỗi epic một database test riêng</pre>
-      <p style="margin-top:12px">VS Code: Settings → <code>claudeCode.initialPermissionMode</code> = acceptEdits. Khi chạy dev, chọn <b>Auto</b> dưới ô chat.</p>
+      <p style="margin-top:12px">VS Code (Claude Code): Settings → <code>claudeCode.initialPermissionMode</code> = acceptEdits. Khi chạy dev, chọn <b>Auto</b> dưới ô chat (Copilot: <b>Agent</b>). Mở trong thư mục con hay git worktree cũng được: plugin tự tìm <code>bmad-output/</code>.</p>
     </div>
   </div>
 </section>
 
 <section class="band alt">
   <div class="wrap">
-    <h2>Mười hai quy tắc chung</h2>
+    <h2>Mười ba quy tắc chung</h2>
     <ol class="rules" id="rules"></ol>
   </div>
 </section>
@@ -292,8 +299,8 @@ const plan=[
  ["1","Yêu cầu","`bmad:prd` · Quick Flow: `bmad:tech-spec`"],
  ["2","Hành trình","`bmad:journeys`: người dùng, dữ liệu thật, từng bước. Người duyệt bằng lời",1],
  ["3","Kiến trúc","`bmad:architecture`, có mục dữ liệu mẫu · có giao diện: `bmad:ux` (Sketch xem thử, hoặc Full) · Enterprise thêm `bmad:devops`, `bmad:threat-model`"],
- ["4","Chia story","`bmad:epics-and-stories`: AC dạng ví dụ, dòng Journey, E2E, Security"],
- ["5","Cổng kiểm tra","`bmad:readiness-check` phải PASS; hành trình critical thiếu story hay E2E là FAIL"],
+ ["4","Chia story","`bmad:epics-and-stories`: AC dạng ví dụ (hoặc EARS), Invariants & Boundaries, Journey, E2E, Security; kiểm tra truy vết FR → story"],
+ ["5","Cổng kiểm tra","`bmad:readiness-check` phải PASS; FR chưa có story, hành trình critical thiếu story hay E2E là FAIL"],
  ["6","Bàn giao","`bmad:sprint-planning` → `bmad:parallel-plan` → `bmad:handoff`"]];
 const dev=[
  ["7","Chạy dev","`/dev-runner:run`: code, review, merge, test, gỡ xung đột, sửa lỗi, bảo mật, soi bug, chụp tour"],
@@ -312,7 +319,7 @@ const ex=[
  ["4","plan","Chia story","/bmad:epics-and-stories",
   "Lập epic 1 với 4 story: 1.1 dữ liệu và dữ liệu mẫu, 1.2 ghi khoản (hành trình 1), 1.3 tổng tháng (hành trình 2), 1.4 sửa và xoá (hành trình 3). AC viết dạng ví dụ: “Given số dư 2.000.000đ, when chi 45.000đ, then số dư 1.955.000đ”.","`epics.md`, `stories/1.1…1.4.story.md`","Duyệt danh sách epic trước khi Claude viết từng story."],
  ["5","plan","Cổng kiểm tra","/bmad:readiness-check",
-  "Opus soát chéo: bước nào của hành trình chưa có story, hành trình nào chưa có E2E, story nào thiếu dòng Security.","PASS, hoặc danh sách cần sửa","CONCERNS hay FAIL thì nói “sửa theo báo cáo”, rồi chạy lại tới khi PASS."],
+  "Opus soát chéo: bước nào của hành trình chưa có story, hành trình nào chưa có E2E, story nào thiếu dòng Security.","PASS, hoặc danh sách cần sửa","CONCERNS hay FAIL thì nói “sửa theo báo cáo”, rồi soát lại chỉ các mục còn mở, tối đa 3 lần; còn lại thì bạn quyết."],
  ["6","plan","Xếp wave và bàn giao","/bmad:sprint-planning\n/bmad:parallel-plan\n/bmad:handoff",
   "Wave 1: 1.1. Wave 2: 1.2 và 1.3 chạy song song. Wave 3: 1.4. Ghi bản bàn giao cho tab dev.","`parallelization-plan.md`, `handoff-manifest.json`","Không cần quyết gì, chỉ đọc lướt."],
  ["7","dev","Mở tab dev, chạy","/dev-runner:run",
@@ -343,7 +350,7 @@ const ex2=[
  ["7","plan","Chia story","/bmad:epics-and-stories",
   "Epic 1 nền tảng (vỏ Tauri, SQLite, dữ liệu mẫu, khung sidecar). Epic 2 nhận cầm. Epic 3 lãi, gia hạn, chuộc. Epic 4 quá hạn, báo cáo. Story đụng tiền hoặc CCCD có `Security: sensitive`, AC bảo mật và test bảo mật. Mỗi story chỉ sở hữu thư mục của nó.","`epics.md`, `stories/*.story.md`","Duyệt danh sách epic. Kiểm AC tiền: “Given vay 7.000.000đ, lãi 3%/tháng, ngày 15, then lãi 105.000đ”."],
  ["8","plan","Cổng kiểm tra","/bmad:readiness-check",
-  "Opus soát chéo. Story tiền hoặc CCCD thiếu AC bảo mật là FAIL. Hành trình critical (nhận cầm, chuộc) thiếu story hay E2E là FAIL.","PASS, hoặc danh sách cần sửa","“sửa theo báo cáo”, chạy lại tới khi PASS."],
+  "Opus soát chéo. Story tiền hoặc CCCD thiếu AC bảo mật là FAIL. Hành trình critical (nhận cầm, chuộc) thiếu story hay E2E là FAIL.","PASS, hoặc danh sách cần sửa","“sửa theo báo cáo”, soát lại chỉ các mục còn mở, tối đa 3 lần; còn lại thì bạn quyết."],
  ["9","plan","Bàn giao epic 2","/bmad:sprint-planning\n/bmad:parallel-plan\n/bmad:handoff",
   "Ví dụ wave 1 của epic 2 chạy song song 3 story không đụng file nhau: 2.1 form nhận cầm (Next.js), 2.2 đọc CCCD (Python), 2.3 in biên nhận (Rust). PR của epic đi vào `develop`.","`handoff-manifest.json`","Mỗi lần chỉ bàn giao một epic."],
  ["10","dev","Chạy dev","/dev-runner:run\nok, test: pnpm test · pixi run pytest · cargo test",
@@ -381,14 +388,15 @@ const rules=[
  ["Kế hoạch trước, code sau. Chưa có story `ready-for-dev` thì không code."],
  ["Không sửa phần đã khóa của story: Acceptance Criteria, Dev Notes, Testing."],
  ["Quyết định có số hiệu: lựa chọn quan trọng đi qua `bmad:cq`, ghi vào decision log.",1],
+ ["Mọi thứ truy vết được: `FR-NNN` → story → code, luật `INV-N` → story → review. Kiểm tra truy vết sạch trước `ready-for-dev`."],
  ["Duyệt một lần. Việc cần quyết được gác lại, không dừng cả lượt chạy.",1],
  ["Push có kiểm soát: chỉ nhánh tích hợp, sau một lần OK, không force. Người merge PR, trừ khi bật `auto_merge`.",1],
  ["Model cố định: code dùng sonnet, mọi review dùng opus. Tab điều phối cũng chạy sonnet. Một lượt chạy = một epic, có database test riêng (`test_env` với `{run}`)."],
+ ["Vòng lặp có giới hạn: soát lại tối đa `audit.max_rounds` lần, tự sửa tối đa `fix_attempts` lần; quá thì người quyết.",1],
  ["Test theo kế hoạch: vùng xung đột sau mỗi merge, E2E khi hết epic, full ở PR cuối."],
  ["Sửa lỗi đúng gốc. Không sửa test cho xanh, không bỏ test."],
  ["Bảo mật nằm trong kế hoạch: story đụng đăng nhập, phân quyền, tiền, dữ liệu cá nhân, input ngoài, upload, admin, API công khai thì đánh dấu `Security: sensitive`, kèm AC và test bảo mật. Không commit secret.",1],
  ["`allow_all` có sàn an toàn: push, `reset --hard`, deploy, `sudo` luôn bị hỏi. Mọi lệnh có log."],
- ["Tab gọn: hết phase lớn thì mở tab mới. Trạng thái nằm trong file, không mất gì."],
  ["Người phải hiểu sản phẩm: duyệt hành trình trước khi code, tự tay đi thử cuối mỗi epic. Báo cáo xanh không thay được việc tự dùng app.",1]];
 document.getElementById("rules").innerHTML=rules.map(([t,h])=>`<li class="${h?"hot":""}"><span>${code(t)}</span></li>`).join("");
 
@@ -428,11 +436,16 @@ const cases=[
  ["Tác vụ nền “Wait for …” chạy hàng giờ","Vòng chờ tự chế không bao giờ xong; bản 0.19.0 cấm kiểu này (`runner.py test wait`). Dừng nó trong danh sách tác vụ nền","dev"],
  ["Tác vụ nền không tên (chỉ hiện `cd /Users/…`) chạy gần một giờ","Thường là full test gõ tay. Từ 0.20.0 hook test guard chặn lệnh nền không có mô tả và full suite gõ tay; full suite chỉ qua `runner.py test full` (dùng lại kết quả đã pass trên cùng commit). Tắt bằng `dev_runner.test_guard: off`","dev"],
  ["Đã sửa và push, PR vẫn ghi “chưa làm / chưa kiểm được”","Comment hay mô tả viết trước bản sửa. Từ 0.21.0 `runner.py publish` báo `STALE:` các dòng đã cũ; sửa mô tả bằng `publish --body-file`, đăng comment cập nhật bằng chứng khi bạn OK","dev"],
+ ["Truy vết báo `uncovered FR-007`","Thêm hoặc mở rộng một story cho FR đó, hoặc đánh dấu FR là WON'T trong PRD","kế hoạch"],
+ ["Soát tài liệu dừng: “round cap reached”","Bình thường: đã soát đủ số lần. Sửa tay hoặc chấp nhận phần còn lại; cần soát mới thì nói “soát lại từ đầu”","kế hoạch"],
+ ["Story bị gác vì phá invariant","Sửa theo gợi ý của reviewer; nếu luật cần đổi thì `bmad:correct-course`","dev → kế hoạch"],
+ ["Muốn plugin làm qua đêm","Đêm lập kế hoạch (`bmad:night`) hoặc đêm chạy dev (`/dev-runner:run`), mỗi đêm một kiểu: xem trang Chạy qua đêm","cả hai"],
  ["Không biết làm gì tiếp","`/bmad:next` hoặc `/dev-runner:status`","cả hai"]];
 document.getElementById("cases").innerHTML=cases.map(([a,b,c])=>`<tr><td data-l="Tình huống">${esc(a)}</td><td data-l="Làm gì">${code(b)}</td><td data-l="Tab"><span class="tag">${esc(c)}</span></td></tr>`).join("");
 
 const checks=[
  "Báo cáo dev-runner không còn story bị gác, hoặc đã có người quyết",
+ "Kiểm tra truy vết sạch: mọi FR có story, mọi invariant có story giữ",
  "E2E bị ảnh hưởng và full test trên nhánh tích hợp đều xanh",
  "Đã `/dev-runner:sync`: chứa `main` mới nhất, không conflict",
  "Đã `/dev-runner:bugs`; bug critical / high đã sửa hoặc đã quyết",
@@ -440,7 +453,7 @@ const checks=[
  "Đã tự tay đi thử các tour; ghi chú bất ngờ đã sửa hoặc đã chuyển về tab kế hoạch",
  "Mỗi hành trình bị ảnh hưởng có E2E riêng và đang xanh",
  "Mô tả PR viết bằng `bmad:report`, đủ mã task thật",
- "Code, commit, tên nhánh không nhắc công cụ hay mã nội bộ (CQ-, D-…)"];
+ "Code, commit, tên nhánh không nhắc công cụ hay mã nội bộ (CQ-, D-, INV-…)"];
 document.getElementById("check").innerHTML=checks.map((t,i)=>`<label for="c${i}"><input type="checkbox" id="c${i}"><span>${code(t)}</span></label>`).join("");
 
 const cmds=[

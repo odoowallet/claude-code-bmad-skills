@@ -176,6 +176,7 @@ Thêm vài thói quen tiết kiệm:
 - **Tab điều phối chạy sonnet / Flash / Sonnet-tier.** Chỉ agent review mới dùng model mạnh. Tab chạy opus tốn gấp nhiều lần cho cùng một lượt chạy.
 - **Hết một phase lớn thì mở tab mới.** Không mất gì: kế hoạch, quyết định, trạng thái chạy đều nằm trong file.
 - Muốn soát lại từ đầu sau khi đã sửa nhiều: nói rõ *"soát lại từ đầu"*. Đó là lần soát mới (`--fresh`), không phải vòng sửa lặp.
+- Chạy qua đêm cho hiệu quả (một kiểu mỗi đêm, máy không ngủ, chuẩn bị trước): xem [Chạy qua đêm](chay-dem.md).
 
 ## 6. Dự án đã có code: xem flow chính chạy từng bước, có video
 
@@ -239,6 +240,7 @@ Không có tiến trình điều phối chạy ngầm. **Chính tab bạn đang 
 | Hai epic chạy cùng lúc, test đè dữ liệu nhau | Đặt `test_env` có `{run}` |
 | Full test chạy hàng giờ, sửa xong lại phải chạy lại | Đặt `test_failed`: chỉ chạy lại test lỗi; full suite chạy lại **một lần** trước PR |
 | Tác vụ nền "Wait for …" chạy hàng giờ | Vòng chờ tự chế, không bao giờ xong. Dừng nó; chờ bằng `runner.py test wait` |
+| Muốn plugin làm việc qua đêm | Đêm lập kế hoạch (`bmad:night`) hoặc đêm chạy dev (`dev-runner:run`), mỗi đêm một kiểu: [Chạy qua đêm](chay-dem.md) |
 | Có code sẵn, muốn biết flow chính chạy thế nào | Mục 6 |
 | Đã có tài liệu phân tích luồng của BA | `bmad:bpm` "vẽ từ tài liệu phân tích `<đường dẫn>`" → `bmad:journeys` |
 
