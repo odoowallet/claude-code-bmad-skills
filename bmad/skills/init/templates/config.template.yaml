@@ -65,6 +65,19 @@ brownfield:
   export_docs_dir: "docs"     # export: business-process maps → <dir>/business-processes/,
                               #   threat model → <dir>/security/threat-model.md
 
+# Validate rounds (resources/validate-loop.md, scripts/audit_round.py): the same on every host.
+audit:
+  max_rounds: 3                  # audits of one artifact per day, the first included; re-checks
+                                 #   look only at the open items. 2 while a night charter is open.
+
+# Story shape (bmad:epics-and-stories).
+stories:
+  ac_style: "gwt"                # gwt  = Given / When / Then with real values (default; reads best
+                                 #        for journeys, demos and tours)
+                                 # ears = one EARS clause per AC: "WHEN <trigger>, <subject> shall
+                                 #        <response>" / "IF <unwanted>, THEN <subject> shall …";
+                                 #        good for API / backend-heavy work. Either way: real values.
+
 # Test policy (planned here, executed by the dev tool — this plugin never runs tests).
 testing:
   during_epic: "conflict"        # after each wave merges: run ONLY tests covering the wave's
@@ -188,14 +201,20 @@ evidence:
   # login: ""                 # override: Playwright storageState file (never a password)
   seed: ""                    # command that loads the demo data the journeys use (e.g. "pixi run seed-demo");
                               #   run before the tours and shown on the walkthrough card
+  bootstrap: ""               # command for `--guide` mode on an empty DB: creates ONLY what has no screen (migrations, first admin)
   video: "tour"               # tour = /dev-runner:tour films each journey (video + caption per step) ·
                               #   always = the end-of-epic tours are filmed too · off = screenshots only
+  # guide_language: ""        # language of guide.html & voice-over (defaults to languages.document_output)
+  # ui_locale: ""             # browser locale for `--guide`, e.g. "vi-VN"
+  # ui_language: ""           # how to switch the app's UI language at step 0 (fallback: system-setup.md L0)
+  # tts: "auto"               # auto (macOS say / espeak-ng) | off | command with {text} and {out}
   # server_log: ""            # the app's log file (path or glob, e.g. ".dev-loop/logs/api*.log"): a stopped
                               #   tour's failure.md gets its matching lines (secrets masked)
+  # log_noise: ""             # regex of noisy log lines to drop in failure.md (default drops context canceled)
   # step_timeout_ms: 30000    # a tour step that waits longer stops with a failure report (never hangs)
   # tour_timeout_ms: 900000
-  secrets: "show"             # show = tour reports keep the login, passwords and OTPs as typed (local / dev
-                              #   data; evidence/ is git-ignored) so anyone can redo a tour · mask = hide them
+  secrets: "mask"             # mask (default: redact passwords, tokens, cookies and OTPs in failure.md / HTML) ·
+                              #   show (opt-in: keep local dev credentials verbatim in git-ignored evidence/)
 
 # Dev side — read by the dev-runner companion plugin (/dev-runner:run), never by planning.
 dev_runner:

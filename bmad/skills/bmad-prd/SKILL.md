@@ -55,6 +55,7 @@ Determine intent from the request; if ambiguous, ask. Use `TodoWrite` to track m
 
 - **FR-###** — what the system does. Format: `FR-001: MUST — <capability>` plus 3-5 testable acceptance criteria. Describe WHAT/WHY, never HOW.
 - **NFR-###** — quality attributes: Performance, Security, Scalability, Reliability, Usability, Maintainability (+ Compliance/Operability for Enterprise). Must be measurable (e.g. "p95 < 200ms", not "fast").
+- **INV-N** — invariants: rules that hold across every epic and story (e.g. "a confirmed booking is never overwritten"). One testable sentence each, in `## Invariants`; stories bind them. Ask for them when the product has money, bookings, stock, permissions or other state that must never go wrong.
 - See `REFERENCE.md` for the full FR/NFR taxonomy and requirement-quality rules.
 
 ## Prioritization
@@ -73,7 +74,8 @@ Determine intent from the request; if ambiguous, ask. Use `TodoWrite` to track m
 - [ ] Every FR has testable acceptance criteria; every NFR is measurable
 - [ ] Epics group related FRs; user stories use "As a… I want… so that…"
 - [ ] Out-of-scope (Won't) list is explicit
-- [ ] Traceability: requirement → goal → epic → story
+- [ ] Traceability: requirement → goal → epic → story (once stories exist, `scripts/trace_check.py` checks it)
+- [ ] Invariants listed (`INV-N`) or "none"
 - [ ] Decisions captured in `decision-log.md`
 
 ## Handoff
@@ -96,7 +98,7 @@ in its own context: spawn it with domain `artifact`, the artifact path(s), this 
 `SKILL.md` (and `REFERENCE.md` if it holds the checklist) as the checklist source, and a
 report path `{outputFolder}/audit/validate-<artifact>-<date>.md`. Present its verdict and
 findings; apply fixes only after the user agrees. Do not validate inline on the session
-model. Fix → re-validate until PASS or the user accepts the CONCERNS.
+model. Before each audit run `audit_round.py` and follow `${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/resources/validate-loop.md`: at most `audit.max_rounds` audits (default 3), re-checks only the open items, and only-CONCERNS or a repeated finding goes to the user.
 
 ## Existing projects (brownfield)
 

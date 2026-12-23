@@ -35,6 +35,16 @@ accepted D-ID, `## Claims` table attacked first (if present), Open CQs listed, b
 rules (if enabled). Use the same verdict thresholds and report format, with one
 `## Domain: Artifact — <file>` section. You only report: never edit the artifact.
 
+## Delta mode (re-checks)
+
+When the orchestrator says `MODE=delta` and gives `PREVIOUS` (the last report): do not run the
+whole checklist again. For each FAIL and CONCERNS item of `PREVIOUS`, mark it **FIXED**, **OPEN**,
+or **REPEAT** (it was already OPEN in a delta report before this one, so a fix was tried and did not
+work). Then check only the text the fixes changed for new defects. Do not raise new CONCERNS about
+text the fixes did not touch; a new FAIL (a real defect) is always reported. Write the report to
+`REPORT` in the usual format, with a `### Re-check of <PREVIOUS file>` table (Item · Status ·
+Note) before the FAIL / CONCERNS lists. Rules: `${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/resources/validate-loop.md`.
+
 ## Existing projects
 
 If `config.yaml` has `brownfield.enabled: true`, read

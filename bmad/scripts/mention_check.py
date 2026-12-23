@@ -29,6 +29,10 @@ ROOT = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
 
 
 def find_cfg():
+    # set by the publish guard when the config lives in the main checkout of a git worktree
+    env = os.environ.get("BMAD_CONFIG")
+    if env and os.path.isfile(env):
+        return env
     p = os.path.join(ROOT, "bmad-output", "config.yaml")
     if os.path.isfile(p):
         return p

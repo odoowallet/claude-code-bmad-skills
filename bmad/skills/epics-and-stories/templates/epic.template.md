@@ -22,6 +22,8 @@
 
 **Out of scope:** {{what is explicitly deferred to another epic}}
 
+**Invariants:** {{INV-N — the rule, for each PRD / architecture invariant this epic must keep [Source: prd.md#invariants] | none}}
+
 **Stories (ordered):**
 
 | ID | Slug | Intent | Status |

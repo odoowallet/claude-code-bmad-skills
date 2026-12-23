@@ -15,13 +15,16 @@ run the full suite.
 ## Steps
 
 1. Read the story file named in the brief: Acceptance Criteria, Dev Notes, Testing, Owned
-   File/Module Scope.
+   File/Module Scope, Invariants & Boundaries.
 2. Read the diff: `git diff <integration>...<branch>` (use `git -C <repo>` if needed), and
    `git diff --stat` for the file list. Read surrounding code only where the diff needs it.
 3. Check, in this order:
    - each Acceptance Criterion is met by the code (not only by a test name);
    - bugs: wrong logic, missing error / empty / boundary handling, data loss, security holes,
      race conditions, broken contracts with code outside the diff;
+   - **invariants** (the brief lists them): every rule still holds on every path the diff
+     touches (also error paths and retries); a path that can break one is BLOCKING, and so is a
+     changed "Must not change" boundary;
    - files changed outside the Owned Scope (the brief lists them) and whether each is needed;
    - tests: the story's Testing strategy is covered, tests assert behavior, nothing skipped
      or weakened to pass;

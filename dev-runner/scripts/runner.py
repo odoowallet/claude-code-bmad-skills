@@ -49,12 +49,17 @@ plugin (handoff-manifest.json, schema >= 1.5) and keeps the run state in
                                  viewports); list the before / after screenshots of every merged
                                  story's UI affected screens and prepare the base worktree; build
                                  <output>/evidence/index.md from the images that exist
-  runner.py tour plan [J-01|slug …] [--only] [--no-video] [--slow MS] [--dir PATH] | tour index | tour failures
+  runner.py tour plan [J-01|slug …] [--guide] [--steps 5-7] [--only] [--no-video] [--slow MS] [--dir PATH]
+            | tour index | tour failures | tour triage
                                  film the journeys (<output>/journeys.md) on the running app, no dev run
                                  needed: the evidence agent starts the app, loads evidence.seed, walks
                                  each journey with the project's Playwright, records a video with a
                                  caption per step and a screenshot per step; index converts the video to
-                                 mp4 (when ffmpeg is there) and writes evidence/tours/ (*.md, index.html)
+                                 mp4 (when ffmpeg is there) and writes evidence/tours/ (*.md, index.html,
+                                 guide.html). --guide: a user guide from an empty database (evidence.bootstrap,
+                                 never the seed), slow, app UI in the guide's language, one voice line per step;
+                                 --steps: film part of a journey, merged per step with earlier runs;
+                                 triage: brief the tour-triage agent to write a fix hint per stuck step
   runner.py secrets ID|final     scan the added lines of a story branch (or main...integration)
                                  for secrets; exit 4 on a high-confidence hit (merge runs it too)
   runner.py deps                 dependency check for the batch: the project's audit tool
@@ -319,6 +324,7 @@ def cmd_init(_args):
             "ui": story_ui(s),
             "journeys": story_journeys(s),
             "verify": story_verify(s),
+            "invariants": story_invariants(s),
         }
         if st["status"] != "merged" and is_merged(st["branch"], integ):
             st["status"] = "merged"
@@ -402,6 +408,32 @@ def story_verify(s):
         out.append({"target": v.group(1), "acs": [a.strip() for a in v.group(2).split(",") if a.strip()],
                     "steps": v.group(3).strip()})
     return out
+
+
+def story_invariants(s):
+    """Rules the change must keep: manifest `invariants` (1.10) or the story file's
+    `## Invariants & Boundaries` (`- Binds: INV-N — rule` / `- Must not change: …`)."""
+    if s.get("invariants") is not None:
+        return [{"id": i.get("id", ""), "rule": i.get("rule", "")} for i in s["invariants"] if i.get("rule")]
+    text = read_text(os.path.join(ROOT, s.get("storyFilePath", "")))
+    m = re.search(r"^##\s+Invariants\s*&\s*Boundaries\s*$(.*?)(?=^##\s|\Z)", text, re.M | re.S)
+    out = []
+    for line in re.sub(r"<!--.*?-->", "", m.group(1) if m else "", flags=re.S).splitlines():
+        b = re.match(r"^\s*[-*]\s*(?:\*\*)?(Binds|Must not change)(?::\*\*|\*\*:|:)\s*(.+)$", line, re.I)
+        if not b or b.group(2).strip(" .").lower() in ("none", "n/a", "-") or "{{" in b.group(2):
+            continue
+        for part in re.split(r"[;,]\s*(?=INV-\d)", b.group(2).strip()):
+            iv = re.match(r"(INV-\d{1,3})\b\s*(?:(?:—|–|-{1,2}|:)\s*(.*))?$", part.strip())
+            if iv:
+                rule = re.sub(r"\s*\[Source:[^\]]*\]", "", iv.group(2) or "").strip()
+                out.append({"id": iv.group(1), "rule": rule or "see the PRD / architecture"})
+            elif b.group(1).lower().startswith("must"):
+                out.append({"id": "boundary", "rule": part.strip()})
+    return out
+
+
+def invariant_lines(s):
+    return "\n".join(f"- {i['id']}: {i['rule']}" for i in s.get("invariants") or [])
 
 
 def story_journeys(s):
@@ -637,6 +669,9 @@ def cmd_plan(_args):
     if os.environ.get("BMAD_HOST") == "antigravity":
         print("Orchestrator: run THIS conversation on Flash — agents keep their own models "
               "(implement flash, review pro); a Pro orchestrator costs several times more for the same run")
+    elif os.environ.get("BMAD_HOST") == "copilot":
+        print("Orchestrator: run THIS Copilot Chat in Agent mode on a Sonnet-tier model — "
+              "use an Opus-tier model for reviews/audits when available")
     else:
         print("Orchestrator: run THIS tab on sonnet (model picker) — agents keep their own models "
               "(implement sonnet, review opus); an opus orchestrator costs several times more for the same run")
@@ -780,6 +815,11 @@ Reply format: branch, commit SHA, files changed, test command + result, anything
                 "\nAdd to your PR notes: `- Targets: <target> AC <n, n> → <test file>; …` (`→ manual` when no test is\n" \
                 "possible, with the reason in your report). Never change app code or project setup only so that a\n" \
                 "test runs somewhere easier (e.g. adding web support to a mobile app)."
+    if s.get("invariants"):
+        text += ("\n\nINVARIANTS — the change must keep every one of these (a test for each one the story can"
+                 "\nbreak, named after the rule: never put the INV-… id in code, test names or comments); if the"
+                 "\nstory cannot be done without breaking one, stop with NEEDS-DECISION:\n"
+                 + invariant_lines(s))
     if sensitive(st, s):
         text += "\n\n" + ("""SECURITY — this story is sensitive. Implement and test every security AC in the story, and:
 - check authorization on every new endpoint / action server-side: another user's id must be refused;
@@ -803,6 +843,13 @@ def target_review(st, s):
             + "\nThe developer's PR notes must list them: `- Targets: <target> AC <n> → <test file>`.\n")
 
 
+def invariant_review(s):
+    if not s.get("invariants"):
+        return ""
+    return ("Invariants: the change must keep each one; a path in the diff that can break one is BLOCKING:\n"
+            + invariant_lines(s) + "\n")
+
+
 def review_brief(st, sid, s):
     rv = st["models"]["review"]
     changed = git("diff", "--name-only", f"{st['integration']}...{s['branch']}").stdout.split()
@@ -816,7 +863,7 @@ Branch: {s['branch']} — diff: `git diff {st['integration']}...{s['branch']}` (
 Focus: {'conflict resolution (both sides kept, no markers)' if kind == 'resolve' else 'the story'}{' + SECURITY PASS (story is sensitive)' if sensitive(st, s) else ''}
 Files outside the Owned Scope: {', '.join(outside) or 'none'}
 Secret scan lines to confirm are not real secrets: {'; '.join(checks) or 'none'}
-{target_review(st, s)}Reply format: PASS or BLOCKING, then numbered findings `file:line — what — fix`."""
+{invariant_review(s)}{target_review(st, s)}Reply format: PASS or BLOCKING, then numbered findings `file:line — what — fix`."""
     emit_brief(s["short"], "reviewer", text)
     print(f"(model {rv.get('model')}, effort {rv.get('effort')})")
     return 0
@@ -2448,7 +2495,7 @@ def plain_mode():
     return cfg("publish", "mention_bmad", "true").lower() == "false" or cfg("brownfield", "publish") == "export"
 
 
-ID_RX = r"(?i)\bbmad\b|\b(CQ|D|R|L|THR|BR)-\d{3}\b"
+ID_RX = r"(?i)\bbmad\b|\b(CQ|D|R|L|THR|BR)-\d{3}\b|\bINV-\d{1,3}\b"
 
 
 def id_leaks_diff(rng):
@@ -3083,8 +3130,20 @@ EV_ENV = os.path.join(STATE_DIR, "evidence-env.json")
 def ev_mod():
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import evidence
-    evidence.SHOW_SECRETS = cfg("evidence", "secrets", "show").strip().lower() != "mask"
+    evidence.SHOW_SECRETS = cfg("evidence", "secrets", "mask").strip().lower() == "show"
     return evidence
+
+
+def guide_mod():
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import guide
+    return guide
+
+
+def guide_lang():
+    g = guide_mod()
+    return g.lang_code(cfg("evidence", "guide_language") or cfg("languages", "document_output")
+                       or cfg("languages", "communication"))
 
 
 def detected_apps(st=None):
@@ -3099,36 +3158,56 @@ def detected_apps(st=None):
     return ev_mod().detect_apps(ROOT, over)
 
 
+def setup_map_hints():
+    """Read optional UI language & bootstrap hints from bmad-output/system-setup.md when config.yaml omits them."""
+    txt = read_text(os.path.join(OUT, "system-setup.md"))
+    if not txt:
+        return {}
+    out = {}
+    m = re.search(r"(?im)^\s*[-*]\s*\*\*(?:UI language|Ngôn ngữ giao diện)[^*]*\*\*:?\s*(.+)$", txt)
+    if m:
+        out["ui_language"] = m.group(1).strip()
+    bm = re.search(r"(?im)^\s*[-*]\s*\*\*(?:Bootstrap|Khởi tạo không màn hình)[^*]*\*\*:?\s*(.+)$", txt)
+    if bm:
+        out["bootstrap"] = bm.group(1).strip().strip("`")
+    return out
+
+
 def port_busy(url):
     import socket
     from urllib.parse import urlparse
     u = urlparse(url)
-    if u.hostname not in ("localhost", "127.0.0.1", "0.0.0.0") or not u.port:
+    if u.hostname not in ("localhost", "127.0.0.1", "0.0.0.0", "::1") or not u.port:
         return False
-    try:
-        with socket.create_connection(("127.0.0.1", u.port), timeout=0.3):
-            return True
-    except OSError:
-        return False
+    for host in ("127.0.0.1", "::1"):
+        try:
+            with socket.create_connection((host, u.port), timeout=0.3):
+                return True
+        except OSError:
+            continue
+    return False
 
 
 def tours_finish(ev, ev_dir, journeys, apps, seed, problems=None):
     """Write tours/<slug>.md (never overwriting ticks; adds the Video section), tours/index.md and
     tours/index.html (the full report: summary, setup, results, why a tour stopped, values entered);
-    convert each tour.webm to tour.mp4 when ffmpeg is on PATH."""
-    import shutil
+    convert each tour.webm to tour.mp4 when ffmpeg is available (PATH or Playwright cache)."""
     tours_dir = os.path.join(ev_dir, "tours")
     os.makedirs(tours_dir, exist_ok=True)
-    ff = shutil.which("ffmpeg")
+    gd = guide_mod()
+    ff = gd.find_ffmpeg()
     rows, results = [], {}
+    clips = 0
     for j in journeys:
-        webm = os.path.join(tours_dir, j["slug"], "tour.webm")
-        mp4 = os.path.join(tours_dir, j["slug"], "tour.mp4")
-        if ff and os.path.isfile(webm) and (not os.path.isfile(mp4) or os.path.getmtime(mp4) < os.path.getmtime(webm)):
-            r = subprocess.run([ff, "-y", "-loglevel", "error", "-i", webm, "-c:v", "libx264", "-pix_fmt", "yuv420p",
-                                "-movflags", "+faststart", mp4], capture_output=True, text=True)
-            if r.returncode:
-                print(f"  ! ffmpeg could not convert {os.path.relpath(webm, ROOT)} — the .webm is kept: {r.stderr.strip()[:200]}")
+        for rel in ev.run_dirs(ev_dir, j["slug"]):
+            webm = os.path.join(tours_dir, rel, "tour.webm")
+            mp4 = os.path.join(tours_dir, rel, "tour.mp4")
+            if ff and os.path.isfile(webm) and (not os.path.isfile(mp4) or os.path.getmtime(mp4) < os.path.getmtime(webm)):
+                r = subprocess.run([ff, "-y", "-loglevel", "error", "-i", webm, "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                                    "-movflags", "+faststart", mp4], capture_output=True, text=True)
+                if r.returncode:
+                    print(f"  ! ffmpeg could not convert {os.path.relpath(webm, ROOT)} — the .webm is kept: {r.stderr.strip()[:200]}")
+        clips += gd.cut_clips(ev_dir, j["slug"], ev.tour_steps(ev_dir, j["slug"]), ff)
         tp = os.path.join(tours_dir, f"{j['slug']}.md")
         if not os.path.isfile(tp):   # never overwrite the ticks the user made
             open(tp, "w", encoding="utf-8").write(ev.tour_md(ev_dir, j, apps, seed))
@@ -3136,11 +3215,16 @@ def tours_finish(ev, ev_dir, journeys, apps, seed, problems=None):
             ev.add_video(tp, ev_dir, j)
         done, total = ev.ticks(tp)
         v = ev.tour_video(ev_dir, j["slug"])
-        fl = ev.failure_md(ROOT, ev_dir, j, cfg("evidence", "server_log"))
-        results[j["slug"]] = fl
+        fls = []
+        for frel in ev.failure_runs(ev_dir, j["slug"]):
+            fl = ev.failure_md(ROOT, ev_dir, j, cfg("evidence", "server_log"), cfg("evidence", "log_noise") or None, rel=frel)
+            if fl:
+                fls.append(fl)
+        results[j["slug"]] = fls
+        fail_txt = "".join(f" · **stopped at step {fl['step']}** ({fl['kind']}): [failure]({os.path.relpath(fl['file'], tours_dir)})"
+                           for fl in fls)
         rows.append(f"- [{j['title']}]({j['slug']}.md) — {len(j['steps'])} step(s), {done}/{total} ticked"
-                    + (f" · [video]({v})" if v else "")
-                    + (f" · **stopped at step {fl['step']}** ({fl['kind']}): [failure]({j['slug']}/failure.md)" if fl else ""))
+                    + (f" · [video]({v})" if v else "") + fail_txt)
     if journeys:
         open(os.path.join(tours_dir, "index.md"), "w", encoding="utf-8").write("\n".join(
             ["# Tours — walk through what was built", "",
@@ -3149,13 +3233,64 @@ def tours_finish(ev, ev_dir, journeys, apps, seed, problems=None):
             + rows + [""]))
         import datetime
         head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True)
-        ctx = {"generated": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
+        ctx = {"root": ROOT, "generated": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
                "commit": head.stdout.strip() if head.returncode == 0 else "", "code": os.path.basename(ROOT),
                "apps": apps, "seed": seed, "gaps": ev.scan_gaps(journeys, seed), "problems": problems or [],
                "results": results, "after": {j["id"]: tour_after(ev, j, journeys, seed) for j in journeys}}
         open(os.path.join(tours_dir, "index.html"), "w", encoding="utf-8").write(
             ev.tours_html(ev_dir, journeys, "Tours — full report", ctx))
+        open(os.path.join(tours_dir, "guide.html"), "w", encoding="utf-8").write(guide_page(ev, gd, ev_dir, journeys, apps, seed, ctx))
+        for pm in (os.path.join(HERE, "..", "..", "bmad-planning-orchestrator", "scripts", "project_map.py"),
+                   os.path.join(HERE, "..", "..", "bmad", "scripts", "project_map.py")):
+            if os.path.isfile(pm):
+                subprocess.run([sys.executable, pm, "--output", OUT], cwd=ROOT, capture_output=True, text=True, timeout=30)
+                break
+        if clips:
+            rows.append(f"{clips} step clip(s) cut with ffmpeg")
+        elif not ff:
+            rows.append("no ffmpeg: guide.html plays each step's part of the run video with its voice file "
+                        "(pixi project: `pixi add ffmpeg` to cut one clip per step with the voice in it)")
     return rows
+
+
+def guide_page(ev, gd, ev_dir, journeys, apps, seed, ctx):
+    """guide.html: the user guide built from the tours (see guide.py)."""
+    lang = guide_lang()
+    hints = setup_map_hints()
+    pron = gd.pronunciation(read_text(os.path.join(OUT, "journeys.md")))
+    voices = gd.make_voices(ev_dir, journeys, lang, None, pron)   # texts + existing audio files
+    fails = {}
+    for j in journeys:
+        raw_res = (ctx.get("results") or {}).get(j["slug"])
+        res_list = raw_res if isinstance(raw_res, list) else ([raw_res] if raw_res else [])
+        res_by_run = {r["run"]: r for r in res_list if isinstance(r, dict) and r.get("run")}
+        fl_list = []
+        for frel in ev.failure_runs(ev_dir, j["slug"]):
+            fl = ev.tour_failure(ev_dir, j["slug"], rel=frel)
+            if fl:
+                res = res_by_run.get(frel) or {}
+                fl.update({"kind": res.get("kind", ""), "next": res.get("next", ""), "where": res.get("where") or [],
+                           "report": f"{fl['run']}/failure.md"})
+                fl_list.append(fl)
+        if fl_list:
+            fails[j["slug"]] = fl_list
+    docs = []
+    for label, rel in (("Business processes (BPMN)", "business-processes/bpmn-viewer.html"),
+                       ("System setup map", "system-setup.md"), ("Flow catalog", "flow-catalog.md"),
+                       ("Journeys", "journeys.md"), ("Project map", "map.html"), ("Tours — technical report", "")):
+        if not rel:
+            docs.append((label, "index.html"))
+        elif os.path.isfile(os.path.join(OUT, rel)):
+            docs.append((label, os.path.relpath(os.path.join(OUT, rel), os.path.join(ev_dir, "tours"))))
+    stopped = {j["id"]: fails[j["slug"]][0].get("step") for j in journeys if j["slug"] in fails and fails[j["slug"]]}
+    status = {j["slug"]: ev.tour_status(ev_dir, dict(j, after=(ctx.get("after") or {}).get(j["id"], [])), stopped)
+              for j in journeys}
+    return gd.guide_html(ev_dir, journeys, {
+        "lang": lang, "voices": voices, "steps": {j["slug"]: ev.tour_steps(ev_dir, j["slug"]) for j in journeys},
+        "failures": fails, "status": status, "apps": apps, "seed": seed,
+        "bootstrap": cfg("evidence", "bootstrap") or hints.get("bootstrap", ""),
+        "ui_locale": cfg("evidence", "ui_locale") or gd.locale_of(lang),
+        "generated": ctx.get("generated", ""), "commit": ctx.get("commit", ""), "docs": docs})
 
 
 def tour_timeouts():
@@ -3165,7 +3300,7 @@ def tour_timeouts():
 
 
 def tour_failures():
-    """`tour failures`: every tour that stopped, with its kind and next step (from failure.json)."""
+    """`tour failures`: every unresolved stuck step across all tours, with its kind and next step."""
     ev = ev_mod()
     jpath = os.path.join(OUT, "journeys.md")
     js = ev.parse_journeys(read_text(jpath)) if os.path.isfile(jpath) else []
@@ -3173,14 +3308,94 @@ def tour_failures():
     ev_dir = os.path.join(OUT, "evidence")
     n = 0
     for j in js:
-        fl = ev.failure_md(ROOT, ev_dir, j, cfg("evidence", "server_log"))
-        if fl:
-            n += 1
-            print(f"{j['id']} {j['title']} — stopped at step {fl['step']} · {fl['kind']}")
-            print(f"  report: {os.path.relpath(fl['file'], ROOT)}")
-            print(f"  next: {fl['next']}")
+        for frel in ev.failure_runs(ev_dir, j["slug"]):
+            fl = ev.failure_md(ROOT, ev_dir, j, cfg("evidence", "server_log"), cfg("evidence", "log_noise") or None, rel=frel)
+            if fl:
+                n += 1
+                print(f"{j['id']} {j['title']} — stopped at step {fl['step']} · {fl['kind']}")
+                print(f"  report: {os.path.relpath(fl['file'], ROOT)}")
+                print(f"  next: {fl['next']}")
     if not n:
         print("no tour stopped (no evidence/tours/<slug>/failure.json)")
+    return 0
+
+
+def tour_triage():
+    """`tour triage`: brief the tour-triage agent (opus, read-only on the code) to write a fix hint
+    (fix.json) next to every unresolved stuck step's failure.md that has none yet."""
+    ev = ev_mod()
+    jpath = os.path.join(OUT, "journeys.md")
+    js = ev.parse_journeys(read_text(jpath)) if os.path.isfile(jpath) else []
+    js = [x for j in js for x in [j] + ev.branch_tours(j)[0]]
+    ev_dir = os.path.join(OUT, "evidence")
+    items = []
+    for j in js:
+        for frel in ev.failure_runs(ev_dir, j["slug"]):
+            fl = ev.failure_md(ROOT, ev_dir, j, cfg("evidence", "server_log"), cfg("evidence", "log_noise") or None, rel=frel)
+            if fl and not fl.get("hint"):
+                items.append(f"- {j['id']} step {fl['step']} ({fl['kind']}): report {fl['file']} → write "
+                             f"{os.path.join(os.path.dirname(fl['file']), 'fix.json')}")
+    if not items:
+        print("no stuck step without a fix hint (each failure.md has its fix.json, or no tour stopped)")
+        return 0
+    print(f"{len(items)} stuck step(s) to triage:")
+    for it in items:
+        print("  " + it[2:].split(": report")[0])
+    emit_brief("tour", "triage", f"""Triage the stuck tour steps below. For each, read its failure.md, follow your agent
+instructions and write the fix.json named. Code root: {ROOT}. Journeys: {jpath}.
+Read-only on the code: never edit, commit, run the app or tests.
+{chr(10).join(items)}
+Then: `runner.py tour index` (adds the hints to index.html and guide.html).""")
+    return 0
+
+
+def tour_fix_all():
+    """`tour fix-all`: batch every triaged app-bug failure (`route: fix`) into one plan so the user
+    approves once and each bug goes through fixer → reviewer → local merge."""
+    ev = ev_mod()
+    jpath = os.path.join(OUT, "journeys.md")
+    js = ev.parse_journeys(read_text(jpath)) if os.path.isfile(jpath) else []
+    js = [x for j in js for x in [j] + ev.branch_tours(j)[0]]
+    ev_dir = os.path.join(OUT, "evidence")
+    fixable, untriaged, other = [], [], []
+    for j in js:
+        for frel in ev.failure_runs(ev_dir, j["slug"]):
+            fl = ev.failure_md(ROOT, ev_dir, j, cfg("evidence", "server_log"), cfg("evidence", "log_noise") or None, rel=frel)
+            if not fl:
+                continue
+            h = fl.get("hint")
+            rel_rep = os.path.relpath(fl["file"], ROOT)
+            if not h:
+                untriaged.append(f"{j['id']} step {fl['step']} ({fl['kind']}) — {rel_rep}")
+            elif h.get("route") == "fix":
+                fixable.append((j, fl, h, rel_rep))
+            else:
+                other.append(f"{j['id']} step {fl['step']} (route: {h.get('route', '?')}) — {h.get('cause', '')}")
+    if untriaged:
+        print(f"! {len(untriaged)} stuck step(s) have no fix.json yet — run `runner.py tour triage` first:")
+        for u in untriaged:
+            print("  " + u)
+    if not fixable:
+        print("no triaged app-bug (`route: fix`) to fix")
+        for o in other:
+            print("  other: " + o)
+        return 0
+    print(f"Batch fix plan — {len(fixable)} app bug(s) (ask the user for ONE OK before fixing):")
+    lines = []
+    for idx, (j, fl, h, rel_rep) in enumerate(fixable, 1):
+        where = ", ".join(h.get("where") or fl.get("where") or ["?"])
+        print(f"  {idx}. {j['id']} step {fl['step']} ({h.get('confidence', '?')} confidence) — {h.get('cause', '')}")
+        print(f"     where: {where}")
+        print(f"     report: {rel_rep}")
+        lines.append(f"{idx}. {j['id']} step {fl['step']}: /dev-runner:fix \"{j['id']} step {fl['step']}\" --report {rel_rep}")
+    if other:
+        print("Not auto-fixed (needs setup / planning / tour-script):")
+        for o in other:
+            print("  - " + o)
+    print("\nAfter ONE OK from the user, run each fix sequentially (fixer → reviewer → local merge, never push):")
+    for ln in lines:
+        print("  " + ln)
+    print("Then re-film the affected steps and run `runner.py tour index`.")
     return 0
 
 
@@ -3201,6 +3416,10 @@ def cmd_tour(args):
     --branches films every branch of the chosen journeys after each one; --only: exactly the ones named."""
     if args and args[0] == "failures":
         return tour_failures()
+    if args and args[0] == "triage":
+        return tour_triage()
+    if args and args[0] == "fix-all":
+        return tour_fix_all()
     sub = args[0] if args and args[0] in ("plan", "index") else "plan"
     rest = args[1:] if args and args[0] in ("plan", "index") else args
     ev = ev_mod()
@@ -3211,7 +3430,7 @@ def cmd_tour(args):
         return 1
     alljs = ev.parse_journeys(read_text(jpath))
     want = [a for a in rest if not a.startswith("--") and not re.match(r"^\d+$", a) and a != "all"]
-    for flag in ("--slow", "--dir"):
+    for flag in ("--slow", "--dir", "--steps"):
         if flag in rest:
             i = rest.index(flag)
             want = [w for w in want if w != (rest[i + 1] if i + 1 < len(rest) else None)]
@@ -3229,9 +3448,11 @@ def cmd_tour(args):
         return 1
     apps = detected_apps()
     seed = cfg("evidence", "seed")
+    guide = "--guide" in rest
+    explicit_ids = {j["id"] for j in journeys}
     added, order_problems = {}, []
-    if not only:
-        journeys, added, order_problems = ev.with_makers(alljs, journeys, seed)
+    if not only:   # guide: the setup journeys make what the seed would, on screen, so they are added too
+        journeys, added, order_problems = ev.with_makers(alljs, journeys, None if guide else seed)
     all_of = {j["id"] for j in journeys if j["id"] in mwant or j["slug"] in mwant or not want} if "--branches" in rest else set()
     journeys, bproblems = ev.add_branches(journeys, alljs, set(bwant), all_of)
     order_problems += bproblems
@@ -3256,7 +3477,7 @@ def cmd_tour(args):
             print("  " + r_)
         return 0
     video = "--no-video" not in rest and cfg("evidence", "video", "tour").lower() != "off"
-    slow = 400
+    slow = 900 if guide else 400
     if "--slow" in rest:
         i = rest.index("--slow")
         slow = int(rest[i + 1]) if i + 1 < len(rest) and rest[i + 1].isdigit() else slow
@@ -3264,28 +3485,94 @@ def cmd_tour(args):
     if "--dir" in rest:
         i = rest.index("--dir")
         where = os.path.realpath(os.path.join(ROOT, rest[i + 1])) if i + 1 < len(rest) else ROOT
+    only_steps = set()
+    if "--steps" in rest:   # film part of a journey, on the data the earlier steps left (no seed, no reset)
+        i = rest.index("--steps")
+        for a, b in re.findall(r"(\d+)(?:\s*-\s*(\d+))?", rest[i + 1] if i + 1 < len(rest) else ""):
+            only_steps |= set(range(int(a), int(b or a) + 1))
+    import datetime
+    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S") + ("-guide" if guide else "")
     tour_list, problems = ev.tour_shots(journeys, apps)
     problems += order_problems
-    gaps = ev.scan_gaps(journeys, seed)
+    gaps = ev.scan_gaps(journeys, None if guide else seed)
     reuse = {a["app"]: bool(a["url"] and port_busy(a["url"])) for a in apps}
+    lang = guide_lang()
+    gd = guide_mod()
+    voices, eng_name = {}, ""
+    if guide:
+        eng_name, eng_fn = gd.engine(cfg("evidence", "tts"), lang)
+        voices = gd.make_voices(ev_dir, journeys, lang, eng_fn,
+                                gd.pronunciation(read_text(jpath)))
+
+    def run_rel(j):
+        return f"tours/{j['slug']}/runs/{stamp}"
+
+    def shots_of(j):
+        out = []
+        apply_step_filter = bool(only_steps) and (not want or j["id"] in explicit_ids)
+        for x in tour_list:
+            if x["slug"] != j["slug"] or (apply_step_filter and x["step"] not in only_steps):
+                continue
+            x = dict(x, file=f"{run_rel(j)}/{x['step']:02d}.png")
+            st = next((y for y in j["steps"] if y["n"] == x["step"]), {})
+            if st.get("repeat"):
+                x["repeat"] = {"note": st["repeat"]["note"], "rows": len(st["repeat"]["rows"])}
+            if guide:
+                v = (voices.get(j["slug"]) or {}).get(x["step"]) or {}
+                x["say"], x["say_ms"] = v.get("text", ""), v.get("ms", 0)
+            out.append(x)
+        return out
+    run_seed = "" if guide or only_steps else seed
+    hints = setup_map_hints()
+    bs_cmd = cfg("evidence", "bootstrap") or hints.get("bootstrap", "")
+    ui_lang_how = cfg("evidence", "ui_language") or hints.get("ui_language", "")
     plan = {"mode": "tour", "evidence_dir": ev_dir, "apps": apps, "shots": [], "problems": problems, "gaps": gaps,
             "secrets": "show" if ev.SHOW_SECRETS else "mask",
-            "worktrees": {"after": where, "before": ""}, "seed": seed, "reuse_server": reuse,
+            "helper_script": os.path.join(HERE, "tour_helpers.mjs"),
+            "worktrees": {"after": where, "before": ""}, "seed": run_seed, "reuse_server": reuse,
+            "bootstrap": bs_cmd if guide else "",
             "timeouts": tour_timeouts(),
+            "ui": {"locale": cfg("evidence", "ui_locale") or (gd.locale_of(lang) if guide else ""),
+                   "language_how": ui_lang_how},
             "video": {"on": video, "size": {"width": 1280, "height": 720}, "slow_mo": slow, "captions": True},
+            "guide": {"on": guide, "lang": lang, "type_delay_ms": 70, "highlight_ms": 700, "cursor": True,
+                      "pause_min_ms": 2500} if guide else {"on": False},
+            "steps_only": sorted(only_steps),
             "tours": [{"journey": j["id"], "title": j["title"], "slug": j["slug"], "persona": j["persona"],
                        "data": j["data"], "start": j["start"], "done": j["done"], "kind": j.get("kind", "main"),
-                       "needs": j.get("needs", []), "after": tour_after(ev, j, journeys, seed),
+                       "needs": j.get("needs", []), "after": tour_after(ev, j, journeys, None if guide else seed),
                        "parent": j.get("parent", ""), "at": j.get("at"), "condition": j.get("condition", ""),
-                       "video_file": f"tours/{j['slug']}/tour.webm" if video else "",
-                       "times_file": f"tours/{j['slug']}/steps.json",
-                       "shots": [x for x in tour_list if x["slug"] == j["slug"]]} for j in journeys]}
+                       "run_dir": run_rel(j),
+                       "video_file": f"{run_rel(j)}/tour.webm" if video else "",
+                       "times_file": f"{run_rel(j)}/steps.json",
+                       "failure_file": f"{run_rel(j)}/failure.json",
+                       "shots": shots_of(j)} for j in journeys]}
     os.makedirs(STATE_DIR, exist_ok=True)
     pp = os.path.join(STATE_DIR, "tour-plan.json")
     json.dump(plan, open(pp, "w", encoding="utf-8"), indent=2, ensure_ascii=False)
-    print(f"Tour plan: {len(journeys)} journey(s), {len(tour_list)} step(s)"
+    print(("Guide plan" if guide else "Tour plan") + f": {len(journeys)} journey(s), "
+          + f"{sum(len(t['shots']) for t in plan['tours'])} step(s)"
           + (f", video on (1280×720, {slow} ms between actions)" if video else ", screenshots only")
-          + f" → {os.path.relpath(os.path.join(ev_dir, 'tours'), ROOT)}/")
+          + f" → {os.path.relpath(os.path.join(ev_dir, 'tours'), ROOT)}/<slug>/runs/{stamp}/")
+    if guide:
+        print(f"  guide: language {lang}, app UI {plan['ui']['locale']}"
+              + (f" (switch: {plan['ui']['language_how']})" if plan['ui']['language_how']
+                 else " — ! how the app switches language is not written (evidence.ui_language, or bmad:setup-map); the agent looks for a language switch on screen")
+              + f"; voice: {eng_name}; slow typing, highlighted fields, a pause as long as each voice line")
+        print(f"  starts from: `{bs_cmd}` (only what the app has no screen for)" if bs_cmd else
+              "  ! no evidence.bootstrap: the guide starts from the data the app has now. For a guide from scratch, set "
+              "evidence.bootstrap to the command that makes only what has no screen (first admin, …) on an empty database"
+              + (f"; evidence.seed (`{seed}`) is NOT run in a guide" if seed else ""))
+        drafts = sum(1 for v in voices.values() for x in v.values() if not x["approved"])
+        if drafts:
+            print(f"  ! {drafts} step(s) have no Say line in journeys.md: a draft line is read from the step text. "
+                  "Planning tab: bmad:journeys Update writes the Say column for a person to approve")
+        reps = [f"{j['id']} step {st['n']} ({len(st['repeat']['rows'])} more)" for j in journeys for st in j["steps"] if st.get("repeat")]
+        if reps:
+            print("  pattern steps (filmed once, the rest handed over as a table): " + ", ".join(reps))
+    if only_steps:
+        print(f"  steps {', '.join(map(str, sorted(only_steps)))} only, on the data the earlier steps left: the seed is not run; "
+              "the report takes each step from the newest run that has it")
     for j in journeys:
         print(f"  {j['id']} {j['title']} — {len(j['steps'])} step(s) · as {j['persona'] or '?'}"
               + (" · setup" if j.get("kind") == "setup" else "")
@@ -3296,6 +3583,13 @@ def cmd_tour(args):
               if not n["by"] or (re.search(r"\bseed\b", n["by"], re.I) and not seed and not re.search(r"J-\d+", n["by"]))]
     for g in gaps:
         print("  ! setup not scanned — " + g)
+    if os.path.exists(os.path.join(OUT, "project-documentation.md")) and not os.path.exists(os.path.join(OUT, "system-setup.md")):
+        print("  · no setup map (system-setup.md): bmad:setup-map in the planning tab lists what must exist first"
+              " (start, first admin, organization, roles, users, settings, master data) in order")
+    secrets = [f"{j['id']}: {n['need']} ({n['by']})" for j in journeys for n in j.get("needs", [])
+               if re.search(r"outside:.*\(secret\)", n["by"], re.I)]
+    if secrets:
+        print("  ! set before filming, by the person who holds them (the tour never types a secret): " + "; ".join(secrets[:8]))
     if unmade:
         print("  ! needs nothing in this plan makes (no maker, or seed-only with no evidence.seed): " + "; ".join(unmade[:6]))
     print(f"  code: {os.path.relpath(where, ROOT) or '.'} (the checkout as it is now)")
@@ -3303,18 +3597,22 @@ def cmd_tour(args):
         print(f"  app {a['app'] or '.'}: start `{a['start'] or '?'}` · {a['url'] or 'URL ?'} · tool {a['tool'] or 'none'}"
               f" · login {a['login'] or a['auth_setup'] or 'none'}"
               + (" · already running: reused, not restarted" if reuse.get(a["app"]) else ""))
-    print(f"  demo data: `{seed}` (runs once, before the tours; it writes to the app's local data)" if seed
-          else "  demo data: no evidence.seed — the tours use whatever data the app has now")
+    if not guide:
+        print(f"  demo data: `{run_seed}` (runs once, before the tours; it writes to the app's local data)" if run_seed
+              else "  demo data: not loaded — the tours use whatever data the app has now")
     if not any(a["tool"] for a in apps):
-        print("  ! no Playwright / Cypress in the project — the agent installs nothing; it will report the one-line install needed")
+        print("  ! no Playwright / Cypress in the project — install Playwright first (e.g. `npm i -D @playwright/test && npx playwright install chromium`, or `pixi add` in a pixi project), then run `runner.py tour plan` again.")
+        return 0
     for pr_ in problems:
         print("  ! " + pr_)
     emit_brief("tour", "evidence", f"""Film the journeys from the tour plan {pp} (mode "tour": no before side, no
-story screenshots). Follow your agent instructions: "Tours" and "Video tours", and "Keep the output small".
+story screenshots). Follow your agent instructions: "Tours", "Video tours", "Guide tours" when the plan's guide.on is
+true, "When a step gets stuck", and "Keep the output small". Import helpers from the plan's `helper_script` when using
+Playwright. Write each tour's files into its run_dir.
 Run in the plan's worktrees.after folder. Never edit application code.
 Reply format: per tour: steps reached / the step it stopped at and why, the video file, the URL really used,
 anything that did not match the journey (a finding, not a failure).""")
-    print("Then: `runner.py tour index`.")
+    print("Then: `runner.py tour index" + (" --guide" if guide else "") + "`.")
     return 0
 
 
@@ -3364,7 +3662,8 @@ def cmd_evidence(args):
         missing = sum(1 for x in shot_list if not os.path.isfile(os.path.join(ev_dir, x["file"])))
         os.makedirs(ev_dir, exist_ok=True)
         open(os.path.join(ev_dir, "index.md"), "w", encoding="utf-8").write(text)
-        tmiss = sum(1 for x in tour_list if not os.path.isfile(os.path.join(ev_dir, x["file"])))
+        tour_views = {j["slug"]: ev.tour_steps(ev_dir, j["slug"]) for j in journeys}
+        tmiss = sum(1 for x in tour_list if not (tour_views.get(x["slug"], {}).get(x["step"]) or {}).get("img"))
         st.setdefault("evidence", {}).update({"shots": len(shot_list), "missing": missing, "at": now(),
                                               "tours": len(journeys), "tour_shots": len(tour_list), "tour_missing": tmiss})
         save(st)

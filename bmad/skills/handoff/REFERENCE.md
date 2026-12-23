@@ -26,7 +26,7 @@ dependency on any specific runner.
 
 | Field | Description |
 |---|---|
-| `schemaVersion` | Semver string. Tools should reject or warn on unknown major versions. Current stable: `"1.9"` (1.1 added the optional `risk` and `decisionIds` story fields; 1.2 added the optional top-level `modelHint`; 1.3 added the optional top-level `testPolicy`; 1.4 added the optional top-level `modelPolicy`; 1.5 added the optional top-level `runPolicy`; 1.6 added the optional `testPolicy.e2e` and `conflictZones[].e2e`; 1.7 added the optional `securityPolicy` and story `security`; 1.8 added the optional `evidencePolicy` and story `uiAffected`; 1.9 added the optional `testPolicy.targets` and story `verifyOn`). |
+| `schemaVersion` | Semver string. Tools should reject or warn on unknown major versions. Current stable: `"1.10"` (1.1 added the optional `risk` and `decisionIds` story fields; 1.2 added the optional top-level `modelHint`; 1.3 added the optional top-level `testPolicy`; 1.4 added the optional top-level `modelPolicy`; 1.5 added the optional top-level `runPolicy`; 1.6 added the optional `testPolicy.e2e` and `conflictZones[].e2e`; 1.7 added the optional `securityPolicy` and story `security`; 1.8 added the optional `evidencePolicy` and story `uiAffected`; 1.9 added the optional `testPolicy.targets` and story `verifyOn`; 1.10 added the optional story `invariants`). |
 | `runPolicy` | Optional (1.5). From `parallel.run` and `userConfig.maxParallel`. `roll` (default): approve once; the dev tool merges each story whose review passed into `integrationBranch` itself (local, `push: false`) and starts every story whose dependencies are merged there as soon as a slot frees; a story needing a human decision is parked (`onAskFirst: park-and-continue`); the human merges only the final PR. `merge-gate`: stop after each wave until a human merges it. See §3.3. |
 | `generatedAt` | ISO-8601 UTC timestamp of when the manifest was written. |
 | `projectName` | Human-readable project name. Sourced from `project-context.md` or user input. |
@@ -64,12 +64,17 @@ dependency on any specific runner.
   "risk": { "score": 12, "tier": "critical",
             "factors": { "constraintDensity": 2, "blastRadius": 3, "reversibility": 3, "verifiability": 2, "ambiguity": 2 } },
   "decisionIds": ["D-004", "D-009"],
+  "invariants": [
+    { "id": "INV-2", "rule": "An order is charged at most once" },
+    { "id": "boundary", "rule": "The public order API response shape does not change" }
+  ],
   "devAgentRecord": null
 }
 ```
 
 `risk` (optional, 1.1) comes from the story's `**Risk:**` header line; `decisionIds` (optional, 1.1)
-lists every `D-NNN` the story cites. Risk sizes how hard the dev tool should **verify** the
+lists every `D-NNN` the story cites. `invariants` (optional, 1.10) carries the story's
+`## Invariants & Boundaries`: the dev tool's review checks the change keeps each one. Risk sizes how hard the dev tool should **verify** the
 result (standard 5–7 / elevated 8–11 / critical 12–15 — critical asks for human approval of the
 plan before work starts). It never changes waves, ownership, or how the story is split.
 

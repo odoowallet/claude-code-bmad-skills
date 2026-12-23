@@ -15,7 +15,7 @@
   "properties": {
     "schemaVersion": {
       "type": "string",
-      "description": "Semantic version of this manifest schema. Current stable: '1.9'. Consumers should reject manifests with a higher major version than they support.",
+      "description": "Semantic version of this manifest schema. Current stable: '1.10'. Consumers should reject manifests with a higher major version than they support.",
       "pattern": "^\\d+\\.\\d+(\\.\\d+)?$",
       "examples": [
         "1.0"
@@ -632,6 +632,19 @@
           "items": {
             "type": "string",
             "pattern": "^D-[0-9]{3,}$"
+          }
+        },
+        "invariants": {
+          "type": "array",
+          "description": "Optional (added in 1.10). From the story's ## Invariants & Boundaries: each bound INV-N rule and each 'Must not change' boundary. The dev tool's review checks the change keeps every one.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "rule"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^(INV-[0-9]{1,3}|boundary)$" },
+              "rule": { "type": "string", "minLength": 1 }
+            }
           }
         },
         "acceptanceCriteriaSummary": {

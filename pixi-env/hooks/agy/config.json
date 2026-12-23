@@ -37,6 +37,7 @@
     "bmad:report": "bmad-report",
     "bmad:research": "bmad-research",
     "bmad:retrospective": "bmad-retrospective",
+    "bmad:setup-map": "bmad-setup-map",
     "bmad:spec": "bmad-spec",
     "bmad:sprint-planning": "bmad-sprint-planning",
     "bmad:status": "bmad-status",
@@ -61,6 +62,7 @@
     "dev-runner:fixer": "dev-runner-fixer",
     "dev-runner:resolver": "dev-runner-resolver",
     "dev-runner:reviewer": "dev-runner-reviewer",
+    "dev-runner:tour-triage": "dev-runner-tour-triage",
     "bmad-cq-gate:cq-gate": "cq-gate",
     "pixi-env:pixi-env": "pixi-env"
   },

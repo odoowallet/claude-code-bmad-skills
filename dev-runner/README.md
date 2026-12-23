@@ -98,6 +98,16 @@ dev-side companion of the `bmad` planning plugin: `bmad` plans and writes
    runs only if the main flow passed); `J-01a` films one branch after its main flow; `J-01a --only`
    films the branch alone; an independent sub-flow written as its own journey: `J-05 --only`.
 
+   **A user guide: `/dev-runner-tour --guide`.** For people learning the app, not for testing:
+   it starts from an empty database plus `evidence.bootstrap` (never the seed), so every record
+   is made on screen; the app runs in the guide's language (`evidence.ui_locale`); actions are
+   slow, fields highlighted, and each step has a voice-over from the journey's **Say** column
+   (macOS `say`, `espeak-ng`, or `evidence.tts`; else the browser's voice). A step repeated for many
+   records is filmed once and handed over as a **Repeat** table. `evidence/tours/guide.html` has one
+   page per step (clip, voice, who logs in, the fields and values to enter, what you should see) and
+   a role picker. With `ffmpeg` (pixi: `pixi add ffmpeg`) each step gets its own clip with the
+   voice in it. `--steps 5-7` films part of a journey; the report merges runs per step.
+
    **One report at the end.** `evidence/tours/index.html` opens from disk:
    - a **Summary**: when and which commit, how each app starts, the demo data command, the run
      order, every journey's result (passed / stopped at step N and why / blocked / not run) with
@@ -107,8 +117,11 @@ dev-side companion of the `bmad` planning plugin: `bmad` plans and writes
 
    **A tour that gets stuck or stops** never hangs: each step and tour has a time limit. The
    evidence agent keeps the failed requests (with their error codes), console errors and a
-   Playwright trace; `runner.py tour index` turns them into `evidence/tours/<slug>/failure.md`,
-   adds the matching lines of the app's log (`evidence.server_log`: a path or glob) and names the
+   Playwright trace, plus what each failed request sent and answered and its request id;
+   `runner.py tour index` turns them into `failure.md` (server log lines by request id, where in the
+   code, how to reproduce), and `runner.py tour triage` has an opus **tour-triage** agent write the
+   fix hint (cause, fix, file:line, test, confidence, who acts) into each. `failure.md`
+   also has the matching lines of the app's log (`evidence.server_log`: a path or glob) and names the
    journey **Need** the error code points to. `runner.py tour failures` lists every stopped tour
    with what to do: make the Need true, `/dev-runner-fix … --report <failure.md>`, or update the
    journey.

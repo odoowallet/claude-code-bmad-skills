@@ -1,8 +1,215 @@
 # Changelog
 
 All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
-here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
-each release notes the upstream line it follows.
+here. The plugin tracks the **BMAD Method** by the BMAD Code Organization (v6.x up to
+0.48.1; v6.12 with selected v7.2 ideas from 0.49.0); each release notes the upstream line it follows.
+
+## [0.49.0] — 2026-12-23
+
+Tracks BMAD Method **v6.12**, with selected ideas from **v7.2.1** (upstream's v7 "teams edition"
+is a ground-up rebuild; the plugin keeps its own contracts and takes the planning ideas below).
+
+### Added: requirement trace, invariants, EARS option
+- **`scripts/trace_check.py`** (v7.2 idea, read-only, via `py.sh`): every live FR is covered by a
+  story, every FR-/NFR-/INV- id a story names exists, every `[Source: …]` file exists, every `INV-N` is
+  declared; warnings for an NFR nothing addresses, an FR no epic maps, an invariant no story binds.
+  `bmad-epics-and-stories` runs it before `ready-for-dev` and in Validate; `bmad-readiness-check` uses
+  its counts (errors are blockers). Exit 2 when there is no PRD / tech-spec.
+- **Invariants `INV-N`**: `## Invariants` in the PRD template, technical invariants in architecture,
+  `**Invariants:**` per epic, and a new `## Invariants & Boundaries` story section (bound rules + "Must
+  not change" behavior).
+- `trace_check.py` reads FR declarations as headings, bullets, table rows or `FR-001: …` lines;
+  takes WON'T only from the priority token; counts `INV-N` only in `## Invariants & Boundaries` and
+  `[Source:]` anchors (an invoice "INV-042" in an AC is data); resolves `prd.md` under `planning/`
+  and `path:line` citations; a missing planning document is an error, a code path or named source
+  only a warning. `--partial` (used by epics-and-stories) keeps an FR of an epic with no story yet a
+  warning, so stories can be written epic by epic.
+- Export / plain mode keeps `INV-N` out of committed code (`sdd_export.py` leak check).
+- **Handoff `schemaVersion` 1.10**: optional `stories[].invariants` (`{id, rule}`); dev-runner 0.26.0
+  passes them to the developer and the reviewer.
+- **`stories.ac_style: gwt | ears`** in `config.yaml` (default `gwt`): EARS clauses with real values
+  for API / backend-heavy work.
+
+### Added: bounded Validate loop (no endless re-audits)
+- **`scripts/audit_round.py`** + **`resources/validate-loop.md`**: before each audit the counter reads
+  the reports already on disk (`audit/validate-<artifact>-<date>[-rN].md`), so the cap is the same on
+  Claude Code, Antigravity and Copilot and survives a compacted session. `audit.max_rounds` (default
+  3 audits / artifact / day, 2 while a night charter is open); round 1 is a full audit, later rounds are
+  **delta** audits (only the open items of the last report + what the fixes changed, no new CONCERNS
+  on untouched text); stop after a PASS, when only CONCERNS are left, or on a REPEAT finding (→ CQ).
+  `--fresh` = the user asked for a new audit. The 22 skills that said "re-validate until PASS" now
+  point at the rule; `readiness-auditor` has a Delta mode; `setup-map`, `journeys`, `readiness-check`
+  follow it. Deterministic checks that still fail after two fixes become CQs.
+
+### Added: works from a subfolder or a linked git worktree (v7.1 idea)
+- **`scripts/lib-locate.sh`** (POSIX sh, Git Bash on Windows): finds the project's config in the
+  parent folders (up to the top of the repository), then in the main checkout of a linked worktree
+  whose own copy has no output folder. Used by `load-config.sh` (new `PROJECT_ROOT`, `FOUND_VIA` keys),
+  `session-start.sh` (a `BMAD location:` line), `suggest-next.sh` and the publish guard. It walks up as
+  many levels as git's `--show-prefix` says, so a symlinked path or `C:/` vs `/c/` never leaves the
+  repository; `load-config.sh` makes relative config paths absolute when relocated. Same on
+  Claude Code (CLI, VS Code), Antigravity and Copilot, which all pass the project folder to the hooks.
+- **Publish guard in worktrees:** a session opened in a worktree now honours the project's
+  `publish.mention_bmad: false` / `brownfield.publish: export` (it was silent there). Git still reads the
+  worktree's own index; the config path reaches `mention_check.py`, `sdd_export.py` and `tickets.py`
+  through `BMAD_CONFIG`.
+- The night floor and the auto-allow hook do not look outside the folder they run in: they never
+  police or approve files elsewhere.
+
+### Changed: upstream mapping
+- `resources/bmad-method-mapping.md` names the current upstream counterparts (`bmad`, Mary, John,
+  Sally, Winston, Sofia, Toolsmith, `bmad-deep-recon`, `bmad-project-context`) with the v6 names they
+  replaced, marks `readiness-check`, `investigate`, `parallel-plan` and `handoff` as extensions, and
+  adds an "Upstream v7" section: what is taken and what is not (ticket tree, facilitation engine, TOML
+  config, `uv`, build / review).
+
+## [0.48.1] — 2026-12-13
+
+Tracks BMAD Method v6.x (no upstream change).
+
+### Fixed: brownfield tour contracts, parsers, `project_map.py`, `ba_overlay.py`, `bpmn_build.py` & routing
+- **`project_map.py` & `ba_overlay.py`:** fixed `output_folder()` to read `bmad-output/config.yaml` and
+  indented `paths.output_folder:`; stripped `**Repeat step N:**` tables in `project_map.py` and
+  `setup_check.py` so data rows never become fake steps; cleaned backticks on `S-NN`/`F-NN` and
+  connected `S-NN ↔ J-NN` transitively via `flow-catalog.md`; made `cq` and `journey_step` clickable
+  links in `ba_overlay.py` and fixed `--all-files` root resolution.
+- **`bpmn_build.py`:** fixed `<documentation>` lookup when JSON `"n"` is an integer; fixed duplicate
+  `element.click` listener on `bpmn-js` toggle; added `hashchange` listener.
+- **Templates & Vietnamese parsers:** added `UI language` & `Bootstrap` to `system-setup.template.md`,
+  6 missing `evidence.*` keys to `config.template.yaml`, and `Say` / `Repeat step N` / `Pronunciation`
+  to `journeys/templates/fanout-brief.md`; improved Vietnamese header/field parsing and alphanumeric
+  sub-step diagnostics in `journeys_check.py`.
+- **Routing & Antigravity:** updated `bmad-help` (`recommend-next.sh`, `detect-state.sh`) for the
+  existing-code tour flow and depth-2 UI repos; shortened `bpm` & `journeys` descriptions under 1,024
+  chars so all EN/VI trigger phrases survive Antigravity build; updated Vietnamese docs.
+
+## [0.48.0] — 2026-12-12
+
+Tracks BMAD Method v6.x (no upstream change).
+
+### Added: one project map, BA documents checked against the code, BPMN drawn without overlaps
+- `scripts/project_map.py` writes `<output>/map.html` (self-contained): the phases in order, the
+  roles and the journey steps each one acts in, then per flow / journey its BP / LC / INT maps, its
+  steps (linked to the user guide, `guide.html#slug/n`, when it exists) and the setup items it needs
+  with their makers, with links both ways. It lists the mismatches it finds: a flow with no map or
+  no journey, a map no journey uses, a Need with no maker, the BA notes per flow. `bmad-bpm` runs it
+  at the end of Create / Update.
+- `bmad-bpm` **BA compare** intent + `skills/bpm/scripts/ba_overlay.py`: notes on the BA documents
+  without editing them (`ba-compare/ba-notes.json` → `ba-compare/index.html`). Each note quotes the
+  BA text, says what the code does (file:line), its kind (missing / extra / differs: rule, number,
+  order, role / matches) and severity (money, compliance, permissions first), and **why** only from
+  a recorded source (commit, story, D-ID, CQ, comment, issue); none → "no recorded reason found".
+  Important differences become CQs; who is right stays with the user. Quotes that no longer match
+  are listed as moved or changed.
+- `bmad-bpm` viewer: `bpmn-viewer.html` draws the maps itself as SVG swimlanes (no CDN, works from
+  file://). Boxes are sized from their text, labels wrap, edge labels get their own place, loops go
+  around lanes; the `.bpmn` gets the same layout, so Camunda shows it too. `bpm_check.py` reports
+  any two boxes that overlap. The bpmn-js view stays as an option.
+- `bmad-journeys`: steps double as a user guide. One person, one screen, one action per step; a
+  step done for many records is written once with a `**Repeat step N:**` table; a **Say** column
+  (5th) holds the guide's voice-over line; `## Pronunciation` fixes how abbreviations are read; a
+  seed shortcut is never written as a step's result; the Start line says how to switch the app's
+  language. `journeys_check.py` flags steps that are too long or name 3+ people, and steps leaning
+  on the seed; it ignores Repeat tables when counting steps.
+- `bmad-setup-map`: L0 records the app's UI languages and how to switch them; L1 marks the items
+  with no screen (the **bootstrap** a user guide starts from) and offers `evidence.bootstrap`,
+  `evidence.ui_language`, `evidence.ui_locale`.
+
+## [0.47.0] — 2026-12-11
+
+### Added: `bmad-setup-map` — what must be set up first, and the flows named
+On an existing app, the first step before BPMN maps, journeys and tours (read-only).
+- `system-setup.md`: what must exist before anyone can use the app, in seven layers and in order:
+  L0 how it starts (start command, URL, services, env variable **names**; a real `.env` is never
+  read and no secret value is written), L1 first admin / migrations / seed, L2 organization,
+  L3 roles × permissions, L4 users, L5 settings (each with the flows it changes), L6 master data.
+  Each item (`S-NN`) has a maker (`screen:`, `seed`, `env:`, `cli:`, `migration`, `outside:`,
+  `runtime`, CQ) and what must come first.
+- `flow-catalog.md`: the business flows (`F-NN`) named verb + business object in the users' words,
+  taken from menus, page titles and buttons, with actor, start, end, priority, the setup they need
+  (Needs setup, which decides what goes into `J-00`),
+  the code alias, and the BP / journey ids filled in later. Entry points in no flow are listed for
+  the user to decide. One confirmation, logged as a decision.
+- Names are given once. Precedence: decided D-ID > SDD feature name > existing BP name > UI
+  words; two that disagree → CQ. The catalog has a Spec column for the SDD id.
+- Works with or without an SDD: without one, the code is the only source and these files become
+  the app's first written description; with one, its feature names win and conflicts become CQs.
+- `scripts/setup-discover.sh` (setup layers; `--flows` for UI words; never prints a line that may
+  carry a secret) and `scripts/setup_check.py` (ids, makers, sources, the setup order and cycles, secret
+  values, code-like flow names, links to BP / J ids, share of inferred names).
+
+### Added: reading broken code (`resources/reading-broken-code.md`)
+Shared by `bmad-setup-map`, `bmad-bpm` and `bmad-journeys` From code: never fix, never stop.
+- A step that is unfinished, points at missing code or cannot be traced is written with
+  `[Broken: <why> · path:line]` and the work goes on; the file's Status gets `(partial)`.
+- `## Code findings`: what looked wrong while reading (record only; `bmad-investigate` for the
+  ones the user picks). Added to the BP process template and both setup-map templates.
+- A reading budget per flow (~40 files / 3,000 lines; per module in setup-map), part files under
+  `.local/setup-parts/`, `.local/bpm-parts/`, `.local/journeys-parts/`
+  written at once, Update re-scans `partial` work first; where to look when the trace breaks
+  (Odoo, Django, Spring, Laravel, NestJS, Rails, front end); one question per critical flow about
+  steps done outside the app.
+- `bpm_check.py` accepts `[Broken: …]` as a source and wants `(partial)` + Code findings with it;
+  `journeys_check.py` does the same and warns on a maker outside its grammar.
+
+### Secrets in the setup map
+- The shared `scripts/mask.py` holds the one list of secret words, and `scripts/mask-filter.sh`
+  runs it (a wider word list when there is no Python). `setup-discover.sh`, `prereq-discover.sh`
+  and `bpm-discover.sh` never print a line that may carry a secret: it prints
+  `path:line: [secret line hidden: NAMES]` instead (a secret word in any name, also inside one
+  word such as `PGPASSWORD` / `JWTSecret` / `matKhau`; a Vietnamese secret phrase; an account call
+  or `Hash::make` with a literal; an SQL insert into a users table in any case, schema or
+  Vietnamese name; a password on a command line; an e-mail or `admin` login followed by a value that looks like a password). A
+  setting about a secret with harmless values stays visible, and so do menu / i18n / settings
+  keys with a lowercase key value, role lists, `AuthorizationGuard` and `chart_of_accounts`. The
+  marker prints a word only from a place where only a name can be (the left side of an
+  assignment, an object key, a `--flag=` / `-D` name, an XML tag or `name="…"`, an env read, a
+  member or a call); every other word shows as `a value`. With no Python a
+  wider awk word list runs. URL credentials are masked on the rest. The output folder is
+  left out by path, not by folder name, and only a BMAD config names it. `setup_check.py` judges the
+  values in planning docs: FAIL on a credential-looking value or 4+ digits next to a secret name
+  that is not a setting, on a credential in a URL or a private key; CONCERN when unsure; env
+  names, `process.env.X`, `${X}`, citations, ids, paths, i18n keys and `auto-generated` pass; an
+  account row's Default (first admin, users) FAILs when a part looks like a password or a login
+  is followed by a common one (`admin / admin`); labels, e-mails, role keys and paths pass. Its findings never repeat the value.
+  `--self-test` covers every audit example (114 cases). Secrets
+  are never asked for and never a `J-00` step (a Need made by `outside: set by <who> (secret)`).
+  A setting about a secret (minimum length, lifetime, on / off) is not one and passes.
+
+### Fixed (journeys)
+- `journeys_check.py` (and `setup_check.py`): a journey ends at any `## ` heading, so
+  `## Code findings` / `## Open questions` rows are not read as steps.
+- `bmad-journeys`: the "How the rest of the plan uses journeys" heading, lost in 0.46.0, is back;
+  the fan-out merge copies the parts' Code findings into `journeys.md`.
+
+### Changed
+- `bmad-journeys` From code: reads `flow-catalog.md` and `system-setup.md` first; main journeys
+  come from the critical / important flows with the same names; personas from the L3 roles; a
+  need's maker is looked up in the setup map first and translated (REFERENCE §1 "Makers from the
+  setup map"); each Needs-setup entry becomes a cited Need row (so `journeys_check.py` sees it and
+  a tour of one journey films `J-00` first); `J-00` follows the setup order and holds only the
+  screen items those Needs point to, and writes `J-00 step N` back into the map. The fan-out brief
+  names the setup map.
+- `bmad-bpm` Create: the process list starts from the flow catalog (same names, lanes from roles,
+  gateways cite the setting behind them) and writes BP ids back; with no catalog it names the
+  processes and a later `bmad-setup-map` keeps those names.
+- `bmad-document-project` hand-off, `bmad-help` (router note, workflow map, entry points) point to
+  `bmad-setup-map` on existing code.
+
+### Changed: the next-step line says what to do, what comes out, and what to type
+- `hooks/scripts/suggest-next.sh` reads `skills/help/next-steps.tsv` (one plain line per skill,
+  English and Vietnamese: what the step does and the file it produces) and shows
+  "<what it does> · why now · type /<skill>". The Vietnamese line says what the step does and
+  what to type; the reason is shown by `/bmad-next`.
+- An output folder with notes only (brainstorm, research, audits) and no `config.yaml` /
+  `project-context.md` is not a BMAD project yet: `/bmad-init` is offered once as optional (in
+  English and Vietnamese), then the hook stays quiet, and replies no longer end with a
+  next-step line.
+- A folder with `config.yaml` but no `project-context.md` (init stopped half-way) says "finish
+  /bmad-init". A project with no track yet says "confirm the project size" instead of a broken
+  `/(confirm …)` command. Control characters are stripped before the JSON line, and the line is
+  no longer cut by bytes (which could split a Vietnamese letter).
+- `bmad-next` shows the same three parts (what / why now / what to type) from the same table.
 
 ## [0.46.1] — 2026-12-10
 

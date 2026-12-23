@@ -1,6 +1,6 @@
 ---
 name: bmad-bpm
-description: "Business Process Mapping. Scans an existing codebase and planning docs READ-ONLY and redraws its business processes as BPMN 2.0 diagrams (.bpmn files with pools, lanes, gateways, boundary / timer / message events; open in Camunda Modeler, VS Code or a generated browser viewer) plus D2 state diagrams (entity lifecycles: order, invoice, ticket…) and sequence diagrams (integrations between systems), each with a Mermaid fallback for GitHub. Every step is numbered, explained in plain language, and cited to code or docs ([Source: file:line]) or marked [Inference]. Produces as-is maps, optional to-be maps for new features, and a gap table; contradictions become CQs, load-bearing facts become claims, business rules feed the PRD and story ACs.…"
+description: "Business Process Mapping (read-only). Scans code & docs to draw BPMN 2.0 swimlanes (.bpmn + offline SVG viewer), D2 state/sequence diagrams (with Mermaid fallback), and BA-vs-code compare overlays, citing `[Source: file:line]`. Plans only — never edits or runs app code. Use when the user says \"map the business processes\", \"draw the business flow\", \"vẽ lại quy trình nghiệp vụ\", \"quét code vẽ flow\", \"sơ đồ nghiệp vụ\", \"BPM\", \"process map\", \"BPMN\", \"vẽ BPMN\", \"chuyển sang BPMN\", \"xuất file .bpmn\", \"D2\", \"vẽ bằng D2\", \"chuyển sang D2\", \"state diagram\", \"vòng đời đơn hàng\", \"sequence diagram tích hợp\", \"how does checkout actually work\", \"as-is / to-be process\", \"/bpm\", \"map from this document\", \"import the flow doc\", \"vẽ từ tài liệu phân tích\", \"đưa tài liệu luồng nghiệp vụ vào\", \"BA compare\", \"đối chiếu tài liệu BA\". Intents: Create, From doc, Update, Validate, To-be, BA compare."
 ---
 
 > **Antigravity:** this skill's own files (REFERENCE.md, scripts/, templates/, examples) are in `${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/skills/bpm/`; a relative path below means that folder.
@@ -18,8 +18,11 @@ it, and shows where it differs from the plan.
 
 Planning only. Read code with Read / Grep / Glob and the read-only discovery script.
 Never run, build, test, or edit code. Never "fix" a gap you find — record it (CQ, claim,
-or a to-be proposal). Output goes only to `{outputFolder}/business-processes/` (and, in From
-doc, an unchanged copy of the source under `{outputFolder}/sources/`).
+or a to-be proposal). Output goes only to `{outputFolder}/business-processes/`, `{outputFolder}/ba-compare/`, `{outputFolder}/map.html`, part files under
+`{outputFolder}/.local/bpm-parts/`, the BP column of `flow-catalog.md` when `bmad-setup-map` ran,
+and (in From doc) an unchanged copy of the source under `{outputFolder}/sources/`. Broken or
+unfinished code is marked and skipped, never fixed:
+[reading-broken-code.md](${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/resources/reading-broken-code.md).
 
 ## Inputs
 
@@ -38,8 +41,8 @@ doc, an unchanged copy of the source under `{outputFolder}/sources/`).
   index.md                     ← process landscape, process × module × FR matrix, glossary
   BP-NNN-<slug>.md             ← one business process (steps table + rules + exceptions + BPMN model)
   BP-NNN-<slug>.bpmn           ← BPMN 2.0 XML generated from the model (never edited by hand)
-  bpmn-viewer.html             ← every diagram in one browser page: BPMN (click a step for its
-                                 explanation), D2 lifecycles / integrations / landscape
+  bpmn-viewer.html             ← every diagram in one browser page: BPMN drawn as swimlanes, offline
+                                 (click a step for its explanation), D2 lifecycles / integrations / landscape
   LC-NNN-<entity>.md           ← one entity lifecycle (D2 state diagram + Mermaid fallback + transitions table)
   INT-NNN-<slug>.md            ← one integration (D2 sequence diagram + Mermaid fallback + messages table)
 ```
@@ -49,7 +52,8 @@ choice, D2 + Mermaid for LC / INT, numbering, size limits): [REFERENCE.md](REFER
 
 **Why BPMN for processes:** developers and BAs open the same `.bpmn` in standard tools
 (Camunda Modeler, the VS Code "BPMN Editor" extension, demo.bpmn.io) or in
-`bpmn-viewer.html`; each element carries its plain-language explanation, rule and source
+`bpmn-viewer.html` (drawn by the page itself, no internet; long labels wrap and boxes grow to fit,
+so text never overlaps; `bpm_check.py` reports any overlap); each element carries its plain-language explanation, rule and source
 as BPMN documentation. Lifecycles, integrations and the landscape are drawn in **D2**
 (BPMN has no state machine; sequence diagrams show message order better; D2 lays them out
 more cleanly than Mermaid), each followed by a **Mermaid fallback** with the same states /
@@ -68,13 +72,23 @@ Use TodoWrite with these steps.
 2. **Agree the process list with the user.** Group entry points into business processes
    (e.g. "Place order", "Approve order", "Refund"), entities with a lifecycle (Order,
    Invoice), and integrations (Payment gateway, ERP). Propose IDs and names; the user
-   trims or renames. Big codebase → fan out one read-only subagent per module/process,
-   each returning the steps table for its process with citations.
+   trims or renames. A `flow-catalog.md` (`bmad-setup-map`) exists: start from its flows and
+   keep their names (no second naming round), take lanes from its L3 roles in
+   `system-setup.md`, cite the L5 setting behind a gateway, and write each BP id into the
+   catalog's BP column. No catalog yet: name the processes here; a later `bmad-setup-map`
+   keeps these names. Big codebase → fan out one read-only subagent per module/process,
+   each with a reading budget, writing its steps table with citations to
+   `{outputFolder}/.local/bpm-parts/<process>.md` at once (a lost session loses one process).
 3. **Trace each process** from its trigger to every end state: actors (lanes), numbered
    steps, decisions with their **business rule** (thresholds, roles, time limits), data
    read/written, state changes, external calls, exception paths (failure, cancel,
    timeout, retry, compensation), SLAs / timers. Cite every step `[Source: path:line]`;
-   anything not visible in code or docs is `[Inference]`.
+   anything not visible in code or docs is `[Inference]`. A step whose code is unfinished,
+   missing or impossible to follow (dynamic dispatch: see the guide's §4) is drawn as the business
+   would do it with `[Broken: … · path:line]` in Source; the map's Status becomes
+   `as-is (partial)` and what looked wrong goes under `## Code findings`. Never stop on one
+   process: move to the next. For a `critical` process, ask once about steps done outside the
+   app and draw them in an "Outside the system" lane.
 4. **Draw** with the templates. BP: write the **BPMN model** (JSON at the end of the BP
    file: lanes = actors, participants = external systems, typed tasks, gateways with
    labeled branches, boundary events for exceptions / timeouts, message flows), then
@@ -96,6 +110,8 @@ Use TodoWrite with these steps.
      commit with the file(s) (`resources/claims-table.md`).
    - Rule missing from the PRD → propose an FR (do not edit the PRD without the user).
    - Sensitive data / trust boundary crossed → note for `bmad-threat-model`.
+   - Code findings (suspected defects) → shown to the user at the end; `bmad-investigate`
+     only for the ones the user picks. Update re-traces `partial` maps first.
    - Decision taken while mapping (scope, naming) → D-ID.
 8. **Index.** Fill `index.md`: landscape diagram (processes and how they hand off), the
    process × module × FR matrix, and a glossary of business terms used in the maps.
@@ -104,6 +120,9 @@ Use TodoWrite with these steps.
    `.bpmn` not stale), then Validate. Tell the user how to open the result:
    `bpmn_build.py --serve` (prints a localhost link; D2 renders) or `bpmn-viewer.html` in a
    browser (D2 falls back to Mermaid), or a `.bpmn` in Camunda Modeler / VS Code "BPMN Editor".
+10. **Project map.** `bash "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/scripts/project_map.py"`
+    writes `{outputFolder}/map.html`: one page linking phases, flows, journeys, maps, setup items
+    ([REFERENCE.md §8](REFERENCE.md)). Run it again after Update. Tell the user the path.
 
 **Existing Mermaid-only LC / INT maps** (made before D2): on "chuyển sang D2" / "convert to
 D2", write the D2 block from each Mermaid block (same state IDs, same `T#` / message
@@ -149,6 +168,27 @@ journeys with concrete data. Flows the document marks as groundwork (master data
 period, granting access, receiving stock) are the makers of the journeys' Needs: they become
 setup journeys. Keep their BRs, so the setup steps carry the same rules.
 
+## BA compare (BA documents vs the code)
+
+The BA wrote requirements in markdown, often in another repo. Show where the code differs, on the
+BA text itself, without touching it. The BA files are a cited source: never edit, reformat or
+"fix" them. Output: `{outputFolder}/ba-compare/ba-notes.json` + `index.html`.
+
+1. Ask where the BA folder is (`ba_root`); list its files; agree the scope (a folder, a module).
+2. Read BA text, then the code for it. Money, compliance and permissions first (severity high);
+   wording-only differences go in ONE low note per section.
+3. One note per difference: an exact **quote** from the BA text (never line numbers), the file,
+   `kind`, `severity`, code `file:line`, what the code does. Why it differs: `git log -S` /
+   `git blame` on the code, then commits, stories, D-IDs, CQs, comments. Found → `why.evidence`.
+   Not found → `why.none`, shown as "no recorded reason found". Never invent a reason.
+   Never decide who is right: raise a `bmad-cq` per important difference and put its id in `cq`.
+4. Write the notes, then
+   `bash "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/skills/bpm/scripts/ba_overlay.py"`.
+   Quotes no longer found are listed as "quote moved or changed": re-read, fix the quote.
+   Then run `project_map.py` so the map shows the note counts per flow.
+
+Note fields, schema example and the severity / kind rules: [REFERENCE.md §9](REFERENCE.md).
+
 ## Update
 
 Re-run discovery on changed paths (`git diff --name-only <last-mapped-commit>` — the
@@ -172,7 +212,7 @@ in its own context: spawn it with domain `artifact`, the artifact path(s), this 
 `SKILL.md` (and `REFERENCE.md` if it holds the checklist) as the checklist source, and a
 report path `{outputFolder}/audit/validate-<artifact>-<date>.md`. Present its verdict and
 findings; apply fixes only after the user agrees. Do not validate inline on the session
-model. Fix → re-validate until PASS or the user accepts the CONCERNS.
+model. Before each audit run `audit_round.py` and follow `${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/resources/validate-loop.md`: at most `audit.max_rounds` audits (default 3), re-checks only the open items, and only-CONCERNS or a repeated finding goes to the user.
 
 ## Existing projects (brownfield)
 

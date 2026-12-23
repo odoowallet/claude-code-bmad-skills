@@ -26,6 +26,8 @@
 # PLANNING ONLY.
 
 set -u
+# lines that may carry a secret print as "path:line: [secret line hidden: NAMES]" (shared filter)
+MASKF="$(cd "$(dirname "$0")/../../.." && pwd)/scripts/mask-filter.sh"
 MAX=${PREREQ_MAX:-40}
 
 EXCL='--exclude-dir=node_modules --exclude-dir=.git --exclude-dir=dist --exclude-dir=build --exclude-dir=out --exclude-dir=target --exclude-dir=vendor --exclude-dir=.venv --exclude-dir=venv --exclude-dir=__pycache__ --exclude-dir=coverage --exclude-dir=.next --exclude-dir=bmad-output --exclude-dir=.pixi'
@@ -37,7 +39,7 @@ section() {  # section TITLE REGEX [grep -i]
   out=$(grep -rnIE $ci $EXCL $INCL -- "$re" "${DIRS[@]}" 2>/dev/null | grep -v -E '(\.test\.|\.spec\.|_test\.(go|py)|/tests?/|/__tests__/|\.min\.js)')
   n=$(printf '%s' "$out" | grep -c . || true)
   echo "== ${title} (${n}$( [ "$n" -gt "$MAX" ] && echo ", first $MAX shown"))"
-  [ -n "$out" ] && printf '%s\n' "$out" | head -n "$MAX" | cut -c1-200 | sed 's/^/  /'
+  [ -n "$out" ] && printf '%s\n' "$out" | head -n "$MAX" | bash "$MASKF" | cut -c1-200 | sed 's/^/  /'
   echo ""
 }
 

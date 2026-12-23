@@ -45,6 +45,22 @@ Merge needs that several journeys share; keep one row per need per journey (the 
 | An outside system | `outside: <system> sandbox` or `outside: stub` | a test account / stub to arrange; none known → CQ |
 | Nothing found | `CQ-NNN` | an open question; the journey is not ready |
 
+### Makers from the setup map (`bmad-setup-map`)
+
+`system-setup.md` writes makers in its own grammar. Translate them; never copy them as they are
+(`journeys_check.py` warns on a maker outside the journeys grammar).
+
+| Setup map Made by | Need's Made by |
+|---|---|
+| `screen: app:/route` (also `· runtime`) | `J-00 step N` (the setup step on that screen) |
+| `screen: … · seed (x)` | `J-00 step N · seed` |
+| `seed (x)`, `migration`, `cli: <data command>` | `seed` (the command goes on the Demo data line / `evidence.seed`) |
+| `env: NAME`, `cli: <start / ops command>` | `outside: environment (NAME)` |
+| `outside: <system>` | `outside: <system> sandbox` or `outside: stub` |
+| `runtime` (no screen) | `outside: set in the app's database` when the value is known, else the row's CQ |
+| `CQ-NNN` | `CQ-NNN` |
+| any maker (this row wins over all the others, `env:` included), when the item is a secret (password, token, key…) | `outside: set by <who> (secret)`: never a `J-00` step, the tour cannot type it |
+
 A person-made need is a setup step even when a seed could fake it: the people who will run the
 product must see how it is set up. Add `seed` beside it (`J-00 step 3 · seed`) when the seed
 also creates it, so tours can skip ahead.
@@ -100,3 +116,29 @@ Guards beyond the step's own files:
 
 > ---
 > Part of the **BMAD Planning & Orchestrator** plugin — a Claude Code harness for the **BMAD Method** by the **BMAD Code Organization** (https://github.com/bmad-code-org/BMAD-METHOD). All methodology credit belongs to the BMAD Code Organization.
+
+## 4. Guide fields: Say, Repeat, Pronunciation
+
+`/dev-runner-tour --guide` turns the journeys into a user guide (one page per step, a clip, a voice
+line, the data to enter). Three optional fields feed it; `journeys_check.py` reads them too.
+
+- **Say** (5th column of the step table): the voice-over of the step, approved with the journeys.
+  One or two sentences, ≤ ~25 words: what the person does and what it is for. No markdown, no
+  codes the voice cannot read. Missing → the guide reads a draft made from the step and marks it.
+- **Repeat step N** (right under the step table): the step is filmed once with the journey's data;
+  the table lists the other records a person enters the same way.
+
+  ```markdown
+  **Repeat step 2:** the other staff, same screen, same approval
+  | # | Person | Role | Unit |
+  |---|---|---|---|
+  | 1 | Maya | Advisor | Central |
+  | 2 | Karim | Cashier | Central |
+  ```
+- **`## Pronunciation`** (once, after the journeys): `| Text | Say as |` rows applied before the voice
+  reads a line: `| MLRO | em-eo-rô |`, `| AED | đi-ram |`.
+
+Checks (`journeys_check.py`, concerns): a step naming 3+ personas or over ~220 characters (split it
+or use a Repeat table); a step whose text leans on the seed ("empty because seeded"). Info: steps
+without Say.
+

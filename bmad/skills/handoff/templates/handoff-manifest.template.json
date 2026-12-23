@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "1.9",
+  "schemaVersion": "1.10",
   "generatedAt": "2026-06-19T14:30:00Z",
   "projectName": "acme-commerce",
   "outputFolder": "bmad-output",
@@ -67,6 +67,7 @@
       "uiAffected": [],
       "verifyOn": [],
       "decisionIds": [],
+      "invariants": [],
       "devAgentRecord": null
     },
     {

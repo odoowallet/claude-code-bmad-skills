@@ -12,7 +12,7 @@
 #   - `gh pr|issue|release create|edit|comment` whose title / body mentions BMAD → blocked
 # Silent and instant otherwise. It only blocks; it never runs git writes itself.
 
-. "$(dirname "$0")/lib-night.sh"
+BMAD_LOCATE=1 . "$(dirname "$0")/lib-night.sh"
 [ -n "$CFG" ] || exit 0
 input=$(cat)
 cmd=$(printf '%s' "$input" | json_str command)

@@ -93,11 +93,20 @@ elif [ "${HAS_PRD:-0}" != "1" ] && [ "${HAS_SPEC:-0}" != "1" ]; then
   if [ "$TRACK" = "quick-flow" ]; then
     SKILL="bmad:tech-spec"
     WHY="No tech-spec yet. Quick Flow needs a tech-spec (no PRD)."
+    if [ -f "$OUT/project-documentation.md" ] && [ ! -f "$OUT/system-setup.md" ]; then
+      NOTE="Existing code: bmad:setup-map first (optional) lists what must be set up before the app is usable and names the business flows; then bmad:journeys From code and /dev-runner:tour show the main flows step by step on video."
+    fi
   else
     SKILL="bmad:prd"
     WHY="No PRD yet. This track requires a PRD before solutioning."
-    if [ -f "$OUT/project-documentation.md" ] && [ ! -d "$OUT/business-processes" ]; then
-      NOTE="Existing code: run bmad:bpm first (optional) to map the business processes as built — the PRD then starts from real rules, states, and integrations. To see the main flow run end to end: bmad:journeys From code, then /dev-runner:tour (video per journey)."
+    if [ -f "$OUT/project-documentation.md" ] && [ ! -f "$OUT/system-setup.md" ]; then
+      NOTE="Existing code: run bmad:setup-map first (optional) — what must be set up before the app is usable (start, first admin, organization, roles, users, settings, master data) and the business flows named in the users' words. Then bmad:bpm, bmad:journeys From code, and /dev-runner:tour --guide to watch the main flows run step by step on video."
+    elif [ -f "$OUT/project-documentation.md" ] && [ ! -d "$OUT/business-processes" ]; then
+      NOTE="Existing code: run bmad:bpm first (optional) to map the business processes as built — the PRD then starts from real rules, states, and integrations. To see the main flow run end to end: bmad:journeys From code, then /dev-runner:tour --guide (step-by-step video guide)."
+    elif [ -f "$OUT/project-documentation.md" ] && [ "${HAS_JOURNEYS:-0}" != "1" ]; then
+      NOTE="Existing code: setup map and process maps exist. To watch the main flows run step by step on video: run bmad:journeys From code, then /dev-runner:tour --guide (and /dev-runner:tour triage if any step gets stuck)."
+    elif [ -f "$OUT/project-documentation.md" ] && [ "${HAS_JOURNEYS:-0}" = "1" ] && [ ! -f "$OUT/evidence/tours/guide.html" ]; then
+      NOTE="Existing code: journeys.md is ready. In the dev tab, run /dev-runner:tour --guide to film the step-by-step video guide and build guide.html + map.html."
     fi
   fi
 elif [ "${HAS_JOURNEYS:-0}" != "1" ] && [ "${HAS_STORIES:-0}" != "1" ] && [ "${HAS_ARCH:-0}" != "1" ] \

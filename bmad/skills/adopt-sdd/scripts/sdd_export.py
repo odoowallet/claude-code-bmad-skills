@@ -44,10 +44,14 @@ import bpmn_build  # noqa: E402
 
 ROOT = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
 BMAD_ONLY = r"(decision-log|cq-log|advisory-log|lessons-learned|prd|addendum|architecture|tech-spec|project-context|project-brain|sdd-map|sprint-status|SPEC|epics)\.md|sprint-status\.yaml|handoff-manifest\.json"
-ID_RE = re.compile(r"\b(CQ|D|R|L)-(\d{3,})\b")
+ID_RE = re.compile(r"\b(?:(CQ|D|R|L)-(\d{3,})|INV-\d{1,3})\b")
 
 
 def find_config():
+    # set by the publish guard when the config lives in the main checkout of a git worktree
+    env = os.environ.get("BMAD_CONFIG")
+    if env and os.path.isfile(env):
+        return env
     p = os.path.join(ROOT, "bmad-output", "config.yaml")
     if os.path.isfile(p):
         return p

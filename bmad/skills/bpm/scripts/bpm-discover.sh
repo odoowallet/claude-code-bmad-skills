@@ -11,6 +11,8 @@
 # PLANNING ONLY.
 
 set -u
+# lines that may carry a secret print as "path:line: [secret line hidden: NAMES]" (shared filter)
+MASKF="$(cd "$(dirname "$0")/../../.." && pwd)/scripts/mask-filter.sh"
 MAX=${BPM_MAX:-60}
 DIRS=("$@"); [ ${#DIRS[@]} -eq 0 ] && DIRS=(".")
 
@@ -23,7 +25,7 @@ section() {  # section TITLE REGEX
   out=$(grep -rnIE $EXCL $INCL -- "$re" "${DIRS[@]}" 2>/dev/null | grep -v -E '(\.test\.|\.spec\.|/tests?/|/__tests__/|\.min\.js)' )
   n=$(printf '%s' "$out" | grep -c . || true)
   echo "== ${title} (${n} candidate lines$( [ "$n" -gt "$MAX" ] && echo ", first $MAX shown"))"
-  [ -n "$out" ] && printf '%s\n' "$out" | head -n "$MAX" | cut -c1-200 | sed 's/^/  /'
+  [ -n "$out" ] && printf '%s\n' "$out" | head -n "$MAX" | bash "$MASKF" | cut -c1-200 | sed 's/^/  /'
   echo ""
 }
 

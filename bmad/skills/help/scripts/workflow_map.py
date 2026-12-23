@@ -187,6 +187,8 @@ def build(out, s):
     add(G1, "init", "✓" if s.get("HAS_CTX") == "1" else "→", f"track {T}" if s.get("HAS_CTX") == "1" else "pick a track, scaffold the workspace")
     if brown or s.get("HAS_UI_CODE") == "1":
         add(G1, "document-project", "✓" if brown else "○", "existing code documented" if brown else "existing code: document it first")
+        add(G1, "setup-map", "✓" if has(out, "system-setup.md") else "–",
+            "system setup + flow catalog" if has(out, "system-setup.md") else "optional: setup order + named flows")
         add(G1, "bpm", "✓" if has(out, "business-processes/*.md") else "–", "business-process maps" if has(out, "business-processes/*.md") else "optional")
     if s.get("SDD_ADOPTED") == "1":
         drift = i(s, "SDD_DRIFT")

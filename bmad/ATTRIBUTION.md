@@ -33,7 +33,7 @@ Organization.**
 
 ## Upstream tracking
 
-This plugin tracks the BMAD Method **v6.x** line. The mapping from each plugin
+This plugin tracks the BMAD Method **v6.12** line, with selected ideas from **v7.2**. The mapping from each plugin
 skill to its upstream BMAD counterpart is documented in
 [`resources/bmad-method-mapping.md`](resources/bmad-method-mapping.md), and the
 upstream version targeted by each plugin release is recorded in
