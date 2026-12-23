@@ -4,6 +4,14 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method** by the BMAD Code Organization (v6.x up to
 0.48.1; v6.12 with selected v7.2 ideas from 0.49.0); each release notes the upstream line it follows.
 
+## [0.49.1] — 2026-12-23
+
+### Fixed: hooks time out on a busy machine
+- Every hook that had a 5-second limit now has 30 seconds, in `bmad`, `bmad-cq-gate` (0.3.1) and
+  `pixi-env` (0.2.1). The scripts still finish in about 0.1 s; on a heavily loaded machine they
+  ran past 5 s, Claude Code skipped them ("didn't answer in time"), and the CQ gate and pixi guard
+  then let the action through unchecked.
+
 ## [0.49.0] — 2026-12-23
 
 Tracks BMAD Method **v6.12**, with selected ideas from **v7.2.1** (upstream's v7 "teams edition"
