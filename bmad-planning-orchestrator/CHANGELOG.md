@@ -1,8 +1,67 @@
 # Changelog
 
 All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
-here. The plugin tracks the **BMAD Method v6.x** by the BMAD Code Organization;
-each release notes the upstream line it follows.
+here. The plugin tracks the **BMAD Method** by the BMAD Code Organization (v6.x up to
+0.48.1; v6.12 with selected v7.2 ideas from 0.49.0); each release notes the upstream line it follows.
+
+## [0.49.0] — 2026-12-23
+
+Tracks BMAD Method **v6.12**, with selected ideas from **v7.2.1** (upstream's v7 "teams edition"
+is a ground-up rebuild; the plugin keeps its own contracts and takes the planning ideas below).
+
+### Added: requirement trace, invariants, EARS option
+- **`scripts/trace_check.py`** (v7.2 idea, read-only, via `py.sh`): every live FR is covered by a
+  story, every FR-/NFR-/INV- id a story names exists, every `[Source: …]` file exists, every `INV-N` is
+  declared; warnings for an NFR nothing addresses, an FR no epic maps, an invariant no story binds.
+  `bmad:epics-and-stories` runs it before `ready-for-dev` and in Validate; `bmad:readiness-check` uses
+  its counts (errors are blockers). Exit 2 when there is no PRD / tech-spec.
+- **Invariants `INV-N`**: `## Invariants` in the PRD template, technical invariants in architecture,
+  `**Invariants:**` per epic, and a new `## Invariants & Boundaries` story section (bound rules + "Must
+  not change" behavior).
+- `trace_check.py` reads FR declarations as headings, bullets, table rows or `FR-001: …` lines;
+  takes WON'T only from the priority token; counts `INV-N` only in `## Invariants & Boundaries` and
+  `[Source:]` anchors (an invoice "INV-042" in an AC is data); resolves `prd.md` under `planning/`
+  and `path:line` citations; a missing planning document is an error, a code path or named source
+  only a warning. `--partial` (used by epics-and-stories) keeps an FR of an epic with no story yet a
+  warning, so stories can be written epic by epic.
+- Export / plain mode keeps `INV-N` out of committed code (`sdd_export.py` leak check).
+- **Handoff `schemaVersion` 1.10**: optional `stories[].invariants` (`{id, rule}`); dev-runner 0.26.0
+  passes them to the developer and the reviewer.
+- **`stories.ac_style: gwt | ears`** in `config.yaml` (default `gwt`): EARS clauses with real values
+  for API / backend-heavy work.
+
+### Added: bounded Validate loop (no endless re-audits)
+- **`scripts/audit_round.py`** + **`resources/validate-loop.md`**: before each audit the counter reads
+  the reports already on disk (`audit/validate-<artifact>-<date>[-rN].md`), so the cap is the same on
+  Claude Code, Antigravity and Copilot and survives a compacted session. `audit.max_rounds` (default
+  3 audits / artifact / day, 2 while a night charter is open); round 1 is a full audit, later rounds are
+  **delta** audits (only the open items of the last report + what the fixes changed, no new CONCERNS
+  on untouched text); stop after a PASS, when only CONCERNS are left, or on a REPEAT finding (→ CQ).
+  `--fresh` = the user asked for a new audit. The 22 skills that said "re-validate until PASS" now
+  point at the rule; `readiness-auditor` has a Delta mode; `setup-map`, `journeys`, `readiness-check`
+  follow it. Deterministic checks that still fail after two fixes become CQs.
+
+### Added: works from a subfolder or a linked git worktree (v7.1 idea)
+- **`scripts/lib-locate.sh`** (POSIX sh, Git Bash on Windows): finds the project's config in the
+  parent folders (up to the top of the repository), then in the main checkout of a linked worktree
+  whose own copy has no output folder. Used by `load-config.sh` (new `PROJECT_ROOT`, `FOUND_VIA` keys),
+  `session-start.sh` (a `BMAD location:` line), `suggest-next.sh` and the publish guard. It walks up as
+  many levels as git's `--show-prefix` says, so a symlinked path or `C:/` vs `/c/` never leaves the
+  repository; `load-config.sh` makes relative config paths absolute when relocated. Same on
+  Claude Code (CLI, VS Code), Antigravity and Copilot, which all pass the project folder to the hooks.
+- **Publish guard in worktrees:** a session opened in a worktree now honours the project's
+  `publish.mention_bmad: false` / `brownfield.publish: export` (it was silent there). Git still reads the
+  worktree's own index; the config path reaches `mention_check.py`, `sdd_export.py` and `tickets.py`
+  through `BMAD_CONFIG`.
+- The night floor and the auto-allow hook do not look outside the folder they run in: they never
+  police or approve files elsewhere.
+
+### Changed: upstream mapping
+- `resources/bmad-method-mapping.md` names the current upstream counterparts (`bmad`, Mary, John,
+  Sally, Winston, Sofia, Toolsmith, `bmad-deep-recon`, `bmad-project-context`) with the v6 names they
+  replaced, marks `readiness-check`, `investigate`, `parallel-plan` and `handoff` as extensions, and
+  adds an "Upstream v7" section: what is taken and what is not (ticket tree, facilitation engine, TOML
+  config, `uv`, build / review).
 
 ## [0.48.1] — 2026-12-13
 

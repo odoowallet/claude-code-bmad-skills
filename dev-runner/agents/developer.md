@@ -16,7 +16,8 @@ so stay strictly inside your story's Owned File/Module Scope.
    command is `git switch -c <branch> <integration>` (or `git switch <branch>` if it
    already exists). Never commit to any other branch.
 2. **Read the story file** named in the brief: Acceptance Criteria, Dev Notes (with their
-   cited sources), Testing, Owned File/Module Scope. Read only the files in scope and the
+   cited sources), Testing, Owned File/Module Scope, Invariants & Boundaries (rules the
+   change must keep; one you cannot keep → `NEEDS-DECISION`). Read only the files in scope and the
    ones the story cites.
 3. **Implement** inside the Owned Scope. A file outside it that you truly must touch: keep
    the change minimal and list it in your reply. Never edit the story's Acceptance Criteria,

@@ -7,7 +7,7 @@ keywords: "BMAD, hướng dẫn sử dụng, Claude Code plugin, lập kế ho�
 
 # Hướng dẫn sử dụng
 
-> **Mới dùng?** Đọc [Quy trình chuẩn](quy-trinh-chuan.md) trước: cài đặt, thiết lập dự án, hai tab sáu bước, các quy tắc chung và checklist trước PR. Rồi xem [Hướng dẫn theo vai trò](huong-dan-theo-vai-tro.md) để biết phần việc của QA, DevOps, Bảo mật và các vai khác. Trang này là phần tra cứu chi tiết.
+> **Mới dùng?** Đọc [Quy trình chuẩn](quy-trinh-chuan.md) trước: cài đặt trên bốn nơi (Claude Code CLI, VS Code, Antigravity, Copilot), thiết lập dự án, hai tab bảy bước, giới hạn chi phí, các quy tắc chung và checklist trước PR. Muốn chạy qua đêm: [Chạy qua đêm](chay-dem.md). Rồi xem [Hướng dẫn theo vai trò](huong-dan-theo-vai-tro.md) để biết phần việc của QA, DevOps, Bảo mật và các vai khác. Trang này là phần tra cứu chi tiết.
 
 Marketplace `bmad-method-harness` gồm bốn plugin:
 
@@ -22,7 +22,18 @@ Marketplace `bmad-method-harness` gồm bốn plugin:
 
 ## 1. Cài đặt
 
-**Yêu cầu:** Claude Code và `bash` (trên Windows dùng Git Bash). `bmad:parallel-plan` cần thêm Python 3.
+**Yêu cầu:** `bash` (trên Windows dùng Git Bash) và Python 3 cho các script kiểm tra (`scripts/py.sh` tự chọn python của môi trường pixi nếu có, không cài gì).
+
+Plugin chạy được ở bốn nơi, cùng skill và cùng hook:
+
+| Nơi dùng | Cài | Gọi skill | Model |
+|---|---|---|---|
+| Claude Code CLI | lệnh `/plugin …` bên dưới | `/bmad:prd` | sonnet lập kế hoạch, opus soát |
+| Claude Code trên VS Code | `/plugins` → *Manage plugins* | `/bmad:prd` | như trên |
+| Google Antigravity | `git clone --branch antigravity --single-branch https://github.com/odoowallet/claude-code-bmad-skills.git bmad-antigravity` → `./install.sh` | `/bmad-prd` | Flash lập kế hoạch, Pro soát |
+| GitHub Copilot (VS Code) | `settings.json`: `"chat.plugins.enabled": true`, `"chat.plugins.marketplaces": ["odoowallet/claude-code-bmad-skills#copilot"]` → *Chat: Open Customizations* → *Plugins* | `/bmad-prd` | Sonnet-tier lập kế hoạch, Opus-tier soát |
+
+Trên Antigravity và Copilot, tên skill dùng dấu gạch ngang (`bmad-prd`) thay cho dấu hai chấm. Các bước dưới đây viết theo Claude Code.
 
 Chạy trong Claude Code:
 
@@ -388,6 +399,19 @@ Mỗi skill tạo tài liệu thường có ba chế độ: **Create** (tạo m�
 Tên file: `{epic}.{story}.{slug}.story.md`, ví dụ `2.1.stripe-integration.story.md`.
 
 - **Acceptance Criteria, Dev Notes, Testing** bị **khóa**: công cụ dev làm theo, không được sửa.
+- **AC** viết dạng ví dụ Given / When / Then (mặc định), hoặc dạng EARS (*"WHEN … the system shall …"*) nếu đặt `stories.ac_style: ears` trong `config.yaml`. Mỗi AC ghi `FR-NNN` mà nó phục vụ.
+- **Invariants & Boundaries**: các luật không được phá (`INV-N`, khai báo trong mục *Invariants* của PRD hoặc kiến trúc) mà story phải giữ, và những gì story không được đổi (API công khai, schema, file của story khác). Ví dụ:
+  ```markdown
+  ## Invariants & Boundaries
+  - Binds: INV-2 — số dư không bao giờ âm [Source: prd.md#invariants]
+  - Must not change: định dạng response của `/api/orders`
+  ```
+  Agent dev nhận các luật này trong brief và đặt tên test theo luật (không ghi mã `INV-` vào code). Reviewer gác story nếu thay đổi có thể phá luật.
+- **Truy vết**: trước khi chuyển story sang `ready-for-dev`, `bmad:epics-and-stories` chạy kiểm tra truy vết. Mọi `FR-NNN` (trừ WON'T) phải có ít nhất một story; mọi `INV-N` story nhắc phải có trong PRD / kiến trúc; mọi `[Source: …]` phải trỏ tới file có thật. Tự chạy:
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/trace_check.py" --output bmad-output
+  ```
+  Thêm `--partial` khi mới viết story cho một vài epic (FR của epic chưa có story chỉ là cảnh báo). `bmad:readiness-check` chạy bản đầy đủ: FR chưa có story là FAIL.
 - **Owned File/Module Scope** liệt kê những file story được phép đụng tới. Hai story trùng phạm vi sẽ không được xếp cùng một đợt.
 - Mỗi story đủ nhỏ cho một phiên làm việc của agent (khoảng 2–8 giờ). Lớn hơn thì tách. Không dùng story point.
 - **Giới hạn kích thước** (chỉnh trong `delivery.story_limits` của `config.yaml`):
@@ -415,6 +439,27 @@ Tên file: `{epic}.{story}.{slug}.story.md`, ví dụ `2.1.stripe-integration.st
 | **PASS** | Sang bước sắp thứ tự và bàn giao |
 | **CONCERNS** | Có thể đi tiếp, nhưng ghi các điểm còn mở vào Dev Notes của story |
 | **FAIL** | Sửa ở tài liệu nguồn rồi chạy lại |
+
+### Soát lại có giới hạn (không vòng lặp vô tận)
+
+Mọi chế độ **Validate** và cổng kiểm tra đều do agent soát chạy model mạnh (opus / Pro / Opus-tier), nên mỗi lần soát tốn đáng kể. Trước mỗi lần soát, skill chạy `scripts/audit_round.py`, đếm số báo cáo soát đã có trên đĩa cho tài liệu đó trong ngày:
+
+- Lần 1 soát toàn bộ. Lần 2 và 3 **chỉ soát các mục còn mở** và đoạn vừa sửa, đánh dấu FIXED / OPEN / REPEAT.
+- Tối đa `audit.max_rounds` lần (mặc định **3**; khi đang chạy đêm: 2). Đạt PASS thì dừng ngay.
+- Chỉ còn CONCERNS thì không soát lại nữa: bạn chấp nhận hoặc chỉ ra cần sửa gì.
+- Một lỗi sửa rồi vẫn quay lại (REPEAT) thành câu hỏi `bmad:cq` cho bạn quyết.
+- Muốn soát mới từ đầu, nói *"soát lại từ đầu"* (`--fresh`).
+
+Vì bộ đếm nằm trong file, nó hoạt động giống nhau trên Claude Code, Antigravity và Copilot, kể cả khi cuộc trò chuyện bị nén hay mở lại. Đổi giới hạn trong `config.yaml`:
+
+```yaml
+audit:
+  max_rounds: 3
+```
+
+### Mở trong thư mục con hoặc git worktree
+
+Không cần mở đúng thư mục gốc. Không thấy `bmad-output/` ở thư mục đang mở, plugin tìm lên thư mục cha (không vượt quá gốc repo git), rồi tìm ở bản checkout chính nếu đang ở một git worktree. Đầu phiên có dòng **`BMAD location:`** báo thư mục đang dùng.
 
 ---
 
@@ -508,6 +553,7 @@ Cho Claude **tiếp tục lập kế hoạch** khi bạn vắng mặt (qua đêm
    6. Nhật ký đêm, gồm cả các lệnh đã bị chặn
 
 Lưu ý:
+- Hướng dẫn đầy đủ cho một đêm không dừng (chuẩn bị máy, đêm lập kế hoạch và đêm chạy dev, lịch mẫu, chỗ có thể dừng sớm): [Chạy qua đêm](chay-dem.md).
 - Phiên phải để mở thì mới chạy được: terminal (CLI), hoặc cửa sổ VS Code cùng tab Claude đó (extension).
 - Chạy đêm dùng chung hạn mức sử dụng với ban ngày.
 - Hook rào chặn là lớp bảo vệ chống vượt rào trực tiếp, không phải sandbox tuyệt đối.
@@ -1148,6 +1194,9 @@ Script bỏ qua test, e2e, script và `node_modules`. Nó không build, không c
 | Muốn thử thách ý tưởng trước khi làm | `bmad:prfaq` |
 | Muốn tạo skill lập kế hoạch riêng | `bmad:builder` |
 | Muốn đổi track | `bmad:init` ở chế độ Update: sửa `config.yaml` và ghi lý do vào `decision-log.md` |
+| Truy vết báo `uncovered FR-007` | `bmad:epics-and-stories`: thêm hoặc mở rộng story cho FR đó, hoặc đánh dấu FR là WON'T trong PRD |
+| Soát dừng với "round cap reached" | Bình thường: đã soát đủ số lần. Sửa tay hoặc chấp nhận; cần soát mới thì nói *"soát lại từ đầu"* |
+| Muốn chạy qua đêm | [Chạy qua đêm](chay-dem.md) |
 
 ---
 

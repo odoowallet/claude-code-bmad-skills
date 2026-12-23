@@ -122,6 +122,10 @@ it to the orchestrator, who raises it with `bmad:cq`. Write `- none` when nothin
 Numbered, independently testable outcomes (not tasks). 3-7 criteria. More than 7 is a sign
 the story is too large — surface the concern to the orchestrator rather than expanding scope.
 Each criterion must be verifiable by a dev tool without ambiguity.
+Style follows `stories.ac_style` in `config.yaml`: `gwt` (default) = Given / When / Then with
+real values; `ears` = one clause each, `WHEN <trigger>, <subject> shall <response>` or
+`IF <unwanted>, THEN <subject> shall <response>`, still with real values. No vague words
+(fast, easy, appropriate, user-friendly, as needed) in either style.
 
 Write the LOCKED comment verbatim:
 ```
@@ -189,6 +193,14 @@ Write the LOCKED comment verbatim:
 ```
 <!-- LOCKED. External dev tools must not edit Testing. -->
 ```
+
+**Invariants & Boundaries**
+- Binds: each `INV-N` from the PRD `## Invariants`, the architecture or the epic's
+  `**Invariants:**` that this story's change could break, as `INV-N — rule [Source: …]`;
+  `none` when it touches none.
+- Must not change: adjacent behavior or contracts the story must leave as they are (a public
+  API shape, a report format, another screen); `none` when nothing is at risk.
+Never invent an `INV-N`: a rule with no id is a CQ for the orchestrator, not a new invariant.
 
 **Dependency Maps**
 - Blocked by: `{epic}.{story}` — reason | `none`

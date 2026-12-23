@@ -61,11 +61,26 @@ so that **{{business value}}**.
      reads them and knows how the app behaves without reading code. Reuse the persona and data
      of the journey this story serves. -->
 
+<!-- stories.ac_style: ears (config.yaml) writes each AC as one EARS clause instead, still with
+     real values: "WHEN the cashier sells a ring priced 12.500.000đ for 13.000.000đ cash, the
+     till shall show change 500.000đ and set stock to 2." / "IF the stock is 0, THEN the till
+     shall refuse the sale and keep the stock at 0." One `shall` per AC, a named subject, no
+     vague words (fast, easy, appropriate, user-friendly, as needed). Default: gwt. -->
+
 <!-- Keep to ~3-7. More than ~7 means the story is too big — split it. -->
 <!-- Security: sensitive → add the security ACs it needs, as testable outcomes, e.g.
      "Given user A, when A requests B's order by id, then 403 and nothing of B's is returned";
      "Given a field over the limit or with markup, then it is rejected and nothing is stored";
      "No secret, token or personal data appears in logs or error messages". -->
+
+## Invariants & Boundaries
+
+<!-- Planning-owned. The INV-N rules from the PRD / architecture / epic this story must keep,
+     and the nearby behavior it must not change. The dev side's review checks each one.
+     Write "none" for both when nothing applies. -->
+
+- Binds: {{INV-N — the rule [Source: prd.md#invariants] | none}}
+- Must not change: {{adjacent behavior or contract, e.g. "the public booking API response shape" | none}}
 
 ## Tasks / Subtasks
 

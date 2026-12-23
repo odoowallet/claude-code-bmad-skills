@@ -93,7 +93,11 @@ vs. completion rate. See [REFERENCE.md](REFERENCE.md) for the split heuristics.
    - **Dev Notes** — concrete guidance WITH SOURCE CITATIONS (e.g.
      `[Source: architecture.md#auth-service]`, `[Source: prd.md#FR-12]`). **LOCKED.**
    - **Testing** — strategy only (what to verify, test types, fixtures). No execution. **LOCKED.**
+   - **Invariants & Boundaries** — the `INV-N` rules (PRD / architecture / epic) this story
+     must keep, and adjacent behavior it must not change; "none" when nothing applies.
    - **Dependency Maps** — Blocked-by / Blocks other story IDs.
+   - ACs follow `stories.ac_style` in `config.yaml`: `gwt` (default) or `ears` (one `WHEN … shall …`
+     / `IF … THEN … shall …` clause each). Both use real values; no vague words.
    - **Owned File/Module Scope** — explicit list of paths this story may touch. This is the
      lever for conflict-free parallel scheduling; declare it precisely. See REFERENCE.md.
    - **Learnings from Previous Stories** — carried forward from completed siblings.
@@ -116,8 +120,14 @@ vs. completion rate. See [REFERENCE.md](REFERENCE.md) for the split heuristics.
    steps come first in the order, because every main journey's Needs point at them, and the
    seed story creates every need marked `seed`. A need with no maker or a needs cycle stops
    `ready-for-dev` for the stories of that journey.
+   Trace: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/trace_check.py" --output <output> --partial`
+   (`--partial`: an FR of an epic with no story yet is only a warning; readiness-check runs it without).
+   Every live FR needs a story, every id a story names must exist, every `[Source: …]` file
+   must exist, every `INV-N` a story binds must be declared. Fix errors before `ready-for-dev`;
+   one that needs the user (an FR nobody should build yet, a missing rule) is a CQ, and an
+   error still there after two fixes is a CQ too: the story stays `backlog`.
 7. **Set status** — `backlog` while drafting; flip to `ready-for-dev` only when every section
-   is complete, ACs are testable, scope is declared, the conflict check is clean, and
+   is complete, ACs are testable, scope is declared, the conflict and trace checks are clean, and
    `## Clarifications (CQ)` lists **no Open CQ** (Provisional is fine — cite it). Open CQ →
    stay `backlog` and route to `bmad:cq` to have the user decide.
 8. **Log + hand off** — append decisions to `decision-log.md`; tell the user which stories are
@@ -133,7 +143,7 @@ vs. completion rate. See [REFERENCE.md](REFERENCE.md) for the split heuristics.
   Re-run the scope-conflict check if Owned Scope changed.
 - **Validate:** for each story confirm all required sections exist, every Task cites an AC,
   Dev Notes carry source citations, Owned Scope is non-empty and conflict-free, the size
-  check passes, Testing has a Dev run line, every Verify on target is a name in `testing.targets`, and status is legal. Report a checklist of pass/fail — do not edit unless asked.
+  check and trace check pass, Invariants & Boundaries is filled, Testing has a Dev run line, every Verify on target is a name in `testing.targets`, and status is legal. Report a checklist of pass/fail — do not edit unless asked.
 
 ## Status Lifecycle
 
@@ -178,6 +188,7 @@ Output: bmad-output/stories/2.*.story.md, status: backlog.
 - [templates/story.template.md](templates/story.template.md)
 - `${CLAUDE_PLUGIN_ROOT}/skills/epics-and-stories/scripts/generate-story-id.sh` — next `{epic}.{story}` ID + slug.
 - `${CLAUDE_PLUGIN_ROOT}/scripts/scope-conflict-check.sh` — shared Owned-Scope overlap checker.
+- `${CLAUDE_PLUGIN_ROOT}/scripts/trace_check.py` — requirement / invariant / citation trace (via `py.sh`).
 
 ## Open questions → CQ
 
@@ -195,7 +206,7 @@ in its own context: spawn it with domain `artifact`, the artifact path(s), this 
 `SKILL.md` (and `REFERENCE.md` if it holds the checklist) as the checklist source, and a
 report path `{outputFolder}/audit/validate-<artifact>-<date>.md`. Present its verdict and
 findings; apply fixes only after the user agrees. Do not validate inline on the session
-model. Fix → re-validate until PASS or the user accepts the CONCERNS.
+model. Before each audit run `audit_round.py` and follow `${CLAUDE_PLUGIN_ROOT}/resources/validate-loop.md`: at most `audit.max_rounds` audits (default 3), re-checks only the open items, and only-CONCERNS or a repeated finding goes to the user.
 
 ## Existing projects (brownfield)
 

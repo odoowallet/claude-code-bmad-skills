@@ -87,7 +87,7 @@ Minimum ADR set for a BMad-Method project: API style, data/persistence model, Au
 
 ## FR/NFR coverage matrix
 
-A required table in `architecture.md`: one row per FR and per NFR → the component(s) and ADR(s) that satisfy it → status. The validator fails if NFR mapping is missing. NFR categories and common ADR topics are in REFERENCE.md.
+A required table in `architecture.md`: one row per FR and per NFR → the component(s) and ADR(s) that satisfy it → status. The validator fails if NFR mapping is missing. A technical rule that must hold everywhere (e.g. "every timestamp is stored in UTC", "no service writes another service's tables") is an invariant: give it the next free `INV-N` (after the PRD's) so stories bind it. NFR categories and common ADR topics are in REFERENCE.md.
 
 ## Validation scripts
 
@@ -122,7 +122,7 @@ in its own context: spawn it with domain `artifact`, the artifact path(s), this 
 `SKILL.md` (and `REFERENCE.md` if it holds the checklist) as the checklist source, and a
 report path `{outputFolder}/audit/validate-<artifact>-<date>.md`. Present its verdict and
 findings; apply fixes only after the user agrees. Do not validate inline on the session
-model. Fix → re-validate until PASS or the user accepts the CONCERNS.
+model. Before each audit run `audit_round.py` and follow `${CLAUDE_PLUGIN_ROOT}/resources/validate-loop.md`: at most `audit.max_rounds` audits (default 3), re-checks only the open items, and only-CONCERNS or a repeated finding goes to the user.
 
 ## Existing projects (brownfield)
 

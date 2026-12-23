@@ -324,6 +324,7 @@ def cmd_init(_args):
             "ui": story_ui(s),
             "journeys": story_journeys(s),
             "verify": story_verify(s),
+            "invariants": story_invariants(s),
         }
         if st["status"] != "merged" and is_merged(st["branch"], integ):
             st["status"] = "merged"
@@ -407,6 +408,32 @@ def story_verify(s):
         out.append({"target": v.group(1), "acs": [a.strip() for a in v.group(2).split(",") if a.strip()],
                     "steps": v.group(3).strip()})
     return out
+
+
+def story_invariants(s):
+    """Rules the change must keep: manifest `invariants` (1.10) or the story file's
+    `## Invariants & Boundaries` (`- Binds: INV-N — rule` / `- Must not change: …`)."""
+    if s.get("invariants") is not None:
+        return [{"id": i.get("id", ""), "rule": i.get("rule", "")} for i in s["invariants"] if i.get("rule")]
+    text = read_text(os.path.join(ROOT, s.get("storyFilePath", "")))
+    m = re.search(r"^##\s+Invariants\s*&\s*Boundaries\s*$(.*?)(?=^##\s|\Z)", text, re.M | re.S)
+    out = []
+    for line in re.sub(r"<!--.*?-->", "", m.group(1) if m else "", flags=re.S).splitlines():
+        b = re.match(r"^\s*[-*]\s*(?:\*\*)?(Binds|Must not change)(?::\*\*|\*\*:|:)\s*(.+)$", line, re.I)
+        if not b or b.group(2).strip(" .").lower() in ("none", "n/a", "-") or "{{" in b.group(2):
+            continue
+        for part in re.split(r"[;,]\s*(?=INV-\d)", b.group(2).strip()):
+            iv = re.match(r"(INV-\d{1,3})\b\s*(?:(?:—|–|-{1,2}|:)\s*(.*))?$", part.strip())
+            if iv:
+                rule = re.sub(r"\s*\[Source:[^\]]*\]", "", iv.group(2) or "").strip()
+                out.append({"id": iv.group(1), "rule": rule or "see the PRD / architecture"})
+            elif b.group(1).lower().startswith("must"):
+                out.append({"id": "boundary", "rule": part.strip()})
+    return out
+
+
+def invariant_lines(s):
+    return "\n".join(f"- {i['id']}: {i['rule']}" for i in s.get("invariants") or [])
 
 
 def story_journeys(s):
@@ -788,6 +815,11 @@ Reply format: branch, commit SHA, files changed, test command + result, anything
                 "\nAdd to your PR notes: `- Targets: <target> AC <n, n> → <test file>; …` (`→ manual` when no test is\n" \
                 "possible, with the reason in your report). Never change app code or project setup only so that a\n" \
                 "test runs somewhere easier (e.g. adding web support to a mobile app)."
+    if s.get("invariants"):
+        text += ("\n\nINVARIANTS — the change must keep every one of these (a test for each one the story can"
+                 "\nbreak, named after the rule: never put the INV-… id in code, test names or comments); if the"
+                 "\nstory cannot be done without breaking one, stop with NEEDS-DECISION:\n"
+                 + invariant_lines(s))
     if sensitive(st, s):
         text += "\n\n" + ("""SECURITY — this story is sensitive. Implement and test every security AC in the story, and:
 - check authorization on every new endpoint / action server-side: another user's id must be refused;
@@ -811,6 +843,13 @@ def target_review(st, s):
             + "\nThe developer's PR notes must list them: `- Targets: <target> AC <n> → <test file>`.\n")
 
 
+def invariant_review(s):
+    if not s.get("invariants"):
+        return ""
+    return ("Invariants: the change must keep each one; a path in the diff that can break one is BLOCKING:\n"
+            + invariant_lines(s) + "\n")
+
+
 def review_brief(st, sid, s):
     rv = st["models"]["review"]
     changed = git("diff", "--name-only", f"{st['integration']}...{s['branch']}").stdout.split()
@@ -824,7 +863,7 @@ Branch: {s['branch']} — diff: `git diff {st['integration']}...{s['branch']}` (
 Focus: {'conflict resolution (both sides kept, no markers)' if kind == 'resolve' else 'the story'}{' + SECURITY PASS (story is sensitive)' if sensitive(st, s) else ''}
 Files outside the Owned Scope: {', '.join(outside) or 'none'}
 Secret scan lines to confirm are not real secrets: {'; '.join(checks) or 'none'}
-{target_review(st, s)}Reply format: PASS or BLOCKING, then numbered findings `file:line — what — fix`."""
+{invariant_review(s)}{target_review(st, s)}Reply format: PASS or BLOCKING, then numbered findings `file:line — what — fix`."""
     emit_brief(s["short"], "reviewer", text)
     print(f"(model {rv.get('model')}, effort {rv.get('effort')})")
     return 0
@@ -2456,7 +2495,7 @@ def plain_mode():
     return cfg("publish", "mention_bmad", "true").lower() == "false" or cfg("brownfield", "publish") == "export"
 
 
-ID_RX = r"(?i)\bbmad\b|\b(CQ|D|R|L|THR|BR)-\d{3}\b"
+ID_RX = r"(?i)\bbmad\b|\b(CQ|D|R|L|THR|BR)-\d{3}\b|\bINV-\d{1,3}\b"
 
 
 def id_leaks_diff(rng):

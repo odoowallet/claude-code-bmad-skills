@@ -120,7 +120,7 @@ module here) and a part file under `.local/setup-parts/` (REFERENCE §3).
    `runtime` item that is not secret: ask its value now (else a CQ); a secret one: never.
    Log the OK (`bash "${CLAUDE_PLUGIN_ROOT}/scripts/update-status.sh" decision`), and write its
    D-ID in the catalog's Status line. Status says `as-built (partial)` while `[Broken: …]` rows remain.
-6. **Re-run the check** and fix every FAIL. Hand off (below). Code findings the user wants
+6. **Re-run the check** and fix every FAIL (a FAIL still there after two fixes → a CQ, not a third try). Hand off (below). Code findings the user wants
    looked at go to `bmad:investigate`; nothing is fixed here.
 
 ## Flows (catalog only)
@@ -140,7 +140,7 @@ keeps its F-id; tell the user which BP maps and journeys use the old name
 Delegate to the `readiness-auditor` agent (domain `artifact`, model opus): give it both files,
 this SKILL.md and REFERENCE.md as the checklist, and the report path
 `{outputFolder}/audit/validate-setup-map-<date>.md`. Run `setup_check.py` too. Present the verdict;
-apply fixes only after the user agrees.
+apply fixes only after the user agrees. Rounds follow `${CLAUDE_PLUGIN_ROOT}/resources/validate-loop.md` (`audit_round.py` before each audit; at most `audit.max_rounds`, default 3).
 
 ## How the other skills use it
 

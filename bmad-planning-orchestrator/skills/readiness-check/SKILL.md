@@ -117,6 +117,12 @@ Mark each: **Addressed** / **Partial** / **Missing**.
 For each epic, verify it references at least one FR or PRD section.
 Flag orphan epics (no traceable requirement).
 
+When stories exist, run the deterministic trace check and use its counts, not an estimate:
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/trace_check.py" --output <output>`.
+Each `uncovered` FR, `unknown-id` / `unknown-inv`, or `bad-source` citation is a **blocker**;
+`no-epic`, `nfr-unplaced` and `inv-unbound` warnings are CONCERNS. Exit 2 (no PRD / tech-spec)
+means nothing to trace: fall back to the reading above.
+
 #### 3c-bis. Clarification Questions (CQ)
 The script counts Open / Provisional CQs (`cq-log.md`) and stories whose
 `## Clarifications (CQ)` still lists an Open item. Open CQ on a story = blocker
@@ -253,7 +259,9 @@ Then give a concrete **Next Step** recommendation:
 - **CONCERNS** → Proceed with caution; list the open items the story author
   must carry forward as Dev Notes.
 - **FAIL** → List the top 3–5 required fixes; re-run readiness check after
-  addressing them.
+  addressing them. Re-runs follow `${CLAUDE_PLUGIN_ROOT}/resources/validate-loop.md`
+  (`audit_round.py --artifact readiness`; at most `audit.max_rounds`, default 3; a re-run
+  checks the previous FAIL items and what the fixes changed).
 
 ---
 

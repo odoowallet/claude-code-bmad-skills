@@ -18,6 +18,18 @@ for cfg in "bmad-output/config.yaml" "bmad-output/project-config.yaml"; do
   fi
 done
 
+# Opened in a subfolder, or in a linked git worktree whose copy has no (uncommitted) output
+# folder: use the project's config from the parent folder / main checkout (read-only context).
+LOCATED_VIA=""
+if [ ! -d "$OUTPUT_FOLDER" ]; then
+  . "$(dirname "$0")/../../scripts/lib-locate.sh"
+  if bmad_locate "${CLAUDE_PROJECT_DIR:-.}" && [ "$BMAD_VIA" != here ]; then
+    OUTPUT_FOLDER=$(dirname "$BMAD_CFG")
+    CONFIG_FILE="${OUTPUT_FOLDER}/project-context.md"
+    LOCATED_VIA="$BMAD_VIA"
+  fi
+fi
+
 # pixi project (whether or not BMAD is initialised): anything to install is a `pixi add`
 # in the project, never a separate install
 if [ -f pixi.toml ] || { [ -f pyproject.toml ] && grep -q '^\[tool\.pixi' pyproject.toml 2>/dev/null; }; then
@@ -37,6 +49,10 @@ TRACK=${TRACK:-unknown}
 PHASE=${PHASE:-unknown}
 
 echo "BMAD context: track=${TRACK}, phase=${PHASE} — artifacts in ${OUTPUT_FOLDER}/"
+case "$LOCATED_VIA" in
+  parent) echo "BMAD location: this session was opened in a subfolder; the planning workspace is ${OUTPUT_FOLDER}/ (pass that path to the plugin's scripts)." ;;
+  main-worktree) echo "BMAD location: this is a linked git worktree without its own planning workspace; the project's is ${OUTPUT_FOLDER}/ in the main checkout. Read it from there; editing it from here may ask for permission (it is outside this folder)." ;;
+esac
 echo "BMAD orchestration: you (this tab) are the orchestrator, and the user cannot see your subagents well (in VS Code a background agent is almost invisible). Before you spawn subagents, say ONE line: how many, what each does, and whether they run in the background (then: 'I will report back here; /bmad:status shows them from any tab'). After each one finishes, say one line (done / what it produced / what is next). Never end a turn silently while background agents still run."
 
 # Surface: the VS Code extension takes no CLI flags and ignores the project's defaultMode.
@@ -68,8 +84,9 @@ fi
 # on prompts (silent when nothing changes; off with permissions.auto_setup: false).
 # Not on non-Claude hosts (BMAD_HOST=antigravity or copilot): no .claude/ files there.
 PR_ROOT="${CLAUDE_PLUGIN_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
-case "${BMAD_HOST:-}" in
-  antigravity|copilot) ;;
+# Not from a subfolder or a worktree either: the settings belong to the project root.
+case "${BMAD_HOST:-}${LOCATED_VIA:+:located}" in
+  antigravity*|copilot*|*:located) ;;
   *) bash "$PR_ROOT/scripts/py.sh" "$PR_ROOT/skills/preflight/scripts/preflight.py" --auto 2>/dev/null ;;
 esac
 

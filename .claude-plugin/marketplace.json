@@ -5,12 +5,12 @@
     "url": "https://github.com/aj-geddes"
   },
   "description": "A community marketplace hosting the BMAD Planning & Orchestrator — a Claude Code harness for the BMAD Method by the BMAD Code Organization, focused on planning, roadmapping, and conflict-free parallel orchestration. Also hosts three companions: dev-runner (runs the handed-off stories wave after wave), bmad-cq-gate (decide CQs before coding) and pixi-env (pixi-only environments).",
-  "version": "0.48.1",
+  "version": "0.49.0",
   "plugins": [
     {
       "name": "bmad",
       "source": "./bmad-planning-orchestrator",
-      "description": "Plan, document, and orchestrate software work the BMAD way — product briefs, PRDs, architecture, epics, and ready-for-dev stories — then fan the work out as conflict-free parallel workstreams that your dev tools execute. Implements the BMAD Method (v6.x) by the BMAD Code Organization. This plugin does the planning and orchestration; it never writes the code.",
+      "description": "Plan, document, and orchestrate software work the BMAD way — product briefs, PRDs, architecture, epics, and ready-for-dev stories — then fan the work out as conflict-free parallel workstreams that your dev tools execute. Implements the BMAD Method (v6.12, with selected v7.2 ideas) by the BMAD Code Organization. This plugin does the planning and orchestration; it never writes the code.",
       "category": "planning",
       "keywords": [
         "bmad",
@@ -31,7 +31,7 @@
     {
       "name": "dev-runner",
       "source": "./dev-runner",
-      "version": "0.25.1",
+      "version": "0.26.0",
       "description": "Dev-side companion to bmad: runs the stories of a handoff-manifest.json wave after wave — one sonnet developer per story in its own worktree, opus review, local --no-ff merges into the integration branch, conflict-zone tests, E2E and the full suite once. Resolves merge conflicts (stories and main) keeping both sides, root-causes and fixes failing tests, and hunts bugs across the batch (/dev-runner:bugs, /dev-runner:fix). One approval; one more OK to push and open the PR. Optional allow_all permission hook with a safety floor and a command log.",
       "category": "development",
       "keywords": [

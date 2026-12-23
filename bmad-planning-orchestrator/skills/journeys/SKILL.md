@@ -231,7 +231,7 @@ folder. Test titles, file names and PR text use the journey's title and slug onl
 - **Update**: change the steps, data or branches; on journeys written From code, re-trace the
   `[Broken: …]` steps first (the Status says `(partial)`). Re-run the coverage check and tell the
   user which stories it affects (`bmad:correct-course` if they are already ready-for-dev).
-- **Validate**: delegate to the `readiness-auditor` agent (domain `artifact`). Check:
+- **Validate**: delegate to the `readiness-auditor` agent (domain `artifact`). Rounds follow `${CLAUDE_PLUGIN_ROOT}/resources/validate-loop.md` (`audit_round.py` before each audit; at most `audit.max_rounds`, default 3). Check:
   - every step names a screen;
   - the data is concrete;
   - every critical journey has at least one branch;

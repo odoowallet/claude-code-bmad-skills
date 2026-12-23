@@ -114,6 +114,14 @@ _Continue with additional non-functional requirements as needed..._
 
 ---
 
+## Invariants
+
+> Rules that hold across every epic and story; break one and the product is wrong, whatever a story says. Format: `INV-N — <one testable sentence>`. Stable ids: never renumber, append new ones. Stories bind the ones they touch in `## Invariants & Boundaries`; the trace check (`scripts/trace_check.py`) reports an invariant no story binds. Write "none" when there are none.
+
+- **INV-1** — {{INVARIANT_1 — e.g. a confirmed booking is never overwritten by another team}}
+
+---
+
 ## Epics and User Stories (Outline)
 
 > This is an OUTLINE. Detailed, ready-for-dev story files ({epic}.{story}.{slug}.story.md) are compiled later by the sprint/story skills, which cite this section. Do NOT add story points, velocity, or estimates here — delivery is count-based.
