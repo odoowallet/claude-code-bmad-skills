@@ -441,7 +441,7 @@ const cases=[
  ["Story bị gác vì phá invariant","Sửa theo gợi ý của reviewer; nếu luật cần đổi thì `bmad:correct-course`","dev → kế hoạch"],
  ["Muốn plugin làm qua đêm","Đêm lập kế hoạch (`bmad:night`) hoặc đêm chạy dev (`/dev-runner:run`), mỗi đêm một kiểu: xem trang Chạy qua đêm","cả hai"],
  ["Không biết làm gì tiếp","`/bmad:next` hoặc `/dev-runner:status`","cả hai"]];
-document.getElementById("cases").innerHTML=cases.map(([a,b,c])=>`<tr><td data-l="Tình huống">${esc(a)}</td><td data-l="Làm gì">${code(b)}</td><td data-l="Tab"><span class="tag">${esc(c)}</span></td></tr>`).join("");
+document.getElementById("cases").innerHTML=cases.map(([a,b,c])=>`<tr><td data-l="Tình huống">${esc(a)}</td><td data-l="Làm gì"><span>${code(b)}</span></td><td data-l="Tab"><span class="tag">${esc(c)}</span></td></tr>`).join("");
 
 const checks=[
  "Báo cáo dev-runner không còn story bị gác, hoặc đã có người quyết",
