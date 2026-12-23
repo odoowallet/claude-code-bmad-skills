@@ -227,7 +227,7 @@ Không có tiến trình điều phối chạy ngầm. **Chính tab bạn đang 
 | Kiểm tra truy vết báo `uncovered FR-007` | Thêm hoặc mở rộng một story cho FR đó, hoặc đánh dấu FR là WON'T trong PRD (nếu không làm nữa) |
 | Truy vết báo `unknown-inv INV-9` | Story nhắc một luật chưa khai báo: thêm `INV-9` vào PRD / kiến trúc, hoặc bỏ khỏi story |
 | Soát tài liệu dừng với "round cap reached" | Bình thường: đã soát đủ số lần. Đọc các mục còn mở, sửa tay hoặc chấp nhận; cần soát lại từ đầu thì nói *"soát lại từ đầu"* |
-| Có bug | Đang chạy: `dev-runner:fix <mô tả>`. Chưa rõ nguyên nhân: `bmad:investigate` |
+| Có bug | Đang chạy: `dev-runner:fix <mô tả>`. Chưa rõ nguyên nhân: `bmad:investigate`. Chi tiết: [Hướng dẫn sửa bug](huong-dan-sua-bug.md) |
 | Story bị gác vì "possible secret" | Xóa secret khỏi nhánh, đổi khóa nếu là khóa thật. Báo nhầm thì xác nhận rồi bảo agent merge với `--skip-secrets` |
 | Story bị gác vì phá invariant | Reviewer thấy thay đổi có thể phá một `INV-N`. Sửa theo gợi ý, hoặc nếu luật đó cần đổi: về tab kế hoạch (`bmad:correct-course`) |
 | PR cuối báo conflict | `dev-runner:sync` (PR vào nhánh khác: `dev-runner:sync develop`) |
