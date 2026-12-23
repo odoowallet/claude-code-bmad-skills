@@ -9,6 +9,8 @@ keywords: "BMAD, dev-runner, chạy đêm, night mode, unattended, Claude Code, 
 
 Tối dành 15 phút chuẩn bị, sáng dành 20–30 phút quyết định. Phần còn lại plugin tự làm. Tài liệu này nói cách chuẩn bị để đêm **không bị kẹt** (hỏi quyền, máy ngủ, chờ câu trả lời) và **không chạy vòng vô ích**. Quy trình ban ngày: xem [Quy trình chuẩn](quy-trinh-chuan.md).
 
+> Bản trực quan, có sơ đồ hai kiểu đêm và checklist trước khi đi ngủ: mở [chay-dem.html](chay-dem.html) trên trình duyệt.
+
 ## 1. Hai kiểu đêm. Mỗi đêm chọn một kiểu cho một dự án
 
 | | **Đêm lập kế hoạch** | **Đêm chạy dev** |

@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chạy qua đêm</title>
+<meta name="claude:search" content="Hướng dẫn chạy plugin BMAD và dev-runner qua đêm không dừng giữa chừng và không tốn phí vô ích: đêm lập kế hoạch hoặc đêm chạy dev, chuẩn bị máy, cấu hình, những chỗ có thể dừng sớm, khác nhau giữa Claude Code, Antigravity và GitHub Copilot, lịch mẫu và checklist trước khi đi ngủ.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a team reference read once in the evening, then glanced at in the morning
+   IDEA the same transit map as quy-trinh-chuan.html, run overnight: evening stop (people) → night (plugin) → morning stop (people)
+   PICTURE two night lines drawn across the first screen, orange stations = 15 min of yours
+   COLOUR night navy band, white, ink #10223a, orange #ff7a1a for what people must do, moon blue for the planning line
+   TYPE Outfit 600 + Inter
+   LAYOUT laptop: title + ask over the two lines; phone: lines turn vertical, tables stack */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e8eef6);--night:light-dark(#13294a,#0f2038);--nightInk:#eaf2fb;--soft:light-dark(#eef6fc,#12233a);--line:light-dark(#d6e2ec,#24384f);--muted:light-dark(#4a5d72,#a8b8c9);--or:#ff7a1a;--orInk:light-dark(#b34a00,#ffa35c);--plan:light-dark(#1f6fb0,#7cc4f0);--dev:light-dark(#10223a,#e8eef6);--moon:#9fd3f5}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;font-weight:600;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,4.6vw,50px)}
+h2{font-size:clamp(24px,2.6vw,30px);margin-bottom:14px}
+h3{font-size:18px;margin:18px 0 8px}
+p{margin:0 0 12px}
+a{color:var(--plan)}
+code{font:14px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--soft);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.band{padding-block:clamp(28px,4vw,60px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{background:var(--night);color:var(--nightInk);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + clamp(28px,4vw,56px))}
+.hero a{color:var(--moon)}
+.hero code{background:color-mix(in srgb,#fff 14%,transparent);color:var(--nightInk)}
+.map code{background:var(--soft);color:var(--ink)}
+.lead{font-size:clamp(17px,1.6vw,20px);max-width:66ch;margin-top:12px}
+.map{margin-top:28px;background:var(--bg);color:var(--ink);border-radius:14px;padding:22px clamp(14px,2vw,28px) 18px}
+.lineName{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font:600 15px Outfit,sans-serif;margin:4px 0 8px}
+.chip{width:28px;height:8px;border-radius:4px}
+.route{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));position:relative;margin-bottom:18px}
+.route::before{content:"";position:absolute;left:calc(50%/var(--n));right:calc(50%/var(--n));top:19px;height:8px;border-radius:4px;background:var(--c)}
+.st{position:relative;text-align:center;padding:0 6px}
+.dot{width:46px;height:46px;margin:0 auto 8px;border-radius:50%;background:var(--bg);border:7px solid var(--c);display:grid;place-items:center;font:700 14px Outfit,sans-serif;position:relative}
+.st b{display:block;font:600 15px/1.25 Outfit,sans-serif}
+.st span{display:block;font-size:13px;color:var(--muted);line-height:1.35;margin-top:3px}
+.st code{font-size:12.5px}
+.human .dot{background:var(--or);border-color:var(--or);color:#fff}
+.human b{color:var(--orInk)}
+.stop .dot{border-style:dashed}
+.join{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:14px;color:var(--muted);border-top:1px dashed var(--line);padding-top:12px}
+.join i{font-style:normal;color:var(--orInk);font-weight:600}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,40px)}
+.panel{border:1px solid var(--line);border-radius:12px;padding:20px;background:var(--bg)}
+.panel.key{border-color:var(--or)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{font:600 14px Outfit,sans-serif;color:var(--muted)}
+td:first-child{font-weight:600}
+pre{background:var(--soft);border-radius:10px;padding:14px 16px;overflow-x:auto;font:13.5px/1.55 ui-monospace,Menlo,monospace;margin:0}
+.alt{background:var(--soft)}
+.alt pre,.alt code{background:var(--bg)}
+.tag{display:inline-block;font:600 12.5px Inter,sans-serif;padding:2px 8px;border-radius:20px;background:var(--soft);color:var(--plan);white-space:nowrap}
+.tag.yes{color:#2e7d32}.tag.no{color:var(--orInk)}
+.alt .tag{background:var(--bg)}
+.note{font-size:14.5px;color:var(--muted)}
+.why{border-left:4px solid var(--or);padding:10px 14px;background:color-mix(in srgb,var(--or) 8%,transparent);border-radius:6px;margin:16px 0}
+ol.steps{margin:0;padding-left:22px}
+ol.steps li{margin-bottom:10px}
+ul{margin:0 0 12px;padding-left:20px}
+ul li{margin-bottom:6px}
+.say{background:var(--soft);border-left:4px solid var(--plan);border-radius:4px;padding:1px 8px;font:14px/1.5 ui-monospace,Menlo,monospace;white-space:nowrap}
+.alt .say{background:var(--bg)}
+.dev .say{border-left-color:var(--dev)}
+.phase{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:6px}
+.phase>div{border-top:8px solid var(--plan);padding-top:12px}
+.phase>div.h{border-top-color:var(--or)}
+.dev .phase>div{border-top-color:var(--dev)}
+.dev .phase>div.h{border-top-color:var(--or)}
+.phase h3{margin:0 0 8px}
+.phase .when{font:600 13px Inter,sans-serif;color:var(--muted);display:block;margin-bottom:4px}
+.queue{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:10px 0 0;padding:0;list-style:none}
+.queue li{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px;background:var(--bg)}
+.queue b{display:block;font:600 14px Outfit,sans-serif;margin-bottom:2px}
+.check label{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.check input{width:20px;height:20px;margin-top:2px;accent-color:var(--or);flex:none}
+.check input:checked+span{color:var(--muted);text-decoration:line-through}
+.check .count{font:600 14px Outfit,sans-serif;color:var(--muted);margin-top:10px}
+.sched{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0}
+.sched li{padding:14px 14px 16px 0;border-top:8px solid var(--c,var(--plan))}
+.sched li+li{padding-left:14px}
+.sched li.h{--c:var(--or)}
+.sched li.d{--c:var(--dev)}
+.sched .when{font:700 15px Outfit,sans-serif;display:block}
+.sched .who{font:600 12.5px Inter,sans-serif;color:var(--muted);display:block;margin:2px 0 6px}
+.sched li.h .who{color:var(--orInk)}
+.sched span.what{font-size:14px}
+footer{color:var(--muted);font-size:14px}
+@media(max-width:1000px){.queue{grid-template-columns:repeat(2,minmax(0,1fr))}.sched{grid-template-columns:repeat(3,minmax(0,1fr))}.sched li:nth-child(4){padding-left:0}}
+@media(max-width:860px){.cols,.phase{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){
+.route{grid-template-columns:minmax(0,1fr)}
+.route::before{left:22px;right:auto;width:8px;top:20px;bottom:20px;height:auto}
+.st{display:grid;grid-template-columns:46px 1fr;gap:12px;text-align:left;padding:0 0 14px}
+.dot{margin:0}
+.queue,.sched{grid-template-columns:minmax(0,1fr)}.sched li{padding-left:0!important}
+table{font-size:13px}th,td{padding:8px 6px}
+.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:3px 0;display:grid;grid-template-columns:7.5em 1fr;gap:10px}.stack td::before{content:attr(data-l);color:var(--muted);font-weight:500}
+}
+@media(prefers-reduced-motion:no-preference){.human .dot{animation:pulse 2.4s ease-in-out infinite}@keyframes pulse{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--or) 25%,transparent)}}}
+</style>
+</head>
+<body>
+<header class="band hero">
+  <div class="wrap">
+    <h1>Chạy qua đêm: không dừng giữa chừng, không tốn phí vô ích</h1>
+    <p class="lead">Tối 15 phút chuẩn bị, sáng 20–30 phút quyết định, phần còn lại plugin tự làm. Mỗi đêm chọn <b>một kiểu</b> cho một dự án. Chuẩn bị đúng thì đêm không kẹt ở hộp hỏi quyền, máy ngủ hay câu hỏi chờ trả lời, và không chạy vòng vô ích.</p>
+    <p style="margin-top:6px">Quy trình ban ngày: <a href="quy-trinh-chuan.html">Quy trình chuẩn</a> · Bản chữ: <a href="chay-dem.md">chay-dem.md</a></p>
+    <div class="map" aria-label="Sơ đồ hai kiểu đêm">
+      <div class="lineName"><span class="chip" style="background:var(--plan)"></span>Đêm lập kế hoạch · <code>bmad:night</code> · chỉ ghi trong <code>bmad-output/</code></div>
+      <div class="route" style="--n:5;--c:var(--plan)" id="planNight"></div>
+      <div class="lineName"><span class="chip" style="background:var(--dev)"></span>Đêm chạy dev · <code>dev-runner:run</code> · chế độ Auto</div>
+      <div class="route" style="--n:5;--c:var(--dev)" id="devNight"></div>
+      <div class="join"><span><i>Cam</i> = việc của bạn, buổi tối và buổi sáng.</span><span>Viền đứt = điểm dừng có chủ đích.</span></div>
+    </div>
+  </div>
+</header>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Hai kiểu đêm. Mỗi đêm một kiểu cho một dự án</h2>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th></th><th>Đêm lập kế hoạch</th><th>Đêm chạy dev</th></tr></thead>
+      <tbody id="kinds"></tbody>
+    </table></div>
+    <div class="why"><b>Vì sao không chạy cả hai cùng lúc trong một dự án:</b> khi đêm lập kế hoạch đang mở, sàn an toàn ban đêm chặn code, test và git ghi cho <b>mọi tab</b> của dự án đó. Một tin nhắn bạn gõ ở bất kỳ tab nào cũng <b>đánh thức</b> và kết thúc đêm. Muốn có cả hai thì làm nối tiếp: đêm nay lập kế hoạch, sáng quyết định, tối mai chạy dev.</div>
+    <div class="cols">
+      <div class="panel"><h3 style="margin-top:0">Chọn đêm lập kế hoạch khi</h3><p style="margin:0">còn câu hỏi mở, story chưa đủ, hoặc chưa qua <code>bmad:readiness-check</code>.</p></div>
+      <div class="panel"><h3 style="margin-top:0">Chọn đêm chạy dev khi</h3><p style="margin:0">đã có <code>handoff-manifest.json</code> và kế hoạch chạy đã duyệt.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt">
+  <div class="wrap">
+    <h2>Chuẩn bị máy (cả hai kiểu, mọi nơi dùng)</h2>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>Việc</th><th>Làm thế nào</th></tr></thead>
+      <tbody id="prep"></tbody>
+    </table></div>
+  </div>
+</section>
+
+<section class="band" id="ke-hoach">
+  <div class="wrap">
+    <h2>Đêm lập kế hoạch (<code>bmad:night</code>)</h2>
+    <div class="phase">
+      <div class="h">
+        <span class="when">Buổi tối · ~15 phút · tab lập kế hoạch</span>
+        <h3>Chuẩn bị</h3>
+        <ol class="steps">
+          <li>Bật một lần trong <code>bmad-output/config.yaml</code> (khung bên dưới).</li>
+          <li>Gõ: <span class="say">chạy qua đêm tới 7 giờ sáng</span></li>
+          <li>Cùng Claude chốt <b>hàng việc</b> theo thứ tự, việc giá trị cao trước.</li>
+          <li>Trả lời <b>ngay bây giờ</b> những câu chỉ bạn biết (sự thật nghiệp vụ, mâu thuẫn với quyết định đã chốt). Câu không trả lời thì việc phụ thuộc bị gác, cả đêm không bị kẹt.</li>
+          <li>Claude kiểm tra quyền, mở <b>charter</b> (giờ dậy, hàng việc, sàn an toàn) rồi bắt đầu. Đi ngủ, không gõ gì nữa.</li>
+        </ol>
+      </div>
+      <div>
+        <span class="when">Trong đêm · plugin</span>
+        <h3>Làm hàng việc</h3>
+        <ul>
+          <li>Làm từ trên xuống, chia agent cho các việc độc lập.</li>
+          <li>Mỗi lựa chọn đi theo <b>thang đêm</b> (bảng dưới).</li>
+          <li>Soát tối đa <b>2 lần</b> mỗi tài liệu; lần 2 chỉ soát mục còn mở. Chỉ còn CONCERNS thì để sáng.</li>
+          <li>Hết việc đáng làm thì <b>dừng là đúng</b>: hai lần dừng liên tiếp không tiến triển thì đêm tự dừng. Một việc thử ~3 lần không ra thì gác kèm lý do.</li>
+          <li>30 phút cuối: viết báo cáo buổi sáng.</li>
+        </ul>
+      </div>
+      <div class="h">
+        <span class="when">Buổi sáng · 20–30 phút</span>
+        <h3>Quyết định</h3>
+        <ol class="steps">
+          <li>Gõ bất kỳ tin nhắn nào: đêm kết thúc, Claude trình bày <b>hàng quyết định</b> (năm nhóm bên dưới), không phải nhật ký.</li>
+          <li>Trả lời từng mục. Claude đưa phương án đã chọn vào tài liệu thật, chạy kiểm tra truy vết, và chỉ lúc đó mới cho story lên <code>ready-for-dev</code>.</li>
+          <li>Đủ story: <code>bmad:readiness-check</code> → <code>bmad:sprint-planning</code> → <code>bmad:parallel-plan</code> → <code>bmad:handoff</code>. Tối nay chạy dev được.</li>
+        </ol>
+      </div>
+    </div>
+
+    <div class="cols" style="margin-top:26px">
+      <div>
+        <h3>Cấu hình</h3>
+<pre>night:
+  enabled: true
+  initiative: queue-only   # hết hàng việc thì dừng
+                           # "planning" = tự tìm việc lập kế hoạch có giá trị
+cq:
+  preflight: auto          # câu hỏi mở được AI chốt tạm trước khi đi ngủ
+audit:
+  max_rounds: 3            # ban đêm tự hạ còn 2</pre>
+        <h3>Thang đêm: mỗi lựa chọn đi đâu</h3>
+        <div class="scroll"><table class="stack">
+          <thead><tr><th>Loại quyết định</th><th>Ban đêm làm</th></tr></thead>
+          <tbody id="ladder"></tbody>
+        </table></div>
+      </div>
+      <div>
+        <h3>Báo cáo buổi sáng: hàng quyết định</h3>
+        <ul class="queue" id="queue" style="grid-template-columns:minmax(0,1fr)"></ul>
+        <p class="note" style="margin-top:12px">Ban đêm Claude chỉ ghi tài liệu kế hoạch. Không code, test, build, cài đặt, git ghi; không đặt <code>ready-for-dev</code>; không chốt thay bạn những câu chỉ bạn trả lời được.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt dev" id="dev">
+  <div class="wrap">
+    <h2>Đêm chạy dev (<code>dev-runner</code>)</h2>
+    <div class="phase">
+      <div class="h">
+        <span class="when">Buổi tối · ~15 phút</span>
+        <h3>Chuẩn bị</h3>
+        <ol class="steps">
+          <li>Tab lập kế hoạch đã có <code>handoff-manifest.json</code> (<code>bmad:handoff</code>).</li>
+          <li>Đặt cấu hình đêm (khung bên dưới).</li>
+          <li>Mở <b>tab mới</b>, chế độ <b>Auto</b> (Copilot: <b>Agent</b>), model sonnet / Flash / Sonnet-tier, gõ <span class="say">/dev-runner:run</span></li>
+          <li>Đọc kế hoạch chạy: lệnh test, lệnh chạy app, database test. Trả lời <b>“ok” một lần</b>. Mọi câu hỏi phải trả lời trước khi ok, vì đêm không ai trả lời.</li>
+          <li>Đợi story đầu tiên bắt đầu. Không còn hộp hỏi quyền nào thì đi ngủ.</li>
+        </ol>
+      </div>
+      <div>
+        <span class="when">Trong đêm · plugin</span>
+        <h3>Code, review, merge</h3>
+        <ul>
+          <li>Mỗi story một worktree: developer (sonnet / Flash) code, reviewer (opus / Pro) soát theo AC, phạm vi file và invariant; đạt thì merge vào nhánh tích hợp trên máy, chạy test vùng xung đột.</li>
+          <li><b>Không chờ người:</b> story cần quyết (đổi AC, tiền, migration, hợp đồng công khai, secret nghi thật) bị gác; story khác vẫn chạy.</li>
+          <li><b>Không quay vòng:</b> review chặn sau 1 vòng sửa thì gác; xung đột / test đỏ sửa tối đa <code>fix_attempts</code> lần; không tự chế vòng chờ (<code>until … sleep</code>).</li>
+          <li>Hết story: đồng bộ <code>main</code>, E2E và full test một lần, quét secret, soi bug, báo cáo. Rồi dừng ở hộp hỏi <b>push</b>, có chủ đích.</li>
+        </ul>
+      </div>
+      <div class="h">
+        <span class="when">Buổi sáng</span>
+        <h3>OK và đi thử</h3>
+        <ol class="steps">
+          <li>Đọc thẻ trạng thái. Trả lời các story bị gác, gõ <span class="say">/dev-runner:continue</span></li>
+          <li>Bấm OK ở hộp hỏi push: plugin push nhánh tích hợp và mở PR.</li>
+          <li><b>Tự tay đi thử</b> các tour trong <code>bmad-output/evidence/tours/</code>, như ban ngày.</li>
+        </ol>
+      </div>
+    </div>
+    <h3 style="margin-top:26px">Cấu hình đêm khuyến nghị (<code>bmad-output/config.yaml</code>)</h3>
+<pre>dev_runner:
+  allow_all: true          # không hỏi quyền, trừ sàn an toàn (push, reset --hard, deploy, sudo…)
+  log: true
+  fix_attempts: 1          # mỗi lỗi tự sửa 1 lần, sau đó gác lại; không quay vòng cả đêm
+  auto_handoff: false      # Claude Code: tab dài không dừng để "bàn giao sang tab mới" (cần người)
+                           #   mà tiếp tục và tự nén; đổi lại mỗi lượt đắt hơn một chút
+  test_failed: "…"         # chỉ chạy lại test lỗi sau khi sửa
+  test_env: "TEST_DB=app_test_{run}"
+  finish: pr               # chạy tới lúc push; push đầu tiên luôn chờ bạn OK (sáng)</pre>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap cols">
+    <div>
+      <h2>Làm cho đêm hiệu quả</h2>
+      <div class="scroll"><table class="stack">
+        <thead><tr><th>Thói quen</th><th>Vì sao</th></tr></thead>
+        <tbody id="habits"></tbody>
+      </table></div>
+    </div>
+    <div>
+      <h2>Trước khi đi ngủ</h2>
+      <div class="check" id="check"></div>
+      <div class="count" id="count" aria-live="polite"></div>
+      <p class="note" style="margin-top:10px">Ô tick chỉ lưu trên trình duyệt này, cho đêm nay.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band alt">
+  <div class="wrap">
+    <h2>Đêm có thể dừng sớm ở đâu, và làm gì</h2>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>Dừng vì</th><th>Có chủ đích?</th><th>Sáng ra làm</th></tr></thead>
+      <tbody id="stops"></tbody>
+    </table></div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Khác nhau theo nơi dùng</h2>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th></th><th>Claude Code (CLI, VS Code)</th><th>Antigravity</th><th>GitHub Copilot</th></tr></thead>
+      <tbody id="hosts"></tbody>
+    </table></div>
+  </div>
+</section>
+
+<section class="band alt">
+  <div class="wrap">
+    <h2>Lịch mẫu cho một epic</h2>
+    <ol class="sched" id="sched"></ol>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="wrap">Bản chữ nằm trong repo: <code>docs/chay-dem.md</code>. Ban đêm plugin <b>bmad</b> chỉ ghi tài liệu kế hoạch. Plugin <b>dev-runner</b> không force push, không deploy, push lần đầu luôn chờ bạn OK, và chỉ tự merge PR khi nhóm bật <code>auto_merge</code>.</div>
+</footer>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const code=s=>esc(s).replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>");
+const $=id=>document.getElementById(id);
+const st=a=>a.map(([n,t,d,k])=>`<div class="st${k==="h"?" human":k==="s"?" stop":""}"><div class="dot">${esc(n)}</div><div><b>${esc(t)}</b><span>${code(d)}</span></div></div>`).join("");
+$("planNight").innerHTML=st([
+ ["Tối","Hàng việc","Chốt thứ tự việc; trả lời câu chỉ bạn biết","h"],
+ ["✓","Charter","Kiểm quyền, mở charter: giờ dậy, sàn an toàn"],
+ ["Đêm","Viết và soát","Story, yêu cầu, nghiên cứu… theo thang đêm; soát tối đa 2 lần"],
+ ["■","Báo cáo","30 phút cuối: `morning-report`; hết việc thì dừng","s"],
+ ["Sáng","Quyết định","ANSWER · PICK · APPROVE → story `ready-for-dev`","h"]]);
+$("devNight").innerHTML=st([
+ ["Tối","Duyệt một lần","`/dev-runner:run`, đọc kế hoạch, “ok”","h"],
+ ["1","Code + review","Worktree, sonnet code, opus soát; việc cần quyết thì gác"],
+ ["Đêm","Merge + test","Nhánh tích hợp, test vùng xung đột, E2E, full một lần, soi bug"],
+ ["■","Hộp hỏi push","Điểm dừng có chủ đích","s"],
+ ["Sáng","OK và đi thử","Trả lời story gác, OK push, mở PR, đi thử tour","h"]]);
+
+const rows=(id,a,labels)=>{$(id).innerHTML=a.map(r=>`<tr>${r.map((c,i)=>`<td data-l="${esc(labels[i])}"><span>${code(c)}</span></td>`).join("")}</tr>`).join("")};
+rows("kinds",[
+ ["Lệnh","`bmad:night` (“chạy qua đêm tới 7 giờ”)","`dev-runner:run` (hoặc `dev-runner:continue`), “ok” rồi để chạy"],
+ ["Làm gì","Viết và soát story, đào sâu yêu cầu, nghiên cứu, mô hình mối đe dọa, retro, soát tài liệu… **chỉ trong `bmad-output/`**","Code từng story, review, merge vào nhánh tích hợp trên máy, test, sửa lỗi"],
+ ["Không bao giờ làm","Code, test, build, cài đặt, git ghi, đặt `ready-for-dev`, chốt câu hỏi thay người","Force push, deploy, merge PR (trừ khi bật `auto_merge`); push lần đầu luôn chờ bạn OK"],
+ ["Cần có trước","`night.enabled: true` và một hàng việc","Story `ready-for-dev` + `handoff-manifest.json`"],
+ ["Sáng ra có","`night/morning-report-<ngày>.md`: việc cần trả lời, phương án để chọn, đề xuất để duyệt","Thẻ trạng thái: story đã merge, story bị gác, test, PR, bước tiếp"]],
+ ["","Đêm lập kế hoạch","Đêm chạy dev"]);
+rows("prep",[
+ ["Máy không ngủ","macOS: chạy `caffeinate -dimsu` trong Terminal và để đó (Ctrl+C khi dậy). Windows: Settings → System → Power → Sleep: Never khi cắm sạc (hoặc `powercfg /change standby-timeout-ac 0`). Linux: `systemd-inhibit --what=sleep:idle sleep 12h`. Cắm sạc; tắt khóa màn hình tự động nếu nó làm ngắt mạng"],
+ ["Không bị hỏi quyền","Claude Code VS Code: nút chế độ dưới ô chat → **Auto** (đêm lập kế hoạch: tối thiểu Edit automatically). CLI: `claude --permission-mode auto` hoặc Shift+Tab. Antigravity: preset **Auto**. Copilot: chế độ **Agent**, bật tự duyệt lệnh terminal (`chat.tools.terminal.autoApprove`) cho lệnh của plugin"],
+ ["Kiểm tra quyền trước","Claude Code: `bmad:preflight --for night` hoặc `bmad:preflight --for dev`, sửa mọi dấu ✗"],
+ ["Giữ cửa sổ mở","Không đóng VS Code / Antigravity / terminal, không đóng tab đang chạy"],
+ ["Không gõ gì vào dự án","Một tin nhắn ở bất kỳ tab nào của dự án là “tôi đã dậy” (đêm lập kế hoạch)"],
+ ["Quota","Đêm dùng chung hạn mức với ban ngày. Hết quota thì dừng; sáng gõ `dev-runner:continue` (dev) hoặc đọc báo cáo (kế hoạch). Muốn chắc đủ cả đêm: một epic mỗi đêm, tab điều phối dùng sonnet / Flash"],
+ ["Mạng","Ổn định. Rớt mạng lâu thì phiên dừng; sáng tiếp tục như khi hết quota"]],
+ ["Việc","Làm thế nào"]);
+rows("ladder",[
+ ["Chiến thuật, nhỏ","Quyết luôn, ghi D-ID"],
+ ["Chiến lược, đảo ngược được","Viết **cả hai phương án** (`night/forks/<tên>/A-…`, `B-…`), sáng bạn chọn"],
+ ["Một chiều, rủi ro thấp","Làm theo phương án khuyến nghị, ghi **đề xuất** (D-ID `proposed`) kèm cách quay lại"],
+ ["Một chiều, rủi ro cao (bảo mật, dữ liệu, chi phí) hoặc trái quyết định đã chốt","**Gác lại**: tạo CQ và tóm tắt ≤10 dòng trong `night/parked/`"]],
+ ["Loại quyết định","Ban đêm làm"]);
+$("queue").innerHTML=[
+ ["ANSWER THESE","Câu hỏi chỉ bạn trả lời được"],
+ ["PICK ONE","Chọn phương án A hay B"],
+ ["APPROVE THESE","Đề xuất chờ duyệt"],
+ ["DECIDED BY AI OVERNIGHT","Các chốt tạm. Không cần xác nhận lại; muốn đổi thì Reverse"],
+ ["PARKED / TRIPWIRED","Việc bị gác và vì sao"]].map(([t,d])=>`<li><b>${esc(t)}</b>${esc(d)}</li>`).join("");
+rows("habits",[
+ ["**Một epic mỗi đêm**","Vừa quota, sáng dễ duyệt, test không giẫm nhau"],
+ ["Việc **giá trị cao trước** (kế hoạch)","Hết giờ hay hết quota giữa chừng thì việc quan trọng đã xong"],
+ ["Hỏi hết câu “chỉ bạn biết” **trước khi ngủ**","Câu hỏi mở là lý do số một khiến việc bị gác"],
+ ["Tab điều phối dùng **sonnet / Flash / Sonnet-tier**","Chỉ agent review mới cần model mạnh. Tab chạy opus tốn gấp nhiều lần"],
+ ["Giữ `audit.max_rounds` và `fix_attempts` mặc định","Đây là giới hạn chống vòng lặp, không phải giới hạn chất lượng: phần còn lại sáng ra người quyết nhanh hơn AI đoán"],
+ ["`maxParallel` vừa phải (mặc định 3)","Nhiều agent cùng lúc tiêu quota theo đợt; hết quota lúc 2 giờ sáng là mất nửa đêm"],
+ ["Đặt `test_failed` và `test_env`","Không chạy lại full test hàng giờ sau mỗi lần sửa; không đụng database của epic khác"],
+ ["Tối trước chạy `bmad:preflight`","Một hộp hỏi quyền lúc 23 giờ là cả đêm đứng yên"]],
+ ["Thói quen","Vì sao"]);
+$("stops").innerHTML=[
+ ["Hết hàng việc / không còn việc đáng làm (kế hoạch)",1,"Đọc báo cáo buổi sáng"],
+ ["Tới hộp hỏi push (dev)",1,"Bấm OK"],
+ ["Tất cả story còn lại đều bị gác",1,"Trả lời, `dev-runner:continue`"],
+ ["Một hộp hỏi quyền",0,"Thiếu chế độ Auto hoặc quyền. Chọn Allow; tối sau chạy `bmad:preflight`"],
+ ["Hết quota",0,"Đợi hạn mức mới, `dev-runner:continue` (dev). Kế hoạch: báo cáo vẫn tạo từ file, gõ “báo cáo buổi sáng”"],
+ ["Máy ngủ / rớt mạng / đóng cửa sổ",0,"Mở tab mới, `dev-runner:continue`; story đã merge được bỏ qua"],
+ ["Tab dev báo “hand-over” (Claude Code, context lớn)",1,"Có chủ đích khi `auto_handoff` bật. Mở tab mới, `dev-runner:continue`; đêm sau đặt `auto_handoff: false`"],
+ ["Bạn lỡ gõ vào một tab của dự án (kế hoạch)",1,"Đó là “đã dậy”: đêm kết thúc, đọc báo cáo"]]
+ .map(([a,y,b])=>`<tr><td data-l="Dừng vì"><span>${code(a)}</span></td><td data-l="Có chủ đích?"><span class="tag ${y?"yes":"no"}">${y?"có":"không"}</span></td><td data-l="Sáng ra làm"><span>${code(b)}</span></td></tr>`).join("");
+rows("hosts",[
+ ["Lệnh","`/bmad:night`, `/dev-runner:run`","`/bmad-night`, `/dev-runner-run`","`/bmad-night`, `/dev-runner-run`"],
+ ["Giữ phiên chạy tiếp khi định dừng (kế hoạch)","hook Stop","cùng hook, qua adapter","cùng hook, qua adapter"],
+ ["Sàn an toàn ban đêm","có","có (qua adapter)","có (qua adapter)"],
+ ["Giữ charter qua lúc nén hội thoại","hook PreCompact","không có hook này; charter là file nên không mất","như Antigravity"],
+ ["Cảnh báo context / tự bàn giao tab dev","có (`auto_handoff`)","không có","không có"],
+ ["Worktree cho developer","host tự tạo","dev-runner tự tạo (`.worktrees/dev-<id>`)","dev-runner tự tạo"],
+ ["Windows","Git Bash; PowerShell bị chặn khi đêm đang mở","như bên trái","như bên trái"]],
+ ["","Claude Code","Antigravity","Copilot"]);
+$("sched").innerHTML=[
+ ["Tối ngày 1","bạn · 15 phút","Tab kế hoạch: `bmad:night` với hàng việc “story epic 3; readiness; elicit NFR”","h"],
+ ["Đêm 1","plugin","Viết và soát story, gác câu cần bạn",""],
+ ["Sáng ngày 2","bạn · 30 phút","Trả lời ANSWER / PICK / APPROVE → story `ready-for-dev` → readiness → handoff","h"],
+ ["Tối ngày 2","bạn · 15 phút","Tab dev: `dev-runner:run` → “ok” → đợi story đầu chạy","h"],
+ ["Đêm 2","plugin","Code, review, merge, test, soi bug, báo cáo, dừng ở push","d"],
+ ["Sáng ngày 3","bạn · 30 phút","Trả lời story bị gác, OK push, PR mở; tự đi thử các tour","h"]]
+ .map(([w,who,what,k])=>`<li class="${k}"><span class="when">${esc(w)}</span><span class="who">${esc(who)}</span><span class="what">${code(what)}</span></li>`).join("");
+
+const checks=[
+ "Đã chọn **một** kiểu đêm cho dự án này",
+ "Máy không ngủ (`caffeinate -dimsu` / Power: Never), đang cắm sạc, mạng ổn",
+ "Chế độ **Auto** (Copilot: **Agent**; đêm kế hoạch tối thiểu Edit automatically)",
+ "`bmad:preflight --for night` hoặc `--for dev` không còn dấu ✗",
+ "Đã trả lời mọi câu chỉ mình biết",
+ "Kế hoạch: hàng việc đã chốt, charter đã mở. Dev: đã “ok”, story đầu đang chạy",
+ "Tab điều phối dùng sonnet / Flash / Sonnet-tier; một epic cho đêm nay",
+ "Không còn hộp hỏi quyền nào trên màn hình",
+ "Cửa sổ và tab để mở; không gõ gì thêm vào dự án"];
+const key="bmad-chay-dem-"+new Date().toISOString().slice(0,10);
+let saved={};try{saved=JSON.parse(localStorage.getItem(key)||"{}")}catch(e){}
+$("check").innerHTML=checks.map((t,i)=>`<label for="c${i}"><input type="checkbox" id="c${i}"${saved[i]?" checked":""}><span>${code(t)}</span></label>`).join("");
+const count=()=>{const n=document.querySelectorAll("#check input:checked").length;$("count").textContent=n===checks.length?"Xong. Đi ngủ được rồi.":`${n}/${checks.length} việc`};
+$("check").addEventListener("change",e=>{saved[e.target.id.slice(1)]=e.target.checked;try{localStorage.setItem(key,JSON.stringify(saved))}catch(_){}count()});
+count();
+}
+</script>
+</body>
+</html>
