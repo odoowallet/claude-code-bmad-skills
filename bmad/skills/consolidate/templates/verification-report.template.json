@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "kind": "{{baseline|after}}",
+  "batch": "consolidate-{{DATE}}",
+  "commit": "{{COMMIT_SHA}}",
+  "createdAt": "{{ISO_TIMESTAMP}}",
+  "schema": {
+    "source": "fresh database built from the migration set at this commit",
+    "dumpFile": "consolidation/schema-{{baseline|after}}.sql",
+    "sha256": "{{SHA256_OF_NORMALIZED_DUMP}}"
+  },
+  "migrationsChanged": "{{true|false — after only}}",
+  "upgradeFromCurrent": {
+    "environment": "{{copy of production at the current head — after only}}",
+    "result": "{{no-op|changed|failed}}"
+  },
+  "tests": [
+    { "id": "{{tests/test_orders.py::test_refund}}", "status": "{{passed|failed|skipped}}", "file": "{{tests/test_orders.py}}" }
+  ],
+  "acCoverage": [
+    { "story": "{{1.3}}", "ac": "{{2}}", "tests": ["{{tests/test_orders.py::test_refund}}"] }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "hooks": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "bash \"${PLUGIN_ROOT}/hooks/copilot/run.sh\" SessionStart",
+        "timeout": 10
+      }
+    ],
+    "PreToolUse": [
+      {
+        "type": "command",
+        "command": "bash \"${PLUGIN_ROOT}/hooks/copilot/run.sh\" PreToolUse",
+        "timeout": 10
+      }
+    ]
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "hooks": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "bash \"${PLUGIN_ROOT}/hooks/copilot/run.sh\" SessionStart",
+        "timeout": 10
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "type": "command",
+        "command": "bash \"${PLUGIN_ROOT}/hooks/copilot/run.sh\" UserPromptSubmit",
+        "timeout": 20
+      }
+    ],
+    "PreToolUse": [
+      {
+        "type": "command",
+        "command": "bash \"${PLUGIN_ROOT}/hooks/copilot/run.sh\" PreToolUse",
+        "timeout": 25
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "bash \"${PLUGIN_ROOT}/hooks/copilot/run.sh\" Stop",
+        "timeout": 30
+      }
+    ]
+  }
+}
