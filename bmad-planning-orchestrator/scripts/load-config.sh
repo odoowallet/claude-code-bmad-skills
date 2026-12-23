@@ -12,6 +12,10 @@
 #   sh "${CLAUDE_PLUGIN_ROOT}/scripts/load-config.sh" [--output <folder>] [--json] [--export]
 #
 #   --output <folder>   Override the default output folder (default: bmad-output)
+#
+# Without --output, a missing ./bmad-output/config.yaml is looked up (lib-locate.sh) in the
+# parent folders up to the top of the git repository, then in the main checkout of a linked
+# git worktree. OUTPUT_FOLDER is then an absolute path, and FOUND_VIA says where it came from.
 #   --json              Emit a JSON object instead of human-readable text
 #   --export            Emit shell export statements (eval-able in the caller)
 #
@@ -27,6 +31,8 @@
 #   DECISION_LOG=...
 #   PROJECT_CONTEXT=...
 #   SPRINT_STATUS=...
+#   PROJECT_ROOT=...      (the folder that holds the output folder)
+#   FOUND_VIA=...         (here | parent | main-worktree | given)
 #
 # Note: CLAUDE_PLUGIN_ROOT is set by the Claude Code harness to the plugin's root
 # directory. Scripts must use it for any path into bundled resources; never
@@ -35,12 +41,13 @@
 set -eu
 
 OUTPUT_FOLDER="bmad-output"
+OUTPUT_GIVEN=false
 EMIT_JSON=false
 EMIT_EXPORT=false
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    --output)   OUTPUT_FOLDER="$2"; shift 2 ;;
+    --output)   OUTPUT_FOLDER="$2"; OUTPUT_GIVEN=true; shift 2 ;;
     --json)     EMIT_JSON=true;     shift ;;
     --export)   EMIT_EXPORT=true;   shift ;;
     -h|--help)
@@ -51,6 +58,20 @@ while [ $# -gt 0 ]; do
 done
 
 CONFIG_FILE="${OUTPUT_FOLDER}/config.yaml"
+PROJECT_ROOT=$(pwd)
+FOUND_VIA=here
+[ "$OUTPUT_GIVEN" = true ] && FOUND_VIA=given
+
+# Not here: a subfolder, or a linked worktree without its own (uncommitted) output folder
+if [ ! -f "$CONFIG_FILE" ] && [ "$OUTPUT_GIVEN" = false ]; then
+  . "$(dirname "$0")/lib-locate.sh"
+  if bmad_locate "."; then
+    CONFIG_FILE="$BMAD_CFG"
+    OUTPUT_FOLDER=$(dirname "$BMAD_CFG")
+    PROJECT_ROOT="$BMAD_ROOT"
+    FOUND_VIA="$BMAD_VIA"
+  fi
+fi
 
 if [ ! -f "$CONFIG_FILE" ]; then
   printf 'ERROR: BMAD not initialized. No config found at: %s\n' "$CONFIG_FILE" >&2
@@ -100,7 +121,9 @@ if [ "$EMIT_JSON" = true ]; then
   printf '  "stories_folder": "%s",\n'  "$STORIES_FOLDER"
   printf '  "decision_log": "%s",\n'    "$DECISION_LOG"
   printf '  "project_context": "%s",\n' "$PROJECT_CONTEXT"
-  printf '  "sprint_status": "%s"\n'    "$SPRINT_STATUS"
+  printf '  "sprint_status": "%s",\n'   "$SPRINT_STATUS"
+  printf '  "project_root": "%s",\n'    "$PROJECT_ROOT"
+  printf '  "found_via": "%s"\n'        "$FOUND_VIA"
   printf '}\n'
 elif [ "$EMIT_EXPORT" = true ]; then
   printf 'export BMAD_PROJECT_NAME="%s"\n'    "$PROJECT_NAME"
@@ -110,6 +133,8 @@ elif [ "$EMIT_EXPORT" = true ]; then
   printf 'export BMAD_DECISION_LOG="%s"\n'    "$DECISION_LOG"
   printf 'export BMAD_PROJECT_CONTEXT="%s"\n' "$PROJECT_CONTEXT"
   printf 'export BMAD_SPRINT_STATUS="%s"\n'   "$SPRINT_STATUS"
+  printf 'export BMAD_PROJECT_ROOT="%s"\n'   "$PROJECT_ROOT"
+  printf 'export BMAD_FOUND_VIA="%s"\n'      "$FOUND_VIA"
 else
   printf 'PROJECT_NAME=%s\n'    "$PROJECT_NAME"
   printf 'PROJECT_TRACK=%s\n'   "$PROJECT_TRACK"
@@ -118,4 +143,6 @@ else
   printf 'DECISION_LOG=%s\n'    "$DECISION_LOG"
   printf 'PROJECT_CONTEXT=%s\n' "$PROJECT_CONTEXT"
   printf 'SPRINT_STATUS=%s\n'   "$SPRINT_STATUS"
+  printf 'PROJECT_ROOT=%s\n'    "$PROJECT_ROOT"
+  printf 'FOUND_VIA=%s\n'       "$FOUND_VIA"
 fi

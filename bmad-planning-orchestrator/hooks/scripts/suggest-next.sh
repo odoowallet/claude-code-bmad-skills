@@ -10,8 +10,8 @@
 # the single source of truth. help.nudge in config.yaml: always (default) | on-change | off.
 # Silent outside a BMAD project and while a night charter is open (night-continue handles it).
 
-. "$(dirname "$0")/lib-night.sh"
-[ -d "$ROOT/$OUT" ] || exit 0
+BMAD_LOCATE=1 . "$(dirname "$0")/lib-night.sh"
+[ -d "$HOME_ROOT/$OUT" ] || exit 0
 MODE="$1"
 
 nudge=$(cfg_section_val help nudge); nudge="${nudge:-always}"
@@ -26,7 +26,7 @@ P=$(cd "$(dirname "$0")/../.." && pwd)
 SKILL=""; WHY=""; NOTE=""
 # three states: notes only (no config, no context) · half set up (config, no context) · set up
 STATE=ready
-if [ ! -f "$ROOT/$OUT/project-context.md" ]; then
+if [ ! -f "$HOME_ROOT/$OUT/project-context.md" ]; then
   if [ -z "$CFG" ]; then STATE=notes; else STATE=half; fi
 fi
 if [ "$STATE" != ready ]; then
@@ -34,7 +34,7 @@ if [ "$STATE" != ready ]; then
   if [ "$STATE" = half ]; then WHY="config.yaml exists but project-context.md does not: /bmad:init stopped before the end."
   else WHY="this project has no BMAD setup yet (no project-context.md)."; fi
 else
-  R=$(cd "$ROOT" && bash "$P/skills/help/scripts/recommend-next.sh" "$OUT" 2>/dev/null)
+  R=$(cd "$HOME_ROOT" && bash "$P/skills/help/scripts/recommend-next.sh" "$OUT" 2>/dev/null)
   SKILL=$(printf '%s\n' "$R" | sed -n 's/^NEXT_SKILL=//p' | head -1)
   WHY=$(printf '%s\n' "$R" | sed -n 's/^Why:[[:space:]]*//p' | head -1)
   NOTE=$(printf '%s\n' "$R" | sed -n 's/^Note:[[:space:]]*//p' | head -1)
@@ -108,13 +108,13 @@ fi
 
 # Stop, notes-only folder: shown once
 if [ "$NOTES_ONLY" = 1 ]; then
-  once="$ROOT/$OUT/.next-step-init"
+  once="$HOME_ROOT/$OUT/.next-step-init"
   [ -f "$once" ] && exit 0
   : > "$once" 2>/dev/null
 fi
 # Stop: optionally only when the recommendation changed
 if [ "$nudge" = "on-change" ]; then
-  last="$ROOT/$OUT/.next-step"
+  last="$HOME_ROOT/$OUT/.next-step"
   [ -f "$last" ] && [ "$(cat "$last" 2>/dev/null)" = "$LINE" ] && exit 0
   printf '%s' "$LINE" > "$last" 2>/dev/null
 fi

@@ -48,6 +48,10 @@ ID_RE = re.compile(r"\b(CQ|D|R|L)-(\d{3,})\b")
 
 
 def find_config():
+    # set by the publish guard when the config lives in the main checkout of a git worktree
+    env = os.environ.get("BMAD_CONFIG")
+    if env and os.path.isfile(env):
+        return env
     p = os.path.join(ROOT, "bmad-output", "config.yaml")
     if os.path.isfile(p):
         return p

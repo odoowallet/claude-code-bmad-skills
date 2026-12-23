@@ -31,7 +31,9 @@ ROOT = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
 
 
 def cfg_text():
-    for c in [os.path.join(ROOT, "bmad-output", "config.yaml")] + sorted(glob.glob(os.path.join(ROOT, "*", "config.yaml"))):
+    # set by the publish guard when the config lives in the main checkout of a git worktree
+    env = os.environ.get("BMAD_CONFIG")
+    for c in ([env] if env else []) + [os.path.join(ROOT, "bmad-output", "config.yaml")] + sorted(glob.glob(os.path.join(ROOT, "*", "config.yaml"))):
         try:
             t = open(c, encoding="utf-8").read()
             if "output_folder" in t or re.search(r"^bmad_version:", t, re.M):
@@ -59,7 +61,9 @@ def section_val(section, key):
 
 m = re.search(r"^\s*output_folder:\s*['\"]?([^'\"#\s]+)", CFG, re.M)
 OUT = m.group(1).rstrip("/") if m and "{{" not in m.group(1) else "bmad-output"
-OUT_DIR = os.path.join(ROOT, OUT)
+_ENV_CFG = os.environ.get("BMAD_CONFIG")
+# config from the main checkout (worktree): jira-map.md lives beside it, not under ROOT
+OUT_DIR = os.path.dirname(_ENV_CFG) if _ENV_CFG and os.path.isfile(_ENV_CFG) else os.path.join(ROOT, OUT)
 PREFIX = section_val("tickets", "temp_prefix") or "TMP"
 TMP_RE = re.compile(r"\b" + re.escape(PREFIX) + r"-\d+(?:\.\d+[a-z]?)?\b")
 MAP = os.path.join(OUT_DIR, "jira-map.md")

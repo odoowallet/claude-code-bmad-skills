@@ -4,7 +4,7 @@
 > roadmapping, and conflict-free parallel orchestration — then hands the work
 > off to your dev tools. **It plans and orchestrates. It never writes the code.**
 
-[![BMAD Method](https://img.shields.io/badge/method-BMAD%20v6.x-orange.svg)](https://github.com/bmad-code-org/BMAD-METHOD)
+[![BMAD Method](https://img.shields.io/badge/method-BMAD%20v6.12%20%2B%20v7.2-orange.svg)](https://github.com/bmad-code-org/BMAD-METHOD)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 📘 **Hướng dẫn sử dụng (tiếng Việt):** [huong-dan-su-dung.md](https://github.com/odoowallet/claude-code-bmad-skills/blob/main/docs/huong-dan-su-dung.md)

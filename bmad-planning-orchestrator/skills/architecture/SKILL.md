@@ -87,7 +87,7 @@ Minimum ADR set for a BMad-Method project: API style, data/persistence model, Au
 
 ## FR/NFR coverage matrix
 
-A required table in `architecture.md`: one row per FR and per NFR → the component(s) and ADR(s) that satisfy it → status. The validator fails if NFR mapping is missing. NFR categories and common ADR topics are in REFERENCE.md.
+A required table in `architecture.md`: one row per FR and per NFR → the component(s) and ADR(s) that satisfy it → status. The validator fails if NFR mapping is missing. A technical rule that must hold everywhere (e.g. "every timestamp is stored in UTC", "no service writes another service's tables") is an invariant: give it the next free `INV-N` (after the PRD's) so stories bind it. NFR categories and common ADR topics are in REFERENCE.md.
 
 ## Validation scripts
 

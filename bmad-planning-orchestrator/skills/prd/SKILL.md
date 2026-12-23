@@ -57,6 +57,7 @@ Determine intent from the request; if ambiguous, ask. Use `TodoWrite` to track m
 
 - **FR-###** — what the system does. Format: `FR-001: MUST — <capability>` plus 3-5 testable acceptance criteria. Describe WHAT/WHY, never HOW.
 - **NFR-###** — quality attributes: Performance, Security, Scalability, Reliability, Usability, Maintainability (+ Compliance/Operability for Enterprise). Must be measurable (e.g. "p95 < 200ms", not "fast").
+- **INV-N** — invariants: rules that hold across every epic and story (e.g. "a confirmed booking is never overwritten"). One testable sentence each, in `## Invariants`; stories bind them. Ask for them when the product has money, bookings, stock, permissions or other state that must never go wrong.
 - See `REFERENCE.md` for the full FR/NFR taxonomy and requirement-quality rules.
 
 ## Prioritization
@@ -75,7 +76,8 @@ Determine intent from the request; if ambiguous, ask. Use `TodoWrite` to track m
 - [ ] Every FR has testable acceptance criteria; every NFR is measurable
 - [ ] Epics group related FRs; user stories use "As a… I want… so that…"
 - [ ] Out-of-scope (Won't) list is explicit
-- [ ] Traceability: requirement → goal → epic → story
+- [ ] Traceability: requirement → goal → epic → story (once stories exist, `scripts/trace_check.py` checks it)
+- [ ] Invariants listed (`INV-N`) or "none"
 - [ ] Decisions captured in `decision-log.md`
 
 ## Handoff

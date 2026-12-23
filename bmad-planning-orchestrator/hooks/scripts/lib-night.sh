@@ -22,13 +22,28 @@ else
   done
 fi
 
+# HOME_ROOT: the folder that holds the output folder. Same as ROOT, except for a hook that sets
+# BMAD_LOCATE=1 before sourcing this file and runs in a subfolder or a linked git worktree
+# without its own config: then the config comes from the parent folder / main checkout
+# (lib-locate.sh) and BMAD_CONFIG is exported for the Python helpers. ROOT stays the session
+# folder, so git still reads the worktree's own index. The floor and auto-allow hooks never
+# set it: they never approve or police files outside the folder Claude was opened in.
+HOME_ROOT="$ROOT"
+if [ -z "$CFG" ] && [ "${BMAD_LOCATE:-0}" = 1 ]; then
+  . "$(dirname "${BASH_SOURCE[0]:-$0}")/../../scripts/lib-locate.sh"
+  if bmad_locate "$ROOT"; then
+    CFG="$BMAD_CFG"; HOME_ROOT="$BMAD_ROOT"
+    export BMAD_CONFIG="$CFG"
+  fi
+fi
+
 OUT="bmad-output"
 if [ -n "$CFG" ]; then
   v=$(grep -m1 -E '^[[:space:]]*output_folder:' "$CFG" | sed -E "s/^[^:]*:[[:space:]]*//; s/[[:space:]]+#.*$//; s/[\"'[:space:]]//g")
   case "$v" in ""|*"{{"*) OUT=$(basename "$(dirname "$CFG")") ;; *) OUT="$v" ;; esac
 fi
 OUT="${OUT%/}"
-NIGHT_DIR="$ROOT/$OUT/night"
+NIGHT_DIR="$HOME_ROOT/$OUT/night"
 POINTER="$NIGHT_DIR/.active"
 WAKE_MARKER="$NIGHT_DIR/.human-wake"
 

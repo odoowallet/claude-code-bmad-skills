@@ -1,7 +1,7 @@
 # BMAD Planning & Orchestrator — a Claude Code plugin
 
 [![Run in Smithery](https://smithery.ai/badge/skills/aj-geddes)](https://smithery.ai/skills?ns=aj-geddes&utm_source=github&utm_medium=badge)
-[![BMAD Method](https://img.shields.io/badge/method-BMAD%20v6.x-orange.svg)](https://github.com/bmad-code-org/BMAD-METHOD)
+[![BMAD Method](https://img.shields.io/badge/method-BMAD%20v6.12%20%2B%20v7.2-orange.svg)](https://github.com/bmad-code-org/BMAD-METHOD)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 > This repository is a **Claude Code plugin marketplace**. It ships one plugin —
