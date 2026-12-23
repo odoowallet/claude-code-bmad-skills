@@ -116,6 +116,7 @@ table{font-size:13px}th,td{padding:8px 6px}
 .stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:3px 0;display:grid;grid-template-columns:7.5em 1fr;gap:10px}.stack td::before{content:attr(data-l);color:var(--muted);font-weight:500}
 }
 @media(prefers-reduced-motion:no-preference){.human .dot{animation:pulse 2.4s ease-in-out infinite}@keyframes pulse{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--or) 25%,transparent)}}}
+.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.pages a{font:600 13.5px Inter,sans-serif;text-decoration:none;padding:5px 12px;border-radius:20px;border:1px solid color-mix(in srgb,currentColor 30%,transparent);color:inherit}.pages a[aria-current]{background:currentColor}.pages a[aria-current] span{color:var(--sky)}
 </style>
 </head>
 <body>
@@ -125,6 +126,7 @@ table{font-size:13px}th,td{padding:8px 6px}
     <p class="lead">Hai tab. <b>bmad</b> lập kế hoạch, <b>dev-runner</b> code, test và đưa tới PR. Người làm bốn việc: chốt quyết định, duyệt hành trình và kế hoạch, <b>tự tay đi thử app</b>, rồi OK cho push và merge PR.</p>
     <p style="margin-top:10px;font-weight:600">Ví dụ cụ thể, có lệnh gõ nguyên văn: <a href="#vi-du" style="color:var(--skyInk)">app “Sổ thu chi” (nhỏ)</a> · <a href="#cam-do" style="color:var(--skyInk)">phần mềm tiệm cầm đồ (Next.js + Tauri + sidecar)</a></p>
     <p style="margin-top:6px">Chạy qua đêm không dừng: <a href="chay-dem.html" style="color:var(--skyInk)">Chạy qua đêm — quy trình và cách chạy hiệu quả</a></p>
+    <nav class="pages" aria-label="Các trang hướng dẫn"><a href="quy-trinh-chuan.html" aria-current="page"><span>Quy trình chuẩn</span></a><a href="huong-dan-su-dung.html"><span>Hướng dẫn sử dụng</span></a><a href="huong-dan-theo-vai-tro.html"><span>Theo vai trò</span></a><a href="huong-dan-du-an-co-san.html"><span>Dự án có sẵn</span></a><a href="chay-dem.html"><span>Chạy qua đêm</span></a></nav>
     <div class="map" aria-label="Sơ đồ quy trình">
       <div class="lineName"><span class="chip" style="background:var(--plan)"></span>Tab lập kế hoạch · plugin bmad · không nhớ bước thì gõ <code>/bmad:next</code></div>
       <div class="route" style="--n:6;--c:var(--plan)" id="plan"></div>
@@ -256,7 +258,7 @@ dev_runner:
 <section class="band">
   <div class="wrap">
     <h2>Mỗi vai trò làm gì</h2>
-    <p style="color:var(--muted);max-width:70ch">Nhóm nhỏ thì một người kiêm nhiều vai, nhưng mỗi phần vẫn có người chịu trách nhiệm. Bản đầy đủ: <code>docs/huong-dan-theo-vai-tro.md</code>.</p>
+    <p style="color:var(--muted);max-width:70ch">Nhóm nhỏ thì một người kiêm nhiều vai, nhưng mỗi phần vẫn có người chịu trách nhiệm. Bản đầy đủ: <a href="huong-dan-theo-vai-tro.html">Hướng dẫn theo vai trò</a>.</p>
     <div class="roles" id="roles"></div>
   </div>
 </section>
@@ -288,7 +290,7 @@ dev_runner:
 </section>
 
 <footer class="band">
-  <div class="wrap">Bản đầy đủ nằm trong repo: <code>docs/quy-trinh-chuan.md</code>; tra cứu chi tiết ở <code>docs/huong-dan-su-dung.md</code>. Plugin <b>bmad</b> không viết code. Plugin <b>dev-runner</b> chỉ push nhánh tích hợp sau một lần OK, không force push, không deploy, chỉ tự merge PR khi nhóm bật <code>auto_merge</code>.</div>
+  <div class="wrap">Bản đầy đủ nằm trong repo: <code>docs/quy-trinh-chuan.md</code>; tra cứu chi tiết ở <a href="huong-dan-su-dung.html">Hướng dẫn sử dụng</a>. Plugin <b>bmad</b> không viết code. Plugin <b>dev-runner</b> chỉ push nhánh tích hợp sau một lần OK, không force push, không deploy, chỉ tự merge PR khi nhóm bật <code>auto_merge</code>.</div>
 </footer>
 
 <script>

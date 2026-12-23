@@ -73,6 +73,7 @@ exclude:
   - Gemfile.lock
   - node_modules
   - vendor
+  - tools
 
 # SEO defaults
 lang: en_US

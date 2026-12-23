@@ -105,6 +105,7 @@ table{font-size:13px}th,td{padding:8px 6px}
 .stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:3px 0;display:grid;grid-template-columns:7.5em 1fr;gap:10px}.stack td::before{content:attr(data-l);color:var(--muted);font-weight:500}
 }
 @media(prefers-reduced-motion:no-preference){.human .dot{animation:pulse 2.4s ease-in-out infinite}@keyframes pulse{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--or) 25%,transparent)}}}
+.pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.pages a{font:600 13.5px Inter,sans-serif;text-decoration:none;padding:5px 12px;border-radius:20px;border:1px solid color-mix(in srgb,currentColor 30%,transparent);color:inherit}.pages a[aria-current]{background:currentColor}.pages a[aria-current] span{color:var(--night)}
 </style>
 </head>
 <body>
@@ -113,6 +114,7 @@ table{font-size:13px}th,td{padding:8px 6px}
     <h1>Chạy qua đêm: không dừng giữa chừng, không tốn phí vô ích</h1>
     <p class="lead">Tối 15 phút chuẩn bị, sáng 20–30 phút quyết định, phần còn lại plugin tự làm. Mỗi đêm chọn <b>một kiểu</b> cho một dự án. Chuẩn bị đúng thì đêm không kẹt ở hộp hỏi quyền, máy ngủ hay câu hỏi chờ trả lời, và không chạy vòng vô ích.</p>
     <p style="margin-top:6px">Quy trình ban ngày: <a href="quy-trinh-chuan.html">Quy trình chuẩn</a> · Bản chữ: <a href="chay-dem.md">chay-dem.md</a></p>
+    <nav class="pages" aria-label="Các trang hướng dẫn"><a href="quy-trinh-chuan.html"><span>Quy trình chuẩn</span></a><a href="huong-dan-su-dung.html"><span>Hướng dẫn sử dụng</span></a><a href="huong-dan-theo-vai-tro.html"><span>Theo vai trò</span></a><a href="huong-dan-du-an-co-san.html"><span>Dự án có sẵn</span></a><a href="chay-dem.html" aria-current="page"><span>Chạy qua đêm</span></a></nav>
     <div class="map" aria-label="Sơ đồ hai kiểu đêm">
       <div class="lineName"><span class="chip" style="background:var(--plan)"></span>Đêm lập kế hoạch · <code>bmad:night</code> · chỉ ghi trong <code>bmad-output/</code></div>
       <div class="route" style="--n:5;--c:var(--plan)" id="planNight"></div>
