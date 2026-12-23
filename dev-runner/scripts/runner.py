@@ -419,13 +419,14 @@ def story_invariants(s):
     m = re.search(r"^##\s+Invariants\s*&\s*Boundaries\s*$(.*?)(?=^##\s|\Z)", text, re.M | re.S)
     out = []
     for line in re.sub(r"<!--.*?-->", "", m.group(1) if m else "", flags=re.S).splitlines():
-        b = re.match(r"^\s*[-*]\s*(?:\*\*)?(Binds|Must not change)(?:\*\*)?:\s*(.+)$", line, re.I)
+        b = re.match(r"^\s*[-*]\s*(?:\*\*)?(Binds|Must not change)(?::\*\*|\*\*:|:)\s*(.+)$", line, re.I)
         if not b or b.group(2).strip(" .").lower() in ("none", "n/a", "-") or "{{" in b.group(2):
             continue
-        for part in re.split(r";\s*(?=INV-\d)", b.group(2).strip()):
-            iv = re.match(r"(INV-\d{1,3})\s*(?:—|–|-{1,2}|:)\s*(.+)", part)
+        for part in re.split(r"[;,]\s*(?=INV-\d)", b.group(2).strip()):
+            iv = re.match(r"(INV-\d{1,3})\b\s*(?:(?:—|–|-{1,2}|:)\s*(.*))?$", part.strip())
             if iv:
-                out.append({"id": iv.group(1), "rule": re.sub(r"\s*\[Source:[^\]]*\]", "", iv.group(2)).strip()})
+                rule = re.sub(r"\s*\[Source:[^\]]*\]", "", iv.group(2) or "").strip()
+                out.append({"id": iv.group(1), "rule": rule or "see the PRD / architecture"})
             elif b.group(1).lower().startswith("must"):
                 out.append({"id": "boundary", "rule": part.strip()})
     return out
@@ -816,7 +817,8 @@ Reply format: branch, commit SHA, files changed, test command + result, anything
                 "test runs somewhere easier (e.g. adding web support to a mobile app)."
     if s.get("invariants"):
         text += ("\n\nINVARIANTS — the change must keep every one of these (a test for each one the story can"
-                 "\nbreak); if the story cannot be done without breaking one, stop with NEEDS-DECISION:\n"
+                 "\nbreak, named after the rule: never put the INV-… id in code, test names or comments); if the"
+                 "\nstory cannot be done without breaking one, stop with NEEDS-DECISION:\n"
                  + invariant_lines(s))
     if sensitive(st, s):
         text += "\n\n" + ("""SECURITY — this story is sensitive. Implement and test every security AC in the story, and:
@@ -2493,7 +2495,7 @@ def plain_mode():
     return cfg("publish", "mention_bmad", "true").lower() == "false" or cfg("brownfield", "publish") == "export"
 
 
-ID_RX = r"(?i)\bbmad\b|\b(CQ|D|R|L|THR|BR)-\d{3}\b"
+ID_RX = r"(?i)\bbmad\b|\b(CQ|D|R|L|THR|BR)-\d{3}\b|\bINV-\d{1,3}\b"
 
 
 def id_leaks_diff(rng):

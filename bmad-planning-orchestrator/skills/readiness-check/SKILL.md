@@ -259,7 +259,9 @@ Then give a concrete **Next Step** recommendation:
 - **CONCERNS** → Proceed with caution; list the open items the story author
   must carry forward as Dev Notes.
 - **FAIL** → List the top 3–5 required fixes; re-run readiness check after
-  addressing them.
+  addressing them. Re-runs follow `${CLAUDE_PLUGIN_ROOT}/resources/validate-loop.md`
+  (`audit_round.py --artifact readiness`; at most `audit.max_rounds`, default 3; a re-run
+  checks the previous FAIL items and what the fixes changed).
 
 ---
 

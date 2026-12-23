@@ -65,6 +65,11 @@ brownfield:
   export_docs_dir: "docs"     # export: business-process maps → <dir>/business-processes/,
                               #   threat model → <dir>/security/threat-model.md
 
+# Validate rounds (resources/validate-loop.md, scripts/audit_round.py): the same on every host.
+audit:
+  max_rounds: 3                  # audits of one artifact per day, the first included; re-checks
+                                 #   look only at the open items. 2 while a night charter is open.
+
 # Story shape (bmad:epics-and-stories).
 stories:
   ac_style: "gwt"                # gwt  = Given / When / Then with real values (default; reads best

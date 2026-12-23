@@ -7,7 +7,9 @@
   for older manifests (`story_invariants()`). The developer brief lists the rules the change must
   keep (one it cannot keep → `NEEDS-DECISION`); the review brief lists them and a path that can break
   one, or a changed "Must not change" boundary, is BLOCKING. `agents/reviewer.md` and
-  `agents/developer.md` read the new section.
+  `agents/developer.md` read the new section. `- **Binds:** INV-1, INV-3` lists (no rule text) are read
+  too. The brief asks for tests named after the rule; plain mode's id check (`ID_RX`) now includes
+  `INV-N`, so the ids never reach committed code.
 
 ## [0.25.1] — 2026-12-13
 

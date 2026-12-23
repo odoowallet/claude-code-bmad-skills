@@ -6,7 +6,11 @@ story citation back up, so a gap is found before stories go ready-for-dev.
 
 Usage (through the wrapper, never a bare python call):
   bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/trace_check.py" \
-      [--output <folder>] [--json] [--strict]
+      [--output <folder>] [--json] [--strict] [--partial]
+
+  --partial  stories are still being written epic by epic: an FR is an error only when its epic
+             (epics.md) already has a story; the others are `uncovered-later` warnings.
+             bmad:readiness-check never passes it.
 
 Reads <output>/prd*.md, tech-spec*.md, architecture*.md, epics.md (also under planning/ and
 solutioning/), and every *.story.md under <output>/. Writes nothing.
@@ -14,30 +18,38 @@ solutioning/), and every *.story.md under <output>/. Writes nothing.
 Errors (exit 1):
   uncovered      a FR-NNN that no live story covers (a WON'T requirement is skipped)
   unknown-id     a story names a FR-/NFR-/INV- id that no planning document declares
-  bad-source     a [Source: path#…] in a story or epics.md points to a missing file
+  bad-source     a [Source: <doc>.md#…] in a story or epics.md names a planning document that
+                 does not exist (code paths and non-file sources are only warnings)
   unknown-inv    a story binds an INV-N that no planning document declares
 Warnings (exit 0, or 1 with --strict):
   nfr-unplaced   a NFR-NNN that neither a story nor the architecture addresses
   no-epic        a FR-NNN that epics.md does not map to any epic
   inv-unbound    an INV-N that no story binds
+  source-unresolved  a [Source: …] that is not a planning document and is not found
+  uncovered-later    (--partial) an FR whose epic has no story yet
 Exit 2: no requirements document found (nothing to trace).
 
 A story counts as live unless its **Status:** is cancelled / superseded / dropped.
 Planning only: it reads planning documents; it never reads code, runs tests or writes files.
 """
 import argparse
+import glob
 import json
 import os
 import re
 import sys
 
-FR_HEAD = re.compile(r"^\s{0,3}#{2,5}\s+\**((?:N?FR)-\d{2,4})\b(.*)$", re.M)
-ID_ANY = re.compile(r"\b((?:N?FR)-\d{2,4}|INV-\d{1,3})\b")
+# a requirement is declared by a heading, a bullet, a table row or a line that starts with its id
+FR_HEAD = re.compile(r"^\s{0,3}(?:#{2,5}\s+|[-*]\s+|\|\s*)?[*`]*((?:N?FR)-\d{2,4})\b[*`]*(.*)$", re.M)
+ID_ANY = re.compile(r"\b((?:N?FR)-\d{2,4})\b")
+INV_ID = re.compile(r"\b(INV-\d{1,3})\b")
+INV_SECTION = re.compile(r"^##\s+Invariants\s*&\s*Boundaries\s*$(.*?)(?=^##\s|\Z)", re.M | re.S)
 INV_DECL = re.compile(r"^\s{0,3}(?:#{2,5}\s+|[-*]\s+|\|\s*)\**`?(INV-\d{1,3})\b", re.M)
-SOURCE = re.compile(r"\[Source:\s*([^\]#\s|]+)(?:#([^\]\s]*))?[^\]]*\]")
-STATUS = re.compile(r"^\*\*Status:\*\*\s*([A-Za-z-]+)", re.M)
+SOURCE = re.compile(r"\[Source:\s*([^\]#\s|,]+)(?:#([^\]\s,]*))?[^\]]*\]")
+STATUS = re.compile(r"^\*\*Status:\*\*\s*`?([A-Za-z-]+)", re.M)
 DEAD = {"cancelled", "canceled", "superseded", "dropped", "obsolete"}
-WONT = re.compile(r"WON['’]?T|\bdropped\b|out of scope", re.I)
+# the priority token only ("— WON'T", "[WON'T]", "(WON'T)"), not "won't" inside a title
+WONT = re.compile(r"(?:[—–|\[(]|\s-)\s*\[?WON['’]?T\]?\s*(?:[)\]|]|$)|\((?:dropped|out of scope)\)", re.I)
 
 
 def read(path):
@@ -81,6 +93,14 @@ def resolve_config_out(given):
     env = os.environ.get("BMAD_CONFIG")
     if env and os.path.isfile(env):
         return os.path.dirname(env)
+    if os.path.isfile(os.path.join("bmad-output", "config.yaml")):
+        return "bmad-output"
+    for c in sorted(glob.glob(os.path.join("*", "config.yaml"))):
+        try:
+            if re.search(r"^bmad_version:", open(c, encoding="utf-8-sig").read(), re.M):
+                return os.path.dirname(c)
+        except OSError:
+            pass
     return "bmad-output"
 
 
@@ -89,6 +109,7 @@ def main():
     ap.add_argument("--output", help="planning output folder (default: bmad-output)")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--strict", action="store_true", help="warnings fail too")
+    ap.add_argument("--partial", action="store_true", help="stories still being written epic by epic")
     a = ap.parse_args()
 
     out = resolve_config_out(a.output)
@@ -118,6 +139,8 @@ def main():
     errors, warns = [], []
     covered, bound = {}, {}
     stories = find_stories(out)
+    stories_by_epic = {}
+    docs_by_name = {os.path.basename(p).lower(): p for p in req_docs + arch_docs + epics}
     live = 0
     for sp in stories:
         text = strip_comments(read(sp))
@@ -126,31 +149,40 @@ def main():
         if st and st.group(1).lower() in DEAD:
             continue
         live += 1
-        ids = set(ID_ANY.findall(text))
-        for rid in sorted(ids):
-            if rid.startswith("INV-"):
-                if rid in invs:
-                    bound.setdefault(rid, []).append(rel)
-                else:
-                    errors.append({"kind": "unknown-inv", "id": rid, "where": rel,
-                                   "fix": "declare %s in the PRD / architecture / epics.md, or drop it from the story" % rid})
-            elif rid in reqs:
+        stories_by_epic.setdefault(os.path.basename(sp).split(".")[0], []).append(rel)
+        sec = INV_SECTION.search(text)
+        inv_text = (sec.group(1) if sec else "") + " ".join(
+            m.group(2) or "" for m in SOURCE.finditer(text))
+        for rid in sorted(set(INV_ID.findall(inv_text))):
+            if rid in invs:
+                bound.setdefault(rid, []).append(rel)
+            else:
+                errors.append({"kind": "unknown-inv", "id": rid, "where": rel,
+                               "fix": "declare %s in the PRD / architecture / epics.md, or drop it from the story" % rid})
+        for rid in sorted(set(ID_ANY.findall(text))):
+            if rid in reqs:
                 covered.setdefault(rid, []).append(rel)
             else:
                 errors.append({"kind": "unknown-id", "id": rid, "where": rel,
                                "fix": "no planning document declares %s — fix the id or add the requirement" % rid})
         for m in SOURCE.finditer(text):
-            check_source(m, out, root, rel, reqs, errors)
+            check_source(m, out, root, rel, reqs, errors, warns, docs_by_name)
     for m in SOURCE.finditer(epics_text):
-        check_source(m, out, root, "epics.md", reqs, errors)
+        check_source(m, out, root, "epics.md", reqs, errors, warns, docs_by_name)
+    fr_epic = epic_of_frs(epics_text)
 
     for rid, info in sorted(reqs.items()):
         if rid.startswith("FR-"):
             if info["wont"]:
                 continue
             if rid not in covered:
-                errors.append({"kind": "uncovered", "id": rid, "where": info["doc"],
-                               "fix": "no live story covers %s (%s) — add or extend a story, or mark it WON'T" % (rid, info["title"][:60])})
+                ep = fr_epic.get(rid)
+                if a.partial and not (ep and stories_by_epic.get(ep)):
+                    warns.append({"kind": "uncovered-later", "id": rid, "where": info["doc"],
+                                  "fix": "epic %s has no story yet — cover %s when its stories are written" % (ep or "?", rid)})
+                else:
+                    errors.append({"kind": "uncovered", "id": rid, "where": info["doc"],
+                                   "fix": "no live story covers %s (%s) — add or extend a story, or mark it WON'T" % (rid, info["title"][:60])})
             if epics and not re.search(r"\b%s\b" % re.escape(rid), epics_text):
                 warns.append({"kind": "no-epic", "id": rid, "where": "epics.md",
                               "fix": "map %s to an epic in epics.md" % rid})
@@ -196,15 +228,38 @@ def dedupe(items):
     return res
 
 
-def check_source(m, out, root, rel, reqs, errors):
+def epic_of_frs(epics_text):
+    """FR id -> epic number, from the "## Epic N:" sections of epics.md."""
+    res, cur = {}, None
+    for line in epics_text.splitlines():
+        h = re.match(r"^#{2,3}\s+Epic\s+(\d+)\b", line)
+        if h:
+            cur = h.group(1)
+            continue
+        if cur:
+            for rid in ID_ANY.findall(line):
+                res.setdefault(rid, cur)
+    return res
+
+
+PLAN_EXT = (".md", ".yaml", ".yml", ".json")
+
+
+def check_source(m, out, root, rel, reqs, errors, warns, docs_by_name):
     path, anchor = m.group(1), m.group(2) or ""
     if "{{" in path or "://" in path:
         return
-    path = path.strip("`'\"")
+    path = re.sub(r":\d+(?:-\d+)?$", "", path.strip("`'\"").rstrip(".,;"))   # src/x.py:42 -> src/x.py
     cands = [os.path.join(out, path), os.path.join(root, path), path]
-    if not any(os.path.exists(c) for c in cands):
-        errors.append({"kind": "bad-source", "id": path, "where": rel,
-                       "fix": "the cited file does not exist — fix the path in the citation"})
+    found = any(os.path.exists(c) for c in cands) or os.path.basename(path).lower() in docs_by_name
+    if not found:
+        planning_doc = path.lower().endswith(PLAN_EXT) and "/" not in path.strip("./")
+        if planning_doc:
+            errors.append({"kind": "bad-source", "id": path, "where": rel,
+                           "fix": "the cited planning document does not exist — fix the name in the citation"})
+        else:
+            warns.append({"kind": "source-unresolved", "id": path, "where": rel,
+                          "fix": "not found as a file — fine for a code path still to be created or a named source"})
         return
     am = re.match(r"((?:N?FR)-\d{2,4})\b", anchor)
     if am and am.group(1) not in reqs and os.path.basename(path).lower().startswith(("prd", "tech-spec")):

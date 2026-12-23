@@ -120,9 +120,12 @@ vs. completion rate. See [REFERENCE.md](REFERENCE.md) for the split heuristics.
    steps come first in the order, because every main journey's Needs point at them, and the
    seed story creates every need marked `seed`. A need with no maker or a needs cycle stops
    `ready-for-dev` for the stories of that journey.
-   Trace: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/trace_check.py" --output bmad-output`.
+   Trace: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/trace_check.py" --output <output> --partial`
+   (`--partial`: an FR of an epic with no story yet is only a warning; readiness-check runs it without).
    Every live FR needs a story, every id a story names must exist, every `[Source: …]` file
-   must exist, every `INV-N` a story binds must be declared. Fix errors before `ready-for-dev`.
+   must exist, every `INV-N` a story binds must be declared. Fix errors before `ready-for-dev`;
+   one that needs the user (an FR nobody should build yet, a missing rule) is a CQ, and an
+   error still there after two fixes is a CQ too: the story stays `backlog`.
 7. **Set status** — `backlog` while drafting; flip to `ready-for-dev` only when every section
    is complete, ACs are testable, scope is declared, the conflict and trace checks are clean, and
    `## Clarifications (CQ)` lists **no Open CQ** (Provisional is fine — cite it). Open CQ →
@@ -203,7 +206,7 @@ in its own context: spawn it with domain `artifact`, the artifact path(s), this 
 `SKILL.md` (and `REFERENCE.md` if it holds the checklist) as the checklist source, and a
 report path `{outputFolder}/audit/validate-<artifact>-<date>.md`. Present its verdict and
 findings; apply fixes only after the user agrees. Do not validate inline on the session
-model. Fix → re-validate until PASS or the user accepts the CONCERNS.
+model. Before each audit run `audit_round.py` and follow `${CLAUDE_PLUGIN_ROOT}/resources/validate-loop.md`: at most `audit.max_rounds` audits (default 3), re-checks only the open items, and only-CONCERNS or a repeated finding goes to the user.
 
 ## Existing projects (brownfield)
 

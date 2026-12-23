@@ -6,14 +6,16 @@
 #
 # BMAD_ROOT  the folder that holds the output folder (the project root)
 # BMAD_CFG   <BMAD_ROOT>/<output>/config.yaml
-# BMAD_VIA   here         the start folder itself
-#            parent       a parent folder, up to the top of the git repository
-#                         (Claude, Antigravity or Copilot opened in a subfolder)
+# BMAD_VIA   here          the start folder itself
+#            parent        a parent folder, up to the top of the git repository
+#                          (Claude, Antigravity or Copilot opened in a subfolder)
 #            main-worktree the main checkout of a linked git worktree whose own copy has no
-#                         config (the output folder is usually not committed)
+#                          config (the output folder is usually not committed)
 #
-# POSIX sh, so it runs from sh, bash and Git Bash on Windows. Git paths come back as C:/…
-# on Windows, which Git Bash's tests accept. Reads only; never writes, never runs git writes.
+# POSIX sh, so it runs from sh, bash and Git Bash on Windows. The walk up counts levels from
+# git's --show-prefix instead of comparing path strings, so a symlinked folder or a C:/ vs /c/
+# spelling on Windows cannot send it past the repository. Reads only; never writes, never runs
+# git writes.
 
 _bmad_cfg_in() {  # _bmad_cfg_in <dir>: print the BMAD config.yaml inside <dir>, if any
   if [ -f "$1/bmad-output/config.yaml" ]; then
@@ -36,35 +38,31 @@ bmad_locate() {
     BMAD_ROOT="$_d"; BMAD_CFG="$_c"; BMAD_VIA=here; return 0
   fi
   command -v git >/dev/null 2>&1 || return 1
+  [ "$(git -C "$_d" rev-parse --is-inside-work-tree 2>/dev/null | tr -d '\r')" = true ] || return 1
 
-  # 1. parent folders, never above the top of the git repository
-  _top=$(git -C "$_d" rev-parse --show-toplevel 2>/dev/null | tr -d '\r')
-  if [ -n "$_top" ]; then
-    _top=$(cd "$_top" 2>/dev/null && pwd)
-    _p="$_d"
-    while [ "$_p" != "$_top" ] && [ "$_p" != "/" ] && [ -n "$_p" ]; do
-      _p=$(dirname "$_p")
-      if _c=$(_bmad_cfg_in "$_p"); then
-        BMAD_ROOT="$_p"; BMAD_CFG="$_c"; BMAD_VIA=parent; return 0
-      fi
-    done
-  else
-    return 1
-  fi
+  # 1. parent folders: exactly as many levels up as the prefix has parts (apps/web/ = 2)
+  _prefix=$(git -C "$_d" rev-parse --show-prefix 2>/dev/null | tr -d '\r')
+  _prefix="${_prefix%/}"
+  _p="$_d"; _rest="$_prefix"
+  while [ -n "$_rest" ]; do
+    _p=$(dirname "$_p")
+    case "$_rest" in */*) _rest="${_rest%/*}" ;; *) _rest="" ;; esac
+    if _c=$(_bmad_cfg_in "$_p"); then
+      BMAD_ROOT="$_p"; BMAD_CFG="$_c"; BMAD_VIA=parent; return 0
+    fi
+  done
 
   # 2. linked worktree: the main checkout is the folder that holds the common .git
   _git=$(git -C "$_d" rev-parse --git-dir 2>/dev/null | tr -d '\r')
   _common=$(git -C "$_d" rev-parse --git-common-dir 2>/dev/null | tr -d '\r')
   [ -n "$_git" ] && [ -n "$_common" ] || return 1
-  _git=$(cd "$_d" && cd "$_git" 2>/dev/null && pwd)
-  _common=$(cd "$_d" && cd "$_common" 2>/dev/null && pwd)
+  _git=$(cd "$_d" && cd "$_git" 2>/dev/null && pwd -P)
+  _common=$(cd "$_d" && cd "$_common" 2>/dev/null && pwd -P)
   [ -n "$_common" ] && [ "$_git" != "$_common" ] || return 1   # not a linked worktree
   case "$_common" in */.git) ;; *) return 1 ;; esac              # bare repository: no checkout
   _main=$(dirname "$_common")
-  [ -n "$_top" ] && [ "$_main" = "$_top" ] && return 1
-  # the subfolder the session started in, inside the main checkout
-  _rel="${_d#"$_top"}"
-  for _m in "$_main$_rel" "$_main"; do
+  # the subfolder the session started in, inside the main checkout, then its root
+  for _m in "$_main${_prefix:+/$_prefix}" "$_main"; do
     if _c=$(_bmad_cfg_in "$_m"); then
       BMAD_ROOT="$_m"; BMAD_CFG="$_c"; BMAD_VIA=main-worktree; return 0
     fi

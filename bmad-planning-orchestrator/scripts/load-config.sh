@@ -107,6 +107,13 @@ STORIES_FOLDER="${STORIES_FOLDER:-${OUTPUT_FOLDER}/stories}"
 DECISION_LOG="${DECISION_LOG:-${OUTPUT_FOLDER}/decision-log.md}"
 PROJECT_CONTEXT="${PROJECT_CONTEXT:-${OUTPUT_FOLDER}/project-context.md}"
 
+# Relocated (subfolder / worktree): config paths are relative to the project root, not to here
+if [ "$FOUND_VIA" = parent ] || [ "$FOUND_VIA" = main-worktree ]; then
+  case "$STORIES_FOLDER" in /*|?:/*|?:\\*) ;; *) STORIES_FOLDER="${PROJECT_ROOT}/${STORIES_FOLDER}" ;; esac
+  case "$DECISION_LOG" in /*|?:/*|?:\\*) ;; *) DECISION_LOG="${PROJECT_ROOT}/${DECISION_LOG}" ;; esac
+  case "$PROJECT_CONTEXT" in /*|?:/*|?:\\*) ;; *) PROJECT_CONTEXT="${PROJECT_ROOT}/${PROJECT_CONTEXT}" ;; esac
+fi
+
 # sprint-status.yaml is a planning artifact; its location follows output folder
 SPRINT_STATUS="${OUTPUT_FOLDER}/sprint-status.yaml"
 
