@@ -7,7 +7,8 @@ description: |
   options (behavior, data, security, cost) — raises a CQ instead of guessing or
   writing "TBD". The user decides — or, with `cq.preflight: auto` (default), the AI picks
   the best option and decides it Provisionally before sprint planning, parallel planning,
-  and night runs. Deciding always shows a decision card: the options to pick from plus the
+  and night runs (`all`: every CQ, each with a full record, an opus audit and a decision
+  report). Deciding always shows a decision card: the options to pick from plus the
   AI's recommended best option and why. A Provisional decision (assumption, reversal cost,
   review trigger) is final: nobody is asked to confirm it again, reports record it, and it
   changes only when the user Reverses it. Every decision is propagated to the source doc
@@ -32,7 +33,14 @@ effort: medium
 **Role:** Decision desk for projects with no Lead/BA. The **user owns every decision**.
 With `cq.preflight: auto` (the default in `config.yaml`) the user has delegated the first
 call: before planning steps the AI decides Open CQs **Provisionally**, on the best option.
+With `cq.preflight: all` the user has delegated **every** call, the floors that `auto` asks
+about included, in exchange for a full record and an opus audit (see Auto-decide).
 With `cq.preflight: ask` the AI only recommends and the user decides each CQ.
+
+**Every decision has a record a developer can read cold:** where it applies (epic, stories,
+feature, flow, scenario), the options with pros and cons, why the choice won, why the others
+lost, the risk if it is wrong, the assumption, the isolation and the review trigger. AI
+decisions are audited on opus and listed in the decision report.
 
 **Provisional is final.** Once a CQ is decided (Provisional or Confirmed), never ask the
 user to confirm it again: no "confirm or reverse" prompts, no Review nudges. Reports record
@@ -80,7 +88,10 @@ Use TodoWrite with the steps of the chosen intent. Full step detail, field defin
 and the reversal-cost rubric: [REFERENCE.md](${CLAUDE_PLUGIN_ROOT}/skills/cq/REFERENCE.md).
 
 ### Raise
-Next ID `CQ-NNN` (check duplicates) → context with source citations → 2–3 options with
+Next ID `CQ-NNN` (check duplicates) → context with source citations → the **Where** block
+(epic, stories, feature FR-/NFR- id, flow = journey or business process + step, scenario
+"when …", kind; from epics.md, journeys.md, bpm / prd, never blank: "none" when it truly
+has none) → 2–3 options with
 pros/cons and **reversal cost** (Low / Medium / High) → recommendation → write block
 (status Open) + overview row → add to `## Clarifications (CQ)` of every affected story;
 a `ready-for-dev` story drops back to `backlog`. Offer to Decide now.
@@ -100,20 +111,34 @@ append `decision-log.md` entry (`Made by: user via bmad:cq (CQ-NNN, provisional)
 ### Auto-decide (preflight)
 Runs automatically at the start of `bmad:sprint-planning`, `bmad:parallel-plan`, and
 `bmad:night` (Sleep), and at night for CQs raised overnight, when `cq.preflight` is `auto`
-(missing key = `auto`; `ask` → run Decide with the user instead; `off` → skip).
+or `all` (missing key = `auto`; `ask` → run Decide with the user instead; `off` → skip).
 List Open CQs: `sh "${CLAUDE_PLUGIN_ROOT}/skills/cq/scripts/cq-count.sh" <cq-log> --open`.
 For each: re-read its context and the plan (PRD, architecture, accepted D-IDs, project-context
-constraints, NFRs), score the options, **pick the best one**, and record it exactly like
-Decide with: status **Provisional**, `Decided by: AI (auto-preflight)`, an explicit assumption,
+constraints, NFRs), fill any empty Where field, score the options, **pick the best one**, and
+record it exactly like Decide with the full record (Why chosen, Why not the others, Risk if
+wrong, Assumption + kind, Isolation), status **Provisional**, `Decided by: AI (auto-preflight)`, an explicit assumption,
 a concrete review trigger (default "before release / end of current epic"), History
-`YYYY-MM-DD — auto-decided Open → Provisional (AI) — <one-line why>`, propagation, and a
-decision-log D-ID (`Made by: AI via bmad:cq auto-preflight`, `Source: bmad:cq (CQ-NNN, auto)`).
+`YYYY-MM-DD — auto-decided Open → Provisional (AI) — <one-line why>`. Propagation and the
+decision-log D-ID (`Made by: AI via bmad:cq auto-preflight`, `Source: bmad:cq (CQ-NNN, auto)`)
+wait for the audit below.
 **Floors — do not auto-decide, ask the user (at night: park as Rung 3):** the best option
 contradicts an accepted D-ID or something the user said explicitly; or the answer needs
 facts only the user has (prices, contracts, legal terms, people, dates); those get the
-decision card. Finish with one table, as a record: CQ · options · choice (the AI's
-recommendation) · why · reversal cost · review trigger. Do not ask to confirm it.
-Details: REFERENCE.md.
+decision card.
+**With `all`** the AI decides those too: a missing user fact becomes a working assumption
+(`Assumption kind: user fact — check`, the value isolated in config / a flag), high-stakes
+choices get the isolation note. One floor stays: the AI never overrules an accepted D-ID or
+an explicit user statement. It picks the best option that respects them; only if none does,
+the CQ stays Open (at night: park).
+**Audit** (always, for AI decisions, before anything is propagated): send the decided CQ ids
+to `readiness-auditor` (opus, domain `decision`) in one batch. FAIL → fix the record or
+re-decide once, re-audit in delta mode; a second FAIL → back to Open, nothing propagated (ask
+by day, park at night). Write the verdict into each CQ's `Audit:` field. PASS / CONCERNS →
+propagate like Decide (docs, stories, D-ID). Then build the report:
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/cq/scripts/decision-report.py" --since <today>`
+(`--check` lists record gaps). Finish with one table, as a record: CQ · where (epic /
+feature) · choice · why · reversal cost · audit, plus the report path. Do not ask to confirm
+it. Details: REFERENCE.md.
 
 ### Review (only when the user asks)
 Never offered unprompted. List Provisional CQs: due triggers first, then High → Low cost →
@@ -139,6 +164,8 @@ Counts by status, Open list, stories blocked by Open CQs, and the decided CQs as
   never flip a story with an Open CQ to `ready-for-dev`.
 - Overview table column 4 (**Affected stories**) drives the dev-time gate: story ids
   (`2.1, 2.3`), blank / `all` / `global` = every story, `none` = no story.
+- `reports/decisions-<date>.md` (decision-report.py) groups AI decisions epic → feature with
+  CHECK THESE FACTS, AUDIT NOT PASSED and RECORD GAPS on top; the morning report links it.
 - `bmad:report` lists decided CQs in its Decisions part. Retrospective and night runs
   mention a Provisional CQ only when new evidence contradicts its assumption (a possible
   Reverse), never to ask for confirmation.

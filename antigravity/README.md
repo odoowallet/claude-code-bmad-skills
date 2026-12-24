@@ -31,7 +31,7 @@ git push origin antigravity                                            # publish
 | `${CLAUDE_PLUGIN_ROOT}` in Markdown | `${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/<plugin>}`; the SessionStart note gives the real folder when it differs |
 | `bmad:prd`, `dev-runner:developer` in Markdown | `bmad-prd`, `dev-runner-developer` |
 | hooks SessionStart / UserPromptSubmit / PreToolUse / PostToolUse / Stop | SessionStart / PreInvocation (once per new prompt) / PreToolUse / PostToolUse / Stop |
-| hook PreCompact, dev-runner `context_watch.py` | dropped (no equivalent) |
+| hook PreCompact, hook PermissionRequest (night dialog answers), dev-runner `context_watch.py` | dropped (no equivalent) |
 | hook "allow" / "ask" / "deny" / exit 2 | `auto_approve` / `ask` / `deny` / `deny`; no answer = `allow` (no opinion) |
 | hook Stop `{"decision":"block"}` | `{"decision":"continue"}` |
 

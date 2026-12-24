@@ -492,6 +492,7 @@ Quy tắc cần nhớ:
 | Giá trị | Trước `bmad:sprint-planning`, `bmad:parallel-plan` và khi mở chạy đêm |
 |---|---|
 | `auto` (mặc định) | AI chọn phương án tốt nhất và **chốt tạm luôn** mọi CQ đang Open, rồi ghi lại một bảng: CQ · các phương án · lựa chọn (đề xuất của AI) · lý do · chi phí đảo ngược · điều kiện xem lại. Bảng chỉ để ghi nhận, không cần xác nhận. Ban đêm, CQ mới phát sinh cũng được chốt tạm ngay, và sáng ra nằm trong mục *DECIDED BY AI OVERNIGHT*. |
+| `all` | Bạn giao **hết** cho AI: kể cả câu cần sự thật chỉ bạn biết (AI lấy giá trị hợp lý nhất làm giả định, đánh dấu *user fact — check*, đặt ở một chỗ dễ sửa như config hoặc flag) và câu rủi ro cao. AI chỉ không bao giờ chọn trái quyết định đã chốt hoặc điều bạn đã nói. Đổi lại, mỗi quyết định có **hồ sơ đầy đủ** và được **opus audit** |
 | `ask` | Claude hỏi bạn chốt từng CQ |
 | `off` | Bỏ qua bước này |
 
@@ -503,6 +504,16 @@ AI chọn theo thứ tự ưu tiên:
 5. đơn giản hoặc theo chuẩn ngành.
 
 Mỗi quyết định được ghi `Decided by: AI (auto-preflight)` và có mã D-ID.
+
+**Hồ sơ của mỗi quyết định do AI chọn** (trong `cq-log.md`), để dev xem lại là nắm được tình hình:
+
+- **Ở đâu:** epic, story, tính năng (mã FR-/NFR-), luồng (hành trình hoặc quy trình nghiệp vụ, bước nào), tình huống ("khi …"), loại (nghiệp vụ, dữ liệu, UX, kỹ thuật, bảo mật, chi phí);
+- **các phương án**, mỗi phương án có ưu điểm, khuyết điểm và chi phí đảo ngược;
+- **vì sao chọn**, **vì sao không chọn phương án khác**, **rủi ro nếu sai**;
+- **giả định** và loại của nó (*plan* hay *user fact — check*), **chỗ cô lập** (config, interface, flag), điều kiện xem lại;
+- **kết quả audit**: `readiness-auditor` chạy opus soát từng quyết định (đúng epic / FR / luồng không, phương án có thật không, chọn có đúng kế hoạch không, lý do có đứng vững không). Rớt audit thì AI sửa hoặc chọn lại một lần; rớt lần hai thì CQ quay về Open.
+
+Sau mỗi lượt tự chốt có **báo cáo quyết định** `bmad-output/reports/decisions-<ngày>.md`: nhóm theo epic → tính năng, đầu báo cáo có ba mục **KIỂM TRA CÁC SỰ THẬT NÀY**, **AUDIT CHƯA ĐẠT**, **HỒ SƠ CÒN THIẾU**. Không cần xác nhận; không đồng ý quyết định nào thì nói "reverse CQ-…".
 
 AI **không tự chốt** (sẽ hỏi bạn; ban đêm thì gác lại) khi:
 - phương án tốt nhất đi ngược một quyết định bạn đã chốt hoặc điều bạn đã nói rõ;
@@ -711,7 +722,7 @@ Plugin không tự dán và không tự chạy. Nó chỉ soạn sẵn câu lệ
 
 | Lệnh | Dùng khi |
 |---|---|
-| `/bmad:status` | Không biết có gì đang chạy: liệt kê tab, agent, việc, thao tác cuối, còn chạy hay đã xong. Chỉ đọc, gõ ở tab nào cũng được |
+| `/bmad:status` | Không biết có gì đang chạy: liệt kê tab, agent, việc, thao tác cuối, còn chạy hay đã xong. Có tiến độ %: dev run (story đã merge / tổng, theo wave, ước thời gian còn lại) và chạy đêm (việc trong hàng đợi đã xong / tổng, đã dùng bao nhiêu % thời gian đêm). Báo ⚠ khi có dấu hiệu treo: story ghi là đang chạy mà không agent nào làm, tab điều khiển im lặng 20+ phút, đêm 30+ phút không ghi gì, một việc chạy 90+ phút, hết giờ mà đêm chưa đóng. Chỉ đọc, gõ ở tab nào cũng được |
 | `/dev-runner:continue` | Bị ngắt (đóng tab, máy ngủ, hết quota), đã trả lời story bị gác, hoặc muốn làm bước ghi trên thẻ dừng. Story đã merge được bỏ qua |
 | `/dev-runner:finish` | Đi từ báo cáo tới PR (và tới khi merge với `finish: merged`) |
 | `/dev-runner:status` | Xem tiến độ: story, bản sửa, kết quả đồng bộ `main` |

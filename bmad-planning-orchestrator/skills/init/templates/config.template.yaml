@@ -31,6 +31,9 @@ cq:
   preflight: "auto"      # before sprint-planning, parallel-plan, and night runs:
                          #   auto = the AI picks the best option and decides Open CQs Provisionally
                          #          (asks you only if it would contradict your decisions or needs facts only you have)
+                         #   all  = the AI decides every Open CQ, those included (never against your
+                         #          decisions); each gets a full record (epic, feature, flow, scenario,
+                         #          options, why, risk), an opus audit, and reports/decisions-<date>.md
                          #   ask  = run Decide with you for each Open CQ · off = skip
 
 languages:
@@ -267,6 +270,11 @@ night:
   enabled: false
   initiative: "queue-only"   # queue-only | planning (when the queue runs out, pick planning work:
                              #   audits, elicitation, claim decay, CQ/advisory reviews)
+  allow_web: search          # web at night, when nobody reviews what leaves the machine:
+                             #   search = WebSearch yes, WebFetch only from web_domains (default)
+                             #   true = any URL · false = no web
+  web_domains: ""            # hosts WebFetch may read at night, comma-separated (subdomains
+                             #   included), e.g. "docs.python.org, developer.mozilla.org"
 
 # Delivery is COUNT-BASED: track stories remaining / completion rate.
 # No story points, no velocity, no burndown.

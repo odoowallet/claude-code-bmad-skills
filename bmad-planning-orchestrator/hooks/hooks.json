@@ -1,5 +1,5 @@
 {
-  "description": "BMAD Planning & Orchestrator hooks \u2014 context at session start, next-step nudge on stop, project-brain flush before compaction, and the bmad:night floor / wake / continue hooks (dormant unless a night charter is open), and a publish guard that keeps the planning workspace and any mention of BMAD out of commits, branch names and PRs when publish.mention_bmad is false or brownfield.publish is export, and a Stop line that names background agents still running, and an auto-allow hook that approves only the plugin's own safe planning actions (edits inside the output folder, its own scripts, read-only git/gh) so parallel and night runs do not stall on prompts.",
+  "description": "BMAD Planning & Orchestrator hooks \u2014 context at session start, next-step nudge on stop, project-brain flush before compaction, and the bmad:night floor / wake / continue hooks (dormant unless a night charter is open), and a publish guard that keeps the planning workspace and any mention of BMAD out of commits, branch names and PRs when publish.mention_bmad is false or brownfield.publish is export, and a Stop line that names background agents still running, and an auto-allow hook that approves only the plugin's own safe planning actions (edits inside the output folder, its own scripts, read-only git/gh) so parallel and night runs do not stall on prompts, and a night PermissionRequest answer that, while a night charter is open, approves planning-safe tools and denies the rest (with a message to park) so no dialog waits for a human.",
   "hooks": {
     "SessionStart": [
       {
@@ -34,7 +34,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell",
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell|AskUserQuestion|Agent|Task",
         "hooks": [
           {
             "type": "command",
@@ -92,6 +92,17 @@
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/py.sh\" \"${CLAUDE_PLUGIN_ROOT}/scripts/activity.py\" --stop-line",
             "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/night-permission.sh\"",
+            "timeout": 30
           }
         ]
       }

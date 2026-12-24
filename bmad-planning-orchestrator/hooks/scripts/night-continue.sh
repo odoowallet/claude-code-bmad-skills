@@ -4,7 +4,9 @@
 # While a night charter is open, a Stop is turned into "take the next item":
 # the hook blocks the stop and points Claude at the queue. Tripwire: if nothing in
 # the output folder changed since the last block, the night has run out of
-# valuable work — the hook lets the session stop (going idle is a valid outcome).
+# valuable work — the hook lets the session stop (going idle is a valid outcome). The
+# night's ledgers (floor denials, permission answers, ready-log) are not planning state: a
+# loop of denied tries must still trip it.
 # In the final 30 minutes it asks for the morning report instead.
 # Dormant (exit 0, no output) when no charter is open or the human is awake.
 
@@ -20,7 +22,8 @@ now=$(date +%s)
 
 progress=true
 if [ -f "$STATE" ]; then
-  changed=$(find "$ROOT/$OUT" -type f -newer "$STATE" ! -path "*/night/.*" ! -name 'floor-denials.log' 2>/dev/null | head -1)
+  changed=$(find "$ROOT/$OUT" -type f -newer "$STATE" ! -path "*/night/.*" ! -name 'floor-denials.log' \
+    ! -name 'permission-answers.log' ! -name 'ready-log.md' 2>/dev/null | head -1)
   [ -z "$changed" ] && progress=false
 fi
 

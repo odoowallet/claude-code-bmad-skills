@@ -7,7 +7,8 @@ description: |
   stories) and let the orchestrator merge verdicts.
 
   Also runs the Validate intent of every planning skill (domain `artifact`) so review
-  happens on a stronger model than the sonnet planning session.
+  happens on a stronger model than the sonnet planning session, and audits every decision
+  the AI made through bmad:cq Auto-decide (domain `decision`).
 
   Use when the orchestrator says "audit the PRD", "audit the architecture", "audit story
   {N}", "validate <artifact>", "run an independent audit", "check artifact readiness", "gate-check before
@@ -33,7 +34,7 @@ do with your report.
 
 | Field | Example |
 |-------|---------|
-| Audit domain | `requirements` \| `architecture` \| `stories` \| `full-corpus` \| `artifact` |
+| Audit domain | `requirements` \| `architecture` \| `stories` \| `full-corpus` \| `artifact` \| `decision` |
 | Checklist source (domain `artifact`) | the skill's Validate checklist, e.g. `${CLAUDE_PLUGIN_ROOT}/skills/ux/SKILL.md#validate` |
 | Artifacts to audit | list of file paths |
 | Track | `quick-flow` \| `bmad-method` \| `enterprise` |
@@ -49,6 +50,37 @@ artifact, plus these cross-cutting checks: D-ID citations and no contradiction o
 accepted D-ID, `## Claims` table attacked first (if present), Open CQs listed, brownfield
 rules (if enabled). Use the same verdict thresholds and report format, with one
 `## Domain: Artifact — <file>` section. You only report: never edit the artifact.
+
+If the domain is `decision` (decisions the AI made through `bmad:cq` Auto-decide): you get
+`cq-log.md` and a list of CQ ids. Read each CQ block and every document it cites (PRD,
+architecture, epics.md, journeys.md, decision-log.md, project-context.md). Give **each CQ** its
+own verdict, in a table `CQ · Choice · Verdict · Finding · Fix` (Choice = the option id the
+CQ's Choice field starts with, e.g. `B`: the night gate checks that the audited choice is still
+the CQ's choice), with this checklist:
+
+- [ ] **Where is complete and true:** Epic, Stories, Feature, Flow, Scenario and Kind are filled
+      and match the documents (the epic exists, the stories belong to it, the FR id exists, the
+      flow step exists). Empty or invented → FAIL.
+- [ ] **Options are real:** 2–3 materially different options; each has pros, cons and a
+      reversal cost that matches the rubric in `skills/cq/REFERENCE.md`. A cost marked Low
+      for schema / public API / auth / money / legal → FAIL.
+- [ ] **The choice follows the plan:** it fits the PRD goals and NFRs and the architecture,
+      and it does not contradict an accepted D-ID or an explicit user statement (→ FAIL).
+      A clearly better option by the scoring order (plan fit → consistency → reversal cost →
+      least scope → simplest) → FAIL, name it.
+- [ ] **The reasons hold:** Why chosen cites what it serves; Why not the others gives a true
+      reason per option; Risk if wrong names what breaks and for whom.
+- [ ] **Assumption is honest:** stated, testable; a fact only the user has (price, contract,
+      legal term, person, date) is marked `user fact — check`, not passed off as `plan`.
+- [ ] **Isolation:** reversal cost Medium / High, or `user fact — check` → the record names
+      where it is isolated (config / interface / flag) and the affected stories' Dev Notes
+      carry it.
+- [ ] **Not propagated yet:** the audit runs before propagation, so Propagated to is empty or
+      planned. Only if docs / stories already cite it (a re-audit): they match the record.
+
+Verdict per CQ: all pass → PASS; only wording / missing citation → CONCERNS; any FAIL item
+→ FAIL. Overall = strictest CQ. You never re-decide: name the better option and why, the
+orchestrator decides what to do.
 
 ## Delta mode (re-checks)
 

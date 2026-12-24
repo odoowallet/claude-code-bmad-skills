@@ -9,16 +9,19 @@
 #   1 ANSWER THESE   Open CQs + parked briefs (night/parked/*.md)
 #   2 PICK ONE       forks (night/forks/<slug>/)
 #   3 APPROVE THESE  proposed D-IDs, stories drafted
-#   3b DECIDED BY AI OVERNIGHT  CQs auto-decided Provisionally (a record; nothing to confirm)
+#   3b DECIDED BY AI OVERNIGHT  CQs auto-decided Provisionally (a record; nothing to confirm),
+#                    + the decision report (reports/decisions-<date>.md), facts to check, audits not passed
+#   3c READY-FOR-DEV UNDER YOUR PRE-APPROVAL  night/ready-log.md (only with a charter preapprove)
 #   4 PROPOSALS      open R-records (advisory-log.md)
 #   5 PARKED / TRIPWIRED   charter queue items not done
-#   6 NIGHT LEDGER   files changed overnight + floor denials
+#   6 NIGHT LEDGER   files changed overnight + floor denials + permission dialogs answered
 # bmad:night adds a short dawn narrative on top. Never decides anything.
 #
 # PLANNING ONLY. Reads planning files; writes one report file.
 
 set -u
-. "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/hooks/scripts/lib-night.sh"
+PLUGIN_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+. "$PLUGIN_ROOT/hooks/scripts/lib-night.sh"
 
 CH="${1:-}"
 if [ -z "$CH" ]; then
@@ -29,6 +32,8 @@ fi
 DATE=$(fm_val "$CH" date)
 REPORT="$NIGHT_DIR/morning-report-${DATE}.md"
 O="$ROOT/$OUT"
+CQLOG=$(cfg_section_val paths cq_log); case "$CQLOG" in ""|*"{{"*) CQLOG="$O/cq-log.md" ;; /*) ;; *) CQLOG="$ROOT/$CQLOG" ;; esac
+[ -f "$CQLOG" ] || CQLOG="$O/cq-log.md"
 
 changed_files() {  # planning files modified after the charter was written
   find "$O" -type f -newer "$CH" ! -path "*/night/*" 2>/dev/null | sed "s#^$ROOT/##" | sort
@@ -39,8 +44,14 @@ changed_files() {  # planning files modified after the charter was written
   echo ""
   echo "Charter: \`${CH#$ROOT/}\` · wake set for $(fm_val "$CH" ends) · initiative $(fm_val "$CH" initiative)"
   echo ""
-  echo "Work top-down: stopping after section 1 still captures most of the value. Nothing below was"
-  echo "made ready-for-dev or handed off — each item needs your call."
+  PRE=$(fm_val "$CH" preapprove); PRE=${PRE:-none}
+  if [ "$PRE" = none ]; then
+    echo "Work top-down: stopping after section 1 still captures most of the value. Nothing below was"
+    echo "made ready-for-dev or handed off — each item needs your call."
+  else
+    echo "Work top-down: stopping after section 1 still captures most of the value. Stories became"
+    echo "ready-for-dev only under the pre-approval you set at Sleep (section 3c); everything else needs your call."
+  fi
   echo ""
   echo "<!-- DAWN NARRATIVE: bmad:night writes ≤5 sentences here + the one item it most believes in. -->"
   echo ""
@@ -55,11 +66,11 @@ changed_files() {  # planning files modified after the charter was written
   echo "## 1. ANSWER THESE (parked decisions)"
   echo ""
   n=0
-  if [ -f "$O/cq-log.md" ]; then
+  if [ -f "$CQLOG" ]; then
     while IFS= read -r l; do echo "- $l"; n=$((n+1)); done < <(awk '
       /<!--/ { c=1 } /-->/ { c=0; next }
       !c && /^## CQ-[0-9]+/ { id=$0; sub(/^## /, "", id) }
-      !c && /^- \*\*Status:\*\*[ \t]*Open/ && id != "" { print id " — cq-log.md"; id="" }' "$O/cq-log.md")
+      !c && /^- \*\*Status:\*\*[ \t]*Open/ && id != "" { print id " — cq-log.md"; id="" }' "$CQLOG")
   fi
   for f in "$NIGHT_DIR"/parked/*.md; do
     [ -f "$f" ] || continue
@@ -95,16 +106,44 @@ changed_files() {  # planning files modified after the charter was written
   echo "## 3b. DECIDED BY AI OVERNIGHT (recorded, nothing to confirm; reverse only if you disagree)"
   echo ""
   m=0
-  if [ -f "$O/cq-log.md" ]; then
+  if [ -f "$CQLOG" ]; then
     while IFS= read -r l; do echo "- $l"; m=$((m+1)); done < <(awk -v since="$DATE" '
       /<!--/ { c=1 } /-->/ { c=0; next }
       !c && /^## CQ-[0-9]+/ { id=$0; sub(/^## /, "", id) }
       !c && /^- [0-9]{4}-[0-9]{2}-[0-9]{2} — auto-decided/ && id != "" {
         d = substr($0, 3, 10); if (d >= since) { why=$0; sub(/^.*\(AI\)[ —-]*/, "", why); print id " — " why; id="" }
-      }' "$O/cq-log.md")
+      }' "$CQLOG")
   fi
   [ "$m" -eq 0 ] && echo "_(none)_"
+  if [ "$m" -gt 0 ]; then
+    bash "$PLUGIN_ROOT/scripts/py.sh" "$PLUGIN_ROOT/skills/cq/scripts/decision-report.py" \
+      --output "$O" --since "$DATE" --brief 2>/dev/null
+  fi
   echo ""
+
+  # backstop: whatever the floor missed, a story that became ready-for-dev tonight without the
+  # gate shows here (snapshot at Sleep + READY lines vs now)
+  bad=$(bash "$PLUGIN_ROOT/scripts/py.sh" "$PLUGIN_ROOT/skills/night/scripts/ready_check.py" verify "$O" "$CH" 2>/dev/null | grep -E '^[0-9]+\.[0-9]+ — ')
+  if [ -n "$bad" ]; then
+    echo "## ⚠ READY-FOR-DEV WITHOUT THE GATE — set these back to backlog before any dev run"
+    echo ""
+    echo "Each became (or stayed) ready-for-dev tonight in a way the gate did not check:"
+    printf '%s\n' "$bad" | sed 's/^/- story /'
+    echo ""
+  fi
+
+  if [ "$PRE" != none ]; then
+    echo "## 3c. READY-FOR-DEV UNDER YOUR PRE-APPROVAL (${PRE}, epics $(fm_val "$CH" preapprove_epics), AI-decided CQs: $(fm_val "$CH" preapprove_ai_cqs))"
+    echo ""
+    if [ -s "$NIGHT_DIR/ready-log.md" ]; then
+      awk -v since="$(fm_val "$CH" opened_at)" '/^- [0-9]{4}-/ { t = substr($0, 3, 20); if (t >= since) print }' "$NIGHT_DIR/ready-log.md"
+    else
+      echo "_(none: no story passed every check)_"
+    fi
+    echo ""
+    echo "Reverse one with \`bmad:epics-and-stories\` Update (status back to backlog) before the dev run picks it up."
+    echo ""
+  fi
 
   echo "## 4. PROPOSALS (open recommendations)"
   echo ""
@@ -135,6 +174,14 @@ changed_files() {  # planning files modified after the charter was written
   echo ""
   if [ -s "$NIGHT_DIR/floor-denials.log" ]; then
     awk -F'\t' -v since="$(fm_val "$CH" opened_at)" '$1 >= since { printf "- %s · %s · %s\n", $1, $2, $3 }' "$NIGHT_DIR/floor-denials.log"
+  else
+    echo "_(none)_"
+  fi
+  echo ""
+  echo "**Permission dialogs answered for you** (night-permission.sh; a denied one may need you):"
+  echo ""
+  if [ -s "$NIGHT_DIR/permission-answers.log" ]; then
+    awk -F'\t' -v since="$(fm_val "$CH" opened_at)" '$1 >= since { printf "- %s · %s · %s · %s\n", $1, $2, $3, $4 }' "$NIGHT_DIR/permission-answers.log"
   else
     echo "_(none)_"
   fi
