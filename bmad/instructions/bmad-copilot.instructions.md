@@ -23,7 +23,7 @@ The skills and agents of this plugin were written for Claude Code. They still us
 - Permission modes (Manual / Edit automatically / Auto / Plan, Shift+Tab, `claude --permission-mode …`) → VS Code Copilot Chat modes (**Ask / Edit / Agent**) and VS Code terminal auto-approve settings (`chat.tools.terminal.autoApprove`).
 - `.claude/settings*.json` allow / deny rules → VS Code `settings.json` (`chat.tools.terminal.autoApprove`, `chat.plugins.enabled`). Never create `.claude/` files for the user here.
 - "Open in New Tab" / a new Claude session → a **New Chat** session in VS Code Copilot Chat (`Cmd+L` / `Ctrl+L` or the `+` button). `/plugins` → **Chat: Open Customizations** → **Plugins** (or `chat.plugins.paths` / `chat.plugins.marketplaces`). `CLAUDE.md` → `.github/copilot-instructions.md` / `.github/instructions/*.instructions.md`.
-- Claude Code features without an equivalent here (`PreCompact` hook, `/compact`) simply do not happen; carry on without them.
+- Claude Code features without an equivalent here (`PreCompact` and `PermissionRequest` hooks, `/compact`; at night, run the preflight so no approval waits for a human) simply do not happen; carry on without them.
 
 **bmad specifics.**
 - Validate / review steps go to the `bmad-readiness-auditor` custom agent (use an Opus-tier model when available); `bmad-story-author` and `bmad-epic-scoper` run on a Sonnet-tier model. `bmad-readiness-check` runs the whole gate inside `bmad-readiness-auditor`.

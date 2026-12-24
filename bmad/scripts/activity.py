@@ -7,7 +7,12 @@ invisible, so this reads Claude Code's own session logs for this project and lis
   - the Claude tabs (sessions) of this project active in the last --minutes;
   - per tab, its subagents: task, type, model, background or not, started, last action,
     and whether it is still running, finished, or went quiet;
-  - the dev-runner run state, when there is one.
+  - the dev-runner run state, when there is one: stories merged / total in %, per wave, the
+    pace (≈ time left), and the stories that look stuck (running, but no live agent on them,
+    or the tab driving the run gone quiet);
+  - the night run, when a bmad:night charter is open: queue items finished / total in %,
+    the item in progress and for how long, the share of the night used, and whether it looks
+    stuck (nothing written for 30+ minutes, or the night's time over but not closed).
 It reads ~/.claude/projects/<project>/ only and never writes. That folder is Claude Code's
 internal format: when it cannot be read, it says so and exits 0.
 
@@ -28,6 +33,9 @@ ROOT = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
 PROJECTS = os.path.join(os.path.expanduser("~"), ".claude", "projects")
 RUNNING_S = 180      # a log written in the last 3 minutes is running
 QUIET_S = 20 * 60    # unfinished but silent for 20 minutes: went quiet
+STALL_S = 10 * 60    # a story "running" with no live agent and no run update for 10 minutes
+NIGHT_IDLE_S = 30 * 60   # an open night with nothing written for 30 minutes
+LONG_ITEM_S = 90 * 60    # one night item in progress for 90 minutes
 
 
 def key(path):
@@ -89,6 +97,12 @@ def agent_info(meta_path, now):
     recs = lines(log)
     mtime = os.path.getmtime(log) if os.path.isfile(log) else os.path.getmtime(meta_path)
     started = next((iso_ts(r.get("timestamp")) for r in recs if r.get("timestamp")), None) or mtime
+    prompt = ""
+    for r in recs[:3]:
+        c = (r.get("message") or {}).get("content")
+        prompt = c if isinstance(c, str) else " ".join(b.get("text", "") for b in c or [] if isinstance(b, dict))
+        if prompt:
+            break
     last_tool, final = "", False
     for r in reversed(recs):
         m = r.get("message") or {}
@@ -107,7 +121,7 @@ def agent_info(meta_path, now):
     return {"id": os.path.basename(log).replace(".jsonl", ""), "task": meta.get("description", ""),
             "type": meta.get("agentType", ""), "model": (meta.get("model") or "").replace("claude-", ""),
             "background": meta.get("requestShape") == "background", "started": started, "last_write": mtime,
-            "last_action": last_tool, "state": state}
+            "last_action": last_tool, "state": state, "prompt": prompt[:400]}
 
 
 def last_ask(recs):
@@ -146,26 +160,159 @@ def sessions(minutes):
     return sorted(out, key=lambda s: -s["last_write"])
 
 
-def dev_run():
+def out_dirs():
+    """The BMAD output folders of this project (config.yaml output_folder)."""
+    seen = []
     for c in [os.path.join(ROOT, "bmad-output", "config.yaml")] + sorted(glob.glob(os.path.join(ROOT, "*", "config.yaml"))):
         try:
             t = open(c, encoding="utf-8").read()
         except OSError:
             continue
         m = re.search(r"^\s*output_folder:\s*['\"]?([^'\"#\s]+)", t, re.M)
-        if not m or "{{" in m.group(1):
-            continue
-        p = os.path.join(ROOT, m.group(1), ".local", "dev-run", "state.json")
+        if m and "{{" not in m.group(1):
+            o = os.path.join(ROOT, m.group(1))
+            if o not in seen:
+                seen.append(o)
+    return seen
+
+
+def local_ts(s):
+    """runner.py writes local "YYYY-MM-DD HH:MM"; also accepts ISO."""
+    try:
+        return datetime.datetime.strptime(str(s)[:16], "%Y-%m-%d %H:%M").timestamp()
+    except ValueError:
+        return iso_ts(str(s))
+
+
+def ago(sec):
+    m = int(sec // 60)
+    return f"{m} min" if m < 90 else f"{m // 60}h{m % 60:02d}"
+
+
+def dev_run():
+    for out in out_dirs():
+        sd = os.path.join(out, ".local", "dev-run")
         try:
-            st = json.load(open(p, encoding="utf-8"))
+            st = json.load(open(os.path.join(sd, "state.json"), encoding="utf-8"))
         except (OSError, ValueError):
-            return None
+            continue
         ss = list(st.get("stories", {}).values())
-        cnt = {}
-        for s in ss:
-            cnt[s.get("status")] = cnt.get(s.get("status"), 0) + 1
-        return {"integration": st.get("integration"), "updated": st.get("updated"), "counts": cnt,
-                "running": [s.get("short") for s in ss if s.get("status") in ("running", "review", "fixing", "resolving")]}
+        cnt, waves = {}, {}
+        for x in ss:
+            cnt[x.get("status")] = cnt.get(x.get("status"), 0) + 1
+            w = waves.setdefault(x.get("wave") or 0, [0, 0])
+            w[1] += 1
+            w[0] += x.get("status") == "merged"
+        total, merged = len(ss), cnt.get("merged", 0)
+        started, updated = local_ts(st.get("started", "")), local_ts(st.get("updated", ""))
+        eta = None
+        if started and merged and merged < total:
+            eta = (time.time() - started) / merged * (total - merged)   # count-based pace
+        lease = None
+        try:
+            le = json.load(open(os.path.join(sd, "lease.json"), encoding="utf-8"))
+            lease = {"session": str(le["session"])[:8], "idle_s": max(0, time.time() - float(le["beat"]))}
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        return {"integration": st.get("integration"), "updated": st.get("updated"), "updated_ts": updated,
+                "counts": cnt, "total": total, "merged": merged,
+                "pct": round(100 * merged / total) if total else None,
+                "waves": [(w, v[0], v[1]) for w, v in sorted(waves.items())], "eta_s": eta, "lease": lease,
+                "running": [x.get("short") for x in ss if x.get("status") in ("running", "review", "fixing", "resolving")]}
+    return None
+
+
+def dev_stalls(dr, agents, now):
+    """Stories dev-runner calls running that no live agent works on, and a quiet driving tab."""
+    out = []
+    for short in dr["running"]:
+        pat = re.compile(r"(?<![\d.])" + re.escape(short or "?") + r"(?![\d])")
+        mine = [a for a in agents if "dev-runner" in (a["type"] or "") and pat.search(a["task"] + " " + a["prompt"])]
+        if any(a["state"] in ("running", "waiting") for a in mine):
+            continue
+        quiet = [a for a in mine if a["state"] == "quiet"]
+        if quiet:
+            out.append(f"{short}: its agent has been silent since {hm(quiet[-1]['last_write'])} (quiet 20+ min)")
+        elif not dr["updated_ts"] or now - dr["updated_ts"] > STALL_S:
+            out.append(f"{short}: marked running, but no agent is working on it"
+                       + (f" (last run update {ago(now - dr['updated_ts'])} ago)" if dr["updated_ts"] else ""))
+    le = dr.get("lease")
+    live_dev = any("dev-runner" in (a["type"] or "") and a["state"] in ("running", "waiting") for a in agents)
+    if dr["running"] and le and le["idle_s"] > QUIET_S and not live_dev:
+        out.append(f"the tab driving the run ({le['session']}) has been idle {ago(le['idle_s'])}")
+    return out
+
+
+def fm(text, k):
+    m = re.search(r"^---\n(.*?)\n---", text, re.S)
+    v = re.search(r"^\s*" + re.escape(k) + r":\s*\"?([^\"\n#]*)\"?", m.group(1), re.M) if m else None
+    return v.group(1).strip() if v else ""
+
+
+TERMINAL = ("done", "forked", "proposed", "parked", "tripwired")
+
+
+def night_run(now):
+    for out in out_dirs():
+        nd = os.path.join(out, "night")
+        try:
+            name = open(os.path.join(nd, ".active"), encoding="utf-8").read().strip()
+            ch = open(os.path.join(nd, name), encoding="utf-8").read()
+        except OSError:
+            continue
+        if fm(ch, "status") != "open":
+            continue
+        opened, ends = float(fm(ch, "opened_epoch") or 0), float(fm(ch, "ends_epoch") or 0)
+        grace = float(fm(ch, "grace_seconds") or 7200)
+        q = re.search(r"^## Queue.*?\n(.*?)(?=^## |\Z)", ch, re.M | re.S)
+        items = re.findall(r"^(\d+)\. \[[ x]\] (.+)$", q.group(1) if q else "", re.M)
+        done, started = set(), {}
+        try:
+            prog = open(os.path.join(nd, "progress.md"), encoding="utf-8").read().splitlines()
+        except OSError:
+            prog = []
+        for line in prog:
+            m = re.match(r"^\s*-?\s*(\d{1,2}):(\d{2})\s*·\s*([a-z]+)[^·]*·\s*(.+?)(?:\s*·.*)?$", line)
+            if not m:
+                continue
+            num = re.match(r"#?(\d+)\b", m.group(4))
+            n = num.group(1) if num else next((i for i, t in items if t.lower()[:30] in m.group(4).lower()
+                                                or m.group(4).lower()[:30] in t.lower()), "")
+            if not n:
+                continue
+            if m.group(3) in TERMINAL:
+                done.add(n)
+                started.pop(n, None)
+            elif m.group(3) == "started":
+                t = datetime.datetime.fromtimestamp(now).replace(hour=int(m.group(1)), minute=int(m.group(2)), second=0)
+                ts = t.timestamp() - (86400 if t.timestamp() > now + 60 else 0)
+                started[n] = ts
+        # last sign of life: the output folder only (progress.md, the planning files, the
+        # night ledgers the hooks append to on a deny or a dialog). Session logs would count
+        # the tab that runs /bmad:status itself.
+        last = os.path.getmtime(os.path.join(nd, name))
+        for base, dirs, files in os.walk(out):
+            dirs[:] = [d for d in dirs if d not in (".local", ".git", "node_modules")]
+            for f in files:
+                try:
+                    last = max(last, os.path.getmtime(os.path.join(base, f)))
+                except OSError:
+                    pass
+        warn = []
+        if ends and now > ends + grace:
+            warn.append("the night's time is over but the charter is still open: send any message in that tab to wake it")
+        elif now - last > NIGHT_IDLE_S:
+            warn.append(f"possibly stuck: nothing written for {ago(now - last)} (the tab may be closed, the machine "
+                        "asleep, a dialog waiting, or the quota out)")
+        for n, ts in started.items():
+            if now - ts > LONG_ITEM_S:
+                warn.append(f"item #{n} has been in progress for {ago(now - ts)}")
+        total = len(items)
+        return {"charter": name, "total": total, "done": len(done & {i for i, _ in items}),
+                "pct": round(100 * len(done & {i for i, _ in items}) / total) if total else None,
+                "in_progress": [(n, now - ts) for n, ts in sorted(started.items())],
+                "time_pct": round(100 * min(1, max(0, (now - opened) / (ends - opened)))) if ends > opened else None,
+                "ends": ends, "last_ts": last, "initiative": fm(ch, "initiative"), "warn": warn}
     return None
 
 
@@ -222,16 +369,21 @@ def main():
         except Exception:  # noqa: BLE001 — a Stop hook must never break the session
             return 0
     minutes = int(sys.argv[sys.argv.index("--minutes") + 1]) if "--minutes" in sys.argv else 120
-    if not os.path.isdir(PROJECTS) or not project_dirs():
-        print("no Claude session logs found for this project (or the log format changed) — nothing to show")
-        return 0
-    ss = sessions(minutes)
-    dr = dev_run()
-    if "--json" in sys.argv:
-        print(json.dumps({"sessions": ss, "dev_run": dr}, ensure_ascii=False, indent=2, default=str))
-        return 0
+    no_logs = not os.path.isdir(PROJECTS) or not project_dirs()
+    ss = [] if no_logs else sessions(minutes)
     now = time.time()
-    print(f"Claude tabs in this project active in the last {minutes} min: {len(ss)}  (now {hm(now)})")
+    agents = [a for s in ss for a in s["agents"]]
+    dr = dev_run()
+    if dr:
+        dr["stalls"] = dev_stalls(dr, agents, now)
+    nr = night_run(now)
+    if "--json" in sys.argv:
+        print(json.dumps({"sessions": ss, "dev_run": dr, "night_run": nr}, ensure_ascii=False, indent=2, default=str))
+        return 0
+    if no_logs:
+        print("no Claude session logs found for this project (or the log format changed): tabs and agents unknown")
+    else:
+        print(f"Claude tabs in this project active in the last {minutes} min: {len(ss)}  (now {hm(now)})")
     for s in ss:
         live = [a for a in s["agents"] if a["state"] in ("running", "waiting")]
         print(f"\n● tab {s['session'][:8]} · {'busy' if s['busy'] else 'idle'} · last write {hm(s['last_write'])}"
@@ -248,8 +400,29 @@ def main():
             print(f"  → {len(live)} still working")
     if dr:
         c = dr["counts"]
-        print(f"\ndev-runner run on {dr['integration']} (updated {dr['updated']}): {c.get('merged', 0)} merged · "
-              f"running {', '.join(dr['running']) or '—'} · {c.get('queued', 0)} queued · {c.get('parked', 0)} parked")
+        failed = c.get("failed", 0) + c.get("test-failed", 0)
+        print(f"\ndev-runner run on {dr['integration']} (updated {dr['updated']}): "
+              f"{dr['merged']}/{dr['total']} stories merged ({dr['pct'] if dr['pct'] is not None else '—'}%) · "
+              f"running {', '.join(dr['running']) or '—'} · {c.get('queued', 0)} queued · {c.get('parked', 0)} parked"
+              + (f" · {failed} failed" if failed else "")
+              + (f" · ≈ {ago(dr['eta_s'])} left at the current pace" if dr["eta_s"] else ""))
+        if len(dr["waves"]) > 1 or (dr["waves"] and dr["waves"][0][0]):
+            print("  waves: " + " · ".join(f"wave {w} {m}/{t}" for w, m, t in dr["waves"]))
+        for w in dr["stalls"]:
+            print(f"  ⚠ looks stuck — {w}")
+        if dr["stalls"]:
+            print("  → open a new tab and run /dev-runner:continue (it picks the run up where it stopped)")
+    if nr:
+        ip = ", ".join(f"#{n} ({ago(t)})" for n, t in nr["in_progress"])
+        print(f"\nnight run ({nr['charter']}): "
+              + (f"queue {nr['done']}/{nr['total']} finished ({nr['pct']}%)" if nr["total"] else "no queue (initiative only)")
+              + (f" · in progress {ip}" if ip else "")
+              + (f" · night {nr['time_pct']}% used, wakes {hm(nr['ends'])}" if nr["time_pct"] is not None else "")
+              + f" · last activity {ago(now - nr['last_ts'])} ago")
+        if nr["total"] and nr["done"] >= nr["total"]:
+            print(f"  queue finished; initiative: {nr['initiative'] or 'queue-only'}")
+        for w in nr["warn"]:
+            print(f"  ⚠ {w}")
     return 0
 
 

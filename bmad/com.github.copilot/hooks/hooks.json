@@ -5,28 +5,28 @@
       {
         "type": "command",
         "command": "bash \"${PLUGIN_ROOT}/hooks/copilot/run.sh\" SessionStart",
-        "timeout": 10
+        "timeout": 35
       }
     ],
     "UserPromptSubmit": [
       {
         "type": "command",
         "command": "bash \"${PLUGIN_ROOT}/hooks/copilot/run.sh\" UserPromptSubmit",
-        "timeout": 20
+        "timeout": 45
       }
     ],
     "PreToolUse": [
       {
         "type": "command",
         "command": "bash \"${PLUGIN_ROOT}/hooks/copilot/run.sh\" PreToolUse",
-        "timeout": 25
+        "timeout": 75
       }
     ],
     "Stop": [
       {
         "type": "command",
         "command": "bash \"${PLUGIN_ROOT}/hooks/copilot/run.sh\" Stop",
-        "timeout": 30
+        "timeout": 55
       }
     ]
   }

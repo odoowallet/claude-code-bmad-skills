@@ -5,13 +5,13 @@
     "url": "https://github.com/aj-geddes"
   },
   "description": "A community marketplace hosting the BMAD Planning & Orchestrator — a Claude Code harness for the BMAD Method by the BMAD Code Organization, focused on planning, roadmapping, and conflict-free parallel orchestration. Also hosts three companions: dev-runner (runs the handed-off stories wave after wave), bmad-cq-gate (decide CQs before coding) and pixi-env (pixi-only environments). (VS Code GitHub Copilot edition)",
-  "version": "0.49.0",
+  "version": "0.50.0",
   "plugins": [
     {
       "name": "bmad",
       "source": "./bmad",
       "description": "A Claude Code planning & orchestration harness for the BMAD Method by the BMAD Code Organization (https://github.com/bmad-code-org/BMAD-METHOD). Facilitates the BMAD planning lifecycle — brainstorm, research, product brief, SPEC, PRD, UX, architecture, epics & stories — then orchestrates conflict-free, dependency-ordered PARALLEL workstreams and hands ready-for-dev stories off to your dev tools. It plans and orchestrates; it never writes the code.",
-      "version": "0.49.0",
+      "version": "0.50.0",
       "category": "planning",
       "keywords": [
         "bmad",
@@ -52,7 +52,7 @@
       "name": "bmad-cq-gate",
       "source": "./bmad-cq-gate",
       "description": "Dev-time companion to bmad: before coding a story, Claude must get the user to decide its Open CQs from a card of options with the AI recommendation (recorded as provisional, never re-confirmed). Injects context on dev prompts and blocks code edits until the CQs are decided.",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "category": "workflow",
       "keywords": [
         "bmad",
@@ -66,7 +66,7 @@
       "name": "pixi-env",
       "source": "./pixi-env",
       "description": "Keep every project runtime (python, node, ...) and tool inside pixi: session context with pixi tasks, a skill for bootstrapping/migrating to pixi.toml, and a PreToolUse guard that blocks pip/uv/poetry/npm -g/nvm/pyenv and bare runtimes outside `pixi run`.",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "category": "development",
       "keywords": [
         "pixi",
