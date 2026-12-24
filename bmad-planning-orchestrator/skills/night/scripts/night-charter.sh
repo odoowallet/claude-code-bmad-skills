@@ -24,7 +24,8 @@
 # PLANNING ONLY. Writes night files inside the output folder; never runs code.
 
 set -u
-. "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/hooks/scripts/lib-night.sh"
+PLUGIN_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+. "$PLUGIN_ROOT/hooks/scripts/lib-night.sh"
 
 sub="${1:-}"; [ $# -gt 0 ] && shift
 ENDS=""; QUEUE=""; INITIATIVE=""; GRACE_MIN=120; PRE="none"; PRE_EPICS=""; PRE_AI="audited"
@@ -129,6 +130,9 @@ print(int(d.timestamp()))' "$ENDS" 2>/dev/null) || {
       echo ""
       echo "> The night uses the same subscription quota as day work. The clock is the only limit."
     } > "$NIGHT_DIR/$FILE"
+    # what is ready-for-dev now: at dawn anything else ready must have come through the gate
+    bash "$PLUGIN_ROOT/scripts/py.sh" "$PLUGIN_ROOT/skills/night/scripts/ready_check.py" snapshot "$ROOT/$OUT" "$NIGHT_DIR/ready-at-sleep.txt" \
+      || echo "WARNING: could not record the ready-for-dev snapshot (night/ready-at-sleep.txt)" >&2
     printf '%s\n' "$FILE" > "$POINTER"
     echo "Night charter OPEN → ${OUT}/night/${FILE}"
     echo "  wake at   : ${ENDS}"

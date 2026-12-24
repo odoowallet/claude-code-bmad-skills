@@ -55,6 +55,26 @@ Tracks BMAD Method **v6.12** (unchanged).
   Stories / Artifact audit; an AI-decided CQ's `Audit: PASS` must cite a decision audit under
   `audit/` whose row for that CQ says PASS. Subagents with `isolation` (worktree / remote) and
   dev-runner agents are denied at night, by the floor and in permission dialogs.
+  A third audit closed the rest: the story audit must be the story's own
+  `audit/ready-<id>-<HHMM>.md` naming the story file; the story must sit inside the output
+  folder (no links); the CQ log comes from `paths.cq_log` (also in `decision-report.py` and the
+  morning report); ranges (`2.1–2.4`) and unreadable Affected values hold the story; a failed
+  write puts sprint-status.yaml and the story back; each decision audit pass gets its own
+  `audit/decisions-<date>-<HHMM>.md`. The floor applies Edit / MultiEdit / Write to the whole
+  file before counting ready-for-dev lines (`hooks/scripts/ready_delta.py`), strips quotes and
+  backslashes before its text checks, never lets a shell write target a story,
+  sprint-status.yaml, handoff, `audit/` or a glob, and write-protects the night ledgers. On
+  Antigravity / Copilot the gate stays shut (a hook there cannot tell the auditor apart).
+- **Backstop at dawn** (`skills/night/scripts/ready_check.py`): the floor reads command text,
+  so it can be outsmarted; the state cannot. At Sleep the charter records which stories are
+  ready-for-dev; the morning report lists, on top, every story ready-for-dev now that was not
+  then and has no READY line from the gate (**READY-FOR-DEV WITHOUT THE GATE**). A night
+  handoff manifest may list only those two sets. A fourth audit also closed: expanded
+  `--status` values, value swaps that keep the count (ready_delta compares per story id and
+  per Status line), `>|` and every `tee` file, shell writes to ledgers / config.yaml, a decoy
+  copy of a story (it must be the only `<id>.*.story.md` in the stories folder), and a CQ
+  audit older than the CQ's last decision. `decision-report.py --out <bare name>` no longer
+  crashes.
   `handoff-manifest.json` may be written only with `+handoff`.
 - **Fixed: `decision-report.py` dated a CQ by its first History line with "decided"**, so a CQ
   re-decided after a Reverse was missing from `--since`; it now takes the last decision line

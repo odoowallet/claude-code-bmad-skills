@@ -74,7 +74,9 @@ Provisional + High → warn the user and require an isolation note in the story 
    `YYYY-MM-DD — auto-decided Open → Provisional (AI) — <why>`. **Nothing is propagated yet**
    (no doc, story or D-ID change): an AI decision reaches the plan only after its audit.
 6. **Audit.** Spawn one `readiness-auditor` (opus) with domain `decision`, the CQ ids decided
-   in this pass, `cq-log.md`, and report path `audit/decisions-<date>.md`. It checks each
+   in this pass, `cq-log.md`, and a report path of its own, `audit/decisions-<date>-<HHMM>.md`
+   (one file per pass and per re-audit, so a later pass never overwrites the rows an earlier
+   `Audit:` field cites); each `Audit:` field cites that exact path. It checks each
    record (checklist in the agent). Per CQ: PASS / CONCERNS → write `Audit:` and go on to
    step 7. FAIL → fix what it names (fill the record, or re-decide when it shows the choice
    breaks the plan) and re-audit those CQs once in delta mode. Still FAIL → status back to

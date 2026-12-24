@@ -238,9 +238,14 @@ def main():
     a = ap.parse_args()
 
     out = find_output(a.output)
-    text = read(os.path.join(out, "cq-log.md"))
+    root = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
+    log = config_value(read(os.path.join(out, "config.yaml")), "paths", "cq_log")
+    log = (log if os.path.isabs(log) else os.path.join(root, log)) if log and "{{" not in log else ""
+    if not log or not os.path.isfile(log):
+        log = os.path.join(out, "cq-log.md")   # paths.cq_log (as bmad:cq writes it) first
+    text = read(log)
     if not text:
-        print(f"No cq-log.md under {out}.", file=sys.stderr)
+        print(f"No cq-log.md ({log}).", file=sys.stderr)
         return 2
     sel = pick(parse(text), a.since, a.by)
 
@@ -256,6 +261,7 @@ def main():
         comm = config_value(read(os.path.join(out, "config.yaml")), "languages", "communication").lower()
         lang = "vi" if comm.startswith(("vi", "tiếng việt", "tieng viet")) else "en"
     path = a.out or os.path.join(out, "reports", f"decisions-{a.since or dt.date.today().isoformat()}.md")
+    path = os.path.abspath(path)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as fh:
         fh.write(render(sel, lang, a.since))

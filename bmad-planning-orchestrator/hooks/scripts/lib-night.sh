@@ -160,6 +160,8 @@ is_night_control() {
   local p; p=$(norm_path "$1")
   case "$p" in
     *"/night/.active"|*"/night/.human-wake"|*"/night/.stop-state"|*"/night/charter-"*|*"/config.yaml") return 0 ;;
+    # the night's ledgers: hooks and night_ready.py append to them, the session may not
+    *"/night/ready-log.md"|*"/night/permission-answers.log"|*"/night/floor-denials.log"|*"/night/ready-at-sleep.txt") return 0 ;;
   esac
   return 1
 }

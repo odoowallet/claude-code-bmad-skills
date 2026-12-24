@@ -128,7 +128,8 @@ Use TodoWrite with these steps.
    when every option would overrule an accepted D-ID or something the user said.
 
    **Pre-approved stories:** when a story is complete, have `readiness-auditor` (opus,
-   domain `stories`) audit it into `audit/` (at night only that subagent may write there),
+   domain `stories`, this story file only) audit it into its own report
+   `audit/ready-<story id>-<HHMM>.md` (at night only that subagent may write under `audit/`),
    then run the gate exactly as given, as a single command:
    `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/night/scripts/night_ready.py" <story> --audit <report>`.
    READY → it set the status (story + sprint-status.yaml). HELD → fix what it lists and
@@ -153,7 +154,9 @@ Triggered by the user's first message (the wake hook says so) or "/wake".
 2. Report (below), then present the queue — **not a transcript**: section 1 first, one
    line per item, each with the action the user takes. Offer to walk through ANSWER
    THESE now (`bmad:cq` Decide) and PICK ONE.
-3. Show section 3c first when the charter pre-approved stories: the ones made ready (the
+3. If the report has **READY-FOR-DEV WITHOUT THE GATE**, show it before anything else: those
+   stories became ready overnight some way the floor missed; offer to set them back to
+   `backlog`. Show section 3c first when the charter pre-approved stories: the ones made ready (the
    user can send any back to `backlog`) and the ones held, with reasons.
    After the user's calls: promote chosen forks into the real artifacts, flip proposed
    D-IDs to `accepted` or supersede them, and only then let stories go `ready-for-dev`

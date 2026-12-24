@@ -60,16 +60,29 @@ at night, so the scope cannot grow. `night_ready.py <story> --audit <report>` is
 | Charter | no open charter, `preapprove` not set, epic not in `preapprove_epics` |
 | Status / risk | not `backlog`; `Risk:` critical, by label or score 12+ (the user approves those plans); no or unreadable `Risk:` line |
 | Sections | Story, Acceptance Criteria (numbered), Dev Notes, Testing, Owned File/Module Scope empty or with `{{…}}`; no owned path |
-| CQs | an unchecked CQ in the story; a CQ the story names that is Open in cq-log.md; any Open CQ whose Affected stories / Where → Stories is blank, `all`, `global`, the story id, `<epic>.x` or `E<epic>`; an AI-decided CQ whose `Audit:` is not PASS or does not cite a report under `audit/` whose row for that CQ says PASS (`audited`), or any AI-decided CQ (`none`) |
-| Audit | the report is not under `audit/` (real path), not a Stories / Artifact audit, verdict not PASS, does not name the story (file name, or `Story <id>` exactly: 1.1 is not 1.10), or is older than the story's last change |
+| CQs | an unchecked CQ in the story; a CQ the story names that is Open in cq-log.md; any Open CQ whose Affected stories / Where → Stories is blank, `all`, `global`, the story id, a range (`2.1–2.4`), `<epic>.x`, `E<epic>` or a value the gate cannot read (the log is `paths.cq_log`, else `<output>/cq-log.md`); an AI-decided CQ whose `Audit:` is not PASS or does not cite a report under `audit/` whose row for that CQ says PASS, written no earlier than the CQ's last decision (`audited`), or any AI-decided CQ (`none`) |
+| Story file | not inside the stories folder (`paths.stories_folder`), a link, or not the only `<id>.*.story.md` there |
+| Audit | the report is not the story's own `audit/ready-<id>-<HHMM>.md` (real path) or does not name the story file, not a Stories / Artifact audit, verdict not PASS, does not name the story (file name, or `Story <id>` exactly: 1.1 is not 1.10), or is older than the story's last change |
 | Checks | `story_size_check.py` says split; `trace_check.py --partial` errors |
 
-Pass → sprint-status.yaml first (if that update fails, the story is held unchanged), then
-`**Status:** ready-for-dev` in the story, one READY line in `night/ready-log.md`. Fail →
+Pass → sprint-status.yaml, then `**Status:** ready-for-dev` in the story (if either step
+fails, both files are put back and the story is held), one READY line in `night/ready-log.md`. Fail →
 nothing changes, one HELD line with the reasons. The floor accepts the gate only in its exact
 form (`bash <plugin>/scripts/py.sh <plugin>/skills/night/scripts/night_ready.py <args>`, one
 line, no shell operators), denies every other way to write `ready-for-dev` (Edit / Write,
-update-status.sh, sed, redirects) and lets read-only looks pass. Audit reports: at night
+update-status.sh, sed, redirects; an Edit / MultiEdit / Write is applied to the whole file and
+the ready-for-dev lines counted before and after) and lets read-only looks pass. Shell writes
+never target a story, sprint-status.yaml, handoff-manifest.json, `audit/` or a glob, and
+quotes / backslashes are removed before the text checks. On Antigravity and Copilot a hook
+cannot tell the auditor from the session, so the gate stays shut there.
+
+**Backstop at dawn.** The floor reads command text, so some trick may still get past it. At
+Sleep `night-charter.sh open` records the stories ready-for-dev at that moment
+(`night/ready-at-sleep.txt`, write-protected). The morning report
+(`ready_check.py verify`) lists every story ready-for-dev now — in its story file or in
+sprint-status.yaml — that was not ready at Sleep and has no READY line from the gate, under
+**READY-FOR-DEV WITHOUT THE GATE**, on top. A night handoff (`+handoff`) is checked the same
+way when it is written: it may list only those two sets, and only as a whole-file Write. Audit reports: at night
 only the `readiness-auditor` subagent may write under `audit/` (the floor reads the hook's
 `agent_type`); the session's own Write there and any shell write there are denied, so a PASS
 the session wrote itself cannot open the gate. With `ready-for-dev+handoff` the floor also lets

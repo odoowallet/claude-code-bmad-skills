@@ -32,6 +32,8 @@ fi
 DATE=$(fm_val "$CH" date)
 REPORT="$NIGHT_DIR/morning-report-${DATE}.md"
 O="$ROOT/$OUT"
+CQLOG=$(cfg_section_val paths cq_log); case "$CQLOG" in ""|*"{{"*) CQLOG="$O/cq-log.md" ;; /*) ;; *) CQLOG="$ROOT/$CQLOG" ;; esac
+[ -f "$CQLOG" ] || CQLOG="$O/cq-log.md"
 
 changed_files() {  # planning files modified after the charter was written
   find "$O" -type f -newer "$CH" ! -path "*/night/*" 2>/dev/null | sed "s#^$ROOT/##" | sort
@@ -64,11 +66,11 @@ changed_files() {  # planning files modified after the charter was written
   echo "## 1. ANSWER THESE (parked decisions)"
   echo ""
   n=0
-  if [ -f "$O/cq-log.md" ]; then
+  if [ -f "$CQLOG" ]; then
     while IFS= read -r l; do echo "- $l"; n=$((n+1)); done < <(awk '
       /<!--/ { c=1 } /-->/ { c=0; next }
       !c && /^## CQ-[0-9]+/ { id=$0; sub(/^## /, "", id) }
-      !c && /^- \*\*Status:\*\*[ \t]*Open/ && id != "" { print id " — cq-log.md"; id="" }' "$O/cq-log.md")
+      !c && /^- \*\*Status:\*\*[ \t]*Open/ && id != "" { print id " — cq-log.md"; id="" }' "$CQLOG")
   fi
   for f in "$NIGHT_DIR"/parked/*.md; do
     [ -f "$f" ] || continue
@@ -104,13 +106,13 @@ changed_files() {  # planning files modified after the charter was written
   echo "## 3b. DECIDED BY AI OVERNIGHT (recorded, nothing to confirm; reverse only if you disagree)"
   echo ""
   m=0
-  if [ -f "$O/cq-log.md" ]; then
+  if [ -f "$CQLOG" ]; then
     while IFS= read -r l; do echo "- $l"; m=$((m+1)); done < <(awk -v since="$DATE" '
       /<!--/ { c=1 } /-->/ { c=0; next }
       !c && /^## CQ-[0-9]+/ { id=$0; sub(/^## /, "", id) }
       !c && /^- [0-9]{4}-[0-9]{2}-[0-9]{2} — auto-decided/ && id != "" {
         d = substr($0, 3, 10); if (d >= since) { why=$0; sub(/^.*\(AI\)[ —-]*/, "", why); print id " — " why; id="" }
-      }' "$O/cq-log.md")
+      }' "$CQLOG")
   fi
   [ "$m" -eq 0 ] && echo "_(none)_"
   if [ "$m" -gt 0 ]; then
@@ -118,6 +120,17 @@ changed_files() {  # planning files modified after the charter was written
       --output "$O" --since "$DATE" --brief 2>/dev/null
   fi
   echo ""
+
+  # backstop: whatever the floor missed, a story that became ready-for-dev tonight without the
+  # gate shows here (snapshot at Sleep + READY lines vs now)
+  bad=$(bash "$PLUGIN_ROOT/scripts/py.sh" "$PLUGIN_ROOT/skills/night/scripts/ready_check.py" verify "$O" "$CH" 2>/dev/null | grep -E '^[0-9]+\.[0-9]+$')
+  if [ -n "$bad" ]; then
+    echo "## ⚠ READY-FOR-DEV WITHOUT THE GATE — set these back to backlog before any dev run"
+    echo ""
+    echo "Not ready-for-dev when the night opened and no READY line from night_ready.py:"
+    printf '%s\n' "$bad" | sed 's/^/- story /'
+    echo ""
+  fi
 
   if [ "$PRE" != none ]; then
     echo "## 3c. READY-FOR-DEV UNDER YOUR PRE-APPROVAL (${PRE}, epics $(fm_val "$CH" preapprove_epics), AI-decided CQs: $(fm_val "$CH" preapprove_ai_cqs))"

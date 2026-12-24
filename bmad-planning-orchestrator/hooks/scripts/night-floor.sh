@@ -49,10 +49,17 @@ in_audit() {
 }
 AGENT=$(printf '%s' "$input" | json_str agent_type)   # set only inside a subagent
 is_auditor() { case "$AGENT" in readiness-auditor|*:readiness-auditor) return 0 ;; esac; return 1; }
-
-count_ready() {  # count status lines that say ready-for-dev in stdin
-  grep -cE '(\*\*Status:\*\*|^[[:space:]-]*status:)[[:space:]]*"?ready-for-dev' 2>/dev/null || true
+# Antigravity / Copilot do not tell a hook which subagent acts, so "only the auditor writes
+# audit/" cannot hold there: the pre-approval gate stays shut on those hosts.
+NONCLAUDE=""; case "${BMAD_HOST:-}" in antigravity|copilot) NONCLAUDE="$BMAD_HOST" ;; esac
+# shell writes at night never target stories, sprint-status, handoff, audit/ or a glob
+shell_target_bad() {  # $1 = a write target (quotes already removed) → prints the reason
+  case "$1" in *[\*\?\[]*) echo "a glob as a write target"; return 0 ;; esac
+  case "$1" in *.story.md|*sprint-status.yaml|*handoff-manifest.json) echo "story / sprint-status / handoff files change only through Edit / Write or night_ready.py"; return 0 ;; esac
+  in_audit "$1" && { echo "audit reports are written only by the readiness-auditor subagent"; return 0; }
+  return 1
 }
+
 
 case "$tool" in
   Edit|Write|MultiEdit|NotebookEdit)
@@ -61,19 +68,25 @@ case "$tool" in
     [ -z "$path" ] && deny "no file path in the edit"
     in_output "$path" || deny "writes outside ${OUT}/ are off-limits at night ($path)"
     is_night_control "$path" && deny "night control files and config.yaml are write-protected while the charter is open ($path)"
-    in_audit "$path" && ! is_auditor && deny "at night only the readiness-auditor subagent (opus) writes under ${OUT}/audit/: spawn it to audit, do not write the report yourself ($path)"
+    in_audit "$path" && [ -z "$NONCLAUDE" ] && ! is_auditor && deny "at night only the readiness-auditor subagent (opus) writes under ${OUT}/audit/: spawn it to audit, do not write the report yourself ($path)"
     case "$path" in *handoff-manifest.json)
-      [ "$PREAPPROVE" = "ready-for-dev+handoff" ] || deny "handoff manifests are emitted in the morning, not at night (the charter does not pre-approve handoff)" ;;
+      [ "$PREAPPROVE" = "ready-for-dev+handoff" ] || deny "handoff manifests are emitted in the morning, not at night (the charter does not pre-approve handoff)"
+      [ "$tool" = "Write" ] || deny "at night write handoff-manifest.json whole (Write), so its story list can be checked"
+      bad=$(printf '%s' "$input" | bash "$PLUGIN_ROOT/scripts/py.sh" "$PLUGIN_ROOT/skills/night/scripts/ready_check.py" manifest "$ROOT/$OUT" "$CHARTER" 2>/dev/null)
+      case $? in
+        0) ;;
+        1) deny "the manifest lists stories that were not ready at Sleep and did not pass night_ready.py: $(printf '%s' "$bad" | tr '\n' ' ')" ;;
+        *) deny "could not read the manifest's story list (ready_check.py)" ;;
+      esac ;;
     esac
-    if [ "$tool" = "Write" ]; then
-      new=$(printf '%s' "$input" | json_str content | count_ready)
-      abs="$path"; is_abs "$abs" || abs="$ROOT/$abs"
-      old=0; [ -f "$abs" ] && old=$(count_ready < "$abs")
-      [ "${new:-0}" -gt "${old:-0}" ] && deny "moving a story to ready-for-dev is a morning (human) gate; with a pre-approval in the charter, only night_ready.py may do it"
-    elif [ "$tool" = "Edit" ]; then
-      new=$(printf '%s' "$input" | json_str new_string | count_ready)
-      old=$(printf '%s' "$input" | json_str old_string | count_ready)
-      [ "${new:-0}" -gt "${old:-0}" ] && deny "moving a story to ready-for-dev is a morning (human) gate; with a pre-approval in the charter, only night_ready.py may do it"
+    if [ "$tool" != "NotebookEdit" ]; then
+      # apply the edit to the whole file and count ready-for-dev status lines before / after
+      printf '%s' "$input" | bash "$PLUGIN_ROOT/scripts/py.sh" "$PLUGIN_ROOT/hooks/scripts/ready_delta.py" "$ROOT" >/dev/null 2>&1
+      case $? in
+        0) ;;
+        1) deny "moving a story to ready-for-dev is a morning (human) gate; with a pre-approval in the charter, only night_ready.py may do it" ;;
+        *) deny "could not check whether this edit sets ready-for-dev (ready_delta.py); edit the file in a simpler way" ;;
+      esac
     fi
     exit 0
     ;;
@@ -95,16 +108,20 @@ case "$tool" in
     }
     is_readonly() { printf '%s' "$cmd" | bash "$PLUGIN_ROOT/scripts/py.sh" "$PLUGIN_ROOT/hooks/scripts/readonly_cmd.py" >/dev/null 2>&1; }
     if is_gate; then
-      :
+      [ -n "$NONCLAUDE" ] && deny "pre-approval needs Claude Code (on $NONCLAUDE a hook cannot tell the auditor from the session); leave the story backlog for the morning"
     elif chk 'night_ready\.py'; then
       deny "run night_ready.py exactly as bmad:night gives it, as a single command"
     else
       # ready-for-dev from the shell (update-status.sh, sed -i, redirects …): only the gate;
       # read-only looks (grep ready-for-dev …) pass
-      chk 'ready-for-dev' && ! is_readonly \
+      dq=$(printf '%s' "$cmd" | tr -d "\"'\\\\")   # 'ready-for-d''ev' and ready\-for-dev count too
+      { chk 'ready-for-dev' || printf '%s' "$dq" | grep -q 'ready-for-dev'; } && ! is_readonly \
         && deny "moving a story to ready-for-dev is a morning (human) gate; with a pre-approval in the charter, only night_ready.py may do it"
+      # a status value built by expansion (ready-for-${X:-dev}, $'\x64') is never a plain word
+      printf '%s' "$dq" | grep -qE -- '--status[=[:space:]]+[^[:space:]]*[$`]' \
+        && deny "update-status.sh takes a literal --status value at night"
       # audit reports come from the readiness-auditor subagent only (Write tool), never the shell
-      chk '(^|[^[:alnum:]_.-])audit[/\\]' && ! is_readonly \
+      { chk '(^|[^[:alnum:]_.-])audit[/\\]' || printf '%s' "$dq" | grep -qE '(^|[^[:alnum:]_.-])audit[/\\]'; } && ! is_readonly \
         && deny "at night audit reports under ${OUT}/audit/ are written only by the readiness-auditor subagent"
     fi
     chk "${S}(sudo|su|doas)[[:space:]]" && deny "privilege escalation"
@@ -130,20 +147,25 @@ case "$tool" in
       chk "($(plugin_root_re)|bmad-planning-orchestrator)[/\\\\](scripts|skills|hooks)[/\\\\]" \
         || deny "only the plugin's own planning scripts may run at night"
     fi
-    # redirects and in-place edits must stay inside the output folder
-    for tgt in $(printf '%s' "$cmd" | grep -oE '(>>?|tee([[:space:]]+-a)?)[[:space:]]*[^[:space:];&|]+' | sed -E 's/^(>>?|tee([[:space:]]+-a)?)[[:space:]]*//'); do
+    # redirects and in-place edits must stay inside the output folder (no glob expansion here)
+    set -f
+    for tgt in $(printf '%s' "$cmd" | grep -oE '>>?\|?[[:space:]]*[^[:space:];&|<>]+' | sed -E 's/^>>?\|?[[:space:]]*//') \
+               $(printf '%s' "$cmd" | grep -oE '(^|[|;&(])[[:space:]]*tee([[:space:]]+[^;&|<>)]+)+' | sed -E 's/^[|;&(]?[[:space:]]*tee//' | tr ' ' '\n' | grep -v '^-' | grep .); do
       case "$tgt" in /dev/null|/dev/stderr|/dev/stdout|'&1'|'&2') continue ;; esac
       tgt=$(printf '%s' "$tgt" | tr -d "\"'")
       in_output "$tgt" || deny "redirect writes outside ${OUT}/ ($tgt)"
       is_night_control "$tgt" && deny "night control files are off-limits"
+      why=$(shell_target_bad "$tgt") && deny "$why ($tgt)"
     done
     if chk "${S}(sed|perl)[[:space:]]+(-[a-zA-Z]+[[:space:]]+)*-[a-zA-Z]*i" || chk "${S}(mv|cp|ln|touch|mkdir|chmod|chown|install|rsync)[[:space:]]"; then
       for tok in $cmd; do
         case "$tok" in -*|'&&'|'||'|';'|'|'|[\"\']s/*|s/*|y/*) continue ;; esac
-        case "$tok" in */*|*.md|*.yaml|*.yml|*.json)
+        case "$tok" in */*|*.md|*.yaml|*.yml|*.json|*[\*\?\[]*)
           t=$(printf '%s' "$tok" | tr -d "\"'")
           case "$t" in *CLAUDE_PLUGIN_ROOT*|*bmad-planning-orchestrator/*) continue ;; esac
-          in_output "$t" || deny "file changes outside ${OUT}/ ($t)" ;;
+          in_output "$t" || deny "file changes outside ${OUT}/ ($t)"
+          is_night_control "$t" && deny "night control files, ledgers and config.yaml are write-protected while the charter is open ($t)"
+          why=$(shell_target_bad "$t") && deny "$why ($t)" ;;
         esac
       done
     fi

@@ -17,12 +17,13 @@ them. Every check must pass:
   4. no Open CQ: none unchecked under ## Clarifications (CQ), none Open in cq-log.md among
      the CQ ids the story names, and none Open in cq-log.md that affects this story (Overview
      "Affected stories" or the block's Where → Stories: blank, all, global, the story id,
-     <epic>.x / E<epic>)
+     a range 2.1–2.4, <epic>.x / E<epic>, or a value it cannot read). The log is
+     paths.cq_log from config.yaml, else <output>/cq-log.md
   5. CQs the AI decided: preapprove_ai_cqs `audited` → each has `Audit: PASS` citing a report
      under audit/ whose row for that CQ says PASS; `none` → any AI-decided CQ holds the story
   6. --audit: a readiness-auditor Stories / Artifact report inside <output>/audit/ with `**Verdict:** PASS`
-     (CONCERNS / FAIL hold it), that names this story (file name, or "Story <id>" exactly),
-     written AFTER the story's last change. At night the floor lets only the
+     (CONCERNS / FAIL hold it), the story's own report audit/ready-<id>-<HHMM>.md that names
+     the story file, written AFTER the story's last change. At night the floor lets only the
      readiness-auditor subagent write under audit/
   7. story_size_check.py passes (no SPLIT) and trace_check.py --partial has no errors
 
@@ -71,6 +72,30 @@ def find_output():
     if m and "{{" not in m.group(1):
         out = os.path.join(root, m.group(1).strip().rstrip("/"))
     return root, out
+
+
+def cfg_val(cfg_text, section, key):
+    m = re.search(r"^" + section + r":\s*\n((?:[ \t]+.*\n?|\s*\n)*)", cfg_text, re.M)
+    k = re.search(r"^[ \t]+" + key + r":\s*['\"]?([^'\"#\n]*)", m.group(1), re.M) if m else None
+    return k.group(1).strip() if k else ""
+
+
+def cq_log_path(root, out):
+    """(path, problem): paths.cq_log from config.yaml first (as bmad:cq writes it), else <out>/cq-log.md."""
+    v = cfg_val(read(os.path.join(out, "config.yaml")), "paths", "cq_log")
+    if v and "{{" not in v:
+        p = v if os.path.isabs(v) else os.path.join(root, v)
+        return (p, "") if os.path.isfile(p) else (p, "paths.cq_log names %s, which does not exist" % v)
+    return os.path.join(out, "cq-log.md"), ""
+
+
+def stories_dir(root, out):
+    v = cfg_val(read(os.path.join(out, "config.yaml")), "paths", "stories_folder")
+    if v and "{{" not in v:
+        p = v if os.path.isabs(v) else os.path.join(root, v)
+        if os.path.isdir(p):
+            return p
+    return os.path.join(out, "stories")
 
 
 def fm(text, key):
@@ -138,7 +163,16 @@ def affects(spec, story_id, epic):
         return True
     if v in ("none", "n/a"):
         return False
-    for t in re.findall(r"epic\s*\d+|e\d+|\d+\.(?:\d+|x|\*)", v):
+    me = [int(x) for x in story_id.split(".")]
+    # ranges: 2.1–2.4, 2.1-2.4, 2.1 to 2.4, 2.1-4
+    for a, b, c, d in re.findall(r"(\d+)\.(\d+)\s*(?:[-–—]|to|đến)\s*(?:(\d+)\.)?(\d+)", v):
+        lo, hi = (int(a), int(b)), (int(c) if c else int(a), int(d))
+        if lo <= tuple(me) <= hi:
+            return True
+    toks = re.findall(r"epic\s*\d+|e\d+|\d+\.(?:\d+|x|\*)", v)
+    if not toks:
+        return True   # a value the parser cannot read (e.g. "the login stories"): hold, to be safe
+    for t in toks:
         t = t.replace(" ", "")
         if t in (story_id, epic + ".x", epic + ".*", "e" + epic, "epic" + epic):
             return True
@@ -163,7 +197,11 @@ def open_cqs_for(cq_text, cqs, story_id, epic):
     return found
 
 
-def decision_audit_problem(cq_id, audit_field, out):
+def mod_decided(cq):
+    return load_cq_parser().decided_on(cq)
+
+
+def decision_audit_problem(cq_id, audit_field, out, decided=""):
     """The Audit field is written by the session; check the auditor's own report it cites."""
     m = re.search(r"((?:[\w./-]*/)?audit/[\w./-]+\.md)", audit_field)
     if not m:
@@ -178,6 +216,9 @@ def decision_audit_problem(cq_id, audit_field, out):
         return "the audit report %s has no row for it" % rel
     if row.group(1) != "PASS":
         return "the audit report %s says %s, not PASS" % (rel, row.group(1))
+    made = dt.datetime.fromtimestamp(os.path.getmtime(p)).strftime("%Y-%m-%d")
+    if decided and made < decided:
+        return "the audit report %s (%s) is older than the CQ's last decision (%s): audit it again" % (rel, made, decided)
     return ""
 
 
@@ -240,7 +281,10 @@ def checks(story_path, audit_path, root, out, ch):
         if re.match(r"^\s*-\s+\[ \]", line):
             held.append("Open CQ in the story: %s" % line.strip()[6:80])
     ids = sorted(set(re.findall(r"\bCQ-\d+\b", text)))
-    cq_text = read(os.path.join(out, "cq-log.md"))
+    cq_path, cq_problem = cq_log_path(root, out)
+    if cq_problem:
+        held.append(cq_problem + ": the CQs cannot be checked")
+    cq_text = read(cq_path)
     parsed = load_cq_parser().parse(cq_text) if cq_text else []
     for i, why in sorted(open_cqs_for(cq_text, parsed, story_id, epic).items()):
         if i not in ids:
@@ -264,7 +308,7 @@ def checks(story_path, audit_path, root, out, ch):
                 elif not f.get("Audit", "").upper().startswith("PASS"):
                     held.append("%s was decided by the AI and its audit is not PASS (%s)" % (i, f.get("Audit") or "not audited"))
                 else:
-                    why = decision_audit_problem(i, f.get("Audit", ""), out)
+                    why = decision_audit_problem(i, f.get("Audit", ""), out, mod_decided(c))
                     if why:
                         held.append("%s: %s" % (i, why))
 
@@ -285,10 +329,11 @@ def checks(story_path, audit_path, root, out, ch):
             v = re.search(r"\*\*Verdict:\*\*\s*(PASS|CONCERNS|FAIL)", atext)
             if not v or v.group(1) != "PASS":
                 held.append("audit verdict is %s, not PASS" % (v.group(1) if v else "missing"))
-            sid_re = re.escape(story_id) + r"(?![\d])"
-            if name not in atext and not re.search(r"(?i)\bstory\s+" + sid_re, atext) \
-                    and not re.search(r"(?<![\d.])" + sid_re + ":", atext):
-                held.append("the audit report does not name this story (%s)" % name)
+            if not re.match(r"^ready-" + re.escape(story_id) + r"(?![\d])[\w.-]*\.md$", os.path.basename(ap)):
+                held.append("the audit report must be this story's own audit, audit/ready-%s-<HHMM>.md "
+                            "(a shared report can mention the story without auditing it)" % story_id)
+            if name not in atext:
+                held.append("the audit report does not name this story file (%s)" % name)
             if os.path.getmtime(ap) < os.path.getmtime(story_path):
                 held.append("the story changed after the audit: audit it again")
 
@@ -312,25 +357,38 @@ def log(out, line):
 
 
 def flip(story_path, out, story_id):
-    """sprint-status.yaml first, then the story. Returns "" or why nothing was changed."""
+    """sprint-status.yaml, then the story; any failure puts both back. Returns "" or why."""
     ss = os.path.join(out, "sprint-status.yaml")
-    if os.path.isfile(ss) and re.search(r"^\s*-?\s*id:\s*['\"]?" + re.escape(story_id) + r"(?:\.[A-Za-z0-9_-]+)?['\"]?\s*(#.*)?$",
-                                        read(ss), re.M):
-        try:
+    story_before = read(story_path)
+    ss_before = read(ss) if os.path.isfile(ss) else None
+    new = re.sub(r"^(\*\*Status:\*\*\s*)`?(backlog|draft)`?", r"\1ready-for-dev", story_before, count=1, flags=re.M)
+    if new == story_before:
+        return "the story's Status line could not be changed"
+
+    def restore():
+        for path, text in ((ss, ss_before), (story_path, story_before)):
+            if text is not None:
+                try:
+                    with open(path, "w", encoding="utf-8") as f:
+                        f.write(text)
+                except OSError:
+                    pass
+
+    try:
+        if ss_before is not None and re.search(r"^\s*-?\s*id:\s*['\"]?" + re.escape(story_id) +
+                                             r"(?:\.[A-Za-z0-9_-]+)?['\"]?\s*(#.*)?$", ss_before, re.M):
             r = subprocess.run([bash_exe(), os.path.join(PLUGIN, "scripts", "update-status.sh"), "story",
                                 "--id", story_id, "--status", "ready-for-dev", "--output", out],
                                capture_output=True, text=True)
             msg = (r.stdout + r.stderr).strip()
-        except OSError as e:
-            return "sprint-status.yaml update could not run (%s)" % e
-        if r.returncode != 0 or "WARNING" in msg or "ERROR" in msg:
-            return "sprint-status.yaml update failed (%s)" % (msg.splitlines() or ["exit %d" % r.returncode])[-1][:120]
-    text = read(story_path)
-    new = re.sub(r"^(\*\*Status:\*\*\s*)`?(backlog|draft)`?", r"\1ready-for-dev", text, count=1, flags=re.M)
-    if new == text:
-        return "the story's Status line could not be changed"
-    with open(story_path, "w", encoding="utf-8") as f:
-        f.write(new)
+            if r.returncode != 0 or "WARNING" in msg or "ERROR" in msg:
+                restore()
+                return "sprint-status.yaml update failed (%s)" % (msg.splitlines() or ["exit %d" % r.returncode])[-1][:120]
+        with open(story_path, "w", encoding="utf-8") as f:
+            f.write(new)
+    except OSError as e:
+        restore()
+        return "could not write (%s); nothing was changed" % e
     return ""
 
 
@@ -346,6 +404,16 @@ def main():
         print("NOT PRE-APPROVED: " + why)
         return 3
     story = a.story if os.path.isabs(a.story) else os.path.join(root, a.story)
+    sdir = stories_dir(root, out)
+    if os.path.islink(story) or not os.path.realpath(story).startswith(os.path.realpath(sdir) + os.sep):
+        print("HELD %s:\n  - the story must be a file inside %s/ (not a link)" % (a.story, os.path.relpath(sdir, root)))
+        return 1
+    m = re.match(r"^(\d+\.\d+)\.", os.path.basename(story))
+    twins = [f for b, _, fs in os.walk(sdir) for f in fs
+             if m and f.endswith(".story.md") and re.match(re.escape(m.group(1)) + r"\.", f)]
+    if len(twins) > 1:
+        print("HELD %s:\n  - %d story files share id %s (%s): only one may exist" % (a.story, len(twins), m.group(1), ", ".join(sorted(twins))))
+        return 1
     held, sid = checks(story, a.audit and (a.audit if os.path.isabs(a.audit) else os.path.join(root, a.audit)), root, out, ch)
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     rel = os.path.relpath(story, root)
