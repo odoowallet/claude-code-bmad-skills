@@ -28,6 +28,22 @@ Allowed exception: read-only GitHub CLI for CI results — `gh run list|view`,
   interpreter code; running any script that is not this plugin's own; redirects, `tee`,
   `sed -i`, `mv`/`cp`/`ln`/`touch`/`mkdir`/`chmod` that touch paths outside the output folder.
 - Read-only commands (`ls`, `cat`, `grep`, `find`, `git log/diff/show/status`) pass.
+- AskUserQuestion: nobody can answer at night; decide through the Night Ladder or park.
+
+**Permission dialogs** (`night-permission.sh`, PermissionRequest). A dialog nobody answers
+would hang the night, so while the charter is open each one gets an answer at once:
+
+| Tool | Answer |
+|---|---|
+| Edit / Write / MultiEdit / NotebookEdit inside the output folder (not control files / config.yaml) | allow |
+| WebSearch, WebFetch (URL logged) | allow; deny with `night.allow_web: false` |
+| Agent / Task, TodoWrite, Skill | allow |
+| Bash that `auto-allow.sh` did not approve, MCP tools, reads outside the project, anything else | deny, with "use a planning way or park it; do not retry" |
+
+The session goes on after a deny (no interrupt). Each answer goes to
+`night/permission-answers.log` and the morning ledger. Deny / ask rules in settings still win
+over an allow. Claude Code runs plugin hooks in the CLI and in the VS Code extension; run the preflight anyway, since a
+tool the hook denies is a queue item that does not get done.
 
 It is a **guardrail, not a sandbox**: a determined indirect escape is possible. Its job
 is to make the honest path the only easy one and to log every attempt.

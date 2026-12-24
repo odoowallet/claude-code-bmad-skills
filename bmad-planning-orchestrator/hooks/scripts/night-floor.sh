@@ -9,6 +9,7 @@
 #   - Bash: no git writes, no deletes, no installs, no builds / tests / deploys, no
 #     arbitrary interpreters, no redirects or file moves outside the output folder.
 #     Plugin scripts under the plugin root may run (they only write planning files).
+#   - AskUserQuestion: denied (nobody is there to answer; the Night Ladder decides or parks).
 # A blocked call exits 2 with the reason (Claude sees it) and is logged to
 # <output>/night/floor-denials.log for the morning report.
 #
@@ -105,6 +106,10 @@ case "$tool" in
       done
     fi
     exit 0
+    ;;
+  AskUserQuestion)
+    # nobody is at the keyboard: a question dialog would wait until morning
+    deny "nobody is here to answer a question at night; apply the Night Ladder (decide via bmad:cq Auto-decide, fork, propose, or park the item) and go on"
     ;;
   PowerShell)
     # Windows: the rules above read bash syntax, so PowerShell is not checked; fail closed.

@@ -26,6 +26,15 @@ Tracks BMAD Method **v6.12** (unchanged).
   `reports/decisions-<date>.md` grouped epic → feature, with CHECK THESE FACTS, AUDIT NOT
   PASSED and RECORD GAPS on top, in English or Vietnamese (`languages.communication`);
   `--check` lists record gaps, `--brief` prints bullets for the morning report.
+- **No dialog waits for a human at night** (`hooks/scripts/night-permission.sh`, a new
+  `PermissionRequest` hook, dormant unless a charter is open): every permission dialog is
+  answered at once. Allowed: planning edits inside the output folder (not control files /
+  config.yaml), WebSearch / WebFetch (`night.allow_web: false` to deny), Agent / Task,
+  TodoWrite, Skill. Denied, with "use a planning way or park it, do not retry": Bash the
+  auto-allow hook did not approve, MCP tools, anything else. The session goes on after a deny.
+  Each answer is logged to `night/permission-answers.log` and listed in the morning ledger.
+- **The night floor denies `AskUserQuestion`**: nobody is there to answer, so the Night
+  Ladder decides or parks instead of a question waiting until morning.
 - **`bmad:night`**: with `all`, rungs 1–3 of the Night Ladder become decide + record (no A/B
   forks, no proposed D-IDs, no parked briefs except against an accepted decision). The morning
   report links the decision report and lists the facts to check and the audits not passed.

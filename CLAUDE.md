@@ -42,7 +42,8 @@ bmad-planning-orchestrator/
 ├── skills/<skill>/SKILL.md              # 37 auto-discovered, model-invoked skills (+ REFERENCE.md, scripts/, templates/)
 ├── agents/*.md                          # planning subagents (story-author, epic-scoper, readiness-auditor)
 ├── hooks/hooks.json + scripts/          # SessionStart context, Stop nudge, PreCompact brain flush,
-│                                        #   bmad:night floor/wake/continue (dormant unless a charter is open),
+│                                        #   bmad:night floor/wake/continue + PermissionRequest answer
+│                                        #   (dormant unless a charter is open),
 │                                        #   publish guard, auto-allow (approves only safe planning actions +
 │                                        #   read-only inspection chains, readonly_cmd.py)
 ├── scripts/*                            # SHARED utils referenced by skills via ${CLAUDE_PLUGIN_ROOT}

@@ -53,8 +53,13 @@ mechanically; this skill enforces the rest by rule:
 | `parked/<slug>.md` | Rung-3 briefs (≤10 lines each). |
 | `morning-report-<date>.md` | The ranked morning queue. |
 | `floor-denials.log` | Every call the floor blocked (reported in the morning). |
+| `permission-answers.log` | Every permission dialog the night answered for the user (allow / deny, tool, target). |
 
-Hooks (in the plugin, dormant unless a charter is open): `night-floor.sh` (PreToolUse),
+Hooks (in the plugin, dormant unless a charter is open): `night-floor.sh` (PreToolUse;
+also denies AskUserQuestion, since nobody is there to answer), `night-permission.sh`
+(PermissionRequest — answers every permission dialog at once so none waits for a human:
+allows planning edits inside the output folder, WebSearch / WebFetch, Agent, TodoWrite, Skill;
+denies the rest with "park it, go on"),
 `night-wake.sh` (UserPromptSubmit — a user prompt lifts the floor), `night-continue.sh`
 (Stop — keeps the session on the queue; lets it stop after two stops with no new planning
 state), `pre-compact.sh` (keeps the brain and charter through compaction).

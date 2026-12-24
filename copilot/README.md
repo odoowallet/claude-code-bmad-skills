@@ -31,7 +31,7 @@ git push origin copilot                                          # publish (your
 | `${CLAUDE_PLUGIN_ROOT}` in Markdown | `${CLAUDE_PLUGIN_ROOT:-$HOME/.copilot/plugins/<plugin>}`; the SessionStart note gives the real folder when it differs |
 | `bmad:prd`, `dev-runner:developer` in Markdown | `bmad-prd`, `dev-runner-developer` |
 | hooks `SessionStart` / `UserPromptSubmit` / `PreToolUse` / `PostToolUse` / `Stop` | `com.github.copilot/hooks/hooks.json` (`version: 1`) invoking `hooks/copilot/run.sh <Event>` |
-| hook `PreCompact`, dev-runner `context_watch.py` | dropped (no equivalent) |
+| hook `PreCompact`, hook `PermissionRequest` (night dialog answers), dev-runner `context_watch.py` | dropped (no equivalent) |
 | hook PreToolUse tool names (`run_in_terminal`, `create_file`, `replace_string_in_file`, …) | mapped to Claude Code tool names (`Bash`, `Write`, `Edit`, …) before calling original hook scripts |
 | hook Stop `{"decision":"block"}` | `{"hookSpecificOutput":{"hookEventName":"Stop","decision":"block","reason":...}}` |
 

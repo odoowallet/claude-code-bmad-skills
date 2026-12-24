@@ -13,7 +13,7 @@
 #                    + the decision report (reports/decisions-<date>.md), facts to check, audits not passed
 #   4 PROPOSALS      open R-records (advisory-log.md)
 #   5 PARKED / TRIPWIRED   charter queue items not done
-#   6 NIGHT LEDGER   files changed overnight + floor denials
+#   6 NIGHT LEDGER   files changed overnight + floor denials + permission dialogs answered
 # bmad:night adds a short dawn narrative on top. Never decides anything.
 #
 # PLANNING ONLY. Reads planning files; writes one report file.
@@ -141,6 +141,14 @@ changed_files() {  # planning files modified after the charter was written
   echo ""
   if [ -s "$NIGHT_DIR/floor-denials.log" ]; then
     awk -F'\t' -v since="$(fm_val "$CH" opened_at)" '$1 >= since { printf "- %s · %s · %s\n", $1, $2, $3 }' "$NIGHT_DIR/floor-denials.log"
+  else
+    echo "_(none)_"
+  fi
+  echo ""
+  echo "**Permission dialogs answered for you** (night-permission.sh; a denied one may need you):"
+  echo ""
+  if [ -s "$NIGHT_DIR/permission-answers.log" ]; then
+    awk -F'\t' -v since="$(fm_val "$CH" opened_at)" '$1 >= since { printf "- %s · %s · %s · %s\n", $1, $2, $3, $4 }' "$NIGHT_DIR/permission-answers.log"
   else
     echo "_(none)_"
   fi

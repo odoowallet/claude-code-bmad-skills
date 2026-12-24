@@ -270,6 +270,7 @@ night:
   enabled: false
   initiative: "queue-only"   # queue-only | planning (when the queue runs out, pick planning work:
                              #   audits, elicitation, claim decay, CQ/advisory reviews)
+  allow_web: true            # at night, answer WebSearch / WebFetch permission dialogs with allow (false = deny)
 
 # Delivery is COUNT-BASED: track stories remaining / completion rate.
 # No story points, no velocity, no burndown.

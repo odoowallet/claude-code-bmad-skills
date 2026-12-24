@@ -76,6 +76,7 @@ Chọn nhanh:
   | Một chiều, rủi ro cao (bảo mật, dữ liệu, chi phí) hoặc trái quyết định đã chốt | **Gác lại**: tạo CQ và một tóm tắt ≤10 dòng trong `night/parked/` |
 
 - Với `cq.preflight: all`, bảng trên gộp lại thành **chọn luôn và ghi hồ sơ**: mỗi lựa chọn chiến lược thành một CQ ghi rõ epic, story, tính năng, luồng, tình huống, các phương án (ưu, khuyết điểm), vì sao chọn, rủi ro nếu sai. AI chọn ngay rồi làm tiếp, không viết hai phương án, không gác lại. Opus audit từng đợt; chỉ khi mọi phương án đều trái quyết định đã chốt của bạn thì mới gác. Sáng ra đọc `bmad-output/reports/decisions-<ngày>.md`.
+- **Không hộp thoại nào phải chờ người.** Khi đêm đang mở, mỗi hộp xin quyền được trả lời ngay: sửa file trong `bmad-output/`, tìm và đọc web, gọi agent thì cho phép; lệnh shell lạ, MCP tool và mọi thứ khác thì từ chối, kèm lời nhắn "gác việc này lại, làm việc khác". Claude cũng không được hỏi bạn (`AskUserQuestion` bị chặn) mà phải tự quyết theo thang đêm hoặc gác lại. Mọi câu trả lời được ghi vào `night/permission-answers.log` và hiện trong NIGHT LEDGER buổi sáng. Không muốn cho đọc web ban đêm thì đặt `night.allow_web: false`.
 - Soát tài liệu tối đa **2 lần** cho mỗi tài liệu (lần 2 chỉ soát mục còn mở). Chỉ còn lưu ý (CONCERNS) thì để sáng.
 - Không có việc nào đáng làm nữa thì **dừng là đúng**: hai lần dừng liên tiếp không có tiến triển thì đêm tự dừng. Một việc thử ~3 lần không ra kết quả thì bị gác kèm lý do.
 - 30 phút cuối: viết báo cáo buổi sáng, rồi dừng.
