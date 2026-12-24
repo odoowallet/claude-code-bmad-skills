@@ -197,7 +197,7 @@ Kết quả trong `bmad-output/`: `evidence/tours/guide.html` (hướng dẫn vi
 Không có tiến trình điều phối chạy ngầm. **Chính tab bạn đang mở là người điều phối.** Nó gọi agent con (viết story, soát, code, review…), mỗi agent một việc, rồi gom kết quả.
 
 - Trước khi gọi agent, tab nói một dòng: mấy agent, việc gì, có chạy nền không. Mỗi agent xong thì báo một dòng.
-- **`bmad:status`** (tab nào cũng được) cho xem từng tab và từng agent: việc gì, model, thao tác cuối, còn chạy hay đã xong.
+- **`bmad:status`** (tab nào cũng được) cho xem từng tab và từng agent: việc gì, model, thao tác cuối, còn chạy hay đã xong; tiến độ % của dev run và của chạy đêm; và báo ⚠ kèm cách xử lý khi có gì đó có vẻ bị treo.
 - VS Code (Claude Code): mỗi agent là một dòng thu gọn trong tab đã gọi nó. Antigravity / Copilot: agent con hiện trong khung chat của host; host không chạy song song được thì agent chạy lần lượt, kết quả như nhau.
 
 ## 8. Mười ba quy tắc chung

@@ -165,7 +165,10 @@ Blocked tonight: <items parked with it>
 ## 6. Progress file
 
 `night/progress.md` (append-only during the night): one line per event —
-`HH:MM · started | done | forked | proposed D-NNN | parked CQ-NNN | tripwired · <item> · <pointer>`.
+`HH:MM · started | done | forked | proposed D-NNN | parked CQ-NNN | tripwired · #<n> <item> · <pointer>`,
+where `#<n>` is the item's number in the charter queue (initiative items: `#i<n>`). `bmad:status`
+counts the queue items with a finishing event (done, forked, proposed, parked, tripwired) for
+the night's %, and flags an item `started` 90+ minutes ago with no finishing event.
 The morning report's section 5 is reconciled against it at dawn.
 
 ## 7. Limits

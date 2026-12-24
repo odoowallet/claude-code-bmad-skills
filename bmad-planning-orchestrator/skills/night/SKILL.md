@@ -107,7 +107,8 @@ Use TodoWrite with these steps.
    (`bmad:epics-and-stories`, `bmad:readiness-check`, `bmad:elicit`, `bmad:research`,
    `bmad:threat-model`, `bmad:retrospective`, `bmad:consolidate` Scan / Verify, …), fanning out subagents for independent
    items. The charter is write-protected at night: log each start / finish / fork / park
-   as one line in `night/progress.md` (format in REFERENCE.md §6). Apply the **Night
+   as one line in `night/progress.md`, starting the item with its queue number `#<n>`
+   (format in REFERENCE.md §6; `bmad:status` reads it for the night's %). Apply the **Night
    Ladder** to every decision:
 
    | Decision | Night action |

@@ -65,6 +65,15 @@ Tracks BMAD Method **v6.12** (unchanged).
   backslashes before its text checks, never lets a shell write target a story,
   sprint-status.yaml, handoff, `audit/` or a glob, and write-protects the night ledgers. On
   Antigravity / Copilot the gate stays shut (a hook there cannot tell the auditor apart).
+- **`bmad:status` shows progress in % and what looks stuck** (`scripts/activity.py`): the dev
+  run as stories merged / total (%), per wave, and ≈ time left at the current pace
+  (count-based); the night run as queue items finished / total (%) from `night/progress.md`
+  (items now carry their queue number, `#<n>`), the item in progress, the share of the night
+  used. ⚠ lines: a story marked running with no live dev-runner agent on it (matched by story
+  id in the agent's task or brief), the tab driving the run idle 20+ min with no agent alive,
+  a night with nothing written for 30+ min, one night item 90+ min, a night past its time but
+  still open. `--json` carries both. Each ⚠ says what to do (`/dev-runner:continue`, go back
+  to the night's tab).
 - **Backstop at dawn** (`skills/night/scripts/ready_check.py`): the floor reads command text,
   so it can be outsmarted; the state cannot. At Sleep the charter records which stories are
   ready-for-dev; the morning report lists, on top, every story ready-for-dev now that was not

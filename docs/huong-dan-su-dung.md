@@ -722,7 +722,7 @@ Plugin không tự dán và không tự chạy. Nó chỉ soạn sẵn câu lệ
 
 | Lệnh | Dùng khi |
 |---|---|
-| `/bmad:status` | Không biết có gì đang chạy: liệt kê tab, agent, việc, thao tác cuối, còn chạy hay đã xong. Chỉ đọc, gõ ở tab nào cũng được |
+| `/bmad:status` | Không biết có gì đang chạy: liệt kê tab, agent, việc, thao tác cuối, còn chạy hay đã xong. Có tiến độ %: dev run (story đã merge / tổng, theo wave, ước thời gian còn lại) và chạy đêm (việc trong hàng đợi đã xong / tổng, đã dùng bao nhiêu % thời gian đêm). Báo ⚠ khi có dấu hiệu treo: story ghi là đang chạy mà không agent nào làm, tab điều khiển im lặng 20+ phút, đêm 30+ phút không ghi gì, một việc chạy 90+ phút, hết giờ mà đêm chưa đóng. Chỉ đọc, gõ ở tab nào cũng được |
 | `/dev-runner:continue` | Bị ngắt (đóng tab, máy ngủ, hết quota), đã trả lời story bị gác, hoặc muốn làm bước ghi trên thẻ dừng. Story đã merge được bỏ qua |
 | `/dev-runner:finish` | Đi từ báo cáo tới PR (và tới khi merge với `finish: merged`) |
 | `/dev-runner:status` | Xem tiến độ: story, bản sửa, kết quả đồng bộ `main` |
