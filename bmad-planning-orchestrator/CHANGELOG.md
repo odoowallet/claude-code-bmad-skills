@@ -35,6 +35,18 @@ Tracks BMAD Method **v6.12** (unchanged).
   Each answer is logged to `night/permission-answers.log` and listed in the morning ledger.
 - **The night floor denies `AskUserQuestion`**: nobody is there to answer, so the Night
   Ladder decides or parks instead of a question waiting until morning.
+- **Pre-approved ready-for-dev overnight**: at Sleep the user may pre-approve
+  (`night-charter.sh open --preapprove ready-for-dev|ready-for-dev+handoff --preapprove-epics
+  "3,4"|all --preapprove-ai-cqs audited|none`; default none). The new gate
+  `skills/night/scripts/night_ready.py <story> --audit <report>` is then the only way a story
+  becomes ready-for-dev at night: backlog, Risk not critical, sections filled, no Open CQ,
+  AI-decided CQs audited PASS, a readiness-auditor PASS report newer than the story, size and
+  trace checks clean. READY / HELD lines go to `night/ready-log.md` and morning section 3c.
+- **Floor hole closed**: ready-for-dev written from the shell (`update-status.sh … ready-for-dev`,
+  `sed -i`, redirects) was not caught at night; now only `night_ready.py` may do it, and
+  read-only looks pass. `handoff-manifest.json` may be written only with `+handoff`.
+- **Fixed: `update-status.sh story` dropped the indent of the `status:` line** in
+  sprint-status.yaml, which broke the YAML; it now keeps the indent.
 - **`bmad:night`**: with `all`, rungs 1–3 of the Night Ladder become decide + record (no A/B
   forks, no proposed D-IDs, no parked briefs except against an accepted decision). The morning
   report links the decision report and lists the facts to check and the audits not passed.

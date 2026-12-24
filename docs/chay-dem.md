@@ -61,6 +61,7 @@ Chọn nhanh:
    - chốt tạm các câu hỏi mở (`cq.preflight: auto`), và **hỏi ngay bây giờ** những câu chỉ bạn trả lời được (sự thật nghiệp vụ, mâu thuẫn với quyết định đã chốt). Câu nào bạn không trả lời thì việc phụ thuộc vào nó bị gác, không làm cả đêm bị kẹt;
    - kiểm tra quyền, nhắc bạn bật chế độ đúng;
    - mở charter, tức hợp đồng của đêm: giờ dậy, hàng việc, sàn an toàn. Rồi bắt đầu.
+   - hỏi bạn có **duyệt trước** không (mặc định: không). Nếu có: những story đủ mọi tiêu chí được lên `ready-for-dev` ngay trong đêm, để sáng ra chạy dev được luôn. Bạn chỉ chọn phạm vi: epic nào (`3,4` hoặc `all`), có viết luôn handoff manifest không, có chấp nhận các CQ do AI chọn (đã qua audit) không. Tiêu chí thì cố định: story đang `backlog`, Risk không phải `critical`, đủ các mục, không còn CQ Open, opus audit story ra PASS sau lần sửa cuối, kiểm tra kích thước và truy vết sạch. Charter bị khoá cả đêm nên AI không nới được phạm vi;
 3. Đi ngủ. Không gõ gì nữa.
 
 ### Trong đêm
@@ -87,6 +88,7 @@ Chọn nhanh:
    - **ANSWER THESE**: câu hỏi chỉ bạn trả lời được;
    - **PICK ONE**: chọn A hay B;
    - **APPROVE THESE**: đề xuất chờ duyệt;
+   - **READY-FOR-DEV UNDER YOUR PRE-APPROVAL** (khi có duyệt trước): story nào đã lên `ready-for-dev`, story nào bị giữ lại và vì sao (`night/ready-log.md`). Không ưng story nào thì đưa nó về `backlog` trước khi chạy dev;
    - **DECIDED BY AI OVERNIGHT**: các chốt tạm (không cần xác nhận lại; muốn đổi thì Reverse), kèm đường dẫn báo cáo quyết định, các sự thật cần bạn kiểm tra và các quyết định chưa qua audit;
    - **PARKED / TRIPWIRED**: việc bị gác và vì sao.
 2. Trả lời từng mục. Sau đó Claude đưa phương án đã chọn vào tài liệu thật, chuyển đề xuất thành quyết định, chạy kiểm tra truy vết và **chỉ lúc đó** mới cho story lên `ready-for-dev`.

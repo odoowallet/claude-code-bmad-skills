@@ -35,6 +35,9 @@ deny() {
   exit 2
 }
 
+PLUGIN_ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+PREAPPROVE=""; [ -f "$CHARTER" ] && PREAPPROVE=$(fm_val "$CHARTER" preapprove)
+
 count_ready() {  # count status lines that say ready-for-dev in stdin
   grep -cE '(\*\*Status:\*\*|^[[:space:]-]*status:)[[:space:]]*"?ready-for-dev' 2>/dev/null || true
 }
@@ -46,16 +49,18 @@ case "$tool" in
     [ -z "$path" ] && deny "no file path in the edit"
     in_output "$path" || deny "writes outside ${OUT}/ are off-limits at night ($path)"
     is_night_control "$path" && deny "night control files and config.yaml are write-protected while the charter is open ($path)"
-    case "$path" in *handoff-manifest.json) deny "handoff manifests are emitted in the morning, not at night" ;; esac
+    case "$path" in *handoff-manifest.json)
+      [ "$PREAPPROVE" = "ready-for-dev+handoff" ] || deny "handoff manifests are emitted in the morning, not at night (the charter does not pre-approve handoff)" ;;
+    esac
     if [ "$tool" = "Write" ]; then
       new=$(printf '%s' "$input" | json_str content | count_ready)
       abs="$path"; is_abs "$abs" || abs="$ROOT/$abs"
       old=0; [ -f "$abs" ] && old=$(count_ready < "$abs")
-      [ "${new:-0}" -gt "${old:-0}" ] && deny "moving a story to ready-for-dev is a morning (human) gate"
+      [ "${new:-0}" -gt "${old:-0}" ] && deny "moving a story to ready-for-dev is a morning (human) gate; with a pre-approval in the charter, only night_ready.py may do it"
     elif [ "$tool" = "Edit" ]; then
       new=$(printf '%s' "$input" | json_str new_string | count_ready)
       old=$(printf '%s' "$input" | json_str old_string | count_ready)
-      [ "${new:-0}" -gt "${old:-0}" ] && deny "moving a story to ready-for-dev is a morning (human) gate"
+      [ "${new:-0}" -gt "${old:-0}" ] && deny "moving a story to ready-for-dev is a morning (human) gate; with a pre-approval in the charter, only night_ready.py may do it"
     fi
     exit 0
     ;;
@@ -66,6 +71,15 @@ case "$tool" in
     chk() { printf '%s' "$cmd" | grep -qE "$1"; }
 
     chk 'night/(\.active|\.human-wake|\.stop-state|charter-)' && deny "night control files are off-limits"
+    # ready-for-dev from the shell (update-status.sh, sed -i, redirects …): only the pre-approval
+    # gate night_ready.py, as a single command; read-only looks (grep ready-for-dev …) pass
+    if chk 'ready-for-dev'; then
+      if chk "night_ready\.py"; then
+        chk '[;&|`<>]|\$\(' && deny "run night_ready.py as a single command"
+      elif ! printf '%s' "$cmd" | bash "$PLUGIN_ROOT/scripts/py.sh" "$PLUGIN_ROOT/hooks/scripts/readonly_cmd.py" >/dev/null 2>&1; then
+        deny "moving a story to ready-for-dev is a morning (human) gate; with a pre-approval in the charter, only night_ready.py may do it"
+      fi
+    fi
     chk "${S}(sudo|su|doas)[[:space:]]" && deny "privilege escalation"
     chk "${S}git([[:space:]]+-[cC][[:space:]]+[^[:space:]]+)*[[:space:]]+(push|pull|merge|rebase|reset|commit|tag|cherry-pick|revert|am|apply|checkout|switch|restore|clean|stash|rm|mv|worktree|branch[[:space:]]+-[dDmM]|filter-branch|gc|prune|update-ref|config)" \
       && deny "git write operations wait for the morning (read-only git is fine)"

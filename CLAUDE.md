@@ -124,7 +124,8 @@ bmad-planning-orchestrator/
   install is `pixi add <pkg>` in the project (`--pypi` only if not on conda-forge), and
   commands run as `pixi run …`. Never pip, uv, npm -g, brew, apt or a separate install.
 - **Night mode is still planning.** `bmad:night` + its hooks must never allow code,
-  tests, builds, git writes, `ready-for-dev`, or deciding for the user overnight beyond what
+  tests, builds, git writes, `ready-for-dev` (except stories the user pre-approved in the
+  charter at Sleep, through the `night_ready.py` gate only), or deciding for the user overnight beyond what
   `cq.preflight` delegates (`auto`: Provisional calls short of a floor; `all`: every call, recorded
   and audited). Confirm / Reverse never happen at night.
 - **Two surfaces: CLI and the VS Code extension.** Any user-facing "how to start / switch /

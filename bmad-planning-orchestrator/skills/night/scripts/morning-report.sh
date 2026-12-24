@@ -11,6 +11,7 @@
 #   3 APPROVE THESE  proposed D-IDs, stories drafted
 #   3b DECIDED BY AI OVERNIGHT  CQs auto-decided Provisionally (a record; nothing to confirm),
 #                    + the decision report (reports/decisions-<date>.md), facts to check, audits not passed
+#   3c READY-FOR-DEV UNDER YOUR PRE-APPROVAL  night/ready-log.md (only with a charter preapprove)
 #   4 PROPOSALS      open R-records (advisory-log.md)
 #   5 PARKED / TRIPWIRED   charter queue items not done
 #   6 NIGHT LEDGER   files changed overnight + floor denials + permission dialogs answered
@@ -41,8 +42,14 @@ changed_files() {  # planning files modified after the charter was written
   echo ""
   echo "Charter: \`${CH#$ROOT/}\` · wake set for $(fm_val "$CH" ends) · initiative $(fm_val "$CH" initiative)"
   echo ""
-  echo "Work top-down: stopping after section 1 still captures most of the value. Nothing below was"
-  echo "made ready-for-dev or handed off — each item needs your call."
+  PRE=$(fm_val "$CH" preapprove); PRE=${PRE:-none}
+  if [ "$PRE" = none ]; then
+    echo "Work top-down: stopping after section 1 still captures most of the value. Nothing below was"
+    echo "made ready-for-dev or handed off — each item needs your call."
+  else
+    echo "Work top-down: stopping after section 1 still captures most of the value. Stories became"
+    echo "ready-for-dev only under the pre-approval you set at Sleep (section 3c); everything else needs your call."
+  fi
   echo ""
   echo "<!-- DAWN NARRATIVE: bmad:night writes ≤5 sentences here + the one item it most believes in. -->"
   echo ""
@@ -111,6 +118,19 @@ changed_files() {  # planning files modified after the charter was written
       --output "$O" --since "$DATE" --brief 2>/dev/null
   fi
   echo ""
+
+  if [ "$PRE" != none ]; then
+    echo "## 3c. READY-FOR-DEV UNDER YOUR PRE-APPROVAL (${PRE}, epics $(fm_val "$CH" preapprove_epics), AI-decided CQs: $(fm_val "$CH" preapprove_ai_cqs))"
+    echo ""
+    if [ -s "$NIGHT_DIR/ready-log.md" ]; then
+      awk -v since="$(fm_val "$CH" opened_at)" '/^- [0-9]{4}-/ { t = substr($0, 3, 20); if (t >= since) print }' "$NIGHT_DIR/ready-log.md"
+    else
+      echo "_(none: no story passed every check)_"
+    fi
+    echo ""
+    echo "Reverse one with \`bmad:epics-and-stories\` Update (status back to backlog) before the dev run picks it up."
+    echo ""
+  fi
 
   echo "## 4. PROPOSALS (open recommendations)"
   echo ""

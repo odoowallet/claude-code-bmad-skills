@@ -48,6 +48,26 @@ tool the hook denies is a queue item that does not get done.
 It is a **guardrail, not a sandbox**: a determined indirect escape is possible. Its job
 is to make the honest path the only easy one and to log every attempt.
 
+## 2b. Pre-approval (ready-for-dev overnight)
+
+The user decides in advance, at Sleep, with the charter flags. The charter is write-protected
+at night, so the scope cannot grow. `night_ready.py <story> --audit <report>` is the only path:
+
+| Check | Holds the story when |
+|---|---|
+| Charter | no open charter, `preapprove` not set, epic not in `preapprove_epics` |
+| Status / risk | not `backlog`; `Risk:` critical (the user approves those plans) |
+| Sections | Story, Acceptance Criteria (numbered), Dev Notes, Testing, Owned File/Module Scope empty or with `{{…}}`; no owned path |
+| CQs | an unchecked CQ in the story or Open in cq-log.md; an AI-decided CQ without `Audit: PASS` (`audited`) or any AI-decided CQ (`none`) |
+| Audit | the report is not under `audit/`, verdict not PASS, does not name the story, or is older than the story's last change |
+| Checks | `story_size_check.py` says split; `trace_check.py --partial` errors |
+
+Pass → `**Status:** ready-for-dev` in the story and sprint-status.yaml, one READY line in
+`night/ready-log.md`. Fail → nothing changes, one HELD line with the reasons. The floor denies
+every other way to write `ready-for-dev` (Edit / Write, update-status.sh, sed, redirects) and
+lets read-only looks pass. With `ready-for-dev+handoff` the floor also lets
+`handoff-manifest.json` be written. The dev run itself never starts at night from here.
+
 ## 3. Initiative (when the queue runs out)
 
 `queue-only` → write the report and stop. `planning` → pick the best item from these

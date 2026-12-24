@@ -132,7 +132,7 @@ if [ "$SUBCOMMAND" = "story" ]; then
     }
     # Replace status in the current block (first occurrence only)
     if (in_block && !done && match($0, /^[[:space:]]*status:[[:space:]]*/)) {
-      indent = substr($0, 1, RSTART - 1)
+      match($0, /^[[:space:]]*/); indent = substr($0, 1, RLENGTH)
       print indent "status: " new_status
       done = 1
       next
