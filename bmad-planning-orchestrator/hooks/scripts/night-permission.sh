@@ -69,12 +69,14 @@ case "$tool" in
     url=$(printf '%s' "$input" | json_str url)
     [ "$WEB" = "false" ] && deny "web fetch is off at night (night.allow_web: false)"
     if [ "$WEB" != "true" ]; then
-      host=$(printf '%s' "$url" | sed -nE 's#^[Hh][Tt][Tt][Pp][Ss]?://([^/?#@]+)([/?#].*)?$#\1#p' | sed 's/:[0-9]*$//' | tr '[:upper:]' '[:lower:]')
+      host=$(printf '%s' "$url" | sed -nE 's#^[Hh][Tt][Tt][Pp][Ss]?://([^/?#@\\]+)([/?#\\].*)?$#\1#p' | sed 's/:[0-9]*$//' | tr '[:upper:]' '[:lower:]')
       ok=""
       for d in $(cfg_section_val night web_domains | tr ',' ' ' | tr '[:upper:]' '[:lower:]'); do
         d=${d#\[}; d=${d%\]}; d=${d#.}; [ -n "$d" ] || continue
         case "$host" in "$d"|*".$d") ok=1 ;; esac
       done
+      # a host is letters, digits, dots and dashes only: "evil.com\.docs.org" is not docs.org
+      case "$host" in *[!a-z0-9.-]*) ok="" ;; esac
       [ -n "$host" ] && [ -n "$ok" ] \
         || deny "fetching $url at night: its host is not in night.web_domains (night.allow_web: search allows web search, and fetch only from listed domains); use the search results, or park the page for the morning"
     fi

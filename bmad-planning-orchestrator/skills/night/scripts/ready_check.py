@@ -6,17 +6,26 @@
                                                neither ready at Sleep nor made READY by the
                                                night_ready.py gate (exit 1 when any)
   ready_check.py manifest <output> <charter>   < handoff-manifest JSON: exit 1 when it lists a
-                                               story outside that allowed set
+                                               story outside that allowed set, or one whose id
+                                               it cannot read
+
+verify prints "<id> — <reason>" lines: ready now but neither ready at Sleep nor READY from
+the gate; or changed after its READY line; or ready at Sleep and changed tonight (an audited
+story must reach dev as it was audited).
+The story / sprint-status parsers here are also used by the floor (hooks/scripts/ready_delta.py),
+so both read a status the same way.
 
 The backstop behind the night floor: the floor stops direct ways of writing ready-for-dev,
 this catches any way it missed, whatever the trick, by comparing states. A story counts as
 ready-for-dev when its story file's Status line says so or sprint-status.yaml does.
 Reads planning files only; `snapshot` writes one list file.
 """
+import calendar
 import json
 import os
 import re
 import sys
+import time
 
 STORY_ID = re.compile(r"^(\d+)\.(\d+)")
 
@@ -54,34 +63,60 @@ def sid(text):
 
 
 def sprint_statuses(text):
-    """{story id: status} from sprint-status.yaml (ids like "2.1" or "2.1.slug")."""
-    res, cur = {}, ""
-    for line in text.split("\n"):
-        m = re.match(r"^\s*-?\s*id:\s*['\"]?([^'\"#\s]+)", line)
-        if m:
-            cur = sid(m.group(1))
+    """{story id: status} from sprint-status.yaml, per list item, keys in any order
+    ("- id: 2.1.x / status: …" or "- status: … / id: …"); nested lists are skipped."""
+    res, item, item_ind, key_ind = {}, None, -1, -1
+
+    def close():
+        if item and item.get("id") and item.get("status") and sid(item["id"]) not in res:
+            res[sid(item["id"])] = item["status"]
+
+    for line in text.replace("\r\n", "\n").split("\n"):
+        m = re.match(r"^(\s*)-\s+(.*)$", line)
+        if m and (item is None or len(m.group(1)) <= item_ind):
+            close()
+            item, item_ind, key_ind = {}, len(m.group(1)), len(m.group(1)) + 2
+            line = " " * key_ind + m.group(2)
+        elif m:
             continue
-        m = re.match(r"^\s*status:\s*['\"]?([A-Za-z-]+)", line)
-        if m and cur and cur not in res:
-            res[cur] = m.group(1)
-    return res
+        k = re.match(r"^(\s*)([A-Za-z_]+):\s*['\"]?([^'\"#\n]*?)['\"]?\s*(#.*)?$", line)
+        if item is not None and k and len(k.group(1)) == key_ind and k.group(2) in ("id", "status"):
+            item[k.group(2)] = k.group(3).strip()
+    close()
+    return {i: st for i, st in res.items() if i}
+
+
+STATUS_FORMS = [
+    re.compile(r"^[ \t]*(?:[-*+][ \t]+)?\*\*Status:?\*\*:?[ \t]*[`'\"]?([A-Za-z-]+)", re.M),
+    re.compile(r"^[ \t]*(?:[-*+][ \t]+)?status:[ \t]*[`'\"]?([A-Za-z-]+)", re.M | re.I),
+    re.compile(r"^#+[ \t]*Status[ \t]*\n+[ \t]*[`'\"]?([A-Za-z-]+)", re.M | re.I),
+]
+
+
+def status_values(text):
+    """Every status value a reader could take for the story's status, in document order."""
+    text = text.replace("\r\n", "\n")
+    found = [(m.start(), m.group(1).lower()) for r in STATUS_FORMS for m in r.finditer(text)]
+    return [v for _, v in sorted(found)]
 
 
 def story_status(text):
-    m = re.search(r"^\*\*Status:\*\*\s*`?([A-Za-z-]+)", text, re.M)
-    return m.group(1) if m else ""
+    v = status_values(text)
+    return v[0] if v else ""
 
 
 def ready_now(out):
-    ids = set()
+    """{story id: story file or ""} ready-for-dev in a story file or in sprint-status.yaml."""
+    ids = {}
     d = stories_dir(out)
     for base, _, files in os.walk(d):
         for f in files:
             if f.endswith(".story.md") and sid(f) and story_status(read(os.path.join(base, f))) == "ready-for-dev":
-                ids.add(sid(f))
+                ids[sid(f)] = os.path.join(base, f)
     for i, st in sprint_statuses(read(os.path.join(out, "sprint-status.yaml"))).items():
-        if st == "ready-for-dev":
-            ids.add(i)
+        if st == "ready-for-dev" and i not in ids:
+            ids[i] = next((os.path.join(b, f) for b, _, fs in os.walk(d) for f in fs
+                           if f.endswith(".story.md") and sid(f) == i), "")
     return ids
 
 
@@ -91,16 +126,44 @@ def fm(text, key):
     return k.group(1).strip() if k else ""
 
 
-def allowed(out, charter):
-    """Ready at Sleep + made READY by the gate since the charter opened."""
-    nd = os.path.join(out, "night")
-    ok = {l.strip() for l in read(os.path.join(nd, "ready-at-sleep.txt")).split("\n") if sid(l)}
-    since = fm(read(charter), "opened_at")
-    for line in read(os.path.join(nd, "ready-log.md")).split("\n"):
+def at_sleep(out):
+    return {l.strip() for l in read(os.path.join(out, "night", "ready-at-sleep.txt")).split("\n") if sid(l)}
+
+
+def ready_lines(out, charter):
+    """{story id: epoch of its READY line} since the charter opened."""
+    since, res = fm(read(charter), "opened_at"), {}
+    for line in read(os.path.join(out, "night", "ready-log.md")).split("\n"):
         m = re.match(r"^- (\S+) · READY · `([^`]+)`", line)
         if m and m.group(1) >= since:
-            ok.add(sid(os.path.basename(m.group(2))))
-    return ok
+            try:
+                res[sid(os.path.basename(m.group(2)))] = calendar.timegm(time.strptime(m.group(1), "%Y-%m-%dT%H:%M:%SZ"))
+            except ValueError:
+                res[sid(os.path.basename(m.group(2)))] = 0
+    return res
+
+
+def allowed(out, charter):
+    """Ready at Sleep + made READY by the gate since the charter opened."""
+    return at_sleep(out) | set(ready_lines(out, charter))
+
+
+def problems(out, charter):
+    """[(id, reason)] for stories ready-for-dev now that did not get there cleanly tonight."""
+    sleep, gate = at_sleep(out), ready_lines(out, charter)
+    opened = float(fm(read(charter), "opened_epoch") or 0)
+    res = []
+    for i, path in sorted(ready_now(out).items()):
+        mt = os.path.getmtime(path) if path and os.path.isfile(path) else 0
+        if i in gate:
+            if mt and gate[i] and mt > gate[i] + 120:
+                res.append((i, "changed after the gate made it ready: the dev run would get what the audit did not see"))
+        elif i in sleep:
+            if mt and opened and mt > opened + 60:
+                res.append((i, "was ready at Sleep and its story file changed tonight"))
+        else:
+            res.append((i, "not ready at Sleep and no READY line from night_ready.py"))
+    return res
 
 
 def main(argv):
@@ -117,10 +180,10 @@ def main(argv):
         if not os.path.isfile(os.path.join(out, "night", "ready-at-sleep.txt")):
             print("(no ready-at-sleep.txt: this night has no snapshot to compare with)")
             return 0
-        extra = sorted(ready_now(out) - allowed(out, argv[2]))
-        for i in extra:
-            print(i)
-        return 1 if extra else 0
+        bad = problems(out, argv[2])
+        for i, why in bad:
+            print("%s — %s" % (i, why))
+        return 1 if bad else 0
     if cmd == "manifest":
         try:
             data = json.loads(sys.stdin.read() or "{}")
@@ -132,8 +195,15 @@ def main(argv):
             man = json.loads(text) if isinstance(text, str) else text
         except ValueError:
             return 2   # not valid JSON: the floor denies
-        ids = {sid(s.get("id", "")) for s in (man.get("stories") or []) if isinstance(s, dict)}
-        bad = sorted(i for i in ids - allowed(out, argv[2]) if i)
+        ok, bad = allowed(out, argv[2]), []
+        for s in man.get("stories") or []:
+            if not isinstance(s, dict):
+                bad.append("(an entry that is not an object)")
+                continue
+            ids = {sid(s.get("id", "")), sid(os.path.basename(str(s.get("storyFilePath", ""))))} - {""}
+            if not ids:
+                bad.append("(an entry with no readable story id: %s)" % str(s.get("id") or s.get("storyFilePath"))[:40])
+            bad += sorted(i for i in ids if i not in ok)
         for i in bad:
             print(i)
         return 1 if bad else 0

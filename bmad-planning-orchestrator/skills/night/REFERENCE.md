@@ -76,12 +76,17 @@ never target a story, sprint-status.yaml, handoff-manifest.json, `audit/` or a g
 quotes / backslashes are removed before the text checks. On Antigravity and Copilot a hook
 cannot tell the auditor from the session, so the gate stays shut there.
 
+**Ready stories are locked at night.** A story file that is ready-for-dev (before the night
+or through the gate) cannot be edited until morning: dev gets it as it was audited. Paths are
+compared case-folded on macOS and Windows (`Audit/` is `audit/` there).
+
 **Backstop at dawn.** The floor reads command text, so some trick may still get past it. At
 Sleep `night-charter.sh open` records the stories ready-for-dev at that moment
 (`night/ready-at-sleep.txt`, write-protected). The morning report
 (`ready_check.py verify`) lists every story ready-for-dev now — in its story file or in
 sprint-status.yaml — that was not ready at Sleep and has no READY line from the gate, under
-**READY-FOR-DEV WITHOUT THE GATE**, on top. A night handoff (`+handoff`) is checked the same
+**READY-FOR-DEV WITHOUT THE GATE**, on top, together with stories changed after their READY
+line and stories ready at Sleep whose file changed tonight. A night handoff (`+handoff`) is checked the same
 way when it is written: it may list only those two sets, and only as a whole-file Write. Audit reports: at night
 only the `readiness-auditor` subagent may write under `audit/` (the floor reads the hook's
 `agent_type`); the session's own Write there and any shell write there are denied, so a PASS
@@ -165,7 +170,8 @@ Blocked tonight: <items parked with it>
 ## 6. Progress file
 
 `night/progress.md` (append-only during the night): one line per event —
-`HH:MM · started | done | forked | proposed D-NNN | parked CQ-NNN | tripwired · #<n> <item> · <pointer>`,
+`HH:MM · started | done | forked | proposed D-NNN | parked CQ-NNN | tripwired · #<n> <item> · <pointer>`
+(a new night moves the previous file aside to `progress-before-<date>.md`),
 where `#<n>` is the item's number in the charter queue (initiative items: `#i<n>`). `bmad:status`
 counts the queue items with a finishing event (done, forked, proposed, parked, tripwired) for
 the night's %, and flags an item `started` 90+ minutes ago with no finishing event.

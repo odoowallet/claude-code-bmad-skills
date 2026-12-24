@@ -55,7 +55,7 @@ NONCLAUDE=""; case "${BMAD_HOST:-}" in antigravity|copilot) NONCLAUDE="$BMAD_HOS
 # shell writes at night never target stories, sprint-status, handoff, audit/ or a glob
 shell_target_bad() {  # $1 = a write target (quotes already removed) → prints the reason
   case "$1" in *[\*\?\[]*) echo "a glob as a write target"; return 0 ;; esac
-  case "$1" in *.story.md|*sprint-status.yaml|*handoff-manifest.json) echo "story / sprint-status / handoff files change only through Edit / Write or night_ready.py"; return 0 ;; esac
+  case "$(norm_path "$1")" in *.story.md|*sprint-status.yaml|*handoff-manifest.json) echo "story / sprint-status / handoff files change only through Edit / Write or night_ready.py"; return 0 ;; esac
   in_audit "$1" && { echo "audit reports are written only by the readiness-auditor subagent"; return 0; }
   return 1
 }
@@ -69,7 +69,7 @@ case "$tool" in
     in_output "$path" || deny "writes outside ${OUT}/ are off-limits at night ($path)"
     is_night_control "$path" && deny "night control files and config.yaml are write-protected while the charter is open ($path)"
     in_audit "$path" && [ -z "$NONCLAUDE" ] && ! is_auditor && deny "at night only the readiness-auditor subagent (opus) writes under ${OUT}/audit/: spawn it to audit, do not write the report yourself ($path)"
-    case "$path" in *handoff-manifest.json)
+    case "$(norm_path "$path")" in *handoff-manifest.json)
       [ "$PREAPPROVE" = "ready-for-dev+handoff" ] || deny "handoff manifests are emitted in the morning, not at night (the charter does not pre-approve handoff)"
       [ "$tool" = "Write" ] || deny "at night write handoff-manifest.json whole (Write), so its story list can be checked"
       bad=$(printf '%s' "$input" | bash "$PLUGIN_ROOT/scripts/py.sh" "$PLUGIN_ROOT/skills/night/scripts/ready_check.py" manifest "$ROOT/$OUT" "$CHARTER" 2>/dev/null)
@@ -85,6 +85,7 @@ case "$tool" in
       case $? in
         0) ;;
         1) deny "moving a story to ready-for-dev is a morning (human) gate; with a pre-approval in the charter, only night_ready.py may do it" ;;
+        3) deny "this story is ready-for-dev: it is locked at night, so dev gets it as it was audited; park the change for the morning" ;;
         *) deny "could not check whether this edit sets ready-for-dev (ready_delta.py); edit the file in a simpler way" ;;
       esac
     fi

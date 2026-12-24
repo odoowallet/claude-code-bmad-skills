@@ -80,6 +80,8 @@ print(int(d.timestamp()))' "$ENDS" 2>/dev/null) || {
     NONCE=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
     DATE=$(date +%Y-%m-%d)
     mkdir -p "$NIGHT_DIR/forks" "$NIGHT_DIR/parked"
+    # a new night starts a new progress file (its lines carry only HH:MM): keep the old one aside
+    [ -s "$NIGHT_DIR/progress.md" ] && mv "$NIGHT_DIR/progress.md" "$NIGHT_DIR/progress-before-$(date +%Y%m%d-%H%M).md"
     FILE="charter-${DATE}.md"
     rm -f "$WAKE_MARKER" "$NIGHT_DIR/.stop-state" "$NIGHT_DIR/.done"
     {

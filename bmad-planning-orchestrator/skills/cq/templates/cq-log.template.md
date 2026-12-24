@@ -39,7 +39,7 @@ decision report (`reports/decisions-<date>.md`).
 - **Recommendation:** <option> — <why it is the best against the plan>
 
 ### Decision
-- **Choice:**
+- **Choice:** <option id, e.g. B> — <the option>
 - **Why chosen:**
 - **Why not the others:**
 - **Risk if wrong:**

@@ -287,19 +287,15 @@ def night_run(now):
                 t = datetime.datetime.fromtimestamp(now).replace(hour=int(m.group(1)), minute=int(m.group(2)), second=0)
                 ts = t.timestamp() - (86400 if t.timestamp() > now + 60 else 0)
                 started[n] = ts
-        # last sign of life: the output folder or any session log of this project
+        # last sign of life: the output folder only (progress.md, the planning files, the
+        # night ledgers the hooks append to on a deny or a dialog). Session logs would count
+        # the tab that runs /bmad:status itself.
         last = os.path.getmtime(os.path.join(nd, name))
         for base, dirs, files in os.walk(out):
             dirs[:] = [d for d in dirs if d not in (".local", ".git", "node_modules")]
             for f in files:
                 try:
                     last = max(last, os.path.getmtime(os.path.join(base, f)))
-                except OSError:
-                    pass
-        for d in project_dirs():
-            for f in glob.glob(os.path.join(d, "*.jsonl")) + glob.glob(os.path.join(d, "*", "subagents", "*.jsonl")):
-                try:
-                    last = max(last, os.path.getmtime(f))
                 except OSError:
                     pass
         warn = []

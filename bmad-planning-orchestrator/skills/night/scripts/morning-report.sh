@@ -123,11 +123,11 @@ changed_files() {  # planning files modified after the charter was written
 
   # backstop: whatever the floor missed, a story that became ready-for-dev tonight without the
   # gate shows here (snapshot at Sleep + READY lines vs now)
-  bad=$(bash "$PLUGIN_ROOT/scripts/py.sh" "$PLUGIN_ROOT/skills/night/scripts/ready_check.py" verify "$O" "$CH" 2>/dev/null | grep -E '^[0-9]+\.[0-9]+$')
+  bad=$(bash "$PLUGIN_ROOT/scripts/py.sh" "$PLUGIN_ROOT/skills/night/scripts/ready_check.py" verify "$O" "$CH" 2>/dev/null | grep -E '^[0-9]+\.[0-9]+ — ')
   if [ -n "$bad" ]; then
     echo "## ⚠ READY-FOR-DEV WITHOUT THE GATE — set these back to backlog before any dev run"
     echo ""
-    echo "Not ready-for-dev when the night opened and no READY line from night_ready.py:"
+    echo "Each became (or stayed) ready-for-dev tonight in a way the gate did not check:"
     printf '%s\n' "$bad" | sed 's/^/- story /'
     echo ""
   fi

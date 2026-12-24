@@ -74,6 +74,18 @@ Tracks BMAD Method **v6.12** (unchanged).
   a night with nothing written for 30+ min, one night item 90+ min, a night past its time but
   still open. `--json` carries both. Each ⚠ says what to do (`/dev-runner:continue`, go back
   to the night's tab).
+- **A fifth audit closed:** the night "nothing written for 30+ min" warning never fired (the
+  tab running `/bmad:status` counted as activity; now only the output folder counts);
+  `progress.md` carried earlier nights into tonight's % (a new night moves it aside); the
+  stop tripwire could loop on denied tries (permission answers and ready-log are not progress);
+  paths compared case-folded on macOS too; a WebFetch host with `\` or other odd characters
+  is denied; a manifest entry is read by `id` and `storyFilePath` and an unreadable one is
+  denied; CRLF files and an `old_string` the floor cannot find in a story / sprint-status are
+  denied; every status form a reader takes (`- **Status:**`, `status:`, `## Status`) counts,
+  with one parser for the floor and the dawn check (`ready_check.py`); sprint-status items are
+  read with keys in any order; a ready-for-dev story is locked at night, and the dawn check
+  flags one changed after its READY line; a decision audit row names the audited Choice
+  (`CQ · Choice · Verdict …`), so a re-decision on the same day needs a new audit.
 - **Backstop at dawn** (`skills/night/scripts/ready_check.py`): the floor reads command text,
   so it can be outsmarted; the state cannot. At Sleep the charter records which stories are
   ready-for-dev; the morning report lists, on top, every story ready-for-dev now that was not

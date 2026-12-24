@@ -54,7 +54,9 @@ rules (if enabled). Use the same verdict thresholds and report format, with one
 If the domain is `decision` (decisions the AI made through `bmad:cq` Auto-decide): you get
 `cq-log.md` and a list of CQ ids. Read each CQ block and every document it cites (PRD,
 architecture, epics.md, journeys.md, decision-log.md, project-context.md). Give **each CQ** its
-own verdict, in a table `CQ · Verdict · Finding · Fix`, with this checklist:
+own verdict, in a table `CQ · Choice · Verdict · Finding · Fix` (Choice = the option id the
+CQ's Choice field starts with, e.g. `B`: the night gate checks that the audited choice is still
+the CQ's choice), with this checklist:
 
 - [ ] **Where is complete and true:** Epic, Stories, Feature, Flow, Scenario and Kind are filled
       and match the documents (the epic exists, the stories belong to it, the FR id exists, the

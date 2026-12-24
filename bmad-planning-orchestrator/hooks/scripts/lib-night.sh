@@ -108,12 +108,15 @@ night_state() {
 # system is case-insensitive. norm_path makes them comparable there. Everywhere it folds
 # "//" and "/./" (and a leading "./"), so "out/./audit/x" cannot slip past a prefix check.
 case "$(uname -s 2>/dev/null)" in MINGW*|MSYS*|CYGWIN*) IS_WIN=1 ;; *) IS_WIN=0 ;; esac
+# macOS (APFS default) is case-insensitive too: Audit/ and audit/ are the same folder there
+case "$(uname -s 2>/dev/null)" in Darwin) IS_CI=1 ;; *) IS_CI=$IS_WIN ;; esac
 norm_path() {
   if [ "$IS_WIN" = 1 ]; then
     printf '%s' "$1" | sed -E 's#\\#/#g; s#^/cygdrive/([A-Za-z])/#\1:/#; s#^/([A-Za-z])/#\1:/#; s#/+#/#g; s#(.)/$#\1#' \
       | tr '[:upper:]' '[:lower:]' | sed -E -e ':a' -e 's#/\./#/#' -e 'ta' -e 's#^\./##' -e 's#(.)/\.$#\1#'
   else
-    printf '%s' "$1" | sed -E -e 's#/+#/#g' -e ':a' -e 's#/\./#/#' -e 'ta' -e 's#^\./##' -e 's#(.)/\.$#\1#'
+    printf '%s' "$1" | sed -E -e 's#/+#/#g' -e ':a' -e 's#/\./#/#' -e 'ta' -e 's#^\./##' -e 's#(.)/\.$#\1#' \
+      | { if [ "$IS_CI" = 1 ]; then tr '[:upper:]' '[:lower:]'; else cat; fi; }
   fi
 }
 

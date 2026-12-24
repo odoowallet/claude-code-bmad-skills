@@ -197,11 +197,26 @@ def open_cqs_for(cq_text, cqs, story_id, epic):
     return found
 
 
+def under(p, base):
+    """p inside base, real paths; case-folded where the file system ignores case (macOS, Windows)."""
+    p, base = os.path.realpath(p), os.path.realpath(base)
+    if sys.platform in ("darwin", "win32", "cygwin") or os.name == "nt":
+        p, base = p.lower(), base.lower()
+    return p.startswith(base + os.sep)
+
+
+def choice_key(text):
+    """The option id a Choice starts with ("B — …", "(2) …", "option C …"); else its words."""
+    t = (text or "").strip()
+    m = re.match(r"^\(?([A-Z]|\d+)\)?\s*(?:[—–:.)\-]|$)", t) or re.search(r"\boption\s+([A-Z]|\d+)\b", t, re.I)
+    return m.group(1).upper() if m else re.sub(r"[^a-z0-9]+", " ", t.lower()).strip()[:30]
+
+
 def mod_decided(cq):
     return load_cq_parser().decided_on(cq)
 
 
-def decision_audit_problem(cq_id, audit_field, out, decided=""):
+def decision_audit_problem(cq_id, audit_field, out, decided="", choice=""):
     """The Audit field is written by the session; check the auditor's own report it cites."""
     m = re.search(r"((?:[\w./-]*/)?audit/[\w./-]+\.md)", audit_field)
     if not m:
@@ -209,13 +224,16 @@ def decision_audit_problem(cq_id, audit_field, out, decided=""):
     rel = m.group(1)
     rel = rel[rel.index("audit/"):]
     p = os.path.realpath(os.path.join(out, rel))
-    if not p.startswith(os.path.realpath(os.path.join(out, "audit")) + os.sep) or not os.path.isfile(p):
+    if not under(p, os.path.join(out, "audit")) or not os.path.isfile(p):
         return "the audit report it cites (%s) does not exist under audit/" % rel
-    row = re.search(r"^\|\s*" + re.escape(cq_id) + r"\s*\|\s*(PASS|CONCERNS|FAIL)\b", read(p), re.M)
+    row = re.search(r"^\|\s*" + re.escape(cq_id) + r"\s*\|\s*([^|\n]*?)\s*\|\s*(PASS|CONCERNS|FAIL)\b", read(p), re.M)
     if not row:
-        return "the audit report %s has no row for it" % rel
-    if row.group(1) != "PASS":
-        return "the audit report %s says %s, not PASS" % (rel, row.group(1))
+        return "the audit report %s has no row for it (CQ · Choice · Verdict · …)" % rel
+    if row.group(2) != "PASS":
+        return "the audit report %s says %s, not PASS" % (rel, row.group(2))
+    if choice_key(row.group(1)) != choice_key(choice):
+        return "the audit report %s audited choice %s, the CQ now says %s: audit it again" % (
+            rel, row.group(1) or "?", choice_key(choice) or "nothing")
     made = dt.datetime.fromtimestamp(os.path.getmtime(p)).strftime("%Y-%m-%d")
     if decided and made < decided:
         return "the audit report %s (%s) is older than the CQ's last decision (%s): audit it again" % (rel, made, decided)
@@ -308,7 +326,7 @@ def checks(story_path, audit_path, root, out, ch):
                 elif not f.get("Audit", "").upper().startswith("PASS"):
                     held.append("%s was decided by the AI and its audit is not PASS (%s)" % (i, f.get("Audit") or "not audited"))
                 else:
-                    why = decision_audit_problem(i, f.get("Audit", ""), out, mod_decided(c))
+                    why = decision_audit_problem(i, f.get("Audit", ""), out, mod_decided(c), f.get("Choice", ""))
                     if why:
                         held.append("%s: %s" % (i, why))
 
@@ -318,7 +336,7 @@ def checks(story_path, audit_path, root, out, ch):
     else:
         ap = os.path.realpath(audit_path)
         atext = read(ap)
-        if not ap.startswith(os.path.realpath(os.path.join(out, "audit")) + os.sep):
+        if not under(ap, os.path.join(out, "audit")):
             held.append("the audit report must be under %s/audit/" % os.path.relpath(out, root))
         elif not atext:
             held.append("audit report not found: %s" % audit_path)
@@ -405,7 +423,7 @@ def main():
         return 3
     story = a.story if os.path.isabs(a.story) else os.path.join(root, a.story)
     sdir = stories_dir(root, out)
-    if os.path.islink(story) or not os.path.realpath(story).startswith(os.path.realpath(sdir) + os.sep):
+    if os.path.islink(story) or not under(story, sdir):
         print("HELD %s:\n  - the story must be a file inside %s/ (not a link)" % (a.story, os.path.relpath(sdir, root)))
         return 1
     m = re.match(r"^(\d+\.\d+)\.", os.path.basename(story))

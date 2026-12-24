@@ -10,7 +10,7 @@
 | Where | Epic · Stories · Feature (FR-/NFR- id + name) · Flow (journey / business process + step) · Scenario ("when …") · Kind (business / data / UX / technical / security / cost). Taken from epics.md, journeys.md, bpm/, prd. Never blank: write `none` when it truly has none |
 | Options | 2–3 options, each with pros / cons / reversal cost |
 | Recommendation | The AI's best option against the plan + why (scoring order in Auto-decide step 4) |
-| Choice | Option chosen (by the user or the AI) |
+| Choice | Option chosen (by the user or the AI), starting with its option id: `B — <option>` |
 | Why chosen | What made it win, against the plan (PRD goal / NFR / D-ID / architecture) — cite them |
 | Why not the others | One line per rejected option: the reason it lost |
 | Risk if wrong | What breaks, for whom, and how it would show up |
