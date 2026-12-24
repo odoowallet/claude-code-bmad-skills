@@ -31,6 +31,9 @@ cq:
   preflight: "auto"      # before sprint-planning, parallel-plan, and night runs:
                          #   auto = the AI picks the best option and decides Open CQs Provisionally
                          #          (asks you only if it would contradict your decisions or needs facts only you have)
+                         #   all  = the AI decides every Open CQ, those included (never against your
+                         #          decisions); each gets a full record (epic, feature, flow, scenario,
+                         #          options, why, risk), an opus audit, and reports/decisions-<date>.md
                          #   ask  = run Decide with you for each Open CQ · off = skip
 
 languages:

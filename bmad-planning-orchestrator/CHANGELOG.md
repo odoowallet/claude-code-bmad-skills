@@ -4,6 +4,32 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method** by the BMAD Code Organization (v6.x up to
 0.48.1; v6.12 with selected v7.2 ideas from 0.49.0); each release notes the upstream line it follows.
 
+## [0.50.0] — 2026-12-24
+
+Tracks BMAD Method **v6.12** (unchanged).
+
+### Added: let the AI decide everything, with a record and an audit
+- **`cq.preflight: all`** (opt-in): the AI decides every Open CQ, the floors `auto` asks about
+  included. A fact only the user has becomes a working assumption marked `user fact — check`
+  and kept in one place (config value / interface / flag). One floor stays: the AI never
+  overrules an accepted D-ID or an explicit user statement; if every option would, the CQ stays
+  Open. `auto` stays the default.
+- **Full decision record** in every CQ (`cq-log.md` template): a **Where** block (epic, stories,
+  feature FR-/NFR- id, flow = journey / business process + step, scenario, kind), and in the
+  decision: Why chosen, Why not the others, Risk if wrong, Assumption kind, Isolation, Audit.
+  The decision card shows Where too.
+- **Opus audit of AI decisions**: `readiness-auditor` gets domain `decision` (Where true and
+  complete, real options, reversal cost per rubric, choice follows the plan, reasons hold,
+  honest assumption, isolation, propagation). FAIL → fix or re-decide once; a second FAIL puts
+  the CQ back to Open (parked at night).
+- **`skills/cq/scripts/decision-report.py`** (via `py.sh`, read-only except its report): writes
+  `reports/decisions-<date>.md` grouped epic → feature, with CHECK THESE FACTS, AUDIT NOT
+  PASSED and RECORD GAPS on top, in English or Vietnamese (`languages.communication`);
+  `--check` lists record gaps, `--brief` prints bullets for the morning report.
+- **`bmad:night`**: with `all`, rungs 1–3 of the Night Ladder become decide + record (no A/B
+  forks, no proposed D-IDs, no parked briefs except against an accepted decision). The morning
+  report links the decision report and lists the facts to check and the audits not passed.
+
 ## [0.49.1] — 2026-12-23
 
 ### Fixed: hooks time out on a busy machine

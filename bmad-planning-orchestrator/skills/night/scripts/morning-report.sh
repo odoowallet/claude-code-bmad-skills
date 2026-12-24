@@ -9,7 +9,8 @@
 #   1 ANSWER THESE   Open CQs + parked briefs (night/parked/*.md)
 #   2 PICK ONE       forks (night/forks/<slug>/)
 #   3 APPROVE THESE  proposed D-IDs, stories drafted
-#   3b DECIDED BY AI OVERNIGHT  CQs auto-decided Provisionally (a record; nothing to confirm)
+#   3b DECIDED BY AI OVERNIGHT  CQs auto-decided Provisionally (a record; nothing to confirm),
+#                    + the decision report (reports/decisions-<date>.md), facts to check, audits not passed
 #   4 PROPOSALS      open R-records (advisory-log.md)
 #   5 PARKED / TRIPWIRED   charter queue items not done
 #   6 NIGHT LEDGER   files changed overnight + floor denials
@@ -18,7 +19,8 @@
 # PLANNING ONLY. Reads planning files; writes one report file.
 
 set -u
-. "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/hooks/scripts/lib-night.sh"
+PLUGIN_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+. "$PLUGIN_ROOT/hooks/scripts/lib-night.sh"
 
 CH="${1:-}"
 if [ -z "$CH" ]; then
@@ -104,6 +106,10 @@ changed_files() {  # planning files modified after the charter was written
       }' "$O/cq-log.md")
   fi
   [ "$m" -eq 0 ] && echo "_(none)_"
+  if [ "$m" -gt 0 ]; then
+    bash "$PLUGIN_ROOT/scripts/py.sh" "$PLUGIN_ROOT/skills/cq/scripts/decision-report.py" \
+      --output "$O" --since "$DATE" --brief 2>/dev/null
+  fi
   echo ""
 
   echo "## 4. PROPOSALS (open recommendations)"

@@ -98,6 +98,11 @@ bmad-planning-orchestrator/
 - **CQ decisions.** The user owns them. With `cq.preflight: auto` (default) the AI makes
   the first call Provisionally before sprint/parallel planning and night runs, never past
   a floor (contradicting an accepted D-ID / user statement, or facts only the user has).
+  With `cq.preflight: all` (user opt-in) the AI decides those too, except against an accepted
+  D-ID / user statement. Every AI decision carries a full record (Where: epic, stories, feature,
+  flow, scenario; options with pros/cons; why chosen / why not the others; risk; assumption kind;
+  isolation), an opus audit (`readiness-auditor`, domain `decision`) and lands in
+  `reports/decisions-<date>.md` (`skills/cq/scripts/decision-report.py`).
   Confirm / Reverse always stay with the user.
 - **Export mode keeps BMAD out of the repo.** With `brownfield.publish: export` nothing
   under the output folder is committed, team-facing content is exported in the project's
@@ -118,7 +123,9 @@ bmad-planning-orchestrator/
   install is `pixi add <pkg>` in the project (`--pypi` only if not on conda-forge), and
   commands run as `pixi run …`. Never pip, uv, npm -g, brew, apt or a separate install.
 - **Night mode is still planning.** `bmad:night` + its hooks must never allow code,
-  tests, builds, git writes, `ready-for-dev`, or deciding for the user overnight.
+  tests, builds, git writes, `ready-for-dev`, or deciding for the user overnight beyond what
+  `cq.preflight` delegates (`auto`: Provisional calls short of a floor; `all`: every call, recorded
+  and audited). Confirm / Reverse never happen at night.
 - **Two surfaces: CLI and the VS Code extension.** Any user-facing "how to start / switch /
   open" instruction gives both: `claude --permission-mode auto` / Shift+Tab (CLI) and the mode
   indicator under the prompt box (VS Code; it ignores the project's `defaultMode` and CLI

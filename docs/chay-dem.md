@@ -51,6 +51,7 @@ Chọn nhanh:
      initiative: queue-only     # hết hàng việc thì dừng; "planning" = tự tìm việc lập kế hoạch có giá trị
    cq:
      preflight: auto            # câu hỏi mở được AI chốt tạm trước khi đi ngủ
+                                # all = giao hết cho AI chọn, có hồ sơ + opus audit, không gác lại
    audit:
      max_rounds: 3              # ban đêm tự hạ còn 2
    ```
@@ -74,6 +75,7 @@ Chọn nhanh:
   | Một chiều, rủi ro thấp | Làm theo phương án khuyến nghị, ghi **đề xuất** (D-ID `proposed`) kèm cách quay lại |
   | Một chiều, rủi ro cao (bảo mật, dữ liệu, chi phí) hoặc trái quyết định đã chốt | **Gác lại**: tạo CQ và một tóm tắt ≤10 dòng trong `night/parked/` |
 
+- Với `cq.preflight: all`, bảng trên gộp lại thành **chọn luôn và ghi hồ sơ**: mỗi lựa chọn chiến lược thành một CQ ghi rõ epic, story, tính năng, luồng, tình huống, các phương án (ưu, khuyết điểm), vì sao chọn, rủi ro nếu sai. AI chọn ngay rồi làm tiếp, không viết hai phương án, không gác lại. Opus audit từng đợt; chỉ khi mọi phương án đều trái quyết định đã chốt của bạn thì mới gác. Sáng ra đọc `bmad-output/reports/decisions-<ngày>.md`.
 - Soát tài liệu tối đa **2 lần** cho mỗi tài liệu (lần 2 chỉ soát mục còn mở). Chỉ còn lưu ý (CONCERNS) thì để sáng.
 - Không có việc nào đáng làm nữa thì **dừng là đúng**: hai lần dừng liên tiếp không có tiến triển thì đêm tự dừng. Một việc thử ~3 lần không ra kết quả thì bị gác kèm lý do.
 - 30 phút cuối: viết báo cáo buổi sáng, rồi dừng.
@@ -84,7 +86,7 @@ Chọn nhanh:
    - **ANSWER THESE**: câu hỏi chỉ bạn trả lời được;
    - **PICK ONE**: chọn A hay B;
    - **APPROVE THESE**: đề xuất chờ duyệt;
-   - **DECIDED BY AI OVERNIGHT**: các chốt tạm (không cần xác nhận lại; muốn đổi thì Reverse);
+   - **DECIDED BY AI OVERNIGHT**: các chốt tạm (không cần xác nhận lại; muốn đổi thì Reverse), kèm đường dẫn báo cáo quyết định, các sự thật cần bạn kiểm tra và các quyết định chưa qua audit;
    - **PARKED / TRIPWIRED**: việc bị gác và vì sao.
 2. Trả lời từng mục. Sau đó Claude đưa phương án đã chọn vào tài liệu thật, chuyển đề xuất thành quyết định, chạy kiểm tra truy vết và **chỉ lúc đó** mới cho story lên `ready-for-dev`.
 3. Đã đủ story: `bmad:readiness-check` → `bmad:sprint-planning` → `bmad:parallel-plan` → `bmad:handoff`. Tối nay có thể chạy dev.
