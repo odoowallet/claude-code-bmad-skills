@@ -36,8 +36,10 @@ would hang the night, so while the charter is open each one gets an answer at on
 | Tool | Answer |
 |---|---|
 | Edit / Write / MultiEdit / NotebookEdit inside the output folder (not control files / config.yaml) | allow |
-| WebSearch, WebFetch (URL logged) | allow; deny with `night.allow_web: false` |
-| Agent / Task, TodoWrite, Skill | allow |
+| WebSearch (query logged) | allow; deny with `night.allow_web: false` |
+| WebFetch (URL logged) | `night.allow_web: search` (default): allow only hosts in `night.web_domains` (a fetched URL can carry project data out and nobody reviews it at night); `true`: any URL; `false`: deny |
+| Agent / Task | allow planning agents; deny `isolation` (worktree / remote = git writes) and dev-runner agents — the floor denies the same even when no dialog shows |
+| TodoWrite, Skill | allow |
 | Bash that `auto-allow.sh` did not approve, MCP tools, reads outside the project, anything else | deny, with "use a planning way or park it; do not retry" |
 
 The session goes on after a deny (no interrupt). Each answer goes to
@@ -56,16 +58,21 @@ at night, so the scope cannot grow. `night_ready.py <story> --audit <report>` is
 | Check | Holds the story when |
 |---|---|
 | Charter | no open charter, `preapprove` not set, epic not in `preapprove_epics` |
-| Status / risk | not `backlog`; `Risk:` critical (the user approves those plans) |
+| Status / risk | not `backlog`; `Risk:` critical, by label or score 12+ (the user approves those plans); no or unreadable `Risk:` line |
 | Sections | Story, Acceptance Criteria (numbered), Dev Notes, Testing, Owned File/Module Scope empty or with `{{…}}`; no owned path |
-| CQs | an unchecked CQ in the story or Open in cq-log.md; an AI-decided CQ without `Audit: PASS` (`audited`) or any AI-decided CQ (`none`) |
-| Audit | the report is not under `audit/`, verdict not PASS, does not name the story, or is older than the story's last change |
+| CQs | an unchecked CQ in the story; a CQ the story names that is Open in cq-log.md; any Open CQ whose Affected stories / Where → Stories is blank, `all`, `global`, the story id, `<epic>.x` or `E<epic>`; an AI-decided CQ whose `Audit:` is not PASS or does not cite a report under `audit/` whose row for that CQ says PASS (`audited`), or any AI-decided CQ (`none`) |
+| Audit | the report is not under `audit/` (real path), not a Stories / Artifact audit, verdict not PASS, does not name the story (file name, or `Story <id>` exactly: 1.1 is not 1.10), or is older than the story's last change |
 | Checks | `story_size_check.py` says split; `trace_check.py --partial` errors |
 
-Pass → `**Status:** ready-for-dev` in the story and sprint-status.yaml, one READY line in
-`night/ready-log.md`. Fail → nothing changes, one HELD line with the reasons. The floor denies
-every other way to write `ready-for-dev` (Edit / Write, update-status.sh, sed, redirects) and
-lets read-only looks pass. With `ready-for-dev+handoff` the floor also lets
+Pass → sprint-status.yaml first (if that update fails, the story is held unchanged), then
+`**Status:** ready-for-dev` in the story, one READY line in `night/ready-log.md`. Fail →
+nothing changes, one HELD line with the reasons. The floor accepts the gate only in its exact
+form (`bash <plugin>/scripts/py.sh <plugin>/skills/night/scripts/night_ready.py <args>`, one
+line, no shell operators), denies every other way to write `ready-for-dev` (Edit / Write,
+update-status.sh, sed, redirects) and lets read-only looks pass. Audit reports: at night
+only the `readiness-auditor` subagent may write under `audit/` (the floor reads the hook's
+`agent_type`); the session's own Write there and any shell write there are denied, so a PASS
+the session wrote itself cannot open the gate. With `ready-for-dev+handoff` the floor also lets
 `handoff-manifest.json` be written. The dev run itself never starts at night from here.
 
 ## 3. Initiative (when the queue runs out)

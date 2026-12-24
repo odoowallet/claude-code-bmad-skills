@@ -73,8 +73,8 @@ own verdict, in a table `CQ · Verdict · Finding · Fix`, with this checklist:
 - [ ] **Isolation:** reversal cost Medium / High, or `user fact — check` → the record names
       where it is isolated (config / interface / flag) and the affected stories' Dev Notes
       carry it.
-- [ ] **Propagated:** the docs and stories in Propagated to cite the CQ; a decision-log D-ID
-      points at it.
+- [ ] **Not propagated yet:** the audit runs before propagation, so Propagated to is empty or
+      planned. Only if docs / stories already cite it (a re-audit): they match the record.
 
 Verdict per CQ: all pass → PASS; only wording / missing citation → CONCERNS; any FAIL item
 → FAIL. Overall = strictest CQ. You never re-decide: name the better option and why, the

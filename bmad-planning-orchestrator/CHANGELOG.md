@@ -20,8 +20,9 @@ Tracks BMAD Method **v6.12** (unchanged).
   The decision card shows Where too.
 - **Opus audit of AI decisions**: `readiness-auditor` gets domain `decision` (Where true and
   complete, real options, reversal cost per rubric, choice follows the plan, reasons hold,
-  honest assumption, isolation, propagation). FAIL → fix or re-decide once; a second FAIL puts
-  the CQ back to Open (parked at night).
+  honest assumption, isolation). The audit runs **before** propagation: only PASS / CONCERNS
+  decisions reach the docs, stories and decision log. FAIL → fix or re-decide once; a second
+  FAIL puts the CQ back to Open (parked at night) with nothing to undo.
 - **`skills/cq/scripts/decision-report.py`** (via `py.sh`, read-only except its report): writes
   `reports/decisions-<date>.md` grouped epic → feature, with CHECK THESE FACTS, AUDIT NOT
   PASSED and RECORD GAPS on top, in English or Vietnamese (`languages.communication`);
@@ -29,7 +30,8 @@ Tracks BMAD Method **v6.12** (unchanged).
 - **No dialog waits for a human at night** (`hooks/scripts/night-permission.sh`, a new
   `PermissionRequest` hook, dormant unless a charter is open): every permission dialog is
   answered at once. Allowed: planning edits inside the output folder (not control files /
-  config.yaml), WebSearch / WebFetch (`night.allow_web: false` to deny), Agent / Task,
+  config.yaml), WebSearch, WebFetch only from hosts in `night.web_domains` (a fetched URL can
+  carry project data out; `night.allow_web: search` default, `true` any URL, `false` no web), Agent / Task,
   TodoWrite, Skill. Denied, with "use a planning way or park it, do not retry": Bash the
   auto-allow hook did not approve, MCP tools, anything else. The session goes on after a deny.
   Each answer is logged to `night/permission-answers.log` and listed in the morning ledger.
@@ -39,12 +41,24 @@ Tracks BMAD Method **v6.12** (unchanged).
   (`night-charter.sh open --preapprove ready-for-dev|ready-for-dev+handoff --preapprove-epics
   "3,4"|all --preapprove-ai-cqs audited|none`; default none). The new gate
   `skills/night/scripts/night_ready.py <story> --audit <report>` is then the only way a story
-  becomes ready-for-dev at night: backlog, Risk not critical, sections filled, no Open CQ,
-  AI-decided CQs audited PASS, a readiness-auditor PASS report newer than the story, size and
-  trace checks clean. READY / HELD lines go to `night/ready-log.md` and morning section 3c.
+  becomes ready-for-dev at night: backlog, Risk readable and not critical (label or score 12+),
+  sections filled, no Open CQ (named in the story, or affecting it through the cq-log Overview /
+  Where → Stories), AI-decided CQs audited PASS, a readiness-auditor PASS report that names the
+  story exactly and is newer than it, size and trace checks clean. sprint-status.yaml is
+  updated first; if that fails the story stays unchanged. READY / HELD lines go to `night/ready-log.md` and morning section 3c.
 - **Floor hole closed**: ready-for-dev written from the shell (`update-status.sh … ready-for-dev`,
   `sed -i`, redirects) was not caught at night; now only `night_ready.py` may do it, and
-  read-only looks pass. `handoff-manifest.json` may be written only with `+handoff`.
+  read-only looks pass. The floor accepts the gate only in its exact one-line form. At night only
+  the `readiness-auditor` subagent may write under `audit/` (the floor reads the hook's
+  `agent_type`; paths are folded, so `audit/./x` or `//` do not slip past, and `ln` is denied),
+  so a PASS report the session wrote itself cannot open the gate. The story audit must be a
+  Stories / Artifact audit; an AI-decided CQ's `Audit: PASS` must cite a decision audit under
+  `audit/` whose row for that CQ says PASS. Subagents with `isolation` (worktree / remote) and
+  dev-runner agents are denied at night, by the floor and in permission dialogs.
+  `handoff-manifest.json` may be written only with `+handoff`.
+- **Fixed: `decision-report.py` dated a CQ by its first History line with "decided"**, so a CQ
+  re-decided after a Reverse was missing from `--since`; it now takes the last decision line
+  (`→ Provisional / Confirmed`, or "decided"), and "to be decided" does not count.
 - **Fixed: `update-status.sh story` dropped the indent of the `status:` line** in
   sprint-status.yaml, which broke the YAML; it now keeps the indent.
 - **`bmad:night`**: with `all`, rungs 1–3 of the Night Ladder become decide + record (no A/B

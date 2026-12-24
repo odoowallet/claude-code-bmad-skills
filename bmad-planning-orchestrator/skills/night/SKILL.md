@@ -128,7 +128,8 @@ Use TodoWrite with these steps.
    when every option would overrule an accepted D-ID or something the user said.
 
    **Pre-approved stories:** when a story is complete, have `readiness-auditor` (opus,
-   domain `stories`) audit it into `audit/`, then run the gate as a single command:
+   domain `stories`) audit it into `audit/` (at night only that subagent may write there),
+   then run the gate exactly as given, as a single command:
    `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/night/scripts/night_ready.py" <story> --audit <report>`.
    READY → it set the status (story + sprint-status.yaml). HELD → fix what it lists and
    re-audit, at most twice, then leave the story `backlog` with its reasons. Never set

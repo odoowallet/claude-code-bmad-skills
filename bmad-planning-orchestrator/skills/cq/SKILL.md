@@ -118,8 +118,9 @@ constraints, NFRs), fill any empty Where field, score the options, **pick the be
 record it exactly like Decide with the full record (Why chosen, Why not the others, Risk if
 wrong, Assumption + kind, Isolation), status **Provisional**, `Decided by: AI (auto-preflight)`, an explicit assumption,
 a concrete review trigger (default "before release / end of current epic"), History
-`YYYY-MM-DD — auto-decided Open → Provisional (AI) — <one-line why>`, propagation, and a
-decision-log D-ID (`Made by: AI via bmad:cq auto-preflight`, `Source: bmad:cq (CQ-NNN, auto)`).
+`YYYY-MM-DD — auto-decided Open → Provisional (AI) — <one-line why>`. Propagation and the
+decision-log D-ID (`Made by: AI via bmad:cq auto-preflight`, `Source: bmad:cq (CQ-NNN, auto)`)
+wait for the audit below.
 **Floors — do not auto-decide, ask the user (at night: park as Rung 3):** the best option
 contradicts an accepted D-ID or something the user said explicitly; or the answer needs
 facts only the user has (prices, contracts, legal terms, people, dates); those get the
@@ -129,10 +130,11 @@ decision card.
 choices get the isolation note. One floor stays: the AI never overrules an accepted D-ID or
 an explicit user statement. It picks the best option that respects them; only if none does,
 the CQ stays Open (at night: park).
-**Audit** (always, for AI decisions): send the decided CQ ids to `readiness-auditor`
-(opus, domain `decision`) in one batch. FAIL → fix the record or re-decide once, re-audit in
-delta mode; a second FAIL → back to Open (ask by day, park at night). Write the verdict into
-each CQ's `Audit:` field. Then build the report:
+**Audit** (always, for AI decisions, before anything is propagated): send the decided CQ ids
+to `readiness-auditor` (opus, domain `decision`) in one batch. FAIL → fix the record or
+re-decide once, re-audit in delta mode; a second FAIL → back to Open, nothing propagated (ask
+by day, park at night). Write the verdict into each CQ's `Audit:` field. PASS / CONCERNS →
+propagate like Decide (docs, stories, D-ID). Then build the report:
 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/cq/scripts/decision-report.py" --since <today>`
 (`--check` lists record gaps). Finish with one table, as a record: CQ · where (epic /
 feature) · choice · why · reversal cost · audit, plus the report path. Do not ask to confirm

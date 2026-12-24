@@ -67,28 +67,32 @@ Provisional + High → warn the user and require an isolation note in the story 
 4. Score the options, in this order: fits the PRD goals and NFRs → consistent with the
    architecture and accepted decisions → lowest reversal cost → least new scope →
    simplest / industry standard. Pick the best. If two tie, take the more reversible.
-5. Record exactly as Decide steps 4–6, with: the Where block filled; Choice = picked option;
+5. Record the block in `cq-log.md` (Decide step 4, and its overview row) with: the Where block filled; Choice = picked option;
    Why chosen (cite the PRD goal / NFR / D-ID it serves); Why not the others (one line each);
    Risk if wrong; Assumption = what must hold for it to be right; Assumption kind; Isolation; Status **Provisional**; Decided by `AI (auto-preflight)`;
    Review trigger (concrete; default "end of the current epic"); History
-   `YYYY-MM-DD — auto-decided Open → Provisional (AI) — <why>`; D-ID with
-   `Made by: AI via bmad:cq auto-preflight` and `Source: bmad:cq (CQ-NNN, auto)`.
-6. Reversal cost High → also the isolation note in story Dev Notes (rule 5), as for any
-   Provisional + High decision.
-7. Decision changes scope or plan → also route to `bmad:correct-course` before continuing.
-8. **Audit.** Spawn one `readiness-auditor` (opus) with domain `decision`, the CQ ids decided
+   `YYYY-MM-DD — auto-decided Open → Provisional (AI) — <why>`. **Nothing is propagated yet**
+   (no doc, story or D-ID change): an AI decision reaches the plan only after its audit.
+6. **Audit.** Spawn one `readiness-auditor` (opus) with domain `decision`, the CQ ids decided
    in this pass, `cq-log.md`, and report path `audit/decisions-<date>.md`. It checks each
-   record (checklist in the agent). Per CQ: PASS / CONCERNS → write `Audit:` and go on.
-   FAIL → fix what it names (fill the record, or re-decide when it shows the choice breaks the
-   plan) and re-audit those CQs once in delta mode. Still FAIL → status back to Open, History
-   `audit failed twice — <top finding>`; by day show its decision card, at night park it.
-   The Audit field is written by this skill from the auditor's report, never left blank.
-9. **Decision report:** run `decision-report.py --since <date of this pass>` (via `py.sh`);
+   record (checklist in the agent). Per CQ: PASS / CONCERNS → write `Audit:` and go on to
+   step 7. FAIL → fix what it names (fill the record, or re-decide when it shows the choice
+   breaks the plan) and re-audit those CQs once in delta mode. Still FAIL → status back to
+   Open (block and overview row), History `audit failed twice — <top finding>`; since nothing
+   was propagated, the stories keep `- [ ] CQ-NNN (Open)` and no D-ID exists. By day show its
+   decision card, at night park it. The Audit field is written by this skill from the
+   auditor's report, never left blank.
+7. **Propagate the audited ones** exactly as Decide steps 5–6: docs, stories (`- [x] CQ-NNN …
+   (Provisional)`, citations), D-ID with `Made by: AI via bmad:cq auto-preflight` and
+   `Source: bmad:cq (CQ-NNN, auto)`; fill `Propagated to`. Reversal cost High → also the
+   isolation note in story Dev Notes (rule 5). Decision changes scope or plan → also route to
+   `bmad:correct-course` before continuing.
+8. **Decision report:** run `decision-report.py --since <date of this pass>` (via `py.sh`);
    it writes `reports/decisions-<date>.md`, grouped epic → feature, each CQ with Where,
    options (pros / cons / cost), decision record, history and audit, and on top CHECK THESE
    FACTS, AUDIT NOT PASSED and RECORD GAPS. `--check` first: a gap it lists is fixed before
    the report is built.
-10. Report one table as a record: CQ · epic / feature · choice · why (one line) · reversal
+9. Report one table as a record: CQ · epic / feature · choice · why (one line) · reversal
    cost · audit, then the report path. Show any CQ left Open by a floor as a decision card.
    Do not ask the user to confirm the table: the decisions stand until the user asks to
    Reverse one.

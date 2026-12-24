@@ -270,7 +270,11 @@ night:
   enabled: false
   initiative: "queue-only"   # queue-only | planning (when the queue runs out, pick planning work:
                              #   audits, elicitation, claim decay, CQ/advisory reviews)
-  allow_web: true            # at night, answer WebSearch / WebFetch permission dialogs with allow (false = deny)
+  allow_web: search          # web at night, when nobody reviews what leaves the machine:
+                             #   search = WebSearch yes, WebFetch only from web_domains (default)
+                             #   true = any URL · false = no web
+  web_domains: ""            # hosts WebFetch may read at night, comma-separated (subdomains
+                             #   included), e.g. "docs.python.org, developer.mozilla.org"
 
 # Delivery is COUNT-BASED: track stories remaining / completion rate.
 # No story points, no velocity, no burndown.

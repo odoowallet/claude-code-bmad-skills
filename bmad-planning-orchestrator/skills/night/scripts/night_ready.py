@@ -9,21 +9,26 @@ the criteria at Sleep, in the charter (`preapprove`, `preapprove_epics`,
 them. Every check must pass:
 
   1. the charter is open and pre-approves `ready-for-dev`, and the story's epic is listed
-  2. the story is `backlog` (or `draft`) and its Risk is not `critical` (critical stories
-     always wait for the user: they approve the plan before dev starts)
+  2. the story is `backlog` (or `draft`) and its Risk is readable and not critical (label
+     `critical` or score 12+; a missing or unreadable Risk line holds it too): critical
+     stories always wait for the user, who approves the plan before dev starts
   3. Story, Acceptance Criteria (numbered), Dev Notes, Testing and Owned File/Module Scope
      are filled (no {{placeholder}} left, at least one owned path)
   4. no Open CQ: none unchecked under ## Clarifications (CQ), none Open in cq-log.md among
-     the CQ ids the story names
-  5. CQs the AI decided: preapprove_ai_cqs `audited` → each has `Audit: PASS`;
-     `none` → any AI-decided CQ holds the story
-  6. --audit: a readiness-auditor report inside <output>/audit/ with `**Verdict:** PASS`
-     (CONCERNS / FAIL hold it), that names this story file, written AFTER the story's last
-     change
+     the CQ ids the story names, and none Open in cq-log.md that affects this story (Overview
+     "Affected stories" or the block's Where → Stories: blank, all, global, the story id,
+     <epic>.x / E<epic>)
+  5. CQs the AI decided: preapprove_ai_cqs `audited` → each has `Audit: PASS` citing a report
+     under audit/ whose row for that CQ says PASS; `none` → any AI-decided CQ holds the story
+  6. --audit: a readiness-auditor Stories / Artifact report inside <output>/audit/ with `**Verdict:** PASS`
+     (CONCERNS / FAIL hold it), that names this story (file name, or "Story <id>" exactly),
+     written AFTER the story's last change. At night the floor lets only the
+     readiness-auditor subagent write under audit/
   7. story_size_check.py passes (no SPLIT) and trace_check.py --partial has no errors
 
-Pass → `**Status:** ready-for-dev` in the story, the same in sprint-status.yaml (when it
-lists the story), and one line in <output>/night/ready-log.md. Fail → nothing changes; the
+Pass → the same in sprint-status.yaml first (when it lists the story; if that update fails
+the story is held and unchanged), then `**Status:** ready-for-dev` in the story, and one line
+in <output>/night/ready-log.md. Fail → nothing changes; the
 reasons go to ready-log.md as HELD and are printed.
 Exit 0 made ready · 1 held · 3 not pre-approved / no open charter · 2 usage.
 
@@ -112,6 +117,70 @@ def load_cq_parser():
     return mod
 
 
+def bash_exe():
+    """Windows: Git Bash, never WSL's System32\\bash.exe (CreateProcess searches System32 first)."""
+    if os.name != "nt":
+        return "bash"
+    import shutil
+    pf = [os.environ.get(k) for k in ("ProgramW6432", "ProgramFiles", "ProgramFiles(x86)")]
+    cands = [os.environ.get("CLAUDE_CODE_GIT_BASH_PATH"), shutil.which("bash")]
+    cands += [os.path.join(b, "Git", "bin", "bash.exe") for b in pf if b]
+    for c in cands:
+        if c and os.path.isfile(c) and "\\system32\\" not in c.lower().replace("/", "\\"):
+            return c
+    return "bash"
+
+
+def affects(spec, story_id, epic):
+    """Does an "Affected stories" / "Stories" value cover this story? Blank / all → yes."""
+    v = re.sub(r"<!--.*?-->|`", "", spec or "").strip().lower()
+    if v in ("", "-", "—", "all", "global", "*", "tbd", "?") or v.startswith("all ") or "global" in v:
+        return True
+    if v in ("none", "n/a"):
+        return False
+    for t in re.findall(r"epic\s*\d+|e\d+|\d+\.(?:\d+|x|\*)", v):
+        t = t.replace(" ", "")
+        if t in (story_id, epic + ".x", epic + ".*", "e" + epic, "epic" + epic):
+            return True
+    return False
+
+
+def open_cqs_for(cq_text, cqs, story_id, epic):
+    """Open CQs in cq-log.md that affect this story (Overview rows + blocks' Where → Stories)."""
+    found = {}
+    for line in cq_text.split("\n"):
+        cells = [c.strip() for c in line.strip().strip("|").split("|")] if line.lstrip().startswith("| CQ-") else []
+        if len(cells) >= 4 and cells[2].lower().startswith("open") and affects(cells[3], story_id, epic):
+            found[cells[0]] = "Affected stories: %s" % (cells[3] or "blank")
+    for c in cqs:
+        f = c["fields"]
+        if (f.get("Status", "").split() or [""])[0].lower() != "open" or c["id"] in found:
+            continue
+        stories, ep = f.get("Stories", "").strip(), re.match(r"E(\d+)\b", f.get("Epic", "").strip())
+        hit = affects(stories, story_id, epic) if stories else (ep.group(1) == epic if ep else True)
+        if hit:
+            found[c["id"]] = "Where: %s / %s" % (f.get("Epic", "") or "no epic", stories or "no stories")
+    return found
+
+
+def decision_audit_problem(cq_id, audit_field, out):
+    """The Audit field is written by the session; check the auditor's own report it cites."""
+    m = re.search(r"((?:[\w./-]*/)?audit/[\w./-]+\.md)", audit_field)
+    if not m:
+        return "its Audit field cites no report under audit/"
+    rel = m.group(1)
+    rel = rel[rel.index("audit/"):]
+    p = os.path.realpath(os.path.join(out, rel))
+    if not p.startswith(os.path.realpath(os.path.join(out, "audit")) + os.sep) or not os.path.isfile(p):
+        return "the audit report it cites (%s) does not exist under audit/" % rel
+    row = re.search(r"^\|\s*" + re.escape(cq_id) + r"\s*\|\s*(PASS|CONCERNS|FAIL)\b", read(p), re.M)
+    if not row:
+        return "the audit report %s has no row for it" % rel
+    if row.group(1) != "PASS":
+        return "the audit report %s says %s, not PASS" % (rel, row.group(1))
+    return ""
+
+
 def run_py(script, *args):
     r = subprocess.run([sys.executable, "-I", script] + list(args), capture_output=True, text=True)
     return r.returncode, (r.stdout + r.stderr).strip()
@@ -140,8 +209,15 @@ def checks(story_path, audit_path, root, out, ch):
     status = st.group(1) if st else ""
     if status not in ("backlog", "draft"):
         held.append("status is %s, not backlog" % (status or "missing"))
-    risk = re.search(r"^\*\*Risk:\*\*.*\(([a-z]+)\)", text, re.M)
-    if risk and risk.group(1) == "critical":
+    rl = re.search(r"^\*\*Risk:\*\*(.*)$", text, re.M)
+    head = re.split(r"\s[—–]\s|\s-\s", rl.group(1))[0] if rl else ""
+    score = re.search(r"\b(\d{1,2})\b", head)
+    label = re.search(r"\b(standard|elevated|critical)\b", head, re.I)
+    if not rl:
+        held.append("no **Risk:** line: the risk must be scored before a story is made ready")
+    elif "{{" in head or not (score or label):
+        held.append("the Risk line cannot be read (%s): score it first" % head.strip()[:40])
+    elif (label and label.group(1).lower() == "critical") or (score and int(score.group(1)) >= 12):
         held.append("Risk is critical: the user approves the plan of a critical story")
 
     # 3 sections
@@ -164,9 +240,13 @@ def checks(story_path, audit_path, root, out, ch):
         if re.match(r"^\s*-\s+\[ \]", line):
             held.append("Open CQ in the story: %s" % line.strip()[6:80])
     ids = sorted(set(re.findall(r"\bCQ-\d+\b", text)))
+    cq_text = read(os.path.join(out, "cq-log.md"))
+    parsed = load_cq_parser().parse(cq_text) if cq_text else []
+    for i, why in sorted(open_cqs_for(cq_text, parsed, story_id, epic).items()):
+        if i not in ids:
+            held.append("%s is Open in cq-log.md and affects this story (%s)" % (i, why))
     if ids:
-        mod = load_cq_parser()
-        cqs = {c["id"]: c for c in mod.parse(read(os.path.join(out, "cq-log.md")))}
+        cqs = {c["id"]: c for c in parsed}
         ai_rule = fm(ch, "preapprove_ai_cqs") or "audited"
         for i in ids:
             c = cqs.get(i)
@@ -183,22 +263,31 @@ def checks(story_path, audit_path, root, out, ch):
                     held.append("%s was decided by the AI and the charter allows no AI-decided CQs" % i)
                 elif not f.get("Audit", "").upper().startswith("PASS"):
                     held.append("%s was decided by the AI and its audit is not PASS (%s)" % (i, f.get("Audit") or "not audited"))
+                else:
+                    why = decision_audit_problem(i, f.get("Audit", ""), out)
+                    if why:
+                        held.append("%s: %s" % (i, why))
 
     # 6 audit report
     if not audit_path:
         held.append("no --audit report (readiness-auditor, opus) given")
     else:
-        ap = os.path.abspath(audit_path)
+        ap = os.path.realpath(audit_path)
         atext = read(ap)
-        if not ap.startswith(os.path.abspath(os.path.join(out, "audit")) + os.sep):
+        if not ap.startswith(os.path.realpath(os.path.join(out, "audit")) + os.sep):
             held.append("the audit report must be under %s/audit/" % os.path.relpath(out, root))
         elif not atext:
             held.append("audit report not found: %s" % audit_path)
         else:
+            if not re.search(r"^#\s*Readiness Audit\s*[—–-]\s*(Stories|Artifact)\b|^##\s*Domain:\s*(Stories|Artifact)\b",
+                             atext, re.M | re.I):
+                held.append("the audit report is not a Stories / Artifact audit (readiness-auditor, domain stories)")
             v = re.search(r"\*\*Verdict:\*\*\s*(PASS|CONCERNS|FAIL)", atext)
             if not v or v.group(1) != "PASS":
                 held.append("audit verdict is %s, not PASS" % (v.group(1) if v else "missing"))
-            if name not in atext and ("story " + story_id) not in atext.lower() and story_id + ":" not in atext:
+            sid_re = re.escape(story_id) + r"(?![\d])"
+            if name not in atext and not re.search(r"(?i)\bstory\s+" + sid_re, atext) \
+                    and not re.search(r"(?<![\d.])" + sid_re + ":", atext):
                 held.append("the audit report does not name this story (%s)" % name)
             if os.path.getmtime(ap) < os.path.getmtime(story_path):
                 held.append("the story changed after the audit: audit it again")
@@ -223,14 +312,26 @@ def log(out, line):
 
 
 def flip(story_path, out, story_id):
-    text = read(story_path)
-    text = re.sub(r"^(\*\*Status:\*\*\s*)`?(backlog|draft)`?", r"\1ready-for-dev", text, count=1, flags=re.M)
-    with open(story_path, "w", encoding="utf-8") as f:
-        f.write(text)
+    """sprint-status.yaml first, then the story. Returns "" or why nothing was changed."""
     ss = os.path.join(out, "sprint-status.yaml")
-    if os.path.isfile(ss) and re.search(r"id:\s*['\"]?" + re.escape(story_id) + r"\b", read(ss)):
-        subprocess.run(["sh", os.path.join(PLUGIN, "scripts", "update-status.sh"), "story", "--id", story_id,
-                        "--status", "ready-for-dev", "--output", out], capture_output=True)
+    if os.path.isfile(ss) and re.search(r"^\s*-?\s*id:\s*['\"]?" + re.escape(story_id) + r"(?:\.[A-Za-z0-9_-]+)?['\"]?\s*(#.*)?$",
+                                        read(ss), re.M):
+        try:
+            r = subprocess.run([bash_exe(), os.path.join(PLUGIN, "scripts", "update-status.sh"), "story",
+                                "--id", story_id, "--status", "ready-for-dev", "--output", out],
+                               capture_output=True, text=True)
+            msg = (r.stdout + r.stderr).strip()
+        except OSError as e:
+            return "sprint-status.yaml update could not run (%s)" % e
+        if r.returncode != 0 or "WARNING" in msg or "ERROR" in msg:
+            return "sprint-status.yaml update failed (%s)" % (msg.splitlines() or ["exit %d" % r.returncode])[-1][:120]
+    text = read(story_path)
+    new = re.sub(r"^(\*\*Status:\*\*\s*)`?(backlog|draft)`?", r"\1ready-for-dev", text, count=1, flags=re.M)
+    if new == text:
+        return "the story's Status line could not be changed"
+    with open(story_path, "w", encoding="utf-8") as f:
+        f.write(new)
+    return ""
 
 
 def main():
@@ -259,7 +360,11 @@ def main():
     if a.dry_run:
         print("WOULD MAKE READY %s (all pre-approval checks pass)" % rel)
         return 0
-    flip(story, out, sid)
+    err = flip(story, out, sid)
+    if err:
+        print("HELD %s:\n  - %s" % (rel, err))
+        log(out, "- %s · HELD · `%s` · %s" % (stamp, rel, err))
+        return 1
     log(out, "- %s · READY · `%s` · audit `%s` · all pre-approval checks passed" % (stamp, rel, os.path.relpath(a.audit if os.path.isabs(a.audit) else os.path.join(root, a.audit), root)))
     print("READY-FOR-DEV %s (pre-approved by the user in the charter; logged in night/ready-log.md)" % rel)
     return 0

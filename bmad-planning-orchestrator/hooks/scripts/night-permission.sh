@@ -8,7 +8,8 @@
 #   allow  Edit / Write / MultiEdit / NotebookEdit of a planning file inside the output
 #          folder (never a night control file or config.yaml; the floor already checked
 #          ready-for-dev and the rest), WebSearch, WebFetch (logged with its URL, for
-#          research items; off with night.allow_web: false), Agent / Task, TodoWrite, Skill.
+#          research items; night.allow_web: search (default) = search + fetch only from
+#          night.web_domains, true = any URL, false = no web), Agent / Task, TodoWrite, Skill.
 #   deny   everything else: Bash the auto-allow hook did not approve, MCP tools, reads
 #          outside the project, any other tool. The message tells Claude to use a planning
 #          way or park the item, never to retry. The session keeps going.
@@ -47,6 +48,8 @@ deny() {
   exit 0
 }
 
+WEB=$(cfg_section_val night allow_web); WEB=${WEB:-search}
+
 case "$tool" in
   Edit|Write|MultiEdit|NotebookEdit)
     path=$(printf '%s' "$input" | json_str file_path)
@@ -57,14 +60,34 @@ case "$tool" in
     allow "planning file $path"
     ;;
   WebSearch)
-    [ "$(cfg_section_val night allow_web)" = "false" ] && deny "web search is off at night (night.allow_web: false)"
+    [ "$WEB" = "false" ] && deny "web search is off at night (night.allow_web: false)"
     allow "search: $(printf '%s' "$input" | json_str query)"
     ;;
   WebFetch)
-    [ "$(cfg_section_val night allow_web)" = "false" ] && deny "web fetch is off at night (night.allow_web: false)"
-    allow "fetch: $(printf '%s' "$input" | json_str url)"
+    # a fetched URL can carry project data out, and nobody reviews it at night: by default
+    # (allow_web: search) only hosts the user listed in night.web_domains; true = any URL
+    url=$(printf '%s' "$input" | json_str url)
+    [ "$WEB" = "false" ] && deny "web fetch is off at night (night.allow_web: false)"
+    if [ "$WEB" != "true" ]; then
+      host=$(printf '%s' "$url" | sed -nE 's#^[Hh][Tt][Tt][Pp][Ss]?://([^/?#@]+)([/?#].*)?$#\1#p' | sed 's/:[0-9]*$//' | tr '[:upper:]' '[:lower:]')
+      ok=""
+      for d in $(cfg_section_val night web_domains | tr ',' ' ' | tr '[:upper:]' '[:lower:]'); do
+        d=${d#\[}; d=${d%\]}; d=${d#.}; [ -n "$d" ] || continue
+        case "$host" in "$d"|*".$d") ok=1 ;; esac
+      done
+      [ -n "$host" ] && [ -n "$ok" ] \
+        || deny "fetching $url at night: its host is not in night.web_domains (night.allow_web: search allows web search, and fetch only from listed domains); use the search results, or park the page for the morning"
+    fi
+    allow "fetch: $url"
     ;;
-  Agent|Task|TodoWrite|Skill)
+  Agent|Task)
+    iso=$(printf '%s' "$input" | json_str isolation)
+    [ -n "$iso" ] && deny "subagent with isolation '$iso' (git worktree / remote run)"
+    sub=$(printf '%s' "$input" | json_str subagent_type)
+    case "$sub" in dev-runner:*|developer|fixer|resolver|evidence) deny "implementation agent $sub" ;; esac
+    allow "$tool ${sub:-general-purpose}"
+    ;;
+  TodoWrite|Skill)
     allow "$tool"
     ;;
   Bash)

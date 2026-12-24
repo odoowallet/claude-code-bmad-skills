@@ -131,10 +131,17 @@ def parse(text):
 
 
 def decided_on(cq):
+    """Date of the LAST History line that records a decision (re-decided after a Reverse
+    counts from the new date; "to be decided" / "undecided" are not decisions)."""
+    day = ""
     for h in cq["history"]:
-        if "decided" in h.lower():
-            return h[:10]
-    return ""
+        low = h.lower()
+        to_decided = re.search(r"(→|->)\s*(provisional|confirmed)\b", low)
+        said = re.search(r"(?<![\w-])(auto-|re-)?decided\b", low) and not re.search(r"\b(to be|un)\s*decided", low) \
+            and re.search(r"provisional|confirmed", low)
+        if to_decided or said:
+            day = h[:10]
+    return day
 
 
 def pick(cqs, since, by):
