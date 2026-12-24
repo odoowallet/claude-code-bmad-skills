@@ -105,14 +105,18 @@ night_state() {
 }
 
 # Windows (Git Bash / MSYS / Cygwin): paths arrive as C:\x\y, C:/x/y or /c/x/y and the file
-# system is case-insensitive. norm_path makes them comparable there; elsewhere it is a no-op.
+# system is case-insensitive. norm_path makes them comparable there. Everywhere it folds
+# "//" and "/./" (and a leading "./"), so "out/./audit/x" cannot slip past a prefix check.
 case "$(uname -s 2>/dev/null)" in MINGW*|MSYS*|CYGWIN*) IS_WIN=1 ;; *) IS_WIN=0 ;; esac
+# macOS (APFS default) is case-insensitive too: Audit/ and audit/ are the same folder there
+case "$(uname -s 2>/dev/null)" in Darwin) IS_CI=1 ;; *) IS_CI=$IS_WIN ;; esac
 norm_path() {
   if [ "$IS_WIN" = 1 ]; then
     printf '%s' "$1" | sed -E 's#\\#/#g; s#^/cygdrive/([A-Za-z])/#\1:/#; s#^/([A-Za-z])/#\1:/#; s#/+#/#g; s#(.)/$#\1#' \
-      | tr '[:upper:]' '[:lower:]'
+      | tr '[:upper:]' '[:lower:]' | sed -E -e ':a' -e 's#/\./#/#' -e 'ta' -e 's#^\./##' -e 's#(.)/\.$#\1#'
   else
-    printf '%s' "$1"
+    printf '%s' "$1" | sed -E -e 's#/+#/#g' -e ':a' -e 's#/\./#/#' -e 'ta' -e 's#^\./##' -e 's#(.)/\.$#\1#' \
+      | { if [ "$IS_CI" = 1 ]; then tr '[:upper:]' '[:lower:]'; else cat; fi; }
   fi
 }
 
@@ -159,6 +163,8 @@ is_night_control() {
   local p; p=$(norm_path "$1")
   case "$p" in
     *"/night/.active"|*"/night/.human-wake"|*"/night/.stop-state"|*"/night/charter-"*|*"/config.yaml") return 0 ;;
+    # the night's ledgers: hooks and night_ready.py append to them, the session may not
+    *"/night/ready-log.md"|*"/night/permission-answers.log"|*"/night/floor-denials.log"|*"/night/ready-at-sleep.txt") return 0 ;;
   esac
   return 1
 }

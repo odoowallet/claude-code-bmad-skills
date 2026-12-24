@@ -19,4 +19,4 @@ The skills and agents of this plugin were written for Claude Code. They still us
 - Permission modes (Manual / Edit automatically / Auto / Plan, Shift+Tab, `claude --permission-mode …`) → the permission preset in the message box: Request Review / Default / Auto / Turbo. CLI: `agy`, permissions in `~/.gemini/antigravity-cli/settings.json`.
 - `.claude/settings*.json` allow / deny rules → Antigravity permissions (`command(...)`, `read_file(...)`, `write_file(...)`). Never create `.claude/` files for the user here.
 - "Open in New Tab" / a new Claude session → a new conversation in the Agent Manager (or a new `agy` session). `/plugins` → `agy plugin`. CLAUDE.md → AGENTS.md / GEMINI.md.
-- Claude Code features without an equivalent here (PreCompact hook, task notifications, `/compact`) simply do not happen; carry on without them.
+- Claude Code features without an equivalent here (PreCompact and PermissionRequest hooks, task notifications, `/compact`; at night, run the preflight so no approval waits for a human) simply do not happen; carry on without them.

@@ -5,14 +5,14 @@
       {
         "type": "command",
         "command": "bash ./hooks/agy/run.sh SessionStart",
-        "timeout": 10
+        "timeout": 35
       }
     ],
     "PreInvocation": [
       {
         "type": "command",
         "command": "bash ./hooks/agy/run.sh PreInvocation",
-        "timeout": 10
+        "timeout": 35
       }
     ],
     "PreToolUse": [
@@ -22,7 +22,7 @@
           {
             "type": "command",
             "command": "bash ./hooks/agy/run.sh PreToolUse",
-            "timeout": 10
+            "timeout": 35
           }
         ]
       }

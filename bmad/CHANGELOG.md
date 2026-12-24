@@ -4,6 +4,116 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method** by the BMAD Code Organization (v6.x up to
 0.48.1; v6.12 with selected v7.2 ideas from 0.49.0); each release notes the upstream line it follows.
 
+## [0.50.0] — 2026-12-24
+
+Tracks BMAD Method **v6.12** (unchanged).
+
+### Added: let the AI decide everything, with a record and an audit
+- **`cq.preflight: all`** (opt-in): the AI decides every Open CQ, the floors `auto` asks about
+  included. A fact only the user has becomes a working assumption marked `user fact — check`
+  and kept in one place (config value / interface / flag). One floor stays: the AI never
+  overrules an accepted D-ID or an explicit user statement; if every option would, the CQ stays
+  Open. `auto` stays the default.
+- **Full decision record** in every CQ (`cq-log.md` template): a **Where** block (epic, stories,
+  feature FR-/NFR- id, flow = journey / business process + step, scenario, kind), and in the
+  decision: Why chosen, Why not the others, Risk if wrong, Assumption kind, Isolation, Audit.
+  The decision card shows Where too.
+- **Opus audit of AI decisions**: `readiness-auditor` gets domain `decision` (Where true and
+  complete, real options, reversal cost per rubric, choice follows the plan, reasons hold,
+  honest assumption, isolation). The audit runs **before** propagation: only PASS / CONCERNS
+  decisions reach the docs, stories and decision log. FAIL → fix or re-decide once; a second
+  FAIL puts the CQ back to Open (parked at night) with nothing to undo.
+- **`skills/cq/scripts/decision-report.py`** (via `py.sh`, read-only except its report): writes
+  `reports/decisions-<date>.md` grouped epic → feature, with CHECK THESE FACTS, AUDIT NOT
+  PASSED and RECORD GAPS on top, in English or Vietnamese (`languages.communication`);
+  `--check` lists record gaps, `--brief` prints bullets for the morning report.
+- **No dialog waits for a human at night** (`hooks/scripts/night-permission.sh`, a new
+  `PermissionRequest` hook, dormant unless a charter is open): every permission dialog is
+  answered at once. Allowed: planning edits inside the output folder (not control files /
+  config.yaml), WebSearch, WebFetch only from hosts in `night.web_domains` (a fetched URL can
+  carry project data out; `night.allow_web: search` default, `true` any URL, `false` no web), Agent / Task,
+  TodoWrite, Skill. Denied, with "use a planning way or park it, do not retry": Bash the
+  auto-allow hook did not approve, MCP tools, anything else. The session goes on after a deny.
+  Each answer is logged to `night/permission-answers.log` and listed in the morning ledger.
+- **The night floor denies `AskUserQuestion`**: nobody is there to answer, so the Night
+  Ladder decides or parks instead of a question waiting until morning.
+- **Pre-approved ready-for-dev overnight**: at Sleep the user may pre-approve
+  (`night-charter.sh open --preapprove ready-for-dev|ready-for-dev+handoff --preapprove-epics
+  "3,4"|all --preapprove-ai-cqs audited|none`; default none). The new gate
+  `skills/night/scripts/night_ready.py <story> --audit <report>` is then the only way a story
+  becomes ready-for-dev at night: backlog, Risk readable and not critical (label or score 12+),
+  sections filled, no Open CQ (named in the story, or affecting it through the cq-log Overview /
+  Where → Stories), AI-decided CQs audited PASS, a readiness-auditor PASS report that names the
+  story exactly and is newer than it, size and trace checks clean. sprint-status.yaml is
+  updated first; if that fails the story stays unchanged. READY / HELD lines go to `night/ready-log.md` and morning section 3c.
+- **Floor hole closed**: ready-for-dev written from the shell (`update-status.sh … ready-for-dev`,
+  `sed -i`, redirects) was not caught at night; now only `night_ready.py` may do it, and
+  read-only looks pass. The floor accepts the gate only in its exact one-line form. At night only
+  the `readiness-auditor` subagent may write under `audit/` (the floor reads the hook's
+  `agent_type`; paths are folded, so `audit/./x` or `//` do not slip past, and `ln` is denied),
+  so a PASS report the session wrote itself cannot open the gate. The story audit must be a
+  Stories / Artifact audit; an AI-decided CQ's `Audit: PASS` must cite a decision audit under
+  `audit/` whose row for that CQ says PASS. Subagents with `isolation` (worktree / remote) and
+  dev-runner agents are denied at night, by the floor and in permission dialogs.
+  A third audit closed the rest: the story audit must be the story's own
+  `audit/ready-<id>-<HHMM>.md` naming the story file; the story must sit inside the output
+  folder (no links); the CQ log comes from `paths.cq_log` (also in `decision-report.py` and the
+  morning report); ranges (`2.1–2.4`) and unreadable Affected values hold the story; a failed
+  write puts sprint-status.yaml and the story back; each decision audit pass gets its own
+  `audit/decisions-<date>-<HHMM>.md`. The floor applies Edit / MultiEdit / Write to the whole
+  file before counting ready-for-dev lines (`hooks/scripts/ready_delta.py`), strips quotes and
+  backslashes before its text checks, never lets a shell write target a story,
+  sprint-status.yaml, handoff, `audit/` or a glob, and write-protects the night ledgers. On
+  Antigravity / Copilot the gate stays shut (a hook there cannot tell the auditor apart).
+- **`bmad-status` shows progress in % and what looks stuck** (`scripts/activity.py`): the dev
+  run as stories merged / total (%), per wave, and ≈ time left at the current pace
+  (count-based); the night run as queue items finished / total (%) from `night/progress.md`
+  (items now carry their queue number, `#<n>`), the item in progress, the share of the night
+  used. ⚠ lines: a story marked running with no live dev-runner agent on it (matched by story
+  id in the agent's task or brief), the tab driving the run idle 20+ min with no agent alive,
+  a night with nothing written for 30+ min, one night item 90+ min, a night past its time but
+  still open. `--json` carries both. Each ⚠ says what to do (`/dev-runner-continue`, go back
+  to the night's tab).
+- **A fifth audit closed:** the night "nothing written for 30+ min" warning never fired (the
+  tab running `/bmad-status` counted as activity; now only the output folder counts);
+  `progress.md` carried earlier nights into tonight's % (a new night moves it aside); the
+  stop tripwire could loop on denied tries (permission answers and ready-log are not progress);
+  paths compared case-folded on macOS too; a WebFetch host with `\` or other odd characters
+  is denied; a manifest entry is read by `id` and `storyFilePath` and an unreadable one is
+  denied; CRLF files and an `old_string` the floor cannot find in a story / sprint-status are
+  denied; every status form a reader takes (`- **Status:**`, `status:`, `## Status`) counts,
+  with one parser for the floor and the dawn check (`ready_check.py`); sprint-status items are
+  read with keys in any order; a ready-for-dev story is locked at night, and the dawn check
+  flags one changed after its READY line; a decision audit row names the audited Choice
+  (`CQ · Choice · Verdict …`), so a re-decision on the same day needs a new audit.
+- **Backstop at dawn** (`skills/night/scripts/ready_check.py`): the floor reads command text,
+  so it can be outsmarted; the state cannot. At Sleep the charter records which stories are
+  ready-for-dev; the morning report lists, on top, every story ready-for-dev now that was not
+  then and has no READY line from the gate (**READY-FOR-DEV WITHOUT THE GATE**). A night
+  handoff manifest may list only those two sets. A fourth audit also closed: expanded
+  `--status` values, value swaps that keep the count (ready_delta compares per story id and
+  per Status line), `>|` and every `tee` file, shell writes to ledgers / config.yaml, a decoy
+  copy of a story (it must be the only `<id>.*.story.md` in the stories folder), and a CQ
+  audit older than the CQ's last decision. `decision-report.py --out <bare name>` no longer
+  crashes.
+  `handoff-manifest.json` may be written only with `+handoff`.
+- **Fixed: `decision-report.py` dated a CQ by its first History line with "decided"**, so a CQ
+  re-decided after a Reverse was missing from `--since`; it now takes the last decision line
+  (`→ Provisional / Confirmed`, or "decided"), and "to be decided" does not count.
+- **Fixed: `update-status.sh story` dropped the indent of the `status:` line** in
+  sprint-status.yaml, which broke the YAML; it now keeps the indent.
+- **`bmad-night`**: with `all`, rungs 1–3 of the Night Ladder become decide + record (no A/B
+  forks, no proposed D-IDs, no parked briefs except against an accepted decision). The morning
+  report links the decision report and lists the facts to check and the audits not passed.
+
+## [0.49.1] — 2026-12-23
+
+### Fixed: hooks time out on a busy machine
+- Every hook that had a 5-second limit now has 30 seconds, in `bmad`, `bmad-cq-gate` (0.3.1) and
+  `pixi-env` (0.2.1). The scripts still finish in about 0.1 s; on a heavily loaded machine they
+  ran past 5 s, Claude Code skipped them ("didn't answer in time"), and the CQ gate and pixi guard
+  then let the action through unchecked.
+
 ## [0.49.0] — 2026-12-23
 
 Tracks BMAD Method **v6.12**, with selected ideas from **v7.2.1** (upstream's v7 "teams edition"

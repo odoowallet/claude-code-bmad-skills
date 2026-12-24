@@ -149,7 +149,7 @@ elif [ "${HAS_STORIES:-0}" != "1" ]; then
 elif [ "${CQ_BLOCKED_COUNT:-0}" -gt 0 ]; then
   SKILL="bmad:cq"
   WHY="${CQ_BLOCKED_COUNT} story(ies) (${CQ_BLOCKED_IDS}) list Open CQs and cannot become ready-for-dev. Decide them with the user first (bmad:cq shows the options and the AI recommendation)."
-  NOTE="With cq.preflight: auto (default) the AI decides them Provisionally on the best option (asks only on a floor hit); with ask, the user decides each. Provisional unblocks the story."
+  NOTE="With cq.preflight: auto (default) the AI decides them Provisionally on the best option (asks only on a floor hit; with all it decides those too, recorded and audited); with ask, the user decides each. Provisional unblocks the story."
 elif [ "${STORY_COUNT:-0}" -gt 0 ] && [ "${READY_COUNT:-0}" -lt "${STORY_COUNT:-0}" ]; then
   remaining=$(( ${STORY_COUNT:-0} - ${READY_COUNT:-0} ))
   SKILL="bmad:epics-and-stories"

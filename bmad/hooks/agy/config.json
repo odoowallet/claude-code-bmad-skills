@@ -73,7 +73,7 @@
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/session-start.sh\"",
-            "timeout": 5
+            "timeout": 30
           }
         ]
       }
@@ -84,7 +84,7 @@
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/night-wake.sh\"",
-            "timeout": 5
+            "timeout": 30
           }
         ]
       },
@@ -100,12 +100,12 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell",
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell|AskUserQuestion|Agent|Task",
         "hooks": [
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/night-floor.sh\"",
-            "timeout": 5
+            "timeout": 30
           }
         ]
       },
@@ -125,7 +125,7 @@
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/auto-allow.sh\"",
-            "timeout": 5
+            "timeout": 30
           }
         ]
       }
@@ -141,7 +141,7 @@
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/night-continue.sh\"",
-            "timeout": 5
+            "timeout": 30
           },
           {
             "type": "command",

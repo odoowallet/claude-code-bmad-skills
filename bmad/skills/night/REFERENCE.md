@@ -28,9 +28,70 @@ Allowed exception: read-only GitHub CLI for CI results — `gh run list|view`,
   interpreter code; running any script that is not this plugin's own; redirects, `tee`,
   `sed -i`, `mv`/`cp`/`ln`/`touch`/`mkdir`/`chmod` that touch paths outside the output folder.
 - Read-only commands (`ls`, `cat`, `grep`, `find`, `git log/diff/show/status`) pass.
+- AskUserQuestion: nobody can answer at night; decide through the Night Ladder or park.
+
+**Permission dialogs** (`night-permission.sh`, PermissionRequest). A dialog nobody answers
+would hang the night, so while the charter is open each one gets an answer at once:
+
+| Tool | Answer |
+|---|---|
+| Edit / Write / MultiEdit / NotebookEdit inside the output folder (not control files / config.yaml) | allow |
+| WebSearch (query logged) | allow; deny with `night.allow_web: false` |
+| WebFetch (URL logged) | `night.allow_web: search` (default): allow only hosts in `night.web_domains` (a fetched URL can carry project data out and nobody reviews it at night); `true`: any URL; `false`: deny |
+| Agent / Task | allow planning agents; deny `isolation` (worktree / remote = git writes) and dev-runner agents — the floor denies the same even when no dialog shows |
+| TodoWrite, Skill | allow |
+| Bash that `auto-allow.sh` did not approve, MCP tools, reads outside the project, anything else | deny, with "use a planning way or park it; do not retry" |
+
+The session goes on after a deny (no interrupt). Each answer goes to
+`night/permission-answers.log` and the morning ledger. Deny / ask rules in settings still win
+over an allow. Claude Code runs plugin hooks in the CLI and in the VS Code extension; run the preflight anyway, since a
+tool the hook denies is a queue item that does not get done.
 
 It is a **guardrail, not a sandbox**: a determined indirect escape is possible. Its job
 is to make the honest path the only easy one and to log every attempt.
+
+## 2b. Pre-approval (ready-for-dev overnight)
+
+The user decides in advance, at Sleep, with the charter flags. The charter is write-protected
+at night, so the scope cannot grow. `night_ready.py <story> --audit <report>` is the only path:
+
+| Check | Holds the story when |
+|---|---|
+| Charter | no open charter, `preapprove` not set, epic not in `preapprove_epics` |
+| Status / risk | not `backlog`; `Risk:` critical, by label or score 12+ (the user approves those plans); no or unreadable `Risk:` line |
+| Sections | Story, Acceptance Criteria (numbered), Dev Notes, Testing, Owned File/Module Scope empty or with `{{…}}`; no owned path |
+| CQs | an unchecked CQ in the story; a CQ the story names that is Open in cq-log.md; any Open CQ whose Affected stories / Where → Stories is blank, `all`, `global`, the story id, a range (`2.1–2.4`), `<epic>.x`, `E<epic>` or a value the gate cannot read (the log is `paths.cq_log`, else `<output>/cq-log.md`); an AI-decided CQ whose `Audit:` is not PASS or does not cite a report under `audit/` whose row for that CQ says PASS, written no earlier than the CQ's last decision (`audited`), or any AI-decided CQ (`none`) |
+| Story file | not inside the stories folder (`paths.stories_folder`), a link, or not the only `<id>.*.story.md` there |
+| Audit | the report is not the story's own `audit/ready-<id>-<HHMM>.md` (real path) or does not name the story file, not a Stories / Artifact audit, verdict not PASS, does not name the story (file name, or `Story <id>` exactly: 1.1 is not 1.10), or is older than the story's last change |
+| Checks | `story_size_check.py` says split; `trace_check.py --partial` errors |
+
+Pass → sprint-status.yaml, then `**Status:** ready-for-dev` in the story (if either step
+fails, both files are put back and the story is held), one READY line in `night/ready-log.md`. Fail →
+nothing changes, one HELD line with the reasons. The floor accepts the gate only in its exact
+form (`bash <plugin>/scripts/py.sh <plugin>/skills/night/scripts/night_ready.py <args>`, one
+line, no shell operators), denies every other way to write `ready-for-dev` (Edit / Write,
+update-status.sh, sed, redirects; an Edit / MultiEdit / Write is applied to the whole file and
+the ready-for-dev lines counted before and after) and lets read-only looks pass. Shell writes
+never target a story, sprint-status.yaml, handoff-manifest.json, `audit/` or a glob, and
+quotes / backslashes are removed before the text checks. On Antigravity and Copilot a hook
+cannot tell the auditor from the session, so the gate stays shut there.
+
+**Ready stories are locked at night.** A story file that is ready-for-dev (before the night
+or through the gate) cannot be edited until morning: dev gets it as it was audited. Paths are
+compared case-folded on macOS and Windows (`Audit/` is `audit/` there).
+
+**Backstop at dawn.** The floor reads command text, so some trick may still get past it. At
+Sleep `night-charter.sh open` records the stories ready-for-dev at that moment
+(`night/ready-at-sleep.txt`, write-protected). The morning report
+(`ready_check.py verify`) lists every story ready-for-dev now — in its story file or in
+sprint-status.yaml — that was not ready at Sleep and has no READY line from the gate, under
+**READY-FOR-DEV WITHOUT THE GATE**, on top, together with stories changed after their READY
+line and stories ready at Sleep whose file changed tonight. A night handoff (`+handoff`) is checked the same
+way when it is written: it may list only those two sets, and only as a whole-file Write. Audit reports: at night
+only the `readiness-auditor` subagent may write under `audit/` (the floor reads the hook's
+`agent_type`); the session's own Write there and any shell write there are denied, so a PASS
+the session wrote itself cannot open the gate. With `ready-for-dev+handoff` the floor also lets
+`handoff-manifest.json` be written. The dev run itself never starts at night from here.
 
 ## 3. Initiative (when the queue runs out)
 
@@ -109,7 +170,11 @@ Blocked tonight: <items parked with it>
 ## 6. Progress file
 
 `night/progress.md` (append-only during the night): one line per event —
-`HH:MM · started | done | forked | proposed D-NNN | parked CQ-NNN | tripwired · <item> · <pointer>`.
+`HH:MM · started | done | forked | proposed D-NNN | parked CQ-NNN | tripwired · #<n> <item> · <pointer>`
+(a new night moves the previous file aside to `progress-before-<date>.md`),
+where `#<n>` is the item's number in the charter queue (initiative items: `#i<n>`). `bmad-status`
+counts the queue items with a finishing event (done, forked, proposed, parked, tripwired) for
+the night's %, and flags an item `started` 90+ minutes ago with no finishing event.
 The morning report's section 5 is reconciled against it at dawn.
 
 ## 7. Limits

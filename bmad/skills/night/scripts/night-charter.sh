@@ -3,6 +3,8 @@
 #
 #   night-charter.sh open --ends <ISO-8601 with offset or Z> [--queue "item; item; ..."]
 #                         [--initiative queue-only|planning] [--grace-minutes 120]
+#                         [--preapprove none|ready-for-dev|ready-for-dev+handoff]
+#                         [--preapprove-epics "3,4" | all] [--preapprove-ai-cqs audited|none]
 #   night-charter.sh status
 #   night-charter.sh close
 #
@@ -10,6 +12,10 @@
 #        <output>/night/charter-<date>.md (frontmatter = the night's constitution:
 #        wake clock resolved to epoch at open time, queue, initiative, a random wake
 #        nonce) and the pointer <output>/night/.active. That arms the night floor hook.
+#        --preapprove is the user's advance decision, made now while they are here:
+#        stories of the listed epics that pass every check of night_ready.py may become
+#        ready-for-dev overnight (+handoff: the handoff manifest may be written too).
+#        Default none. The charter is write-protected at night, so it cannot be widened.
 # status Prints ARMED / LIFTED / DORMANT and the wake time.
 # close  Removes the pointer (keeps the dated charter for the morning report).
 #        Refuses while the clock runs unless the human woke the session (the wake
@@ -18,16 +24,20 @@
 # PLANNING ONLY. Writes night files inside the output folder; never runs code.
 
 set -u
-. "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/hooks/scripts/lib-night.sh"
+PLUGIN_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+. "$PLUGIN_ROOT/hooks/scripts/lib-night.sh"
 
 sub="${1:-}"; [ $# -gt 0 ] && shift
-ENDS=""; QUEUE=""; INITIATIVE=""; GRACE_MIN=120
+ENDS=""; QUEUE=""; INITIATIVE=""; GRACE_MIN=120; PRE="none"; PRE_EPICS=""; PRE_AI="audited"
 while [ $# -gt 0 ]; do
   case "$1" in
     --ends) ENDS="$2"; shift 2 ;;
     --queue) QUEUE="$2"; shift 2 ;;
     --initiative) INITIATIVE="$2"; shift 2 ;;
     --grace-minutes) GRACE_MIN="$2"; shift 2 ;;
+    --preapprove) PRE="$2"; shift 2 ;;
+    --preapprove-epics) PRE_EPICS="$2"; shift 2 ;;
+    --preapprove-ai-cqs) PRE_AI="$2"; shift 2 ;;
     *) echo "Unknown option: $1" >&2; exit 1 ;;
   esac
 done
@@ -61,9 +71,17 @@ print(int(d.timestamp()))' "$ENDS" 2>/dev/null) || {
     INITIATIVE=${INITIATIVE:-$(night_cfg initiative)}; INITIATIVE=${INITIATIVE:-queue-only}
     case "$INITIATIVE" in queue-only|planning) ;; *) echo "--initiative must be queue-only or planning" >&2; exit 1 ;; esac
     case "$GRACE_MIN" in ''|*[!0-9]*) echo "--grace-minutes must be a number" >&2; exit 1 ;; esac
+    case "$PRE" in none|ready-for-dev|ready-for-dev+handoff) ;; *) echo "--preapprove must be none, ready-for-dev or ready-for-dev+handoff" >&2; exit 1 ;; esac
+    case "$PRE_AI" in audited|none) ;; *) echo "--preapprove-ai-cqs must be audited or none" >&2; exit 1 ;; esac
+    if [ "$PRE" != none ]; then
+      PRE_EPICS=$(printf '%s' "$PRE_EPICS" | tr -d ' ')
+      case "$PRE_EPICS" in all) ;; ''|*[!0-9Ee,]*) echo "--preapprove needs --preapprove-epics \"3,4\" or all" >&2; exit 1 ;; esac
+    fi
     NONCE=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
     DATE=$(date +%Y-%m-%d)
     mkdir -p "$NIGHT_DIR/forks" "$NIGHT_DIR/parked"
+    # a new night starts a new progress file (its lines carry only HH:MM): keep the old one aside
+    [ -s "$NIGHT_DIR/progress.md" ] && mv "$NIGHT_DIR/progress.md" "$NIGHT_DIR/progress-before-$(date +%Y%m%d-%H%M).md"
     FILE="charter-${DATE}.md"
     rm -f "$WAKE_MARKER" "$NIGHT_DIR/.stop-state" "$NIGHT_DIR/.done"
     {
@@ -78,6 +96,9 @@ print(int(d.timestamp()))' "$ENDS" 2>/dev/null) || {
       echo "  grace_seconds: $((GRACE_MIN * 60))"
       echo "  wake_nonce: ${NONCE}"
       echo "  initiative: ${INITIATIVE}"
+      echo "  preapprove: ${PRE}"
+      echo "  preapprove_epics: \"${PRE_EPICS:-none}\""
+      echo "  preapprove_ai_cqs: ${PRE_AI}"
       echo "  status: open"
       echo "---"
       echo ""
@@ -96,15 +117,29 @@ print(int(d.timestamp()))' "$ENDS" 2>/dev/null) || {
       echo "## Floor (always on while open)"
       echo ""
       echo "- Plan only: edits only inside \`${OUT}/\`; no code, tests, builds, installs, deploys, git writes, deletes."
-      echo "- Nothing becomes \`ready-for-dev\` and no handoff manifest is emitted overnight — morning gate."
+      if [ "$PRE" = none ]; then
+        echo "- Nothing becomes \`ready-for-dev\` and no handoff manifest is emitted overnight — morning gate."
+      else
+        echo "- **Pre-approved by the user at open:** stories of epic(s) **${PRE_EPICS}** may become \`ready-for-dev\`"
+        echo "  overnight, only through \`night_ready.py\`, when ALL hold: backlog, Risk not critical, every"
+        echo "  section filled, no Open CQ, AI-decided CQs $( [ "$PRE_AI" = audited ] && echo 'audited PASS' || echo 'not allowed'),"
+        echo "  readiness-auditor (opus) PASS after the last change, size and trace checks clean."
+        [ "$PRE" = "ready-for-dev+handoff" ] && echo "- The handoff manifest may be written for those stories (\`bmad:handoff\`). Dev still starts only when you run it."
+        [ "$PRE" = "ready-for-dev+handoff" ] || echo "- No handoff manifest is emitted overnight."
+        echo "- Every story made ready or held is listed in \`night/ready-log.md\` and the morning report."
+      fi
       echo "- Strategic choices follow the Night Ladder (fork / default as proposed / park). The user decides in the morning."
       echo ""
       echo "> The night uses the same subscription quota as day work. The clock is the only limit."
     } > "$NIGHT_DIR/$FILE"
+    # what is ready-for-dev now: at dawn anything else ready must have come through the gate
+    bash "$PLUGIN_ROOT/scripts/py.sh" "$PLUGIN_ROOT/skills/night/scripts/ready_check.py" snapshot "$ROOT/$OUT" "$NIGHT_DIR/ready-at-sleep.txt" \
+      || echo "WARNING: could not record the ready-for-dev snapshot (night/ready-at-sleep.txt)" >&2
     printf '%s\n' "$FILE" > "$POINTER"
     echo "Night charter OPEN → ${OUT}/night/${FILE}"
     echo "  wake at   : ${ENDS}"
     echo "  initiative: ${INITIATIVE}"
+    echo "  preapprove: ${PRE}$( [ "$PRE" != none ] && echo " (epics ${PRE_EPICS}, AI-decided CQs: ${PRE_AI})")"
     echo "  floor     : ARMED (any prompt from the user lifts it)"
     ;;
   status)
