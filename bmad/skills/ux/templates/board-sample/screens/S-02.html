@@ -1,0 +1,29 @@
+<!-- state: default | Danh sách nhân viên -->
+<div class="ui-page-head"><div><h1 class="ui-h1">Nhân viên</h1><p class="ui-sub">Ai làm ở cửa hàng nào, với vai trò gì. Vai trò quyết định người đó thấy màn nào.</p></div>
+  <div class="ui-row"><span class="ui-btn primary"><i class="ui-i ui-i-plus"></i>Thêm nhân viên</span></div></div>
+<div class="ui-row"><span class="ui-chip on">Tất cả · 4</span><span class="ui-chip">Thu ngân · 2</span><span class="ui-chip">Quản lý · 1</span><span class="ui-chip">Chủ tiệm · 1</span></div>
+<div class="ui-card">
+  <table class="ui-table"><thead><tr><th>Nhân viên</th><th>Vai trò</th><th>Cửa hàng</th><th>Đăng nhập tại quầy</th><th>Trạng thái</th></tr></thead>
+  <tbody>
+    <tr><td><div class="ui-row"><span class="ui-avatar">H</span><div><b>Trần Thu Hạnh</b><p class="ui-sub">hanh@moc.vn</p></div></div></td><td><span class="ui-badge primary">Chủ tiệm</span></td><td>Tất cả</td><td class="ui-muted">—</td><td><span class="ui-badge success dot">Đang làm</span></td></tr>
+    <tr><td><div class="ui-row"><span class="ui-avatar">T</span><div><b>Lê Minh Tú</b><p class="ui-sub">tu@moc.vn</p></div></div></td><td><span class="ui-badge primary">Quản lý</span></td><td>Mộc · Quận 3</td><td>PIN 4 số</td><td><span class="ui-badge success dot">Đang làm</span></td></tr>
+    <tr class="selected"><td><div class="ui-row"><span class="ui-avatar">L</span><div><b>Nguyễn Thị Lan</b><p class="ui-sub">Vừa thêm</p></div></div></td><td><span class="ui-badge primary">Thu ngân</span></td><td>Mộc · Quận 3</td><td>PIN 4 số</td><td><span class="ui-badge warning dot">Chờ đặt PIN</span></td></tr>
+    <tr><td><div class="ui-row"><span class="ui-avatar">K</span><div><b>Phạm Gia Khang</b><p class="ui-sub">Ca chiều</p></div></div></td><td><span class="ui-badge primary">Thu ngân</span></td><td>Mộc · Quận 3</td><td>PIN 4 số</td><td><span class="ui-badge success dot">Đang làm</span></td></tr>
+  </tbody></table>
+</div>
+<!-- state: invite | Thêm nhân viên -->
+<div class="ui-page-head"><div><h1 class="ui-h1">Nhân viên</h1><p class="ui-sub">Ai làm ở cửa hàng nào, với vai trò gì.</p></div></div>
+<div class="ui-card"><table class="ui-table"><thead><tr><th>Nhân viên</th><th>Vai trò</th><th>Trạng thái</th></tr></thead><tbody>
+<tr><td><b>Trần Thu Hạnh</b></td><td><span class="ui-badge primary">Chủ tiệm</span></td><td><span class="ui-badge success dot">Đang làm</span></td></tr>
+<tr><td><b>Lê Minh Tú</b></td><td><span class="ui-badge primary">Quản lý</span></td><td><span class="ui-badge success dot">Đang làm</span></td></tr></tbody></table></div>
+<div class="ui-overlay"><div class="ui-dialog">
+  <div class="ui-dialog-head"><h2 class="ui-h2">Thêm nhân viên</h2><p class="ui-sub">Người này đăng nhập tại quầy bằng tên và mã PIN 4 số.</p></div>
+  <div class="ui-dialog-body">
+    <div class="ui-field"><label>Họ và tên<span class="ui-req">*</span></label><div class="ui-input focus">Nguyễn Thị Lan</div></div>
+    <div class="ui-field"><label>Vai trò<span class="ui-req">*</span></label>
+      <div class="ui-segment"><span class="on">Thu ngân</span><span>Quản lý</span><span>Chủ tiệm</span></div>
+      <div class="ui-help">Thu ngân: bán hàng, mở / đóng ca. Không sửa giá, không giảm giá quá 10%.</div></div>
+    <div class="ui-field"><label>Cửa hàng<span class="ui-req">*</span></label><div class="ui-select">Mộc · Quận 3</div></div>
+  </div>
+  <div class="ui-dialog-foot"><span class="ui-btn">Huỷ</span><span class="ui-btn primary">Thêm và gửi mã đặt PIN</span></div>
+</div></div>

@@ -7,7 +7,7 @@
 #   - Bash that runs one of this plugin's own scripts (bash/sh <plugin-root>/…), as a
 #     single command: no ; && || | ` $( < > and no subcommand that writes outside the
 #     output folder (sdd_export init / docs --apply, sdd_sync --apply,
-#     mention_check exclude, builder scaffold)
+#     mention_check exclude, builder scaffold, ux_board --out / --board / capture)
 #   - read-only git (status, log, diff, show, rev-parse, ls-files, blame, branch --show-current)
 #   - read-only gh for CI signals (run list / view, pr view / checks / list)
 #   - read-only inspection, also chained (; | && || for-loops, 2>/dev/null): approved only
@@ -65,7 +65,7 @@ case "$tool" in
         printf '%s' "$c" | grep -qE "^(bash|sh)[[:space:]]+${ROOTRE}scripts/py\.sh\"?[[:space:]]+${ROOTRE}[^[:space:]]+\.py\"?([[:space:]]|$)" || exit 0
       fi
       # subcommands that write outside the output folder keep the normal prompt
-      printf '%s' "$c" | grep -qE 'sdd_export\.py"?[[:space:]]+(init|docs[^"]*--apply)|sdd_sync\.py"?[^"]*--apply|mention_check\.py"?[[:space:]]+exclude|scaffold-skill\.sh' && exit 0
+      printf '%s' "$c" | grep -qE 'sdd_export\.py"?[[:space:]]+(init|docs[^"]*--apply)|sdd_sync\.py"?[^"]*--apply|mention_check\.py"?[[:space:]]+exclude|ux_board\.py.*(--?[ob]|capture)|scaffold-skill\.sh' && exit 0
       allow "plugin planning script"
     fi
 

@@ -1,0 +1,27 @@
+<!-- state: default | Phiếu nhập -->
+<div class="ui-page-head"><div><h1 class="ui-h1">Nhập kho</h1><p class="ui-sub">Ghi lại sách nhận từ nhà cung cấp. Tồn kho tăng ngay khi xác nhận.</p></div></div>
+<div class="ui-split">
+  <div class="ui-card">
+    <div class="ui-card-head"><h2 class="ui-h3">Sách nhận về</h2><span class="ui-spacer"></span><span class="ui-btn sm"><i class="ui-i ui-i-scan"></i>Quét mã vạch</span></div>
+    <table class="ui-table"><thead><tr><th>Sách</th><th class="ui-num">Giá nhập</th><th class="ui-num">Số lượng</th><th class="ui-num">Thành tiền</th></tr></thead><tbody>
+      <tr><td><b>Nhà giả kim</b><p class="ui-sub ui-mono">8935235226272</p></td><td class="ui-num">55.000đ</td><td><div class="ui-row end"><div class="ui-input" style="width:72px;justify-content:flex-end;font-weight:var(--weight-semibold)">40</div></div></td><td class="ui-num">2.200.000đ</td></tr>
+      <tr><td><b>Đắc nhân tâm</b><p class="ui-sub ui-mono">8935086854921</p></td><td class="ui-num">60.000đ</td><td><div class="ui-row end"><div class="ui-input" style="width:72px;justify-content:flex-end;font-weight:var(--weight-semibold)">25</div></div></td><td class="ui-num">1.500.000đ</td></tr>
+      <tr><td colspan="4"><div class="ui-search"><i class="ui-i ui-i-search"></i><div class="ui-input placeholder">Thêm sách: gõ tên hoặc quét mã</div></div></td></tr>
+    </tbody></table>
+  </div>
+  <div class="ui-stack">
+    <div class="ui-card ui-card-body ui-stack">
+      <div class="ui-field"><label>Nhà cung cấp<span class="ui-req">*</span></label><div class="ui-select">Phương Nam Book</div></div>
+      <div class="ui-field"><label>Số phiếu giao hàng</label><div class="ui-input">PN-2412-0381</div></div>
+      <div class="ui-field"><label>Nhập vào</label><div class="ui-select">Mộc · Quận 3 · Kho chính</div></div>
+    </div>
+    <div class="ui-card ui-card-body"><dl class="ui-kv"><dt>Đầu sách</dt><dd>2</dd><dt>Tổng số cuốn</dt><dd>65</dd><dt class="total">Tổng giá nhập</dt><dd class="total">3.700.000đ</dd></dl></div>
+    <span class="ui-btn primary lg block">Xác nhận nhập 65 cuốn</span>
+  </div>
+</div>
+<!-- state: success | Đã nhập -->
+<div class="ui-page-head"><div><h1 class="ui-h1">Nhập kho</h1><p class="ui-sub">Ghi lại sách nhận từ nhà cung cấp.</p></div></div>
+<div class="ui-alert success"><i class="ui-i ui-i-check-circle"></i><div><b class="ui-title">Đã nhập 65 cuốn vào Kho chính</b><span class="ui-muted">Phiếu NK-0001 · Phương Nam Book · 3.700.000đ. Sách đã bán được tại quầy.</span></div><span class="ui-spacer"></span><span class="ui-btn sm">In phiếu</span><span class="ui-btn sm primary">Nhập phiếu khác</span></div>
+<div class="ui-card"><table class="ui-table"><thead><tr><th>Phiếu</th><th>Nhà cung cấp</th><th>Ngày</th><th class="ui-num">Số cuốn</th><th class="ui-num">Giá trị</th></tr></thead><tbody>
+<tr class="selected"><td><b>NK-0001</b></td><td>Phương Nam Book</td><td>26/12 · 08:12</td><td class="ui-num">65</td><td class="ui-num">3.700.000đ</td></tr></tbody></table></div>
+<div class="ui-toast"><i class="ui-i ui-i-check-circle"></i>Tồn kho đã cập nhật</div>

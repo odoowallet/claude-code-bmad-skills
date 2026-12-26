@@ -1,0 +1,34 @@
+<!-- state: default | Danh mục có sách -->
+<div class="ui-page-head"><div><h1 class="ui-h1">Sách &amp; giá</h1><p class="ui-sub">120 đầu sách · giá bán đang áp dụng từ hôm nay</p></div>
+  <div class="ui-row"><span class="ui-btn"><i class="ui-i ui-i-upload"></i>Nhập từ file</span><span class="ui-btn primary"><i class="ui-i ui-i-plus"></i>Thêm sách</span></div></div>
+<div class="ui-row"><div class="ui-search" style="width:320px"><i class="ui-i ui-i-search"></i><div class="ui-input placeholder">Tên sách, tác giả hoặc ISBN</div></div>
+  <span class="ui-chip on">Tất cả</span><span class="ui-chip">Văn học</span><span class="ui-chip">Thiếu nhi</span><span class="ui-chip">Kinh tế</span><span class="ui-spacer"></span><span class="ui-btn ghost"><i class="ui-i ui-i-filter"></i>Lọc</span></div>
+<div class="ui-card">
+  <table class="ui-table"><thead><tr><th>Sách</th><th>ISBN</th><th>Thể loại</th><th class="ui-num">Giá bán</th><th class="ui-num">Tồn kho</th></tr></thead>
+  <tbody>
+    <tr><td><b>Nhà giả kim</b><p class="ui-sub">Paulo Coelho · NXB Hội Nhà Văn</p></td><td class="ui-mono">8935235226272</td><td>Văn học</td><td class="ui-num ui-strong">79.000đ</td><td class="ui-num">40</td></tr>
+    <tr><td><b>Đắc nhân tâm</b><p class="ui-sub">Dale Carnegie · First News</p></td><td class="ui-mono">8935086854921</td><td>Kỹ năng</td><td class="ui-num ui-strong">86.000đ</td><td class="ui-num">25</td></tr>
+    <tr><td><b>Cho tôi xin một vé đi tuổi thơ</b><p class="ui-sub">Nguyễn Nhật Ánh · NXB Trẻ</p></td><td class="ui-mono">8934974178637</td><td>Văn học</td><td class="ui-num ui-strong">120.000đ</td><td class="ui-num">12</td></tr>
+    <tr><td><b>Dế Mèn phiêu lưu ký</b><p class="ui-sub">Tô Hoài · NXB Kim Đồng</p></td><td class="ui-mono">8935244814873</td><td>Thiếu nhi</td><td class="ui-num ui-strong">45.000đ</td><td class="ui-num"><span class="ui-badge danger">Hết hàng</span></td></tr>
+  </tbody></table>
+  <div class="ui-pager"><span>1–4 trên 120</span><span class="ui-spacer"></span><span class="ui-btn sm">Trước</span><span class="ui-btn sm">Sau</span></div>
+</div>
+<!-- state: empty | Chưa có sách -->
+<div class="ui-page-head"><div><h1 class="ui-h1">Sách &amp; giá</h1><p class="ui-sub">Chưa có đầu sách nào</p></div></div>
+<div class="ui-card" style="flex:1"><div class="ui-empty">
+  <div class="ui-empty-icon"><i class="ui-i ui-i-book"></i></div><h2 class="ui-h2">Đưa sách vào danh mục</h2>
+  <p>Có sẵn file Excel từ nhà cung cấp? Nhập một lần cả danh sách và giá. Chỉ vài cuốn thì thêm từng cuốn.</p>
+  <div class="ui-row"><span class="ui-btn primary lg"><i class="ui-i ui-i-upload"></i>Nhập từ file Excel</span><span class="ui-btn lg">Thêm từng cuốn</span></div>
+  <span class="ui-btn ghost sm">Tải file mẫu</span>
+</div></div>
+<!-- state: error | File nhập có dòng sai -->
+<div class="ui-page-head"><div><h1 class="ui-h1">Nhập sách từ file</h1><p class="ui-sub">danh-muc-phuong-nam.xlsx · 123 dòng</p></div></div>
+<div class="ui-alert danger"><i class="ui-i ui-i-alert"></i><div><b class="ui-title">3 dòng chưa nhập được</b><span class="ui-muted">120 dòng hợp lệ đã sẵn sàng. Sửa 3 dòng dưới đây trong file rồi tải lại, hoặc bỏ qua chúng.</span></div></div>
+<div class="ui-card">
+  <table class="ui-table"><thead><tr><th>Dòng</th><th>Sách</th><th>Vấn đề</th><th>Cách sửa</th></tr></thead><tbody>
+    <tr><td class="ui-mono">14</td><td>Hoàng tử bé</td><td><span class="ui-error-text"><i class="ui-i sm ui-i-alert"></i>ISBN có 12 số</span></td><td class="ui-muted">ISBN phải đủ 13 số</td></tr>
+    <tr><td class="ui-mono">57</td><td>Tuổi trẻ đáng giá bao nhiêu</td><td><span class="ui-error-text"><i class="ui-i sm ui-i-alert"></i>Thiếu giá bán</span></td><td class="ui-muted">Điền cột "Giá bán"</td></tr>
+    <tr><td class="ui-mono">98</td><td>Nhà giả kim</td><td><span class="ui-error-text"><i class="ui-i sm ui-i-alert"></i>Trùng ISBN với dòng 3</span></td><td class="ui-muted">Xoá một trong hai dòng</td></tr>
+  </tbody></table>
+  <div class="ui-card-foot"><span class="ui-muted ui-small">Chưa có gì được lưu.</span><span class="ui-spacer"></span><span class="ui-btn">Tải lại file</span><span class="ui-btn primary">Nhập 120 dòng hợp lệ</span></div>
+</div>

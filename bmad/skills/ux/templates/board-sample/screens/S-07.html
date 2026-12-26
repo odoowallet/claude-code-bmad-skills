@@ -1,0 +1,74 @@
+<!-- state: open | Mở ca, đếm tiền đầu ca -->
+<div class="ui-split wide-side" style="flex:1;min-height:0">
+  <div class="ui-card ui-card-body ui-stack loose">
+    <div><div class="ui-eyebrow">Ca sáng · 26/12</div><h1 class="ui-h1">Mở ca tại Quầy 1</h1><p class="ui-sub">Đếm tiền trong ngăn kéo trước khi bán đơn đầu tiên.</p></div>
+    <table class="ui-table"><thead><tr><th>Mệnh giá</th><th class="ui-num">Số tờ</th><th class="ui-num">Thành tiền</th></tr></thead><tbody>
+      <tr><td>200.000đ</td><td><div class="ui-row end" style="gap:var(--space-2)"><span class="ui-btn sm icon"><i class="ui-i ui-i-minus"></i></span><div class="ui-input" style="width:64px;justify-content:center;font-weight:var(--weight-semibold)">5</div><span class="ui-btn sm icon"><i class="ui-i ui-i-plus"></i></span></div></td><td class="ui-num">1.000.000đ</td></tr>
+      <tr><td>100.000đ</td><td><div class="ui-row end" style="gap:var(--space-2)"><span class="ui-btn sm icon"><i class="ui-i ui-i-minus"></i></span><div class="ui-input" style="width:64px;justify-content:center;font-weight:var(--weight-semibold)">6</div><span class="ui-btn sm icon"><i class="ui-i ui-i-plus"></i></span></div></td><td class="ui-num">600.000đ</td></tr>
+      <tr><td>50.000đ</td><td><div class="ui-row end" style="gap:var(--space-2)"><span class="ui-btn sm icon"><i class="ui-i ui-i-minus"></i></span><div class="ui-input" style="width:64px;justify-content:center;font-weight:var(--weight-semibold)">6</div><span class="ui-btn sm icon"><i class="ui-i ui-i-plus"></i></span></div></td><td class="ui-num">300.000đ</td></tr>
+      <tr><td>10.000đ</td><td><div class="ui-row end" style="gap:var(--space-2)"><span class="ui-btn sm icon"><i class="ui-i ui-i-minus"></i></span><div class="ui-input" style="width:64px;justify-content:center;font-weight:var(--weight-semibold)">10</div><span class="ui-btn sm icon"><i class="ui-i ui-i-plus"></i></span></div></td><td class="ui-num">100.000đ</td></tr>
+    </tbody></table>
+  </div>
+  <div class="ui-card ui-card-body ui-stack">
+    <div class="ui-stat"><span class="ui-label">Tiền đầu ca</span><span class="ui-display">2.000.000đ</span></div>
+    <div class="ui-alert success"><i class="ui-i ui-i-check-circle"></i><div>Khớp số bàn giao của ca trước (Khang, 22:04 hôm qua).</div></div>
+    <div class="ui-spacer"></div>
+    <span class="ui-btn primary lg block">Mở ca và bắt đầu bán</span>
+  </div>
+</div>
+<!-- state: mismatch-open | Tiền đầu ca khác bàn giao -->
+<div class="ui-split wide-side" style="flex:1;min-height:0">
+  <div class="ui-card ui-card-body ui-stack loose">
+    <div><div class="ui-eyebrow">Ca sáng · 26/12</div><h1 class="ui-h1">Mở ca tại Quầy 1</h1><p class="ui-sub">Đếm tiền trong ngăn kéo trước khi bán đơn đầu tiên.</p></div>
+    <div class="ui-skel lg"></div><div class="ui-skel"></div><div class="ui-skel"></div>
+  </div>
+  <div class="ui-card ui-card-body ui-stack">
+    <div class="ui-stat"><span class="ui-label">Tiền đầu ca</span><span class="ui-display">1.950.000đ</span></div>
+    <div class="ui-alert danger"><i class="ui-i ui-i-alert"></i><div><b class="ui-title">Thiếu 50.000đ so với bàn giao</b><span class="ui-muted">Ca trước bàn giao 2.000.000đ. Đếm lại, hoặc gọi quản lý xác nhận để mở ca.</span></div></div>
+    <div class="ui-spacer"></div>
+    <span class="ui-btn lg block">Đếm lại</span><span class="ui-btn primary lg block">Gọi quản lý xác nhận</span>
+  </div>
+</div>
+<!-- state: close | Đóng ca, đếm mù -->
+<div class="ui-split wide-side" style="flex:1;min-height:0">
+  <div class="ui-card ui-card-body ui-stack loose">
+    <div><div class="ui-eyebrow">Ca sáng · 26/12 · 07:58–14:02</div><h1 class="ui-h1">Đóng ca</h1><p class="ui-sub">Đếm toàn bộ tiền trong ngăn kéo. Hệ thống chưa cho bạn xem số dự kiến, để số đếm khách quan.</p></div>
+    <table class="ui-table"><thead><tr><th>Mệnh giá</th><th class="ui-num">Số tờ</th><th class="ui-num">Thành tiền</th></tr></thead><tbody>
+      <tr><td>500.000đ</td><td><div class="ui-row end" style="gap:var(--space-2)"><span class="ui-btn sm icon"><i class="ui-i ui-i-minus"></i></span><div class="ui-input" style="width:64px;justify-content:center;font-weight:var(--weight-semibold)">4</div><span class="ui-btn sm icon"><i class="ui-i ui-i-plus"></i></span></div></td><td class="ui-num">2.000.000đ</td></tr>
+      <tr><td>200.000đ</td><td><div class="ui-row end" style="gap:var(--space-2)"><span class="ui-btn sm icon"><i class="ui-i ui-i-minus"></i></span><div class="ui-input" style="width:64px;justify-content:center;font-weight:var(--weight-semibold)">9</div><span class="ui-btn sm icon"><i class="ui-i ui-i-plus"></i></span></div></td><td class="ui-num">1.800.000đ</td></tr>
+      <tr><td>100.000đ</td><td><div class="ui-row end" style="gap:var(--space-2)"><span class="ui-btn sm icon"><i class="ui-i ui-i-minus"></i></span><div class="ui-input" style="width:64px;justify-content:center;font-weight:var(--weight-semibold)">8</div><span class="ui-btn sm icon"><i class="ui-i ui-i-plus"></i></span></div></td><td class="ui-num">800.000đ</td></tr>
+      <tr><td>Tiền lẻ (nhập tổng)</td><td><div class="ui-row end"><div class="ui-input" style="width:136px;justify-content:flex-end">142.000</div></div></td><td class="ui-num">142.000đ</td></tr>
+    </tbody></table>
+  </div>
+  <div class="ui-card ui-card-body ui-stack">
+    <div class="ui-stat"><span class="ui-label">Bạn đếm được</span><span class="ui-display">4.742.000đ</span></div>
+    <div class="ui-alert"><i class="ui-i ui-i-lock"></i><div>Số dự kiến hiện ra sau khi bạn xác nhận số đếm.</div></div>
+    <div class="ui-spacer"></div>
+    <span class="ui-btn primary lg block">Xác nhận số đếm</span>
+  </div>
+</div>
+<!-- state: closed | Khớp, ca đã đóng -->
+<div class="ui-card" style="flex:1"><div class="ui-empty" style="height:100%">
+  <div class="ui-empty-icon" style="background:var(--color-success-soft);color:var(--color-success)"><i class="ui-i ui-i-check"></i></div>
+  <h2 class="ui-h1">Ca đã đóng · khớp tiền</h2>
+  <div class="ui-grid c3" style="width:560px;text-align:start">
+    <div class="ui-panel ui-stat"><span class="ui-label">Đơn đã bán</span><span class="ui-value">31</span></div>
+    <div class="ui-panel ui-stat"><span class="ui-label">Tiền mặt</span><span class="ui-value">4.742.000đ</span></div>
+    <div class="ui-panel ui-stat"><span class="ui-label">Chênh lệch</span><span class="ui-value" style="color:var(--color-success)">0đ</span></div>
+  </div>
+  <div class="ui-row"><span class="ui-btn lg"><i class="ui-i ui-i-printer"></i>In biên bản</span><span class="ui-btn primary lg"><i class="ui-i ui-i-logout"></i>Kết thúc</span></div>
+</div></div>
+<!-- state: mismatch-close | Lệch tiền cuối ca -->
+<div class="ui-split wide-side" style="flex:1;min-height:0">
+  <div class="ui-card ui-card-body ui-stack">
+    <h1 class="ui-h1">Lệch tiền cuối ca</h1>
+    <dl class="ui-kv"><dt>Dự kiến (đầu ca + tiền mặt thu)</dt><dd>4.762.000đ</dd><dt>Lan đếm được</dt><dd>4.742.000đ</dd><dt class="total">Thiếu</dt><dd class="total" style="color:var(--color-danger)">−20.000đ</dd></dl>
+    <div class="ui-field"><label>Ghi chú của thu ngân<span class="ui-req">*</span></label><div class="ui-textarea">Có thể thối dư cho khách đơn #0024</div></div>
+  </div>
+  <div class="ui-card ui-card-body ui-stack">
+    <div class="ui-alert danger"><i class="ui-i ui-i-alert"></i><div><b class="ui-title">Cần quản lý xác nhận</b><span class="ui-muted">Lệch dưới 50.000đ: quản lý ghi nhận và đóng ca. Lệch hơn: giữ ca mở để kiểm tra camera.</span></div></div>
+    <div class="ui-field"><label>Quản lý</label><div class="ui-row"><span class="ui-avatar">T</span><b class="ui-fill">Lê Minh Tú</b><div class="ui-input" style="width:120px;letter-spacing:.5em;justify-content:center">••••</div></div></div>
+    <div class="ui-spacer"></div>
+    <span class="ui-btn primary lg block">Ghi nhận lệch và đóng ca</span>
+  </div>
+</div>
