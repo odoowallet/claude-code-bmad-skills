@@ -128,7 +128,7 @@ you which skill to run next.
 - `bmad:tech-spec` — lightweight tech spec (Quick Flow track)
 
 **Solutioning**
-- `bmad:ux` — two-document UX contract: `DESIGN.md` (tokens, WCAG AA) + `EXPERIENCE.md` (journeys); **Adopt** inventories an existing UI (`current-ui.md`) so new screens inherit its tokens, components and layouts
+- `bmad:ux` — UX that is right and good-looking before any story: starts from the business flows (setup / master data first, then the main flows), the domain and your design sources (Figma, images, web pages, the current UI — each "match exactly" or "reference"), studies similar products, offers design directions, builds real-looking prototype screens from a shared kit and one **UX board** that shows every flow step by step; an opus review gate (screenshots) runs before Go, and stories must look like the board. Also `DESIGN.md` (tokens, WCAG AA) + a short `EXPERIENCE.md`; **Adopt** inventories an existing UI (`current-ui.md`).
 - `bmad:architecture` — `architecture.md` + ADRs; systematic NFR coverage; **semantic-conflict prevention**
 - `bmad:devops` — `devops-plan.md`: local / dev / staging / production on cloud, on-prem or hybrid; tool selection (Docker, Kubernetes, Terraform, Ansible, CI systems, Argo CD / Flux); artifact catalog; parity & local simulation; config & secrets inventory, CI/CD design, rollback, runbooks → DevOps work items
 - `bmad:epics-and-stories` — shards into epics + `{epic}.{story}.{slug}.story.md` compiled-context stories with **owned-file scope**

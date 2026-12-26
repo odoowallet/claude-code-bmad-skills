@@ -158,9 +158,17 @@ in the story Dev Notes.
   - A project with a UI and stories but no `journeys.md` → CONCERNS ("run bmad:journeys").
   - Journeys present, but neither `evidence.seed` in config.yaml nor a Demo & test data section
     in architecture → CONCERNS ("nobody can walk through the app without data").
-- **Design sources**: `EXPERIENCE.md` has a screen coverage table and a screen is still `missing`
-  → CONCERNS (FAIL when a story builds that screen: "no source and no wireframe to build from").
-  A `DS-n` row whose link or file cannot be reached → CONCERNS.
+- **Design sources**: `EXPERIENCE.md` / `ux-research.md` has a screen coverage table and a screen
+  is still `missing` → CONCERNS (FAIL when a story builds that screen: "no source and no screen
+  to build from"). A `DS-n` row whose link or file cannot be reached → CONCERNS.
+- **UX board** (when `ux/board.json` exists): run `skills/ux/scripts/ux_board.py check` (via
+  `scripts/py.sh`) and attach its output.
+  - Exit 1 (a need nobody makes or made by a later stage, a missing screen / state, a contrast
+    error, DESIGN.md and the board disagree, review FAIL) → FAIL.
+  - Stories with a UI affected screen while the board review is missing, CONCERNS the user did
+    not accept, or stale → CONCERNS ("the screens the stories copy were not reviewed").
+  - A UI story whose screen is not on the board, or has no "looks like screen …" AC → CONCERNS.
+  - A project with a UI and Full-depth stories but no board → CONCERNS ("run bmad:ux").
 - **UI evidence**: a story whose scope or ACs touch a screen but has no `UI affected` line,
   or writes `none` → CONCERNS ("no screenshot evidence will be captured for it").
 - **Security** (every track): a story with no `**Security:**` line → CONCERNS. A story marked

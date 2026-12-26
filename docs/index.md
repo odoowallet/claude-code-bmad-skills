@@ -142,7 +142,7 @@ The plugin ships **20 skills** across four groups:
 
 | Skill | What it does |
 |-------|--------------|
-| `bmad:ux` | Asks the UI source and depth. Sketch: `EXPERIENCE.md` + clickable `wireframe.html` + go / no-go. Full: adds `DESIGN.md` (tokens, WCAG AA) |
+| `bmad:ux` | Business flows first (setup before main flows), sources with roles (Figma, images, web, current UI, domain docs), reference research, then the UX board (`ux/ux-board.html`): flow map, a storyboard per flow, a page per screen, reviewed on opus. Sketch adds go / no-go; Full adds design directions + `DESIGN.md` |
 | `bmad:architecture` | `architecture.md` + ADRs; systematic NFR coverage; semantic-conflict prevention |
 | `bmad:epics-and-stories` | Shards into epics + `{epic}.{story}.{slug}.story.md` compiled-context stories with owned-file scope |
 | `bmad:readiness-check` | PASS / CONCERNS / FAIL gate before handoff |

@@ -1,0 +1,53 @@
+<!-- state: default | Chọn sách -->
+<div class="ui-split wide-side" style="flex:1;min-height:0">
+  <div class="ui-stack">
+    <div class="ui-search"><i class="ui-i ui-i-search"></i><div class="ui-input">nhà giả</div></div>
+    <div class="ui-row"><span class="ui-chip on">Bán chạy</span><span class="ui-chip">Văn học</span><span class="ui-chip">Thiếu nhi</span><span class="ui-chip">Kỹ năng</span></div>
+    <div class="ui-grid c3">
+      <div class="ui-tile"><div class="ui-thumb">Nhà giả kim</div><b>Nhà giả kim</b><div class="ui-row between"><span class="ui-strong">79.000đ</span><span class="ui-muted ui-small">Còn 40</span></div></div>
+      <div class="ui-tile"><div class="ui-thumb">Đắc nhân tâm</div><b>Đắc nhân tâm</b><div class="ui-row between"><span class="ui-strong">86.000đ</span><span class="ui-muted ui-small">Còn 25</span></div></div>
+      <div class="ui-tile"><div class="ui-thumb">Vé tuổi thơ</div><b>Cho tôi xin một vé…</b><div class="ui-row between"><span class="ui-strong">120.000đ</span><span class="ui-muted ui-small">Còn 12</span></div></div>
+    </div>
+  </div>
+  <div class="ui-card" style="height:100%;display:flex;flex-direction:column">
+    <div class="ui-card-head"><h2 class="ui-h3">Đơn mới</h2><span class="ui-spacer"></span><span class="ui-btn sm ghost">Khách lẻ</span></div>
+    <div class="ui-empty" style="flex:1"><div class="ui-empty-icon"><i class="ui-i ui-i-cart"></i></div><b>Chưa có sách trong đơn</b><p>Chạm vào sách hoặc quét mã vạch.</p></div>
+    <div class="ui-card-foot"><span class="ui-btn primary lg block disabled">Thanh toán</span></div>
+  </div>
+</div>
+<!-- state: cart | Đơn có 2 cuốn -->
+<div class="ui-split wide-side" style="flex:1;min-height:0">
+  <div class="ui-stack">
+    <div class="ui-search"><i class="ui-i ui-i-search"></i><div class="ui-input placeholder">Tìm tên sách hoặc quét mã</div></div>
+    <div class="ui-row"><span class="ui-chip on">Bán chạy</span><span class="ui-chip">Văn học</span><span class="ui-chip">Thiếu nhi</span><span class="ui-chip">Kỹ năng</span></div>
+    <div class="ui-grid c3">
+      <div class="ui-tile selected"><div class="ui-thumb">Nhà giả kim</div><b>Nhà giả kim</b><div class="ui-row between"><span class="ui-strong">79.000đ</span><span class="ui-badge primary">×2</span></div></div>
+      <div class="ui-tile"><div class="ui-thumb">Đắc nhân tâm</div><b>Đắc nhân tâm</b><div class="ui-row between"><span class="ui-strong">86.000đ</span><span class="ui-muted ui-small">Còn 25</span></div></div>
+      <div class="ui-tile selected"><div class="ui-thumb">Vé tuổi thơ</div><b>Cho tôi xin một vé…</b><div class="ui-row between"><span class="ui-strong">120.000đ</span><span class="ui-badge primary">×1</span></div></div>
+    </div>
+  </div>
+  <div class="ui-card" style="height:100%;display:flex;flex-direction:column">
+    <div class="ui-card-head"><h2 class="ui-h3">Đơn mới · 3 cuốn</h2><span class="ui-spacer"></span><span class="ui-btn sm ghost">Khách lẻ</span></div>
+    <ul class="ui-list" style="padding:0 var(--space-5);flex:1">
+      <li><div class="ui-fill"><b>Nhà giả kim</b><div class="ui-muted ui-small">79.000đ</div></div><span class="ui-btn sm icon"><i class="ui-i ui-i-minus"></i></span><b>2</b><span class="ui-btn sm icon"><i class="ui-i ui-i-plus"></i></span><span class="ui-num ui-strong" style="width:88px">158.000đ</span></li>
+      <li><div class="ui-fill"><b>Cho tôi xin một vé…</b><div class="ui-muted ui-small">120.000đ</div></div><span class="ui-btn sm icon"><i class="ui-i ui-i-minus"></i></span><b>1</b><span class="ui-btn sm icon"><i class="ui-i ui-i-plus"></i></span><span class="ui-num ui-strong" style="width:88px">120.000đ</span></li>
+    </ul>
+    <div class="ui-card-body" style="border-top:1px solid var(--color-border)"><dl class="ui-kv"><dt>Tạm tính</dt><dd>278.000đ</dd><dt>Giảm giá</dt><dd>0đ</dd><dt class="total">Khách trả</dt><dd class="total">278.000đ</dd></dl></div>
+    <div class="ui-card-foot"><span class="ui-btn lg">Giảm giá</span><span class="ui-btn primary lg ui-fill">Thanh toán · 278.000đ</span></div>
+  </div>
+</div>
+<!-- state: out-of-stock | Sách hết hàng -->
+<div class="ui-split wide-side" style="flex:1;min-height:0">
+  <div class="ui-stack">
+    <div class="ui-search"><i class="ui-i ui-i-search"></i><div class="ui-input">dế mèn</div></div>
+    <div class="ui-alert warning"><i class="ui-i ui-i-alert"></i><div><b class="ui-title">"Dế Mèn phiêu lưu ký" đã hết ở Mộc · Quận 3</b><span class="ui-muted">Lần nhập gần nhất: 02/12. Báo quản lý nếu khách cần đặt trước.</span></div></div>
+    <div class="ui-grid c3">
+      <div class="ui-tile off"><div class="ui-thumb">Dế Mèn</div><b>Dế Mèn phiêu lưu ký</b><div class="ui-row between"><span class="ui-strong">45.000đ</span><span class="ui-badge danger">Hết hàng</span></div></div>
+    </div>
+  </div>
+  <div class="ui-card" style="height:100%;display:flex;flex-direction:column">
+    <div class="ui-card-head"><h2 class="ui-h3">Đơn mới</h2></div>
+    <div class="ui-empty" style="flex:1"><div class="ui-empty-icon"><i class="ui-i ui-i-cart"></i></div><b>Chưa có sách trong đơn</b><p>Sách hết hàng không thêm được vào đơn.</p></div>
+    <div class="ui-card-foot"><span class="ui-btn primary lg block disabled">Thanh toán</span></div>
+  </div>
+</div>

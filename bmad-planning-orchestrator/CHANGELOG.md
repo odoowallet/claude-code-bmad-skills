@@ -4,6 +4,67 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method** by the BMAD Code Organization (v6.x up to
 0.48.1; v6.12 with selected v7.2 ideas from 0.49.0); each release notes the upstream line it follows.
 
+## [0.51.0] — 2026-12-27
+
+Tracks BMAD Method **v6.12** (unchanged).
+
+### Changed: `bmad:ux` makes UX right, logical and good-looking before any story
+The old skill went from the PRD straight to tokens and grey ASCII / box wireframes, studied
+nothing first, never looked at what it drew, and grouped screens by module in an 8,000-line
+document nobody could review. The dev side builds what it sees, so grey or ugly prototypes
+became ugly apps. Now:
+- **Business flows first**: stages in working order, setup / master data before the main flows,
+  every main flow's "needs first" with the flow that makes it (from `journeys.md`,
+  `system-setup.md`, `flow-catalog.md`). A need made by a later stage, a need nobody makes, or a
+  cycle is an error.
+- **Sources with roles**: Figma, images, web pages, the current UI and domain documents, each
+  "match exactly" (binding) or "reference only"; several at once. Binding screens are rebuilt to
+  match and shown next to their source; missing screens are drawn in the same style.
+- **Study before drawing**: 3–5 similar products / industry patterns (take / avoid), a heuristic
+  evaluation of the current UI (Nielsen + visual hierarchy, spacing, type, colour, density), a
+  style profile, and 2–3 **design directions** rendered on the key screen for the user to pick
+  (D-ID). New `ux-research.md` notebook (template). `help.ux_references: web | user | off`.
+- **Prototype kit** (`skills/ux/templates/ux-kit.css`): app shells, cards, tables, forms,
+  badges, dialogs, drawers, empty states, icons, all driven by tokens, touch and office
+  density, RTL-safe. Screens are HTML fragments with `<!-- state: … -->` markers and shared
+  shells; raw colours and font sizes are flagged. DESIGN.md now uses the kit's token names, and
+  the check fails when DESIGN.md and the board disagree.
+- **The UX board** (`ux/ux-board.html`, data `ux/board.json`), one self-contained page:
+  overview with the business flow map and the needs table, one storyboard per flow (screen, what
+  the user does, what the system shows, branches hanging under their step), one page per screen
+  (state tabs, compare with source, where it is used), design directions, design system with
+  contrast pairs, checks. `skills/ux/scripts/ux_board.py` (`check`, `render [--embed]`, `shots`,
+  `review`, `new`, `--sample`); `shots` uses a local Chrome / Edge / Chromium and installs nothing.
+  Bundled example: `templates/board-sample/` (a small bookshop: setup → open shift → sell →
+  close shift).
+- **Review gate** before Go: `readiness-auditor` (opus) Reads the screenshots and scores
+  business fit, flow logic, source fidelity, visual quality, consistency, states,
+  accessibility, presentation and research (REFERENCE.md §9). The verdict is recorded with a
+  content hash, so any later edit marks it stale.
+- **Stories follow the board**: `story-author` cites the screen and state, adds a "looks like
+  screen S-05 on the UX board" AC and plans a screenshot comparison against `ux/shots/…`.
+  `bmad:readiness-check` runs `ux_board.py check` and flags UI stories built on an unreviewed or
+  stale board.
+- `EXPERIENCE.md` is now a short contract (flow map, rules per flow, screen catalogue, edge
+  cases); the screens live on the board. `wireframe.template.html` is gone; the
+  `help.ux_wireframe_html` setting is no longer read.
+- **Long views are shot whole**: views taller than one screen come as bands
+  (`board--flow-J-02--2.png` …), and `shots/report.json` lists screen states whose content is
+  clipped; `check` warns about them, and about shots older than the board.
+- `ux_board.py capture <url>` saves a public web page as a source image (it asks first);
+  `review --accept "<words>"` records CONCERNS the user accepts; `render --out` outside `ux/`
+  embeds the images.
+- Stricter `check`: a main flow without an error / offline branch is an error (`noErrorBranch`
+  says why when there is none), and so are steps not numbered 1..n, a flow in two stages, invalid
+  ids, unsafe token values and unsafe source links. Warnings for directions that differ too
+  little and for colours it cannot read. The review hash also covers shells and source images.
+- The auto-allow hook prompts for `ux_board.py` writes outside the output folder (`--out`,
+  `--board`, abbreviated or quoted) and for `capture`.
+- Guides updated for the new flow (md + html): user guide §7f rewritten (sources, steps, how the
+  board reads, after the review), role guide, standard process (md + hand-made html), docs index,
+  commands, configuration, getting started, skills index, MIGRATION; the story template takes
+  UI states from the board.
+
 ## [0.50.0] — 2026-12-24
 
 Tracks BMAD Method **v6.12** (unchanged).

@@ -1,0 +1,38 @@
+<!-- state: default | Đã có cửa hàng -->
+<div class="ui-page-head"><div><h1 class="ui-h1">Cửa hàng &amp; quầy</h1><p class="ui-sub">Nơi bán hàng và các quầy thu tiền. Nhân viên và kho gắn vào cửa hàng.</p></div>
+  <div class="ui-row"><span class="ui-btn primary"><i class="ui-i ui-i-plus"></i>Thêm cửa hàng</span></div></div>
+<div class="ui-grid c3">
+  <div class="ui-card pad ui-stat"><span class="ui-label">Cửa hàng</span><span class="ui-value">1</span></div>
+  <div class="ui-card pad ui-stat"><span class="ui-label">Quầy thu tiền</span><span class="ui-value">2</span></div>
+  <div class="ui-card pad ui-stat"><span class="ui-label">Nhân viên đang làm</span><span class="ui-value">3</span></div>
+</div>
+<div class="ui-card">
+  <div class="ui-card-head"><h2 class="ui-h3">Mộc · Quận 3</h2><span class="ui-badge success dot">Đang mở</span><span class="ui-spacer"></span><span class="ui-muted ui-small">12 Trần Quốc Thảo, Q.3 · 07:30–22:00</span><span class="ui-btn sm">Sửa</span></div>
+  <table class="ui-table"><thead><tr><th>Quầy</th><th>Máy in hoá đơn</th><th>Ngăn kéo tiền</th><th>Trạng thái</th><th></th></tr></thead>
+  <tbody>
+    <tr><td><b>Quầy 1</b><p class="ui-sub">Cửa chính</p></td><td>Xprinter XP-58 · đã kết nối</td><td>Có</td><td><span class="ui-badge success dot">Sẵn sàng</span></td><td class="ui-num"><i class="ui-i ui-i-more ui-muted"></i></td></tr>
+    <tr><td><b>Quầy 2</b><p class="ui-sub">Góc thiếu nhi</p></td><td class="ui-muted">Chưa gắn</td><td>Có</td><td><span class="ui-badge warning dot">Thiếu máy in</span></td><td class="ui-num"><i class="ui-i ui-i-more ui-muted"></i></td></tr>
+  </tbody></table>
+</div>
+<!-- state: empty | Lần đầu: chưa có cửa hàng -->
+<div class="ui-card" style="flex:1"><div class="ui-empty" style="height:100%">
+  <div class="ui-empty-icon"><i class="ui-i ui-i-store"></i></div>
+  <h2 class="ui-h2">Tạo cửa hàng đầu tiên</h2>
+  <p>Mọi thứ khác (nhân viên, sách, kho, ca bán) đều gắn vào một cửa hàng. Bắt đầu từ đây, mất khoảng 1 phút.</p>
+  <ol class="ui-steps"><li class="now" data-n="1">Cửa hàng</li><li data-n="2">Nhân viên</li><li data-n="3">Sách &amp; giá</li><li data-n="4">Nhập kho</li></ol>
+  <span class="ui-btn primary lg"><i class="ui-i ui-i-plus"></i>Tạo cửa hàng</span>
+</div></div>
+<!-- state: create | Đang tạo cửa hàng -->
+<div class="ui-page-head"><div><h1 class="ui-h1">Cửa hàng &amp; quầy</h1><p class="ui-sub">Nơi bán hàng và các quầy thu tiền.</p></div></div>
+<div class="ui-card" style="flex:1"><div class="ui-empty"><p>Chưa có cửa hàng nào.</p></div></div>
+<div class="ui-overlay"></div>
+<div class="ui-drawer">
+  <div class="ui-card-head"><h2 class="ui-h3">Tạo cửa hàng</h2><span class="ui-spacer"></span><i class="ui-i ui-i-x ui-muted"></i></div>
+  <div class="ui-card-body ui-stack" style="flex:1">
+    <div class="ui-field"><label>Tên cửa hàng<span class="ui-req">*</span></label><div class="ui-input focus">Mộc · Quận 3</div><div class="ui-help">Tên khách thấy trên hoá đơn.</div></div>
+    <div class="ui-field"><label>Địa chỉ<span class="ui-req">*</span></label><div class="ui-input">12 Trần Quốc Thảo, Phường 6, Quận 3</div></div>
+    <div class="ui-grid c2"><div class="ui-field"><label>Mở cửa</label><div class="ui-select">07:30</div></div><div class="ui-field"><label>Đóng cửa</label><div class="ui-select">22:00</div></div></div>
+    <div class="ui-field"><label>Số quầy thu tiền</label><div class="ui-row"><span class="ui-btn icon"><i class="ui-i ui-i-minus"></i></span><div class="ui-input" style="width:64px;justify-content:center">2</div><span class="ui-btn icon"><i class="ui-i ui-i-plus"></i></span></div><div class="ui-help">Đặt tên quầy sau, trong danh sách.</div></div>
+  </div>
+  <div class="ui-card-foot"><span class="ui-spacer"></span><span class="ui-btn">Huỷ</span><span class="ui-btn primary">Tạo cửa hàng</span></div>
+</div>

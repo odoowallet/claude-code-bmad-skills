@@ -99,7 +99,7 @@ Không nhớ bước nào thì gõ **`bmad:next`**: nó chỉ đúng một bư�
 | 1 | Yêu cầu | `bmad:prd` (Quick Flow: `bmad:tech-spec`). Mỗi yêu cầu có mã `FR-001`, `NFR-001` và mức MoSCoW. Mục **Invariants** ghi các luật không bao giờ được phá (`INV-1 — một booking đã xác nhận không bao giờ bị ghi đè`), hoặc ghi "none" | PO / lead chốt |
 | 2 | **Hành trình người dùng** | `bmad:journeys`: 3–7 hành trình chính, có người dùng cụ thể, **dữ liệu thật** (tên, giá, số lượng), từng bước "làm gì → thấy gì → màn hình nào". Bảng **Cần có trước** (người & quyền, danh mục, trạng thái…) lấy từ điều kiện trong code / tài liệu; việc người làm qua màn hình gom thành **hành trình nền** J-00 | PO / lead **duyệt bằng lời**: đây là kịch bản nghiệm thu |
 | 3 | Kiến trúc | `bmad:architecture` (Enterprise: thêm `bmad:devops`, `bmad:threat-model`). Có mục **Demo & test data**. Luật kỹ thuật phải đúng ở mọi nơi ("mọi thời gian lưu UTC") được đánh mã `INV-N` tiếp theo | lead chốt |
-| 3b | **Giao diện** (khi có giao diện) | `bmad:ux` hỏi hai thẻ: giao diện đến từ đâu (đã có trong code · Figma / ảnh · chưa có) và làm tới đâu (**Sketch**: wireframe + `wireframe.html` bấm thử + câu hỏi làm / không làm; **Full**: thêm `DESIGN.md`) | PO / lead mở `wireframe.html`, bấm thử, chọn Go / Go kèm sửa / No-go. Chưa Go thì chưa chia story |
+| 3b | **Giao diện** (khi có giao diện) | `bmad:ux` hỏi bạn có nguồn gì (code · Figma · ảnh · web · tài liệu nghiệp vụ; mỗi nguồn "theo đúng" hay "chỉ tham khảo") và làm tới đâu (**Sketch** hoặc **Full**: thêm hướng thiết kế + `DESIGN.md`). Tham khảo sản phẩm tương tự trước khi vẽ, rồi ra UX board theo luồng nghiệp vụ (dữ liệu nền trước, luồng chính sau), tự xem ảnh và qua cổng duyệt opus | PO / lead mở `ux/ux-board.html`, đi theo bản đồ nghiệp vụ và từng luồng, chọn Go / Go kèm sửa / No-go. Chưa Go thì chưa chia story |
 | 4 | Chia story | `bmad:epics-and-stories`. Mỗi story có phạm vi file (**Owned Scope**), AC **có số liệu thật** (kiểu Given / When / Then, hoặc EARS nếu `ac_style: ears`), mục **Invariants & Boundaries** (luật `INV-N` story phải giữ + hành vi bên cạnh không được đổi), cách test, dòng Journey, E2E, UI affected, Security. Trước khi đặt `ready-for-dev`, plugin chạy **kiểm tra truy vết** (`trace_check.py`): FR nào chưa có story, mã nào không tồn tại, trích dẫn `[Source: …]` nào trỏ tới file không có | lead duyệt |
 | 5 | Cổng kiểm tra | `bmad:readiness-check` phải **PASS** mới được code. **FAIL** khi: còn FR chưa có story, story nhạy cảm thiếu AC bảo mật, hành trình `critical` còn bước chưa có story hoặc chưa có E2E | — |
 | 6 | Xếp wave + bàn giao | `bmad:sprint-planning` → `bmad:parallel-plan` → `bmad:handoff` (ra `handoff-manifest.json` và `dev-run-prompt.md`) | — |
@@ -223,7 +223,7 @@ Không có tiến trình điều phối chạy ngầm. **Chính tab bạn đang 
 | Không biết làm gì tiếp | Tab kế hoạch: `bmad:next`. Tab dev: `dev-runner:status` |
 | Thêm task giữa chừng | Tab kế hoạch: *"thêm story cho epic N: …"* → `bmad:parallel-plan` → `bmad:handoff`. Tab dev: `dev-runner:continue`, rồi "ok" cho riêng story mới |
 | Yêu cầu thay đổi | `bmad:correct-course`, rồi như dòng trên |
-| Muốn xem giao diện trước khi quyết làm | `bmad:ux`, chọn **Sketch** → `wireframe.html` bấm thử → Go / No-go. Go thì nâng lên Full |
+| Muốn xem giao diện trước khi quyết làm | `bmad:ux`, chọn **Sketch** → mở UX board (`ux/ux-board.html`) → Go / No-go. Go thì nâng lên Full |
 | Kiểm tra truy vết báo `uncovered FR-007` | Thêm hoặc mở rộng một story cho FR đó, hoặc đánh dấu FR là WON'T trong PRD (nếu không làm nữa) |
 | Truy vết báo `unknown-inv INV-9` | Story nhắc một luật chưa khai báo: thêm `INV-9` vào PRD / kiến trúc, hoặc bỏ khỏi story |
 | Soát tài liệu dừng với "round cap reached" | Bình thường: đã soát đủ số lần. Đọc các mục còn mở, sửa tay hoặc chấp nhận; cần soát lại từ đầu thì nói *"soát lại từ đầu"* |
@@ -265,7 +265,7 @@ Không có tiến trình điều phối chạy ngầm. **Chính tab bạn đang 
 | `/bmad:next` | `/bmad-next` | kế hoạch | Không biết bước tiếp |
 | `/bmad:prd` · `/bmad:tech-spec` | `/bmad-prd` · `/bmad-tech-spec` | kế hoạch | Viết yêu cầu |
 | `/bmad:journeys` | `/bmad-journeys` | kế hoạch | Hành trình người dùng (cả "from code") |
-| `/bmad:ux` | `/bmad-ux` | kế hoạch | Xem thử giao diện: Sketch hoặc Full |
+| `/bmad:ux` | `/bmad-ux` | kế hoạch | Thiết kế giao diện theo luồng nghiệp vụ, ra UX board: Sketch hoặc Full |
 | `/bmad:epics-and-stories` | `/bmad-epics-and-stories` | kế hoạch | Chia story (kèm kiểm tra truy vết) |
 | `/bmad:readiness-check` | `/bmad-readiness-check` | kế hoạch | Cổng trước khi code |
 | `/bmad:cq` | `/bmad-cq` | kế hoạch | Có câu hỏi cần chốt |

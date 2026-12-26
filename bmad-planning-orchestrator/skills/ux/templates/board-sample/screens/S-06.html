@@ -1,0 +1,49 @@
+<!-- state: default | Khách trả tiền mặt -->
+<div class="ui-split wide-side" style="flex:1;min-height:0">
+  <div class="ui-card ui-card-body ui-stack loose">
+    <div class="ui-row"><span class="ui-btn ghost"><i class="ui-i ui-i-back"></i>Quay lại đơn</span><span class="ui-spacer"></span><ol class="ui-steps"><li class="done" data-n="1">Đơn</li><li class="now" data-n="2">Thanh toán</li><li data-n="3">Hoá đơn</li></ol></div>
+    <div class="ui-segment"><span class="on"><i class="ui-i ui-i-cash"></i>&nbsp;Tiền mặt</span><span><i class="ui-i ui-i-card"></i>&nbsp;Thẻ</span><span>Chuyển khoản</span></div>
+    <div class="ui-field"><label>Khách đưa</label><div class="ui-input focus" style="height:72px;font-size:var(--text-3xl);font-weight:var(--weight-bold)">300.000đ</div></div>
+    <div class="ui-row wrap"><span class="ui-chip">278.000đ</span><span class="ui-chip on">300.000đ</span><span class="ui-chip">500.000đ</span><span class="ui-chip">1.000.000đ</span></div>
+    <div class="ui-panel ui-row between"><span class="ui-h3">Trả lại khách</span><span class="ui-display" style="color:var(--color-success)">22.000đ</span></div>
+  </div>
+  <div class="ui-card" style="height:100%;display:flex;flex-direction:column">
+    <div class="ui-card-head"><h2 class="ui-h3">Đơn #0001 · 3 cuốn</h2></div>
+    <div class="ui-card-body" style="flex:1"><dl class="ui-kv"><dt>Nhà giả kim × 2</dt><dd>158.000đ</dd><dt>Cho tôi xin một vé… × 1</dt><dd>120.000đ</dd></dl></div>
+    <div class="ui-card-body" style="border-top:1px solid var(--color-border)"><dl class="ui-kv"><dt class="total">Khách trả</dt><dd class="total">278.000đ</dd></dl></div>
+    <div class="ui-card-foot"><span class="ui-btn primary lg ui-fill"><i class="ui-i ui-i-check"></i>Đã nhận 300.000đ</span></div>
+  </div>
+</div>
+<!-- state: approval | Giảm giá cần quản lý duyệt -->
+<div class="ui-split wide-side" style="flex:1;min-height:0">
+  <div class="ui-card ui-card-body ui-stack loose">
+    <div class="ui-row"><span class="ui-btn ghost"><i class="ui-i ui-i-back"></i>Quay lại đơn</span><span class="ui-spacer"></span><ol class="ui-steps"><li class="done" data-n="1">Đơn</li><li class="now" data-n="2">Thanh toán</li><li data-n="3">Hoá đơn</li></ol></div>
+    <div class="ui-segment"><span class="on"><i class="ui-i ui-i-cash"></i>&nbsp;Tiền mặt</span><span><i class="ui-i ui-i-card"></i>&nbsp;Thẻ</span><span>Chuyển khoản</span></div>
+    <div class="ui-field"><label>Khách đưa</label><div class="ui-input focus" style="height:72px;font-size:var(--text-3xl);font-weight:var(--weight-bold)">300.000đ</div></div>
+    <div class="ui-row wrap"><span class="ui-chip">278.000đ</span><span class="ui-chip on">300.000đ</span><span class="ui-chip">500.000đ</span><span class="ui-chip">1.000.000đ</span></div>
+    <div class="ui-panel ui-row between"><span class="ui-h3">Trả lại khách</span><span class="ui-display" style="color:var(--color-success)">22.000đ</span></div>
+  </div>
+  <div class="ui-card" style="height:100%;display:flex;flex-direction:column">
+    <div class="ui-card-head"><h2 class="ui-h3">Đơn #0001 · 3 cuốn</h2></div>
+    <div class="ui-card-body" style="flex:1"><dl class="ui-kv"><dt>Nhà giả kim × 2</dt><dd>158.000đ</dd><dt>Cho tôi xin một vé… × 1</dt><dd>120.000đ</dd></dl></div>
+    <div class="ui-card-body" style="border-top:1px solid var(--color-border)"><dl class="ui-kv"><dt class="total">Khách trả</dt><dd class="total">278.000đ</dd></dl></div>
+    <div class="ui-card-foot"><span class="ui-btn primary lg ui-fill"><i class="ui-i ui-i-check"></i>Đã nhận 300.000đ</span></div>
+  </div>
+</div>
+<div class="ui-overlay"><div class="ui-dialog">
+  <div class="ui-dialog-head"><span class="ui-badge warning dot">Cần quản lý duyệt</span><h2 class="ui-h2" style="margin-top:var(--space-3)">Giảm 15% cho đơn #0001</h2>
+    <p class="ui-sub">Thu ngân được giảm tối đa 10%. Quản lý nhập PIN để duyệt ngay tại quầy.</p></div>
+  <div class="ui-dialog-body">
+    <dl class="ui-kv"><dt>Đơn gốc</dt><dd>278.000đ</dd><dt>Giảm 15%</dt><dd>−41.700đ</dd><dt class="total">Còn</dt><dd class="total">236.300đ</dd></dl>
+    <div class="ui-field"><label>Lý do<span class="ui-req">*</span></label><div class="ui-select">Khách thân thiết</div></div>
+    <div class="ui-field"><label>Người duyệt</label><div class="ui-row"><span class="ui-avatar">T</span><b class="ui-fill">Lê Minh Tú · Quản lý</b><div class="ui-input" style="width:140px;letter-spacing:.5em;justify-content:center">••••</div></div></div>
+  </div>
+  <div class="ui-dialog-foot"><span class="ui-btn lg">Bỏ giảm giá</span><span class="ui-btn primary lg">Duyệt</span></div>
+</div></div>
+<!-- state: success | Xong, in hoá đơn -->
+<div class="ui-card" style="flex:1"><div class="ui-empty" style="height:100%">
+  <div class="ui-empty-icon" style="background:var(--color-success-soft);color:var(--color-success)"><i class="ui-i ui-i-check"></i></div>
+  <h2 class="ui-h1">Đã thu 278.000đ</h2>
+  <p>Đơn #0001 · tiền mặt · trả lại khách 22.000đ. Hoá đơn đang in ở Quầy 1.</p>
+  <div class="ui-row"><span class="ui-btn lg"><i class="ui-i ui-i-printer"></i>In lại</span><span class="ui-btn primary lg">Đơn mới</span></div>
+</div></div>

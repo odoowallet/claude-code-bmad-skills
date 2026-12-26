@@ -68,7 +68,7 @@ mark "$OUT/prd*.md $OUT/planning/prd*.md"             "prd";        HAS_PRD=$?
 mark "$OUT/tech-spec*.md $OUT/planning/tech-spec*.md" "tech-spec";  HAS_SPEC=$?
 mark "$OUT/epics*.md $OUT/planning/epics*.md"         "epics";      HAS_EPICS=$?
 mark "$OUT/journeys*.md $OUT/planning/journeys*.md" "journeys"; HAS_JOURNEYS=$?
-mark "$OUT/ux-design*.md $OUT/ux/ux-design*.md $OUT/DESIGN.md $OUT/EXPERIENCE.md $OUT/ux/DESIGN.md $OUT/ux/EXPERIENCE.md" "ux (DESIGN / EXPERIENCE)";  HAS_UX=$?
+mark "$OUT/ux-design*.md $OUT/ux/ux-design*.md $OUT/DESIGN.md $OUT/EXPERIENCE.md $OUT/ux/DESIGN.md $OUT/ux/EXPERIENCE.md $OUT/ux/board.json" "ux (DESIGN / EXPERIENCE / board)";  HAS_UX=$?
 echo ""
 
 echo -e "${BLUE}Solutioning:${NC}"
