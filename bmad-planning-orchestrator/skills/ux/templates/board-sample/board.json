@@ -1,0 +1,642 @@
+{
+  "schemaVersion": 1,
+  "project": "Tiệm sách Mộc — bán tại quầy",
+  "lang": "vi",
+  "depth": "full",
+  "version": "1.0",
+  "date": "2026-12-26",
+  "summary": "Một tiệm sách nhỏ, một cửa hàng hai quầy. Chủ tiệm chuẩn bị dữ liệu nền trên web quản lý (cửa hàng, nhân viên, sách và giá, nhập kho); thu ngân mở ca, bán tại quầy trên máy tính bảng và đóng ca có đối soát tiền.",
+  "sources": [
+    {
+      "id": "DS-1",
+      "kind": "domain",
+      "role": "binding",
+      "title": "Quy trình bán hàng của tiệm (sổ tay chủ tiệm, 2 trang)",
+      "takes": "Thứ tự trong ngày: mở ca đếm tiền → bán → đóng ca đếm mù; thu ngân giảm tối đa 10%."
+    },
+    {
+      "id": "DS-2",
+      "kind": "web",
+      "role": "reference",
+      "title": "Các phần mềm POS bán lẻ phổ biến (3 sản phẩm, xem trang demo công khai)",
+      "takes": "Lưới sản phẩm bên trái, đơn hàng bên phải; nút thanh toán to cố định ở đáy; gợi ý mệnh giá tiền khách đưa."
+    },
+    {
+      "id": "DS-3",
+      "kind": "image",
+      "role": "reference",
+      "title": "Ảnh chụp app quản lý kho chủ tiệm đang dùng",
+      "takes": "Bảng dày, cột số canh phải, lọc nhanh bằng chip; tránh: menu 3 cấp và nút nhỏ."
+    }
+  ],
+  "style": {
+    "direction": "B",
+    "summary": "Hướng B · Giấy và mực: nền giấy ấm, chữ mực đậm, xanh rêu làm màu hành động, tiêu đề có chân. Hợp với tiệm sách và đủ tương phản cho quầy sáng đèn.",
+    "tokens": {
+      "--color-bg": "#f6f2ea",
+      "--color-surface": "#fffdf8",
+      "--color-surface-2": "#f2ede3",
+      "--color-border": "#e7e0d3",
+      "--color-border-strong": "#d4cab9",
+      "--color-control-border": "#8a8070",
+      "--color-text": "#1f1b16",
+      "--color-text-muted": "#5f5649",
+      "--color-primary": "#1f5c4a",
+      "--color-primary-hover": "#174838",
+      "--color-primary-soft": "#e2eee8",
+      "--color-primary-text": "#18493b",
+      "--color-nav-bg": "#fffdf8",
+      "--color-nav-text": "#3d362d",
+      "--color-nav-active-bg": "#e2eee8",
+      "--color-nav-active-text": "#18493b",
+      "--color-focus": "#1f5c4a",
+      "--font-display": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, Georgia, serif",
+      "--radius-lg": "14px"
+    },
+    "touch": {}
+  },
+  "directions": [
+    {
+      "id": "A",
+      "name": "Gọn và trung tính",
+      "idea": "Xanh dương quen thuộc của phần mềm văn phòng, nền xám lạnh, chữ không chân, góc bo vừa, mọi thứ phẳng.",
+      "tokens": {
+        "--color-bg": "#f3f5f8",
+        "--color-surface": "#ffffff",
+        "--color-surface-2": "#eef1f5",
+        "--color-border": "#e1e5eb",
+        "--radius-lg": "10px",
+        "--radius-md": "8px"
+      },
+      "pros": [
+        "Quen mắt, ai cũng dùng được",
+        "Dễ làm đúng mọi trạng thái"
+      ],
+      "cons": [
+        "Không có chút gì của tiệm sách",
+        "Giống mọi phần mềm POS khác"
+      ],
+      "basedOn": [
+        "DS-2"
+      ]
+    },
+    {
+      "id": "B",
+      "name": "Giấy và mực",
+      "idea": "Nền giấy ấm, chữ mực, xanh rêu cho hành động, tiêu đề có chân như bìa sách.",
+      "tokens": {
+        "--color-bg": "#f6f2ea",
+        "--color-surface": "#fffdf8",
+        "--color-surface-2": "#f2ede3",
+        "--color-border": "#e7e0d3",
+        "--color-border-strong": "#d4cab9",
+        "--color-control-border": "#8a8070",
+        "--color-text": "#1f1b16",
+        "--color-text-muted": "#5f5649",
+        "--color-primary": "#1f5c4a",
+        "--color-primary-hover": "#174838",
+        "--color-primary-soft": "#e2eee8",
+        "--color-primary-text": "#18493b",
+        "--color-nav-bg": "#fffdf8",
+        "--color-nav-text": "#3d362d",
+        "--color-nav-active-bg": "#e2eee8",
+        "--color-nav-active-text": "#18493b",
+        "--color-focus": "#1f5c4a",
+        "--font-display": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, Georgia, serif",
+        "--radius-lg": "14px"
+      },
+      "pros": [
+        "Mang chất tiệm sách, khách nhìn màn hình quầy cũng thấy",
+        "Nền ấm dịu mắt cho ca dài 7 tiếng",
+        "Tương phản chữ 15:1"
+      ],
+      "cons": [
+        "Font có chân chỉ dùng cho tiêu đề, cần giữ kỷ luật"
+      ],
+      "basedOn": [
+        "DS-1",
+        "DS-2"
+      ]
+    },
+    {
+      "id": "C",
+      "name": "Tương phản cao",
+      "idea": "Tương phản cao: nền xám đậm, thẻ trắng nổi rõ, vàng hổ phách cho hành động, góc vuông, số to đậm, cho quầy nhiều ánh sáng.",
+      "tokens": {
+        "--color-bg": "#dde1e7",
+        "--color-surface": "#ffffff",
+        "--color-surface-2": "#f1f2f4",
+        "--color-border": "#dcdfe4",
+        "--color-border-strong": "#c4c9d1",
+        "--color-text": "#111418",
+        "--color-text-muted": "#4f5662",
+        "--color-primary": "#f0a400",
+        "--color-primary-hover": "#d18f00",
+        "--color-on-primary": "#1c1400",
+        "--color-primary-soft": "#fff1cc",
+        "--color-primary-text": "#7a4d00",
+        "--color-focus": "#7a4d00",
+        "--color-nav-bg": "#1c2230",
+        "--color-nav-text": "#c9d1de",
+        "--color-nav-active-bg": "#2f3850",
+        "--color-nav-active-text": "#ffffff",
+        "--radius-sm": "3px",
+        "--radius-md": "4px",
+        "--radius-lg": "6px",
+        "--shadow-sm": "none",
+        "--font-display": "\"Arial Black\", \"Segoe UI\", system-ui, sans-serif"
+      },
+      "pros": [
+        "Nút hành động nổi bật nhất",
+        "Đọc tốt dưới đèn mạnh"
+      ],
+      "cons": [
+        "Vàng dễ nhầm với cảnh báo",
+        "Cứng và lạnh, giống siêu thị hơn tiệm sách"
+      ],
+      "basedOn": [
+        "DS-2"
+      ]
+    }
+  ],
+  "directionScreen": "S-05",
+  "decision": "D-003 · chọn hướng B",
+  "stages": [
+    {
+      "id": "ST-1",
+      "name": "Chuẩn bị dữ liệu nền",
+      "note": "Làm một lần trên web quản lý",
+      "flows": [
+        "J-00"
+      ]
+    },
+    {
+      "id": "ST-2",
+      "name": "Mở ngày",
+      "note": "Mỗi sáng, tại quầy",
+      "flows": [
+        "J-01"
+      ]
+    },
+    {
+      "id": "ST-3",
+      "name": "Bán hàng",
+      "note": "Cả ngày, tại quầy",
+      "flows": [
+        "J-02"
+      ]
+    },
+    {
+      "id": "ST-4",
+      "name": "Cuối ngày",
+      "note": "Mỗi tối, tại quầy",
+      "flows": [
+        "J-03"
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "id": "J-00",
+      "name": "Thiết lập tiệm để bán đơn đầu tiên",
+      "kind": "setup",
+      "persona": "Chị Hạnh · Chủ tiệm",
+      "goal": "Có đủ cửa hàng, thu ngân, sách có giá và tồn kho để Lan bán được đơn đầu tiên.",
+      "data": "Cửa hàng \"Mộc · Quận 3\", 2 quầy · thu ngân Lan · 120 đầu sách · 65 cuốn nhập từ Phương Nam",
+      "doneWhen": "Lan đăng nhập ở Quầy 1 và thấy \"Nhà giả kim\" còn 40 cuốn.",
+      "needs": [
+        {
+          "what": "Tài khoản chủ tiệm đăng nhập được web quản lý",
+          "madeBy": "seed",
+          "kind": "people"
+        }
+      ],
+      "steps": [
+        {
+          "n": 1,
+          "title": "Tạo cửa hàng và quầy",
+          "screen": "S-01",
+          "state": "create",
+          "user": "Chị Hạnh nhập tên, địa chỉ, giờ mở cửa và chọn 2 quầy.",
+          "system": "Cửa hàng \"Mộc · Quận 3\" xuất hiện với Quầy 1, Quầy 2; quầy chưa gắn máy in được đánh dấu.",
+          "refs": [
+            "FR-001"
+          ],
+          "branches": [
+            {
+              "id": "J-00a",
+              "kind": "empty",
+              "label": "Lần đầu mở web: chưa có cửa hàng",
+              "screen": "S-01",
+              "state": "empty",
+              "note": "Chỉ một việc để làm: tạo cửa hàng. Thanh tiến trình cho thấy 4 việc chuẩn bị."
+            }
+          ]
+        },
+        {
+          "n": 2,
+          "title": "Thêm thu ngân",
+          "screen": "S-02",
+          "state": "invite",
+          "user": "Chị Hạnh thêm Nguyễn Thị Lan, vai trò Thu ngân, ở Mộc · Quận 3.",
+          "system": "Lan có trong danh sách, trạng thái \"Chờ đặt PIN\"; Lan nhận mã để tự đặt PIN 4 số.",
+          "refs": [
+            "FR-002",
+            "D-001"
+          ]
+        },
+        {
+          "n": 3,
+          "title": "Đưa sách và giá vào danh mục",
+          "screen": "S-03",
+          "state": "default",
+          "user": "Chị Hạnh nhập file Excel của nhà cung cấp.",
+          "system": "120 đầu sách có giá bán từ hôm nay; sách chưa có hàng ghi \"Hết hàng\".",
+          "refs": [
+            "FR-003"
+          ],
+          "branches": [
+            {
+              "id": "J-00b",
+              "kind": "error",
+              "label": "File có 3 dòng sai",
+              "screen": "S-03",
+              "state": "error",
+              "note": "Không lưu gì cho tới khi chủ tiệm chọn: sửa file hoặc nhập 120 dòng hợp lệ."
+            },
+            {
+              "id": "J-00c",
+              "kind": "empty",
+              "label": "Danh mục còn trống",
+              "screen": "S-03",
+              "state": "empty"
+            }
+          ]
+        },
+        {
+          "n": 4,
+          "title": "Nhập kho lô đầu tiên",
+          "screen": "S-04",
+          "state": "default",
+          "user": "Chị Hạnh quét 2 đầu sách, nhập số lượng 40 và 25, chọn Phương Nam Book.",
+          "system": "Sau khi xác nhận: phiếu NK-0001, tồn kho tăng ngay, sách bán được tại quầy.",
+          "refs": [
+            "FR-004"
+          ],
+          "branches": [
+            {
+              "id": "J-00d",
+              "kind": "alt",
+              "label": "Đã nhập xong",
+              "screen": "S-04",
+              "state": "success"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "J-01",
+      "name": "Mở ca đầu ngày",
+      "kind": "main",
+      "persona": "Lan · Thu ngân",
+      "goal": "Đếm tiền ngăn kéo, khớp với bàn giao ca trước, mở ca để bán.",
+      "data": "Quầy 1 · tiền đầu ca 2.000.000đ · ca trước của Khang bàn giao 2.000.000đ",
+      "doneWhen": "Ca sáng mở, màn bán hàng sẵn sàng.",
+      "needs": [
+        {
+          "what": "Lan là thu ngân của Mộc · Quận 3",
+          "madeBy": "J-00 step 2"
+        },
+        {
+          "what": "Quầy 1 có ngăn kéo tiền",
+          "madeBy": "J-00 step 1"
+        },
+        {
+          "what": "Số bàn giao của ca trước",
+          "madeBy": "seed",
+          "kind": "data"
+        }
+      ],
+      "steps": [
+        {
+          "n": 1,
+          "title": "Đếm tiền và mở ca",
+          "screen": "S-07",
+          "state": "open",
+          "user": "Lan đếm số tờ theo từng mệnh giá.",
+          "system": "Tổng 2.000.000đ, khớp bàn giao; nút \"Mở ca và bắt đầu bán\".",
+          "refs": [
+            "FR-010"
+          ],
+          "branches": [
+            {
+              "id": "J-01a",
+              "kind": "error",
+              "label": "Thiếu 50.000đ so với bàn giao",
+              "screen": "S-07",
+              "state": "mismatch-open",
+              "note": "Không mở ca khi lệch: đếm lại hoặc quản lý xác nhận."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "J-02",
+      "name": "Bán sách tại quầy, trả tiền mặt",
+      "kind": "main",
+      "persona": "Lan · Thu ngân · khách: anh Minh",
+      "goal": "Bán 3 cuốn, nhận tiền mặt, trả lại đúng tiền thối, in hoá đơn.",
+      "data": "Nhà giả kim × 2 (79.000đ) · Cho tôi xin một vé đi tuổi thơ × 1 (120.000đ) · khách đưa 300.000đ",
+      "doneWhen": "Đơn #0001 đã thu 278.000đ, tồn \"Nhà giả kim\" còn 38.",
+      "needs": [
+        {
+          "what": "Ca sáng đang mở",
+          "madeBy": "J-01 step 1"
+        },
+        {
+          "what": "Sách có giá bán hôm nay",
+          "madeBy": "J-00 step 3"
+        },
+        {
+          "what": "Sách còn tồn kho",
+          "madeBy": "J-00 step 4"
+        },
+        {
+          "what": "Máy in hoá đơn ở Quầy 1",
+          "madeBy": "outside: máy in kết nối sẵn"
+        }
+      ],
+      "steps": [
+        {
+          "n": 1,
+          "title": "Tìm sách",
+          "screen": "S-05",
+          "state": "default",
+          "user": "Lan gõ \"nhà giả\" hoặc quét mã vạch.",
+          "system": "Lưới sách lọc ngay, mỗi ô có giá và số còn.",
+          "refs": [
+            "FR-020"
+          ]
+        },
+        {
+          "n": 2,
+          "title": "Thêm vào đơn",
+          "screen": "S-05",
+          "state": "cart",
+          "user": "Lan chạm 2 lần vào \"Nhà giả kim\", 1 lần vào \"Vé tuổi thơ\".",
+          "system": "Đơn bên phải: 3 cuốn, 278.000đ; nút Thanh toán hiện số tiền.",
+          "refs": [
+            "FR-021"
+          ],
+          "branches": [
+            {
+              "id": "J-02a",
+              "kind": "error",
+              "label": "Sách đã hết hàng",
+              "screen": "S-05",
+              "state": "out-of-stock",
+              "note": "Ô sách mờ, không thêm được; báo ngày nhập gần nhất."
+            }
+          ]
+        },
+        {
+          "n": 3,
+          "title": "Nhận tiền mặt",
+          "screen": "S-06",
+          "state": "default",
+          "user": "Anh Minh đưa 300.000đ; Lan chạm gợi ý \"300.000đ\".",
+          "system": "Trả lại khách 22.000đ, chữ to màu xanh.",
+          "refs": [
+            "FR-022"
+          ],
+          "branches": [
+            {
+              "id": "J-02b",
+              "kind": "approval",
+              "label": "Giảm 15%: vượt quyền thu ngân",
+              "screen": "S-06",
+              "state": "approval",
+              "note": "Quản lý nhập PIN ngay tại quầy, không rời màn."
+            }
+          ]
+        },
+        {
+          "n": 4,
+          "title": "Xong và in hoá đơn",
+          "screen": "S-06",
+          "state": "success",
+          "user": "Lan xác nhận đã nhận tiền.",
+          "system": "Đã thu 278.000đ, hoá đơn in ở Quầy 1, nút \"Đơn mới\".",
+          "refs": [
+            "FR-023"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "J-03",
+      "name": "Đóng ca và đối soát tiền",
+      "kind": "main",
+      "persona": "Lan · Thu ngân · anh Tú · Quản lý",
+      "goal": "Đếm mù tiền cuối ca, so với dự kiến, đóng ca.",
+      "data": "31 đơn · tiền mặt đếm được 4.742.000đ",
+      "doneWhen": "Ca đã đóng, chênh lệch 0đ, biên bản in được.",
+      "needs": [
+        {
+          "what": "Ca sáng đang mở",
+          "madeBy": "J-01 step 1"
+        },
+        {
+          "what": "Có đơn tiền mặt trong ca",
+          "madeBy": "J-02 step 4"
+        }
+      ],
+      "steps": [
+        {
+          "n": 1,
+          "title": "Đếm mù tiền cuối ca",
+          "screen": "S-07",
+          "state": "close",
+          "user": "Lan đếm tiền theo mệnh giá, chưa thấy số dự kiến.",
+          "system": "Tổng 4.742.000đ; số dự kiến chỉ hiện sau khi xác nhận.",
+          "refs": [
+            "FR-030",
+            "D-002"
+          ]
+        },
+        {
+          "n": 2,
+          "title": "Đối soát và đóng ca",
+          "screen": "S-07",
+          "state": "closed",
+          "user": "Lan xác nhận số đếm.",
+          "system": "Khớp: ca đóng, tóm tắt 31 đơn, chênh lệch 0đ.",
+          "refs": [
+            "FR-031"
+          ],
+          "branches": [
+            {
+              "id": "J-03a",
+              "kind": "error",
+              "label": "Thiếu 20.000đ",
+              "screen": "S-07",
+              "state": "mismatch-close",
+              "note": "Thu ngân ghi chú; quản lý nhập PIN để ghi nhận và đóng ca."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "screens": [
+    {
+      "id": "S-01",
+      "name": "Cửa hàng & quầy",
+      "app": "admin",
+      "route": "/stores",
+      "viewport": "desktop",
+      "density": "office",
+      "shell": "admin",
+      "nav": "stores",
+      "status": "drawn",
+      "purpose": "Tạo và xem cửa hàng, các quầy thu tiền và thiết bị của từng quầy.",
+      "refs": [
+        "FR-001"
+      ],
+      "notes": [
+        "Quầy thiếu máy in vẫn tạo được, nhưng được đánh dấu để không ai bán ở đó mà không in được hoá đơn."
+      ]
+    },
+    {
+      "id": "S-02",
+      "name": "Nhân viên",
+      "app": "admin",
+      "route": "/staff",
+      "viewport": "desktop",
+      "density": "office",
+      "shell": "admin",
+      "nav": "staff",
+      "status": "drawn",
+      "purpose": "Thêm nhân viên, gán vai trò và cửa hàng.",
+      "refs": [
+        "FR-002",
+        "D-001"
+      ],
+      "notes": [
+        "Vai trò viết bằng lời thường kèm việc được làm, không dùng mã quyền."
+      ]
+    },
+    {
+      "id": "S-03",
+      "name": "Sách & giá",
+      "app": "admin",
+      "route": "/catalog",
+      "viewport": "desktop",
+      "density": "office",
+      "shell": "admin",
+      "nav": "catalog",
+      "status": "from-source",
+      "source": {
+        "id": "DS-3",
+        "frame": "Bảng hàng hoá"
+      },
+      "purpose": "Danh mục sách, giá bán và tồn kho; nhập hàng loạt từ file.",
+      "refs": [
+        "FR-003"
+      ],
+      "notes": [
+        "Cột số canh phải, ISBN chữ đơn cách để dễ dò.",
+        "Nhập file: kiểm tra hết trước, không lưu một nửa."
+      ]
+    },
+    {
+      "id": "S-04",
+      "name": "Nhập kho",
+      "app": "admin",
+      "route": "/stock/receive",
+      "viewport": "desktop",
+      "density": "office",
+      "shell": "admin",
+      "nav": "stock",
+      "status": "drawn",
+      "purpose": "Ghi sách nhận từ nhà cung cấp, tăng tồn kho.",
+      "refs": [
+        "FR-004"
+      ]
+    },
+    {
+      "id": "S-05",
+      "name": "Bán hàng",
+      "app": "pos",
+      "route": "/sell",
+      "viewport": "tablet",
+      "density": "touch",
+      "shell": "pos",
+      "status": "approved",
+      "purpose": "Tìm sách và lập đơn tại quầy.",
+      "refs": [
+        "FR-020",
+        "FR-021"
+      ],
+      "notes": [
+        "Lưới bên trái, đơn bên phải (DS-2).",
+        "Nút Thanh toán luôn ở cùng một chỗ, hiện số tiền."
+      ]
+    },
+    {
+      "id": "S-06",
+      "name": "Thanh toán",
+      "app": "pos",
+      "route": "/checkout",
+      "viewport": "tablet",
+      "density": "touch",
+      "shell": "pos",
+      "status": "drawn",
+      "purpose": "Nhận tiền, tính tiền thối, duyệt giảm giá, in hoá đơn.",
+      "refs": [
+        "FR-022",
+        "FR-023"
+      ],
+      "notes": [
+        "Tiền thối là con số to nhất màn hình."
+      ]
+    },
+    {
+      "id": "S-07",
+      "name": "Ca làm việc",
+      "app": "pos",
+      "route": "/shift",
+      "viewport": "tablet",
+      "density": "touch",
+      "shell": "pos",
+      "status": "drawn",
+      "purpose": "Mở ca, đóng ca, đối soát tiền mặt.",
+      "refs": [
+        "FR-010",
+        "FR-030",
+        "FR-031",
+        "D-002"
+      ],
+      "notes": [
+        "Đếm mù: số dự kiến chỉ hiện sau khi thu ngân xác nhận số đếm (D-002)."
+      ]
+    }
+  ],
+  "openQuestions": [
+    {
+      "id": "CQ-004",
+      "title": "Quầy 2 chưa có máy in: có cho bán và gửi hoá đơn điện tử không?",
+      "status": "open"
+    }
+  ],
+  "review": {
+    "verdict": "none"
+  },
+  "apps": {
+    "admin": "Web quản lý (máy tính)",
+    "pos": "Quầy bán (máy tính bảng)"
+  },
+  "directionState": "cart"
+}

@@ -55,7 +55,7 @@ The plugin **plans and orchestrates**. It never writes application code, runs te
 
 | Skill | Invocation | Purpose |
 |-------|-----------|---------|
-| [bmad:ux](#bmad:ux) | `/bmad:ux` | UX planning: Sketch (wireframes + go / no-go) or Full (+ DESIGN.md) |
+| [bmad:ux](#bmad:ux) | `/bmad:ux` | UX planning: business flows, references, the UX board; Sketch (+ go / no-go) or Full (+ directions, DESIGN.md) |
 | [bmad:architecture](#bmad:architecture) | `/bmad:architecture` | System architecture + ADRs |
 | [bmad:epics-and-stories](#bmad:epics-and-stories) | `/bmad:epics-and-stories` | Epics + compiled story context files |
 | [bmad:readiness-check](#bmad:readiness-check) | `/bmad:readiness-check` | PASS / CONCERNS / FAIL gate |
@@ -189,11 +189,17 @@ Lightweight planning document for Quick Flow track (1–15 story scope). Combine
 
 <h3 id="bmad:ux">bmad:ux</h3>
 
-UX planning (persona: Sally, UX Designer). Optional; only run if the project has a UI. It asks two cards first. **Source of the UI:** existing code (runs Adopt), a design from elsewhere (Figma, screenshots; registered as a design source, not redrawn), or nothing yet. **Depth:** **Sketch** writes `EXPERIENCE.md` (short journeys, simple ASCII wireframes with Default / Empty / Error states) plus a self-contained clickable `wireframe.html` (no JavaScript, review artifact only, not application code) and ends with a go / no-go card recorded as a decision. **Full** writes `EXPERIENCE.md` and `DESIGN.md` (design tokens, component specs, WCAG 2.1 AA). A Sketch with a Go expands to Full.
+UX planning (persona: Sally, UX Designer). Optional; only run if the project has a UI. It studies before it draws, looks at what it drew, and passes a review gate before anyone decides.
 
-**Output:** `bmad-output/EXPERIENCE.md`; Sketch adds `bmad-output/wireframe.html`; Full adds `bmad-output/DESIGN.md`
+- **Card 1, sources** (several at once): existing code (runs Adopt), Figma links, images, web pages, business documents, or nothing yet. Each is **Match exactly** (binding: rebuilt to match, shown beside its source) or **Reference only**.
+- **Card 2, depth:** **Sketch** (main flows, key screens with Default / Empty / Error, neutral style, go / no-go card) or **Full** (2–3 design directions to pick from, tokens, every state, `DESIGN.md`).
+- **Steps:** business flows in stages, setup / master data before the main flows, each main flow's "needs first" with the flow that makes it → sources → 3–5 references (take / avoid) → heuristic review of the current UI → style profile → directions → screens from a shared kit (real copy and sample data) → `ux_board.py check` + `shots` → self-look at the screenshots → opus review gate (`readiness-auditor`) → Go / approve (D-ID).
+- **The UX board** (`ux/ux-board.html`): overview with the business flow map and the needs table, a storyboard per flow (branches under their step), a page per screen (state tabs, compare with source), directions, design system, checks. `render --embed` makes one file to send.
+- **Stories follow the board:** UI stories cite the screen and state, add a "looks like screen S-05" AC and plan a screenshot comparison; a board edited after review is stale.
 
-**Config:** `help.ux_depth: ask | sketch | full`, `help.ux_wireframe_html: true | false`
+**Output:** `bmad-output/ux-research.md`, `bmad-output/ux/` (`board.json`, `screens/`, `ux-board.html`, `shots/`), `bmad-output/EXPERIENCE.md`; Full adds `bmad-output/DESIGN.md`
+
+**Config:** `help.ux_depth: ask | sketch | full`, `help.ux_references: web | user | off`
 
 **Prerequisite:** `prd.md`
 
@@ -290,7 +296,7 @@ If you used the previous slash-command interface, this table shows the equivalen
 | `/product-brief` | `bmad:product-brief` | Identical purpose; namespaced |
 | `/prd` | `bmad:prd` | Same document shape; no Fibonacci points in output |
 | `/tech-spec` | `bmad:tech-spec` | Now Quick Flow track only |
-| `/create-ux-design` | `bmad:ux` | Asks source and depth: Sketch (`EXPERIENCE.md` + `wireframe.html`) or Full (+ `DESIGN.md`) |
+| `/create-ux-design` | `bmad:ux` | Asks sources and depth, researches, builds the UX board (`ux/ux-board.html`) + `EXPERIENCE.md`; Full adds directions + `DESIGN.md` |
 | `/architecture` | `bmad:architecture` | Now explicitly produces ADRs and an FR/NFR coverage matrix |
 | `/solutioning-gate-check` | `bmad:readiness-check` | PASS / CONCERNS / FAIL verdict (same function) |
 | `/sprint-planning` | `bmad:sprint-planning` | No points or velocity; count-based, wave-ordered |

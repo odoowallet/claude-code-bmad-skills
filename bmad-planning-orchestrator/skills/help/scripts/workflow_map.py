@@ -110,7 +110,7 @@ REVIEW_KEYS = {
     "prd": (["prd*.md", "planning/prd*.md"], r"prd|requirements"),
     "tech-spec": (["tech-spec*.md", "planning/tech-spec*.md"], r"tech-spec"),
     "journeys": (["journeys*.md"], r"journey"),
-    "ux": (["DESIGN.md", "EXPERIENCE.md", "ux-design*.md", "ux/*.md"], r"ux|design|experience"),
+    "ux": (["DESIGN.md", "EXPERIENCE.md", "ux-design*.md", "ux/*.md", "ux/board.json"], r"ux|design|experience"),
     "architecture": (["architecture*.md", "solutioning/architecture*.md"], r"architecture"),
     "devops": (["devops-plan*.md"], r"devops"),
     "threat-model": (["threat-model*.md"], r"threat"),

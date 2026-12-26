@@ -1,132 +1,116 @@
 # DESIGN.md — Visual System
 
-> **LOCKED PLANNING ARTIFACT.** The external dev tool reads this document but must
-> not edit it. All design changes go through the bmad:ux skill and are recorded in
-> `decision-log.md`.
+> **LOCKED PLANNING ARTIFACT.** The dev tool reads this document but must not edit it. Design
+> changes go through `bmad:ux` and are recorded in `decision-log.md`.
+>
+> Token names are the UX kit's (`skills/ux/templates/ux-kit.css`), so the prototype screens on
+> the UX board and this file are one source of truth: `ux_board.py check` fails when a value
+> here differs from `ux/board.json` `style.tokens`. The app maps these names to its own stack.
 
-**Project:** {{PROJECT_NAME}}
-**Track:** {{TRACK}}
-**Date:** {{DATE}}
-**Version:** {{VERSION}}
+**Project:** {{PROJECT_NAME}} · **Track:** {{TRACK}} · **Date:** {{DATE}} · **Version:** {{VERSION}}
+**Direction:** {{B · Paper and ink}} ({{D-NNN}}) · **Sources:** {{DS-1 Figma "…" (binding) · ux-research.md §5}}
+
+---
+
+## 0. Visual language
+
+> From the style profile (`ux-research.md` §5) and the chosen direction. Say how screens should
+> feel and be laid out, so a new screen looks like it belongs.
+
+- **Personality:** {{3 adjectives, e.g. calm, warm, exact}}
+- **Hierarchy:** {{one focal point per screen: the amount / the primary action; headings in --font-display}}
+- **Layout:** {{admin: sidebar + topbar, content max 1200px; counter: list left, order right, primary action fixed bottom-right}}
+- **Density:** {{touch (counter, 48px controls) · office (admin, 36px controls)}}
+- **Shape and depth:** {{radius md for controls, lg for cards; borders first, shadow only for overlays}}
+- **Colour use:** {{primary only for the main action and the current place; status colours only for status, always with a label or icon}}
+- **Imagery and icons:** {{line icons 18px, no illustrations except empty states}}
+- **Copy:** {{the users' words; verbs on buttons ("Take payment"); numbers with units and thousands separators}}
 
 ---
 
 ## 1. Design Tokens
 
-### 1.1 Color Palette
+> Values come from the binding source or the chosen direction, never from defaults alone.
+> Every text pair is checked by `ux_board.py check` (4.5:1 text, 3:1 UI).
 
-> Replace placeholder values with project-specific colors after running contrast checks.
-> Verify every text/background pair with:
-> `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/ux/scripts/contrast-check.py" #fg #bg`
+### 1.1 Colour
 
-**Primary**
+| Token | Value | Use |
+|-------|-------|-----|
+| `--color-bg` | `{{#…}}` | Page background |
+| `--color-surface` | `{{#…}}` | Cards, tables, inputs, dialogs |
+| `--color-surface-2` | `{{#…}}` | Table headers, panels, card footers |
+| `--color-border` | `{{#…}}` | Dividers, card borders (decorative) |
+| `--color-border-strong` | `{{#…}}` | Section dividers |
+| `--color-control-border` | `{{#…}}` | Input, select, secondary button borders (≥ 3:1) |
+| `--color-text` | `{{#…}}` | Headings, values, body |
+| `--color-text-muted` | `{{#…}}` | Secondary text, labels, hints (≥ 4.5:1 on surface-2) |
+| `--color-primary` | `{{#…}}` | Primary action, current place |
+| `--color-primary-hover` | `{{#…}}` | Primary hover / pressed |
+| `--color-primary-soft` | `{{#…}}` | Selected rows, soft buttons |
+| `--color-primary-text` | `{{#…}}` | Links, text on primary-soft |
+| `--color-on-primary` | `{{#…}}` | Text on primary |
+| `--color-on-danger` | `{{#…}}` | Text on danger |
+| `--color-nav-bg` | `{{#…}}` | Navigation background |
+| `--color-nav-text` | `{{#…}}` | Navigation text |
+| `--color-nav-active-bg` | `{{#…}}` | Current navigation item |
+| `--color-nav-active-text` | `{{#…}}` | Text of the current item |
+| `--color-success` | `{{#…}}` | Success text, icons |
+| `--color-success-soft` | `{{#…}}` | Success background |
+| `--color-warning` | `{{#…}}` | Warning text, icons |
+| `--color-warning-soft` | `{{#…}}` | Warning background |
+| `--color-danger` | `{{#…}}` | Error text, destructive |
+| `--color-danger-soft` | `{{#…}}` | Error background |
+| `--color-info` | `{{#…}}` | Information text |
+| `--color-info-soft` | `{{#…}}` | Information background |
+| `--color-focus` | `{{#…}}` | Focus ring (≥ 3:1) |
 
-| Token | Value | Usage |
-|-------|-------|-------|
-| `--color-primary-50`  | `{{PRIMARY_50}}`  | Light tint backgrounds |
-| `--color-primary-100` | `{{PRIMARY_100}}` | Hover backgrounds |
-| `--color-primary-500` | `{{PRIMARY_500}}` | Base — buttons, links |
-| `--color-primary-600` | `{{PRIMARY_600}}` | Hover state |
-| `--color-primary-700` | `{{PRIMARY_700}}` | Active / pressed state |
-
-**Secondary**
-
-| Token | Value | Usage |
-|-------|-------|-------|
-| `--color-secondary-500` | `{{SECONDARY_500}}` | Accent elements |
-
-**Semantic**
-
-| Token | Value | Usage |
-|-------|-------|-------|
-| `--color-success` | `{{SUCCESS}}` | Success states, confirmations |
-| `--color-warning` | `{{WARNING}}` | Warning banners |
-| `--color-error`   | `{{ERROR}}`   | Error states, destructive |
-| `--color-info`    | `{{INFO}}`    | Informational callouts |
-
-**Neutral Scale**
-
-| Token | Value | Usage |
-|-------|-------|-------|
-| `--color-neutral-50`  | `{{NEUTRAL_50}}`  | Page background |
-| `--color-neutral-100` | `{{NEUTRAL_100}}` | Card / panel background |
-| `--color-neutral-300` | `{{NEUTRAL_300}}` | Borders, dividers |
-| `--color-neutral-500` | `{{NEUTRAL_500}}` | Placeholder, muted text |
-| `--color-neutral-700` | `{{NEUTRAL_700}}` | Secondary body text |
-| `--color-neutral-900` | `{{NEUTRAL_900}}` | Primary body text |
-
----
+> One token per row: `ux_board.py check` compares each row with `ux/board.json`.
 
 ### 1.2 Typography
 
-**Font Families**
+| Token | Value | Use |
+|-------|-------|-----|
+| `--font-sans` | `{{"Inter", system-ui, sans-serif}}` | UI text |
+| `--font-display` | `{{same, or a display face}}` | Page titles, big numbers |
+| `--font-mono` | `{{ui-monospace, Menlo}}` | Codes, ids |
 
-| Role | Stack |
-|------|-------|
-| Sans-serif | `{{FONT_SANS}}` |
-| Monospace  | `{{FONT_MONO}}` |
+| Token | Office | Touch | Use |
+|-------|--------|-------|-----|
+| `--text-xs` | {{12px}} | {{12px}} | Table headers, captions |
+| `--text-sm` | {{13px}} | {{14px}} | Secondary text |
+| `--text-base` | {{14px}} | {{16px}} | Body, controls |
+| `--text-lg` | {{16px}} | {{18px}} | Card titles |
+| `--text-xl` | {{18px}} | {{20px}} | Section titles |
+| `--text-2xl` | {{22px}} | {{24px}} | Page titles |
+| `--text-3xl` | {{28px}} | {{32px}} | Key numbers |
 
-**Type Scale**
+Weights `--weight-regular / medium / semibold / bold`; line heights `--leading-tight` 1.25,
+`--leading-normal` 1.5. Numbers use tabular figures.
 
-Scale from `responsive-breakpoints.sh`. Fill in project-confirmed values:
+### 1.3 Spacing, shape, elevation, sizes
 
-| Role | Mobile | Tablet | Desktop | Weight | Line-height |
-|------|--------|--------|---------|--------|-------------|
-| H1   | 28px   | 36px   | 48px    | 700    | 1.2         |
-| H2   | 24px   | 28px   | 36px    | 700    | 1.25        |
-| H3   | 20px   | 22px   | 24px    | 600    | 1.3         |
-| H4   | 18px   | 18px   | 20px    | 600    | 1.4         |
-| Body | 16px   | 16px   | 18px    | 400    | 1.5–1.6     |
-| Small| 14px   | 14px   | 16px    | 400    | 1.5         |
+| Token | Value | Use |
+|-------|-------|-----|
+| `--space-1 … --space-12` | {{4 · 8 · 12 · 16 · 20 · 24 · 32 · 40 · 48px}} | Gaps and padding (4px steps) |
+| `--radius-sm` | `{{6px}}` | Chips, small controls |
+| `--radius-md` | `{{8px}}` | Inputs, buttons |
+| `--radius-lg` | `{{12px}}` | Cards, dialogs |
+| `--radius-full` | `999px` | Pills, avatars |
+| `--shadow-sm` | `{{…}}` | Cards |
+| `--shadow-md` | `{{…}}` | Hover, popovers |
+| `--shadow-lg` | `{{…}}` | Dialogs, drawers, toasts |
+| `--control-h` | {{36px office · 48px touch}} | Buttons, inputs |
 
----
+### 1.4 Viewports and breakpoints
 
-### 1.3 Spacing Scale (8px grid)
+| Name | Width | Used by |
+|------|-------|---------|
+| {{tablet}} | {{1024 × 768}} | {{counter app}} |
+| {{desktop}} | {{1280 × 800}} | {{admin web}} |
+| {{phone}} | {{390 × 844}} | {{customer web}} |
 
-| Token | Value | Common use |
-|-------|-------|------------|
-| `--space-1`  | 4px  | Inline gaps |
-| `--space-2`  | 8px  | Tight internal padding |
-| `--space-3`  | 12px | Form field gaps |
-| `--space-4`  | 16px | Standard padding (mobile) |
-| `--space-6`  | 24px | Standard padding (tablet) |
-| `--space-8`  | 32px | Standard padding (desktop) |
-| `--space-12` | 48px | Section margin (mobile) |
-| `--space-16` | 64px | Section margin (desktop) |
-
----
-
-### 1.4 Breakpoints
-
-| Name       | Min-width | Max-width | Container max-width |
-|------------|-----------|-----------|---------------------|
-| Mobile     | 320px     | 767px     | 100% (16px padding) |
-| Tablet     | 768px     | 1023px    | 100% (24px padding) |
-| Desktop    | 1024px    | 1439px    | 1200px (32px padding)|
-| Desktop XL | 1440px    | —         | 1440px              |
-
----
-
-### 1.5 Elevation & Shadows
-
-| Token | Value | Usage |
-|-------|-------|-------|
-| `--shadow-xs` | `0 1px 2px rgba(0,0,0,.05)`  | Subtle lift |
-| `--shadow-sm` | `0 2px 4px rgba(0,0,0,.05)`  | Cards (default) |
-| `--shadow-md` | `0 4px 8px rgba(0,0,0,.10)`  | Cards (hover) |
-| `--shadow-lg` | `0 8px 16px rgba(0,0,0,.10)` | Dropdowns |
-| `--shadow-xl` | `0 12px 24px rgba(0,0,0,.15)`| Modals |
-
----
-
-### 1.6 Border Radius
-
-| Token | Value | Usage |
-|-------|-------|-------|
-| `--radius-sm`   | 4px   | Inputs, small chips |
-| `--radius-md`   | 8px   | Cards, buttons |
-| `--radius-lg`   | 12px  | Panels, modals |
-| `--radius-full` | 9999px| Pills, avatars |
+Responsive rules: {{what changes below 768px; no horizontal scroll at 320px}}.
 
 ---
 
@@ -141,7 +125,7 @@ Scale from `responsive-breakpoints.sh`. Fill in project-confirmed values:
 
 | Property | Value |
 |----------|-------|
-| Background | `--color-primary-500` |
+| Background | `--color-primary` |
 | Text       | White |
 | Height     | 48px (mobile/tablet) · 40px (desktop) |
 | Padding    | 16px 32px |
@@ -200,7 +184,7 @@ Scale from `responsive-breakpoints.sh`. Fill in project-confirmed values:
 | Property | Value |
 |----------|-------|
 | Height   | 48px |
-| Border   | 1px solid `--color-neutral-300` |
+| Border   | 1px solid `--color-control-border` |
 | Border-radius | `--radius-sm` |
 | Padding  | 12px 16px |
 | Font     | 16px (prevents iOS zoom) |
@@ -245,7 +229,7 @@ Scale from `responsive-breakpoints.sh`. Fill in project-confirmed values:
 |----------|-------|
 | Mobile  | Full screen or bottom-sheet |
 | Tablet  | 80% width, centered |
-| Desktop | Max 600px, centered, `--shadow-xl` |
+| Desktop | Max 600px, centered, `--shadow-lg` |
 
 **Accessibility contract:**
 

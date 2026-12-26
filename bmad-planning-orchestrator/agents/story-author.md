@@ -263,8 +263,23 @@ it belongs to that story's Owned Scope.
   (desktop and mobile widths). The dev tool runs it.
 - A token or component not in `current-ui.md` needs a decided CQ; cite it.
 
-**UI stories when the UI comes from a design source** (`EXPERIENCE.md` has Design sources)
-- **Dev Notes:** cite the source and the frame: `[Source: EXPERIENCE.md#DS-1 · Frame "Orders / list"]`.
+**UI stories when a UX board exists** (`ux/board.json`, from `bmad:ux`)
+The board is the visual target: the app must look like it. For each screen in **UI affected**:
+- **Dev Notes:** cite the screen and state: `[Source: ux/board.json#S-05 (state cart)]`, the
+  flow step it serves (`J-02 step 2`), the DESIGN.md tokens it uses, and for a binding design
+  source the frame: `[Source: ux-research.md#DS-1 · Frame "Sell / cart"]`. Add: "Build with the
+  project's own components and these tokens; do not paste the prototype's HTML or CSS."
+- **Acceptance Criteria:** include one like "looks like screen S-05 (state cart) on the UX
+  board: layout, visual hierarchy, states and copy", next to the behaviour ACs from the journey.
+- **Testing:** plan a screenshot comparison of the built screen against
+  `ux/shots/S-05--cart.png` (and the source image when the source is binding), at the screen's
+  viewport. The dev tool runs it.
+- No UI story for a screen whose board status is `missing`, or while the board's review is not
+  PASS (or CONCERNS the user accepted) or is stale (`ux_board.py check` says so); tell the
+  orchestrator instead.
+
+**UI stories when the UI comes from a design source** (sources in `ux-research.md` / `EXPERIENCE.md`, no board yet)
+- **Dev Notes:** cite the source and the frame: `[Source: ux-research.md#DS-1 · Frame "Orders / list"]`.
 - **Acceptance Criteria:** include one like "matches the source frame `Orders / list` (layout, states, copy)".
 - **Testing:** plan a screenshot comparison against the source image (desktop and mobile
   widths). The dev tool runs it.

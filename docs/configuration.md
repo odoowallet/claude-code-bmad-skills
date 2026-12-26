@@ -136,7 +136,7 @@ Use BMad Method when the backlog spans 10+ stories, multiple distinct capabiliti
 - `architecture.md` — system design, ADRs, FR/NFR coverage matrix, component boundaries.
 - `epics.md` — ordered epic map with story lists.
 - `bmad-output/stories/*.story.md` — compiled story context objects.
-- `EXPERIENCE.md` (+ `DESIGN.md` at Full depth, + `wireframe.html` at Sketch depth) *(optional)* — experience plan, visual system and a clickable wireframe, only when the project has meaningful UI.
+- `ux-research.md`, `ux/` (UX board: `board.json`, `screens/`, `ux-board.html`, `shots/`) and `EXPERIENCE.md` (+ `DESIGN.md` at Full depth) *(optional)* — research, the flow-ordered UX board, the experience contract and the visual system, only when the project has meaningful UI.
 
 **Planning flow:**
 ```

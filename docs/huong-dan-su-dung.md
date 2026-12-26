@@ -156,7 +156,7 @@ Mọi dự án đi cùng một quy trình; chỉ **điểm vào** là khác nhau
 
 Sau điểm vào, quy trình đi tiếp như sau:
 1. Yêu cầu: `bmad:prd` (hoặc `bmad:tech-spec`).
-2. Giao diện (nếu có): `bmad:ux`. Plugin hỏi nguồn giao diện và mức làm (Sketch hoặc Full), xem mục 7f.
+2. Giao diện (nếu có): `bmad:ux`. Plugin hỏi bạn có nguồn gì (code, Figma, ảnh, web, tài liệu nghiệp vụ) và mức làm (Sketch hoặc Full), tham khảo trước khi vẽ, rồi ra UX board theo luồng nghiệp vụ, xem mục 7f.
 3. Kiến trúc: `bmad:architecture`; track Enterprise thêm `bmad:devops`, `bmad:threat-model`, `bmad:cybersec`.
 4. Chia việc: `bmad:epics-and-stories`.
 5. Cổng kiểm tra: `bmad:readiness-check`.
@@ -184,11 +184,11 @@ Chỉnh trong `bmad-output/config.yaml`:
 help:
   nudge: always      # always = sau mỗi lượt | on-change = chỉ khi gợi ý đổi | off = tắt
   skip_ux: false     # true = dự án không có giao diện, không bao giờ gợi ý bmad:ux
-  ux_depth: ask      # ask = bmad:ux hỏi mỗi lần: sketch (wireframe + làm / không làm) hay full (thêm DESIGN.md)
-  ux_wireframe_html: true   # Sketch ghi thêm wireframe.html (bấm thử được, không phải code ứng dụng)
+  ux_depth: ask      # ask = bmad:ux hỏi mỗi lần: sketch (UX board + làm / không làm) hay full (hướng thiết kế + DESIGN.md)
+  ux_references: web # web = tham khảo sản phẩm tương tự trên web | user = chỉ nguồn bạn đưa | off = tắt
 ```
 
-`bmad:ux` là bước tùy chọn. `bmad:help` chỉ gợi ý nó khi chưa có architecture và chưa có story, và nhận ra cả `DESIGN.md` / `EXPERIENCE.md`. Story cha đã tách (`Status: split`) không bị đếm là "chưa sẵn sàng".
+`bmad:ux` là bước tùy chọn. `bmad:help` chỉ gợi ý nó khi chưa có architecture và chưa có story, và nhận ra cả `DESIGN.md` / `EXPERIENCE.md` / `ux/board.json`. Story cha đã tách (`Status: split`) không bị đếm là "chưa sẵn sàng".
 
 ---
 
@@ -383,7 +383,7 @@ Mỗi skill tạo tài liệu thường có ba chế độ: **Create** (tạo m�
 | Tóm tắt sản phẩm | `bmad:product-brief` | "Tạo product brief" | `product-brief.md` |
 | Yêu cầu | `bmad:prd` | "Tạo PRD" | `prd.md`, `addendum.md` |
 | Đặc tả gọn | `bmad:tech-spec` | "Viết tech spec" | `tech-spec.md` |
-| Trải nghiệm người dùng | `bmad:ux` | "Thiết kế UX", hoặc "xem thử giao diện" | Sketch: `EXPERIENCE.md` + `wireframe.html`. Full: thêm `DESIGN.md` |
+| Trải nghiệm người dùng | `bmad:ux` | "Thiết kế UX", hoặc "xem thử giao diện" | `ux-research.md` + UX board (`ux/ux-board.html`) + `EXPERIENCE.md`. Full: thêm hướng thiết kế và `DESIGN.md` |
 | Kiến trúc | `bmad:architecture` | "Thiết kế kiến trúc" | `architecture.md` kèm ADR |
 | Triển khai | `bmad:devops` | "Lập kế hoạch triển khai" | `devops-plan.md` |
 | Bảo mật | `bmad:threat-model` | "Lập mô hình mối đe dọa" | `threat-model.md` |
@@ -1169,30 +1169,59 @@ Script bỏ qua test, e2e, script và `node_modules`. Nó không build, không c
 
 ---
 
-## 7f. Xem thử giao diện trước khi quyết làm (`bmad:ux` Sketch)
+## 7f. Thiết kế giao diện: luồng nghiệp vụ, tham khảo, UX board (`bmad:ux`)
 
-`bmad:ux` hỏi hai thẻ trước khi viết. Bạn không cần biết trước mình cần loại nào: mỗi thẻ có phương án khuyến nghị đứng đầu, kèm lý do.
+Giao diện vẽ xấu thì app làm theo cũng xấu, vì công cụ dev dựng đúng cái nó thấy. Vì vậy `bmad:ux` **tìm hiểu trước, vẽ sau, tự nhìn lại, rồi mới đưa duyệt**. Kết quả là một **UX board**: một trang HTML trình bày theo luồng nghiệp vụ, mở bằng trình duyệt là xem được.
 
-**Thẻ 1, giao diện đến từ đâu**
+**Thẻ 1, bạn đang có gì** (chọn nhiều được)
 
-| Nguồn | Điều xảy ra |
+| Nguồn | Cách dùng |
 |---|---|
-| Đã có trong code | Chạy Adopt (mục 7e); màn mới bám theo giao diện hiện tại |
-| Thiết kế nơi khác (Figma, ảnh chụp, mockup) | Ghi vào mục *Design sources* của `EXPERIENCE.md`; mô tả theo đó, không vẽ lại; chỉ vẽ wireframe cho màn còn thiếu |
-| Chưa có gì | Tạo từ đầu |
+| Giao diện đã có trong code | Chạy Adopt (mục 7e); màn mới bám theo giao diện hiện tại |
+| Link Figma | Đọc bằng công cụ Figma: khung, biến màu, chữ |
+| Ảnh chụp, mockup | Bạn lưu ảnh vào `bmad-output/design-sources/`; board đặt ảnh cạnh màn vẽ lại để so |
+| Trang web tham khảo | `ux_board.py capture <url> --name DS-2` lưu thành ảnh (lệnh này hỏi trước) |
+| Tài liệu nghiệp vụ (quy trình, biểu mẫu, quy định) | Đọc để biết người dùng làm gì, nhìn gì trước, ai duyệt |
+| Chưa có gì | Tạo từ đầu, dựa trên tham khảo |
+
+Với mỗi nguồn, bạn chọn **Theo đúng** (thiết kế đã duyệt hoặc giao diện phải giữ: màn hình vẽ lại cho giống) hay **Chỉ tham khảo** (học phong cách và cách làm, không chép).
 
 **Thẻ 2, làm tới đâu**
 
 | Mức | Ra gì | Khi nào |
 |---|---|---|
-| **Sketch** | `EXPERIENCE.md` (journey ngắn, wireframe chữ cho từng màn chính với trạng thái Default / Empty / Error) + `wireframe.html` + câu hỏi làm / không làm | Chưa chắc có làm không, cần nhìn thử để quyết |
-| **Full** | `EXPERIENCE.md` + `DESIGN.md` (token, component, WCAG), đủ mọi trạng thái | Đã quyết làm, sắp tạo story |
+| **Sketch** | UX board với các luồng chính, màn chính ở trạng thái Default / Empty / Error, màu trung tính + câu hỏi làm / không làm | Chưa chắc có làm không, cần nhìn thử để quyết |
+| **Full** | Thêm 2–3 hướng thiết kế để chọn, token, đủ mọi trạng thái, `DESIGN.md` | Đã quyết làm, sắp tạo story |
 
-- Khuyến nghị **Sketch** khi chưa có PRD được duyệt hoặc chưa có quyết định làm; **Full** khi đã có. Chưa rõ thì Sketch, vì nâng lên được.
-- **`wireframe.html`** là một file độc lập, toàn hộp xám, không JavaScript, không gọi ra ngoài. Mở bằng trình duyệt, bấm qua các màn và các chip trạng thái. Dành cho người không đọc được khung chữ (khách hàng, PO, quản lý). Đây là tài liệu để duyệt, **không phải code**: story và công cụ dev không dùng lại nó. Lệch với `EXPERIENCE.md` thì `EXPERIENCE.md` đúng.
-- Sketch kết thúc bằng thẻ **Go / Go kèm chỉnh sửa / No-go**, ghi thành một quyết định có mã D-ID. Chưa Go thì plugin không gợi ý chia story.
-- Go thì **nâng lên Full**: giữ wireframe, thêm các trạng thái còn thiếu và `DESIGN.md`.
-- Cấu hình: `help.ux_depth: ask | sketch | full`, `help.ux_wireframe_html: true | false`.
+**Các bước**
+
+1. **Luồng nghiệp vụ, dữ liệu nền trước.** Lấy luồng từ `journeys.md` (và `system-setup.md` với code có sẵn), chia theo giai đoạn của một ngày làm việc, ví dụ Chuẩn bị dữ liệu nền → Mở ngày → Bán hàng → Cuối ngày. Mỗi luồng chính ghi rõ **cần gì có trước** và luồng nào tạo ra nó. Thứ cần mà do giai đoạn sau tạo, hoặc không ai tạo, là lỗi.
+2. **Đọc mọi nguồn** của thẻ 1.
+3. **Tham khảo 3–5 sản phẩm hoặc mẫu ngành** làm cùng việc: lấy gì, tránh gì, dùng cho màn nào. Học cách làm, không chép giao diện hay thương hiệu của ai.
+4. **Chấm giao diện hiện tại** (nếu có) theo heuristic, có mức độ nặng nhẹ.
+5. **Hồ sơ phong cách**: tính cách, màu, chữ, độ dày đặc, bố cục. Tất cả ghi vào `ux-research.md`.
+6. **Hướng thiết kế** (Full): 2–3 hướng khác hẳn nhau, vẽ trên màn quan trọng nhất; bạn chọn một, ghi thành D-ID.
+7. **Token và `DESIGN.md`** (Full).
+8. **Màn hình**: mỗi màn một file trong `bmad-output/ux/screens/`, dựng từ bộ kit chung (khung app, bảng, form, hộp thoại, icon), chữ thật, dữ liệu mẫu thật, đủ các trạng thái luồng đi qua. Ô nhập liệu là ô nhập thật, không phải chữ tĩnh.
+9. **Board**: `ux_board.py check` (bắt lỗi luồng, màn, trạng thái, độ tương phản, `DESIGN.md` lệch board), `shots` chụp ảnh mọi màn và mọi trang của board. Plugin **tự xem ảnh** và sửa chỗ xấu trước khi đưa duyệt.
+10. **Cổng duyệt**: một agent opus xem ảnh và chấm 9 mục: đúng nghiệp vụ, luồng hợp lý, giống nguồn, đẹp, nhất quán, đủ trạng thái, truy cập được, trình bày, có tham khảo.
+11. **Quyết**: Sketch thì thẻ **Go / Go kèm chỉnh sửa / No-go**; Full thì bạn duyệt board. Ghi thành D-ID. Chưa Go thì plugin không gợi ý chia story.
+
+**UX board trình bày thế nào** (`bmad-output/ux/ux-board.html`)
+
+- **Tổng quan**: bản đồ nghiệp vụ (các giai đoạn từ trái sang phải, dữ liệu nền tô màu riêng, mỗi luồng một thẻ có ảnh màn đầu), bảng "mỗi luồng cần gì có trước", các nguồn thiết kế.
+- **Mỗi luồng một trang storyboard**: từng bước là một cột (màn hình, người dùng làm gì, hệ thống hiện gì); nhánh lỗi, rỗng, cần duyệt treo ngay dưới bước của nó.
+- **Mỗi màn một trang**: tab trạng thái, ảnh nguồn đặt cạnh để so, màn này dùng ở bước nào.
+- **Hướng thiết kế**, **Hệ thống giao diện** (token, cặp màu kèm độ tương phản, chữ, khoảng cách, component), **Kiểm tra** (lỗi, cảnh báo, câu hỏi còn mở, kết quả duyệt).
+
+Mở board: nhấp đúp `ux-board.html`, hoặc trong VS Code chuột phải → Reveal in Finder rồi mở bằng trình duyệt. Muốn gửi cho người khác: `ux_board.py render --embed` gói thành một file. Xem ví dụ mẫu: `ux_board.py render --sample`.
+
+**Sau khi duyệt**
+
+- Story giao diện trích màn hình trên board (`ux/board.json#S-05`, trạng thái `cart`), có tiêu chí "giống màn S-05 trên UX board" và kế hoạch so ảnh với `ux/shots/S-05--cart.png` (công cụ dev chạy).
+- App dựng bằng component và token của dự án, **không dán HTML prototype vào code**.
+- Sửa board sau khi duyệt thì kết quả duyệt thành "cũ"; `bmad:readiness-check` báo story giao diện dựa trên board chưa duyệt hoặc đã cũ.
+- Cấu hình: `help.ux_depth: ask | sketch | full`, `help.ux_references: web | user | off` (tham khảo trên web, chỉ nguồn của bạn, hoặc tắt).
 
 ## 8. Xử lý tình huống thường gặp
 

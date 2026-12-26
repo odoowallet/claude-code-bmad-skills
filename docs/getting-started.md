@@ -168,7 +168,7 @@ Design the system architecture
 
 **Outputs:** `bmad-output/architecture.md`, ADR entries in the decision log
 
-If your project has a significant UI, run `bmad:ux` here before handing to the story author. It asks where the UI comes from (existing code, a design from elsewhere, or nothing yet) and how much you need: **Sketch** (simple wireframes in `EXPERIENCE.md`, a clickable `wireframe.html`, and a go / no-go question) or **Full** (adds `DESIGN.md`: tokens, components, WCAG). Sketch is recommended until the PRD is approved and a go decision exists.
+If your project has a significant UI, run `bmad:ux` here before handing to the story author. It asks which sources you have (existing code, Figma, images, web pages, business documents; each "match exactly" or "reference only") and how much you need: **Sketch** (main flows and key screens on the UX board, plus a go / no-go question) or **Full** (adds 2–3 design directions, tokens and `DESIGN.md`). It orders the business flows (setup / master data first), studies similar products, builds the screens from a shared kit, looks at the screenshots itself and passes an opus review before you decide. Open `bmad-output/ux/ux-board.html` in a browser to review. Sketch is recommended until the PRD is approved and a go decision exists.
 
 ---
 
@@ -283,7 +283,7 @@ bmad:init            → pick track, scaffold workspace + decision-log + project
   │
   ├─ bmad:prd        → prd.md + addendum.md
   │
-  ├─ (optional) bmad:ux  → Sketch: EXPERIENCE.md + wireframe.html · Full: + DESIGN.md  (only if UI)
+  ├─ (optional) bmad:ux  → ux-research.md + UX board + EXPERIENCE.md · Full: + DESIGN.md  (only if UI)
   │
   ├─ bmad:architecture   → architecture.md + ADRs
   │
