@@ -12,6 +12,7 @@ The skills and agents of this plugin were written for Claude Code. They still us
 - `AskUserQuestion` → ask the user directly in Copilot Chat with the same numbered options. `TodoWrite` → `manage_todo_list` (if available) or a short checklist in chat.
 - `Agent` / `Task` tool with `subagent_type: "X"` → invoke the custom agent `X` (renamed as above, e.g. `bmad-readiness-auditor`, `dev-runner-developer`) via `runSubagent` / agent delegation. If parallel subagent calls are supported, launch them together; otherwise run them sequentially and collect all results.
 - `model: sonnet / opus / haiku` and `effort` → VS Code Copilot selects models from the Chat model picker (or per-agent config). Keep planning/implementation on a Sonnet-tier model and reviews/audits on an Opus-tier model when available; ignore `effort`.
+- A model card (e.g. bmad:ux "who draws?": Opus / Sonnet / Fable) → ask it the same way, then tell the user to pick that tier (Opus-tier for new design work) in the Chat model picker for `bmad-ux-designer`; VS Code cannot set it per call.
 - "Never write a wait loop (`until … sleep`)" applies to `run_in_terminal` too: wait with `runner.py test wait --minutes N`, or wait for subagents to return.
 - A skill marked `context: fork` → delegate it to a subagent (reviews go to `bmad-readiness-auditor`) and relay its verdict.
 

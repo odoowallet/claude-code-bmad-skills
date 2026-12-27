@@ -186,6 +186,7 @@ help:
   skip_ux: false     # true = dự án không có giao diện, không bao giờ gợi ý bmad:ux
   ux_depth: ask      # ask = bmad:ux hỏi mỗi lần: sketch (UX board + làm / không làm) hay full (hướng thiết kế + DESIGN.md)
   ux_references: web # web = tham khảo sản phẩm tương tự trên web | user = chỉ nguồn bạn đưa | off = tắt
+  ux_design_model: ask # ai vẽ màn (subagent ux-designer): ask = hỏi kèm gợi ý (opus việc mới, sonnet sửa ≤ 3 màn) | opus | sonnet | fable
 ```
 
 `bmad:ux` là bước tùy chọn. `bmad:help` chỉ gợi ý nó khi chưa có architecture và chưa có story, và nhận ra cả `DESIGN.md` / `EXPERIENCE.md` / `ux/board.json`. Story cha đã tách (`Status: split`) không bị đếm là "chưa sẵn sàng".
@@ -197,6 +198,7 @@ help:
 - **Chạy phiên bằng sonnet, effort medium** (`/model` → Sonnet). Các skill không khai báo model riêng nên dùng luôn model của phiên. Không đổi model giữa chừng nên không mất cache.
 - **Review / Validate chạy bằng opus**: khi bạn nói "kiểm tra PRD", "validate story 2.3"…, skill giao việc cho subagent `readiness-auditor` (opus, context riêng), rồi trả về PASS / CONCERNS / FAIL. `bmad:readiness-check` cũng chạy bằng opus.
 - Viết story dùng subagent `story-author` (sonnet); chia epic dùng `epic-scoper` (sonnet).
+- **Vẽ giao diện (`bmad:ux`) dùng subagent `ux-designer`**, chạy trên model bạn chọn ở thẻ "Ai vẽ?": Opus (gợi ý cho việc mới), Sonnet (gợi ý khi chỉ sửa ≤ 3 màn), Fable (mạnh nhất, tốn nhất). Phiên chính vẫn là sonnet, nên không mất cache (mục 7f).
 - **Code và review của công cụ dev** (ghi trong `delivery.*` của `config.yaml` và trong `handoff-manifest.json`):
 
   | Việc | Model · effort | Config |
@@ -1193,6 +1195,18 @@ Với mỗi nguồn, bạn chọn **Theo đúng** (thiết kế đã duyệt ho�
 | **Sketch** | UX board với các luồng chính, màn chính ở trạng thái Default / Empty / Error, màu trung tính + câu hỏi làm / không làm | Chưa chắc có làm không, cần nhìn thử để quyết |
 | **Full** | Thêm 2–3 hướng thiết kế để chọn, token, đủ mọi trạng thái, `DESIGN.md` | Đã quyết làm, sắp tạo story |
 
+**Thẻ 3, ai vẽ (chọn model)**
+
+Phần vẽ (hướng thiết kế, màn hình, board) giao cho subagent `ux-designer`. Phần hỏi đáp với bạn vẫn ở phiên chính, nên phiên không đổi model và không mất cache. Trước khi vẽ, plugin hiện danh sách model, model gợi ý đứng đầu:
+
+| Model | Hợp với | Gợi ý |
+|---|---|---|
+| **Opus** | Tạo mới, mở rộng Sketch → Full, hướng thiết kế mới, luồng mới, sửa hơn 3 màn | **Recommended** |
+| **Sonnet** | Sửa nhỏ tối đa 3 màn, không đổi hướng hay token (chữ, một trạng thái, màu) | Recommended khi sửa nhỏ |
+| **Fable** | Muốn đẹp nhất, chấp nhận tốn và chậm hơn | Chỉ khi bạn chọn |
+
+Haiku không có trong danh sách. Cổng duyệt vẫn do `readiness-auditor` (opus) chấm ở context riêng, nên agent vẽ không tự chấm bài mình. Đặt `help.ux_design_model: opus | sonnet | fable` để khỏi hỏi; ban đêm (`bmad:night`) để `ask` thì dùng opus.
+
 **Các bước**
 
 1. **Luồng nghiệp vụ, dữ liệu nền trước.** Lấy luồng từ `journeys.md` (và `system-setup.md` với code có sẵn), chia theo giai đoạn của một ngày làm việc, ví dụ Chuẩn bị dữ liệu nền → Mở ngày → Bán hàng → Cuối ngày. Mỗi luồng chính ghi rõ **cần gì có trước** và luồng nào tạo ra nó. Thứ cần mà do giai đoạn sau tạo, hoặc không ai tạo, là lỗi.
@@ -1202,8 +1216,8 @@ Với mỗi nguồn, bạn chọn **Theo đúng** (thiết kế đã duyệt ho�
 5. **Hồ sơ phong cách**: tính cách, màu, chữ, độ dày đặc, bố cục. Tất cả ghi vào `ux-research.md`.
 6. **Hướng thiết kế** (Full): 2–3 hướng khác hẳn nhau, vẽ trên màn quan trọng nhất; bạn chọn một, ghi thành D-ID.
 7. **Token và `DESIGN.md`** (Full).
-8. **Màn hình**: mỗi màn một file trong `bmad-output/ux/screens/`, dựng từ bộ kit chung (khung app, bảng, form, hộp thoại, icon), chữ thật, dữ liệu mẫu thật, đủ các trạng thái luồng đi qua. Ô nhập liệu là ô nhập thật, không phải chữ tĩnh.
-9. **Board**: `ux_board.py check` (bắt lỗi luồng, màn, trạng thái, độ tương phản, `DESIGN.md` lệch board), `shots` chụp ảnh mọi màn và mọi trang của board. Plugin **tự xem ảnh** và sửa chỗ xấu trước khi đưa duyệt.
+8. **Màn hình** (do `ux-designer` vẽ, model của thẻ 3): mỗi màn một file trong `bmad-output/ux/screens/`, dựng từ bộ kit chung (khung app, bảng, form, hộp thoại, icon), chữ thật, dữ liệu mẫu thật, đủ các trạng thái luồng đi qua. Ô nhập liệu là ô nhập thật, không phải chữ tĩnh.
+9. **Board**: `ux_board.py check` (bắt lỗi luồng, màn, trạng thái, độ tương phản, `DESIGN.md` lệch board), `shots` chụp ảnh mọi màn và mọi trang của board. `ux-designer` **tự xem ảnh** và sửa chỗ xấu (tối đa 3 vòng), rồi phiên chính xem lại; chỗ còn chưa ổn gửi lại cho `ux-designer`.
 10. **Cổng duyệt**: một agent opus xem ảnh và chấm 9 mục: đúng nghiệp vụ, luồng hợp lý, giống nguồn, đẹp, nhất quán, đủ trạng thái, truy cập được, trình bày, có tham khảo.
 11. **Quyết**: Sketch thì thẻ **Go / Go kèm chỉnh sửa / No-go**; Full thì bạn duyệt board. Ghi thành D-ID. Chưa Go thì plugin không gợi ý chia story.
 
@@ -1223,7 +1237,7 @@ Mở board: nhấp đúp `ux-board.html`, hoặc trong VS Code chuột phải �
 - Story giao diện trích màn hình trên board (`ux/board.json#S-05`, trạng thái `cart`), có tiêu chí "giống màn S-05 trên UX board" và kế hoạch so ảnh với `ux/shots/S-05--cart.png` (công cụ dev chạy).
 - App dựng bằng component và token của dự án, **không dán HTML prototype vào code**.
 - Sửa board sau khi duyệt thì kết quả duyệt thành "cũ"; `bmad:readiness-check` báo story giao diện dựa trên board chưa duyệt hoặc đã cũ.
-- Cấu hình: `help.ux_depth: ask | sketch | full`, `help.ux_references: web | user | off` (tham khảo trên web, chỉ nguồn của bạn, hoặc tắt).
+- Cấu hình: `help.ux_depth: ask | sketch | full`, `help.ux_references: web | user | off` (tham khảo trên web, chỉ nguồn của bạn, hoặc tắt), `help.ux_design_model: ask | opus | sonnet | fable` (ai vẽ).
 
 ## 8. Xử lý tình huống thường gặp
 

@@ -40,7 +40,7 @@ and merges on purpose, so their "SCOPE VIOLATIONS" are expected.
 bmad-planning-orchestrator/
 ├── .claude-plugin/plugin.json           # manifest: name, version, userConfig, hooks path
 ├── skills/<skill>/SKILL.md              # 37 auto-discovered, model-invoked skills (+ REFERENCE.md, scripts/, templates/)
-├── agents/*.md                          # planning subagents (story-author, epic-scoper, readiness-auditor)
+├── agents/*.md                          # planning subagents (story-author, epic-scoper, readiness-auditor, ux-designer)
 ├── hooks/hooks.json + scripts/          # SessionStart context, Stop nudge, PreCompact brain flush,
 │                                        #   bmad:night floor/wake/continue + PermissionRequest answer
 │                                        #   (dormant unless a charter is open),
@@ -91,7 +91,9 @@ bmad-planning-orchestrator/
   (they inherit the sonnet session, so the prompt cache survives). Every Validate / review
   is delegated to the `readiness-auditor` subagent (`model: opus`, domain `artifact`);
   `bmad:readiness-check` runs as `context: fork` on opus. `story-author` and `epic-scoper`
-  are sonnet. Never add a `model:` to a skill that talks with the user mid-flow.
+  are sonnet. `ux-designer` draws the bmad:ux screens on the model the user picks on its
+  "who draws?" card (opus recommended, sonnet for an edit of ≤ 3 screens, fable on request;
+  `help.ux_design_model`). Never add a `model:` to a skill that talks with the user mid-flow.
   The DEV side gets the same split through `delivery.*` and the handoff `modelPolicy`:
   implement = sonnet / medium, every review = opus / medium, one policy for every story (no
   risk-tiered models). A fork inherits the main session's model, so implement with a named

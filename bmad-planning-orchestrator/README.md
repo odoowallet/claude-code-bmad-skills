@@ -159,7 +159,7 @@ you which skill to run next.
 - `bmad:document-project` — brownfield current-state docs, including the existing spec / plan / task conventions (read-only)
 - `bmad:builder` — scaffold/validate custom **planning** skills
 
-Plus **planning subagents** (`story-author`, `epic-scoper`, `readiness-auditor`)
+Plus **planning subagents** (`story-author`, `epic-scoper`, `readiness-auditor`, `ux-designer`)
 for fan-out, and hooks that nudge you to the next step, flush the **project brain**
 (`project-brain.md`) before compaction, and run the night floor.
 

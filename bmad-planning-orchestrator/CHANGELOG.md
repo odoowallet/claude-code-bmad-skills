@@ -4,6 +4,28 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method** by the BMAD Code Organization (v6.x up to
 0.48.1; v6.12 with selected v7.2 ideas from 0.49.0); each release notes the upstream line it follows.
 
+## [0.52.0] — 2026-12-27
+
+Tracks BMAD Method **v6.12** (unchanged).
+
+### Added: `bmad:ux` draws on a stronger model the user picks
+- New planning subagent `ux-designer` draws the design directions, the prototype screens and
+  the UX board, renders and screenshots them, looks at the shots and fixes what is off (at most
+  three rounds), then reports in ≤ 20 lines. It never talks to the user, picks a direction or
+  records the review verdict.
+- New card 3 in `bmad:ux`, "who draws?", lists the models with a recommendation: Opus for
+  Create, Expand, a new direction or flow, or more than 3 screens; Sonnet for an Update of at
+  most 3 screens with no new direction or tokens; Fable on request (strongest, most costly).
+  Haiku is never offered.
+- New config `help.ux_design_model: ask | opus | sonnet | fable` skips the card; at night
+  `ask` means opus.
+- The planning session keeps its model (no `model:` on the skill), so its prompt cache
+  survives; the review gate stays on opus through `readiness-auditor`.
+- Large boards can run one designer per app or stage (at most 3 at once, each owning its own
+  screen files).
+- Antigravity and Copilot editions: rules for the model card (Antigravity: the agent's own
+  model; Copilot: pick the tier in the model picker).
+
 ## [0.51.1] — 2026-12-27
 
 Tracks BMAD Method **v6.12** (unchanged).
