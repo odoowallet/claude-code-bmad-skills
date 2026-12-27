@@ -1209,10 +1209,12 @@ Với mỗi nguồn, bạn chọn **Theo đúng** (thiết kế đã duyệt ho�
 
 **UX board trình bày thế nào** (`bmad-output/ux/ux-board.html`)
 
-- **Tổng quan**: bản đồ nghiệp vụ (các giai đoạn từ trái sang phải, dữ liệu nền tô màu riêng, mỗi luồng một thẻ có ảnh màn đầu), bảng "mỗi luồng cần gì có trước", các nguồn thiết kế.
+- **Tổng quan**: bản đồ nghiệp vụ (các giai đoạn từ trái sang phải, phần chuẩn bị (dữ liệu nền, mở ngày) tô màu riêng, mỗi luồng một thẻ có ảnh màn đầu), bảng "mỗi luồng cần gì có trước", các nguồn thiết kế.
 - **Mỗi luồng một trang storyboard**: từng bước là một cột (màn hình, người dùng làm gì, hệ thống hiện gì); nhánh lỗi, rỗng, cần duyệt treo ngay dưới bước của nó.
 - **Mỗi màn một trang**: tab trạng thái, ảnh nguồn đặt cạnh để so, màn này dùng ở bước nào.
 - **Hướng thiết kế**, **Hệ thống giao diện** (token, cặp màu kèm độ tương phản, chữ, khoảng cách, component), **Kiểm tra** (lỗi, cảnh báo, câu hỏi còn mở, kết quả duyệt).
+
+Dự án lớn có thể vẽ từng lát cắt: các hành trình chưa vẽ ghi vào `outOfScope` trong `board.json` kèm lý do, board hiện danh sách "Ngoài phạm vi board này" và `check` không cảnh báo nữa.
 
 Mở board: nhấp đúp `ux-board.html`, hoặc trong VS Code chuột phải → Reveal in Finder rồi mở bằng trình duyệt. Muốn gửi cho người khác: `ux_board.py render --embed` gói thành một file. Xem ví dụ mẫu: `ux_board.py render --sample`.
 
