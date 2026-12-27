@@ -141,6 +141,14 @@ and set `style.direction` + `style.tokens`. A binding Figma or current UI skips 
 
 ## §6 Prototype screens and the kit
 
+**Who draws.** The `ux-designer` subagent draws directions, screens and the board on the
+model of card 3 (`help.ux_design_model`): opus for new work, sonnet for an edit of at most 3
+screens, fable when the user asks for it; never haiku. Its brief: intent, depth, the exact
+directions / flows / screens / states to draw or change, the user's feedback, and the paths of
+`ux-research.md`, `journeys.md`, the sources, DESIGN.md / EXPERIENCE.md and `ux/board.json`.
+It returns ≤ 20 lines (files, shots read, `check` result, what is still off). Several designers
+run at once only when each owns different screen files (one app or stage each, at most 3).
+
 `templates/ux-kit.css` is the visual vocabulary. Screens are composed from its classes; values
 come only from tokens, so one token change restyles every screen.
 

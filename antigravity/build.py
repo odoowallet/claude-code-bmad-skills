@@ -38,7 +38,7 @@ PLUGINS = [
     ("bmad-cq-gate", "bmad-cq-gate", "", None),
     ("pixi-env", "pixi-env", "", None),
 ]
-MODEL_MAP = {"sonnet": "flash", "opus": "pro", "haiku": "flash_lite", "inherit": "inherit"}
+MODEL_MAP = {"sonnet": "flash", "opus": "pro", "haiku": "flash_lite", "fable": "pro", "inherit": "inherit"}
 TOOL_MAP = {"Read": "read_file", "Glob": "read_file", "Grep": "read_file", "Edit": "edit_file",
             "MultiEdit": "edit_file", "Write": "write_file", "Bash": "run_command",
             "WebSearch": "search_web", "WebFetch": "search_web"}

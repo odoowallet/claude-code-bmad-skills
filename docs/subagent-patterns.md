@@ -1,8 +1,8 @@
 ---
 layout: default
 title: "Planning Fan-Out & Parallel Workstreams"
-description: "How the BMAD Planning & Orchestrator plugin fans out planning work across three subagents (story-author, epic-scoper, readiness-auditor), how parallel WORKSTREAM planning differs from running dev agents, and how conflict-free wave design hands off to external dev tools."
-keywords: "BMAD subagents, planning fan-out, parallel workstreams, story-author, epic-scoper, readiness-auditor, conflict-free waves"
+description: "How the BMAD Planning & Orchestrator plugin fans out planning work across four subagents (story-author, epic-scoper, readiness-auditor, ux-designer), how parallel WORKSTREAM planning differs from running dev agents, and how conflict-free wave design hands off to external dev tools."
+keywords: "BMAD subagents, planning fan-out, parallel workstreams, story-author, epic-scoper, readiness-auditor, ux-designer, conflict-free waves"
 ---
 
 # Planning Fan-Out & Parallel Workstreams
@@ -44,7 +44,7 @@ The plugin's job ends when it emits `ready-for-dev` story files and a `handoff-m
 
 ---
 
-## The three planning subagents
+## The planning subagents
 
 The plugin ships three subagents that the orchestrating skills (`bmad:epics-and-stories`, `bmad:readiness-check`) spawn in parallel during the Solutioning and Implementation-Handoff phases.
 
@@ -143,6 +143,28 @@ bmad:readiness-check (orchestrator)
         ▼
   Overall PASS / CONCERNS / FAIL
   Write readiness-report.md
+```
+
+---
+
+### ux-designer
+
+**Role:** Draws the `bmad:ux` review material: design directions, prototype screens from the shared kit, and the UX board.
+
+The planning session keeps the conversation with the user (flows, sources, references, the choice of direction). The drawing is handed to `ux-designer`, because a screen's layout and visual quality decide what the dev side builds. Before it draws, `bmad:ux` shows a "who draws?" card with the available models and a recommendation: **Opus** for new work (Create, Expand, a new direction or flow, more than 3 screens), **Sonnet** for an edit of at most 3 screens, **Fable** when the user wants the strongest model and accepts the cost. Haiku is not offered. `help.ux_design_model` (`ask` | `opus` | `sonnet` | `fable`) skips the card; at night `ask` means opus. The session itself never switches model, so its prompt cache survives.
+
+The designer renders and screenshots its work with `ux_board.py`, looks at the shots and fixes what is off (at most three rounds), then returns a short report. It never talks to the user, never picks a direction and never records the verdict: the review gate stays with `readiness-auditor` on opus, in its own context.
+
+**Fan-out pattern** (large boards, each designer owns its own screen files):
+
+```
+bmad:ux (orchestrator, talks with the user)
+  │
+  ├── ux-designer [admin screens]  (model from the card)
+  ├── ux-designer [phone screens]
+  └── ux-designer [POS screens]
+        │
+        ▼  session looks at the shots → readiness-auditor (opus) review gate
 ```
 
 ---
