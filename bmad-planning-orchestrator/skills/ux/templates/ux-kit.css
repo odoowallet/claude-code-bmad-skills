@@ -1,4 +1,4 @@
-/* BMAD UX prototype kit — the visual vocabulary of every prototype screen.
+/* UX prototype kit — the visual vocabulary of every prototype screen.
    PLANNING ARTIFACT: it renders review screens inside the UX board. The app is built in the
    project's own stack and components; this file is never copied into the app.
 
@@ -142,7 +142,9 @@
 .ui-sidebar {
   background: var(--color-nav-bg); border-inline-end: 1px solid var(--color-border);
   display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-4) var(--space-3);
+  color: var(--color-nav-text);
 }
+.ui-sidebar .ui-brand { color: var(--color-nav-active-text); }
 .ui-brand { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-2) var(--space-4);
   font-family: var(--font-display); font-weight: var(--weight-bold); font-size: var(--text-lg); color: var(--color-text); }
 .ui-brand-mark { width: 28px; height: 28px; border-radius: var(--radius-sm); background: var(--color-primary);
@@ -244,6 +246,8 @@
 .ui-table .ui-sub { margin: 0; font-size: var(--text-sm); }
 .ui-list > li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) 0; border-block-end: 1px solid var(--color-border); }
 .ui-list > li:last-child { border-block-end: 0; }
+/* a leading badge (step number, ✓) is a fixed circle so the text after it lines up */
+.ui-list > li > .ui-badge:first-child { width: 26px; height: 26px; padding: 0; justify-content: center; flex: none; }
 .ui-pager { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-4); color: var(--color-text-muted); font-size: var(--text-sm); border-block-start: 1px solid var(--color-border); }
 .ui-pager .ui-spacer + * { margin-inline-start: auto; }
 .ui-tile { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); box-shadow: var(--shadow-sm); }
