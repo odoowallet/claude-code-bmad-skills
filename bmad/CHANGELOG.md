@@ -4,6 +4,35 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method** by the BMAD Code Organization (v6.x up to
 0.48.1; v6.12 with selected v7.2 ideas from 0.49.0); each release notes the upstream line it follows.
 
+## [0.51.1] — 2026-12-27
+
+Tracks BMAD Method **v6.12** (unchanged).
+
+### Fixed: what a trial of `bmad-ux` on a real project found
+- Setup flows were always labelled "master data" ("Dữ liệu nền"), so a daily flow such as
+  opening the day looked like master data. They are now labelled "Setup" / "Chuẩn bị".
+- A board that draws only a slice of a large project warned about every journey left out.
+  New `outOfScope` (ids, or `{id, why}`) lists them on purpose; the overview shows the list.
+- A need made by a journey not drawn on the board had to be written as `outside: …`. Now
+  `J-11 step 4` is accepted when J-11 is in `journeys.md` or `outOfScope` (a warning when it is
+  in neither list), and the board shows "not on this board".
+- Kit: a badge leading a list row (step number, ✓) is a fixed circle, so the text after it
+  lines up.
+- The rendered board and the kit named BMAD (a header comment, a `data-bmad-h` attribute, the
+  kit's comment), which breaks `publish.mention_bmad: false` when a board is exported into the
+  project. They no longer do (`data-board-h`).
+- Kit: the brand in a dark sidebar was drawn in the body text colour and could not be read.
+  Text in `.ui-sidebar` now uses the nav colours.
+- The directions view ended its subtitle with a stray "·" when no decision was recorded. It now
+  reads screen · state shown · decision (when there is one).
+- Two setup flows that need each other at different steps (devices → accounts → devices) were
+  reported as a dependency cycle. A need can now say `forStep` (from which step it applies), and
+  `check` looks for cycles step by step; a real deadlock is still an error, and the message names
+  the steps.
+- `shots` stopped a long board view after 8 bands without saying so, and a reviewer reading the
+  shots missed the end of long flows. The cap is now 24 bands, and a view longer than that is
+  reported (`truncated` in `shots/report.json`, a `check` warning).
+
 ## [0.51.0] — 2026-12-27
 
 Tracks BMAD Method **v6.12** (unchanged).
