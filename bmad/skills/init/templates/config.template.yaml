@@ -161,6 +161,9 @@ help:
   ux_depth: ask               # ask = bmad:ux asks each time: sketch (key screens, neutral style + go / no-go)
                               #   or full (direction, tokens, every state, DESIGN.md). sketch | full = skip it
                               #   Both build the UX board (ux/ux-board.html): flows in order, real-looking screens
+  ux_design_model: ask        # who draws the bmad:ux screens (ux-designer subagent): ask = a card each time with
+                              #   the recommended model (opus for new work, sonnet for an edit of <= 3 screens)
+                              #   opus | sonnet | fable = always that model, no card. The talk stays on this session
   ux_references: web          # where bmad:ux studies similar products before drawing: web = public pages +
                               #   your sources · user = only what you give · off = skip (not recommended)
   skip_journeys: false        # true = no user-facing flow (library, batch job); bmad:help never suggests bmad:journeys

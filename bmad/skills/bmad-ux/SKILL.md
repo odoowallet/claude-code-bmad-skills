@@ -1,6 +1,6 @@
 ---
 name: bmad-ux
-description: "Solutioning UX planning for projects with a UI. Starts from the business flows (setup / master data first, then the main flows), the domain and the design sources (Figma, images, web pages, the current UI), each \"match exactly\" or \"reference\"; studies similar products, evaluates the current UI, offers 2–3 design directions, builds real-looking prototype screens from a shared kit and one UX board showing the flows in order. An opus screenshot review gates Go; stories must match the board. Writes ux-research.md, DESIGN.md, EXPERIENCE.md, ux/ux-board.html. Use when the user says \"design the UX\", \"UX for this feature\", \"design system\", \"design tokens\", \"user flows\", \"wireframe\", \"prototype\", \"UX board\", \"match our Figma\", \"use these screenshots\", \"match the current UI\", \"inventory the UI\", \"accessibility\", \"thiết kế UX\", \"giao diện xấu\", \"tham khảo\", \"theo Figma\", \"luồng nghiệp vụ\", \"giao diện hiện tại\", \"xem thử giao diện\", \"chốt làm hay không\". Intents: Adopt / Create / Update / Validate. Plans only."
+description: "Solutioning UX planning for projects with a UI. Starts from the business flows (setup first, then the main flows), the domain and the design sources (Figma, images, web pages, the current UI), each \"match exactly\" or \"reference\"; studies similar products, evaluates the current UI, offers 2–3 design directions, then the ux-designer subagent, on the model the user picks (Opus recommended), draws real-looking screens from a shared kit and one UX board of the flows in order. An opus screenshot review gates Go; stories must match the board. Writes ux-research.md, DESIGN.md, EXPERIENCE.md, ux/ux-board.html. Use when the user says \"design the UX\", \"UX for this feature\", \"design system\", \"user flows\", \"wireframe\", \"prototype\", \"UX board\", \"match our Figma\", \"use these screenshots\", \"match the current UI\", \"thiết kế UX\", \"giao diện xấu\", \"tham khảo\", \"theo Figma\", \"luồng nghiệp vụ\", \"giao diện hiện tại\", \"xem thử giao diện\", \"chốt làm hay không\". Intents: Adopt / Create / Update / Validate. Plans only."
 ---
 
 > **Antigravity:** this skill's own files (REFERENCE.md, scripts/, templates/, examples) are in `${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/skills/ux/`; a relative path below means that folder.
@@ -41,7 +41,7 @@ All are planning artifacts: the dev tool reads them and never edits or copies th
 - **Adopt**: a UI exists. Inventory it read-only into `current-ui.md` (below). Run it before
   Create whenever a frontend exists.
 - **Create**: the steps below, at Sketch or Full depth.
-- **Update**: change the affected flows, screens or tokens; re-render, re-shoot, re-review;
+- **Update**: change the affected flows, screens or tokens (drawn by `ux-designer`, card 3); re-render, re-shoot, re-review;
   log the change as a D-ID (`scripts/update-status.sh decision`).
 - **Validate**: the review gate (step 10) on the current board and documents.
 - **Expand**: a Sketch with a Go becomes Full (direction, tokens, all states, DESIGN.md).
@@ -61,6 +61,19 @@ neutral style, no DESIGN.md) or **Full** (direction, tokens, every state, DESIGN
 come next). Recommend Sketch when nothing is decided yet (no approved PRD, no `go` D-ID, the
 user says "xem thử", "chốt làm hay không"); Full when go is decided or the user asks for a
 design system. `help.ux_depth` (`ask` | `sketch` | `full`) skips the card.
+
+**Card 3: who draws?** The drawing (directions, screens, board: steps 6, 8, 9 and Update's
+screen edits) runs in the `ux-designer` subagent; this session keeps the talk with the user.
+Offer the models, recommended one first, with one line each:
+- **Opus (Recommended)** for Create, Expand, a new direction, a new flow or more than 3
+  screens: best layout and visual judgement.
+- **Sonnet (Recommended)** instead, for an Update of at most 3 screens with no new direction or
+  tokens (copy, a state, a colour): faster and cheaper, enough for small edits.
+- **Fable**: the strongest and the most costly / slowest; only when the user wants the best.
+Never offer Haiku for design. `help.ux_design_model` (`ask` default | `opus` | `sonnet` |
+`fable`) skips the card. At night (`bmad-night`) nobody is asked: `ask` means opus. Record the
+choice in `ux-research.md` §6 and pass it as `model` on every `ux-designer` call. This session's
+own model does not change; the review gate stays on opus (`readiness-auditor`).
 
 ## Create — the steps
 
@@ -87,29 +100,34 @@ Keep `ux-research.md` ([template](templates/ux-research.template.md)) as the not
    From references only: proposals marked `[Inference]`. Personality, colour, type, density,
    layout, shape, imagery, copy tone (REFERENCE.md §5).
 6. **Directions** (Full, only when no binding visual source decides the look): 2–3 clearly
-   different directions as token sets in `board.json`. Build the most important screen first
-   (`directionScreen` + `directionState`), `render` + `shots`, Read `board--directions.png`, then
-   the user picks with AskUserQuestion; record a strategic D-ID. At night: draft them, the choice waits.
+   different directions as token sets in `board.json`. `ux-designer` (card 3 model) builds the
+   most important screen first (`directionScreen` + `directionState`), `render` + `shots`; Read
+   `board--directions.png` yourself, then the user picks with AskUserQuestion; record a
+   strategic D-ID. At night: draft them, the choice waits.
 7. **Tokens and DESIGN.md** (Full): tokens of the chosen direction or the binding source, in the
    kit's token names ([template](templates/design.template.md)); `ux_board.py check` verifies
    contrast and that DESIGN.md and the board agree.
-8. **Screens.** First Read 2–3 screens of the bundled sample (`templates/board-sample/screens/`)
-   to see the level expected. One file per screen in `ux/screens/`, composed from the kit
-   ([ux-kit.css](templates/ux-kit.css), REFERENCE.md §6): shared app shells, real copy and the
-   journeys' sample data, every state the flows reach (Sketch: Default + Empty + Error). A screen
-   with a binding source is rebuilt to match it; a missing screen is drawn in the same style.
-9. **Board.** Fill `ux/board.json` (stages → flows → steps + branches → screens, sources,
-   directions, open CQs; a slice of a large project lists the rest in `outOfScope`) and write the short `EXPERIENCE.md`
-   ([template](templates/experience.template.md)). Then:
+8. **Screens** (by `ux-designer`, card 3 model). Brief it with the intent, depth, the flows,
+   screens and states to draw, the user's feedback and the paths it reads. It first reads 2–3
+   screens of the bundled sample (`templates/board-sample/screens/`) to see the level expected.
+   One file per screen in `ux/screens/`, composed from the kit ([ux-kit.css](templates/ux-kit.css),
+   REFERENCE.md §6): shared app shells, real copy and the journeys' sample data, every state the
+   flows reach (Sketch: Default + Empty + Error). A screen with a binding source is rebuilt to
+   match it; a missing screen is drawn in the same style. Large boards: one `ux-designer` per
+   app or stage, at most 3 at once, each owning its own screens.
+9. **Board.** `ux-designer` fills `ux/board.json` (stages → flows → steps + branches → screens,
+   sources, directions, open CQs; a slice of a large project lists the rest in `outOfScope`)
+   and the short `EXPERIENCE.md` ([template](templates/experience.template.md)), then runs:
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/skills/ux/scripts/ux_board.py" new    # once
    bash "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/skills/ux/scripts/ux_board.py" check
    bash "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/skills/ux/scripts/ux_board.py" shots
    ```
-   Fix every error. **Look** at the overview, each flow and 3–6 screen shots yourself (Read the
-   PNGs; long views come as bands `board--<view>--2.png`) and fix what is obviously off; list the
-   shots you read in `ux-research.md` §6. No browser found: say so; the reviewer works from the
-   HTML and any screenshots the user gives.
+   It fixes every error and looks at its own shots (at most three rounds). Then **look**
+   yourself at the overview, each flow and 3–6 screen shots (Read the PNGs; long views come as
+   bands `board--<view>--2.png`); what is off goes back to `ux-designer` (same model), never
+   into an inline redraw. List the shots you read in `ux-research.md` §6. No browser found: say
+   so; the reviewer works from the HTML and any screenshots the user gives.
 10. **Review gate.** Delegate to `readiness-auditor` (opus, domain `artifact`) with REFERENCE.md
    §9 as the checklist, the shots, the board, `ux-research.md`, the sources and DESIGN.md /
    EXPERIENCE.md. Follow `${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/resources/validate-loop.md` (at most
@@ -158,6 +176,8 @@ A UI story needs a board whose review is PASS (or CONCERNS the user accepted) an
 - Open questions: ambiguous, missing or contradictory → a CQ via `bmad-cq`, never "TBD".
   Small reversible details may be decided inline as `[Inference]`.
 - Validate and the review gate run on opus through `readiness-auditor`, never inline.
+- The drawing runs in `ux-designer` on the card-3 model; never give this skill a `model:`
+  (it talks with the user, and a model switch drops the prompt cache).
 - Brownfield (`brownfield.enabled`): follow `${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/resources/brownfield-guide.md`;
   Adopt first, the current UI is binding unless the user says otherwise.
 - Export / `publish.mention_bmad: false`: board, screens and exported docs use plain names.
