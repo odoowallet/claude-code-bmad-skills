@@ -74,9 +74,9 @@ UI_PAIRS = [("--color-control-border", "--color-surface"), ("--color-focus", "--
             ("--color-focus", "--color-bg")]
 
 T = {
-    "vi": {"overview": "Tổng quan", "map": "Bản đồ nghiệp vụ", "map_sub": "Đi từ trái sang phải: dữ liệu nền phải có trước, rồi mới tới luồng chính.",
-           "deps": "Mỗi luồng cần gì có trước", "deps_sub": "Mỗi dòng: thứ một luồng cần, và luồng nào tạo ra nó.",
-           "flow": "Luồng", "setup": "Dữ liệu nền", "main": "Luồng chính", "setup_flows": "Luồng dữ liệu nền", "main_flows": "Luồng chính", "steps": "bước", "needs": "Cần có trước",
+    "vi": {"overview": "Tổng quan", "map": "Bản đồ nghiệp vụ", "map_sub": "Đi từ trái sang phải: phần chuẩn bị (dữ liệu nền, mở ngày…) có trước, rồi mới tới luồng chính.",
+           "offboard": "không có trên board", "out_scope": "Ngoài phạm vi board này", "deps": "Mỗi luồng cần gì có trước", "deps_sub": "Mỗi dòng: thứ một luồng cần, và luồng nào tạo ra nó.",
+           "flow": "Luồng", "setup": "Chuẩn bị", "main": "Luồng chính", "setup_flows": "Luồng chuẩn bị", "main_flows": "Luồng chính", "steps": "bước", "needs": "Cần có trước",
            "made_by": "Tạo bởi", "blocked": "Chặn", "ok": "Đã có", "user_does": "Người dùng", "system_does": "Hệ thống",
            "branches": "Nhánh", "persona": "Ai làm", "goal": "Mục tiêu", "data": "Dữ liệu mẫu", "done": "Xong khi",
            "screens": "Màn hình", "system": "Hệ thống giao diện", "directions": "Hướng thiết kế", "checks": "Kiểm tra",
@@ -92,9 +92,9 @@ T = {
            "prototype": "Bản dựng", "take": "Lấy gì", "planning": "Bản kế hoạch để duyệt. Ứng dụng thật dựng bằng component của dự án theo DESIGN.md, nhìn phải giống bản này.",
            "no_source": "Không có nguồn: tự vẽ theo phong cách đã chốt", "app": "Ứng dụng", "contrast": "Độ tương phản",
            "step": "Bước", "kind": {"error": "Lỗi", "empty": "Rỗng", "approval": "Cần duyệt", "alt": "Nhánh khác", "loading": "Đang tải", "offline": "Mất mạng"}},
-    "en": {"overview": "Overview", "map": "Business flow map", "map_sub": "Left to right: setup and master data come first, then the main flows.",
-           "deps": "What each flow needs first", "deps_sub": "Each row: what a flow needs, and which flow makes it.",
-           "flow": "Flow", "setup": "Setup / master data", "main": "Main flow", "setup_flows": "Setup flows", "main_flows": "Main flows", "steps": "steps", "needs": "Needs first",
+    "en": {"overview": "Overview", "map": "Business flow map", "map_sub": "Left to right: what must be prepared first (master data, opening the day…), then the main flows.",
+           "offboard": "not on this board", "out_scope": "Outside this board", "deps": "What each flow needs first", "deps_sub": "Each row: what a flow needs, and which flow makes it.",
+           "flow": "Flow", "setup": "Setup", "main": "Main flow", "setup_flows": "Setup flows", "main_flows": "Main flows", "steps": "steps", "needs": "Needs first",
            "made_by": "Made by", "blocked": "Blocked", "ok": "Ready", "user_does": "User", "system_does": "System",
            "branches": "Branches", "persona": "Who", "goal": "Goal", "data": "Sample data", "done": "Done when",
            "screens": "Screens", "system": "Design system", "directions": "Design directions", "checks": "Checks",
@@ -266,16 +266,38 @@ def contrast(a, b):
 
 # ------------------------------------------------------------------ check
 
-def maker_of(text, flow_ids):
-    """'J-00 step 2' → ('flow', 'J-00', 2); 'seed' → ('other', …); unknown → ('unknown', …)."""
+def maker_of(text, flow_ids, offboard=()):
+    """'J-00 step 2' → ('flow', 'J-00', 2); a journey not drawn on this board → ('offboard', 'J-11', 4);
+    'seed' → ('other', …); unknown → ('unknown', …)."""
     t = (text or "").strip()
     m = re.match(r"^([A-Za-z0-9][\w.-]*)", t)
+    st = re.search(r"\b(?:steps?|bước)\s+(\d+)", t, re.I)
     if m and m.group(1) in flow_ids:
-        st = re.search(r"\b(?:steps?|bước)\s+(\d+)", t, re.I)
         return ("flow", m.group(1), int(st.group(1)) if st else None)
+    if m and m.group(1) in offboard:
+        return ("offboard", m.group(1), int(st.group(1)) if st else None)
     if re.match(r"^(seed|import|outside|ngoài|bên ngoài|cq-\d+|migration)", t, re.I):
         return ("other", t, None)
     return ("unknown", t, None)
+
+
+def journey_ids(base):
+    """Journey ids (J-NN) in the output folder's journeys.md, empty when there is none."""
+    jr = Path(base).parent / "journeys.md"
+    if not jr.is_file():
+        return set()
+    return set(re.findall(r"^##\s+(J-\d+)\b", jr.read_text(encoding="utf-8"), re.M))
+
+
+def out_of_scope(board):
+    """outOfScope: ["J-02", {"id": "J-11", "why": "…"}] → {id: why}. Journeys left off this board on purpose."""
+    res = {}
+    for x in board.get("outOfScope") or []:
+        if isinstance(x, dict) and x.get("id"):
+            res[str(x["id"])] = str(x.get("why") or "")
+        elif isinstance(x, str) and x:
+            res[x] = ""
+    return res
 
 
 def run_checks(board, base):
@@ -288,6 +310,11 @@ def run_checks(board, base):
     sources = {s.get("id"): s for s in board.get("sources", []) if s.get("id")}
     if not flows:
         E("no flows: the board needs at least one flow (setup flows first, then the main flows)")
+    oos = out_of_scope(board)
+    jids = journey_ids(base)
+    offboard = (set(oos) | jids) - set(flows)
+    for i in sorted(set(oos) & set(flows)):
+        W(f"outOfScope lists {i}, but {i} is drawn on the board")
     for kind, items in (("screen", board.get("screens", [])), ("flow", board.get("flows", [])),
                         ("source", board.get("sources", [])), ("stage", board.get("stages", []))):
         seen = set()
@@ -368,6 +395,7 @@ def run_checks(board, base):
 
     # flows, steps, needs
     edges = {}
+    step_edges = []
     has_setup = any(f.get("kind") == "setup" for f in flows.values())
     for fid, f in flows.items():
         if f.get("kind") not in ("setup", "main"):
@@ -396,7 +424,9 @@ def run_checks(board, base):
         if f.get("kind") == "main" and has_setup and not needs:
             W(f"flow {fid}: main flow with no 'needs' — say what must exist first (or write a need with madeBy 'seed')")
         for n in needs:
-            k, ref, step = maker_of(n.get("madeBy"), flows)
+            k, ref, step = maker_of(n.get("madeBy"), flows, offboard)
+            if k == "offboard" and ref not in oos:
+                W(f"flow {fid}: need '{n.get('what')}' is made by {ref}, a journey not drawn on this board — draw it or list it in outOfScope")
             if k == "unknown":
                 E(f"flow {fid}: need '{n.get('what')}' made by '{n.get('madeBy')}' — no such flow (use a flow id, 'seed', 'import', 'outside: …' or a CQ id)")
             elif k == "flow":
@@ -405,24 +435,48 @@ def run_checks(board, base):
                 if step is not None and not 1 <= step <= len(flows[ref].get("steps") or []):
                     E(f"flow {fid}: need '{n.get('what')}' points at {ref} step {step}, which does not exist")
                 edges.setdefault(fid, set()).add(ref)
+                fs = n.get("forStep")
+                nsteps = len(steps)
+                if fs is not None and not (isinstance(fs, int) and 1 <= fs <= nsteps):
+                    E(f"flow {fid}: need '{n.get('what')}' has forStep {fs}, which is not a step of {fid}")
+                    fs = None
+                step_edges.append(((fid, fs or 1), (ref, step if step and 1 <= step <= len(flows[ref].get("steps") or []) else len(flows[ref].get("steps") or []) or 1)))
                 if fid in order and ref in order and order[ref] > order[fid]:
                     E(f"flow {fid}: needs '{n.get('what')}' from {ref}, which sits in a LATER stage — move {ref} earlier")
-    # cycles
-    seen, stack = set(), set()
+    # cycles, step by step: step k of a flow comes after its step k-1 and after what its needs
+    # name (forStep says from which step a need applies, default the first) — so two setup flows
+    # that interleave (A step 3 → B step 5 → A step 6) are not a cycle, a real deadlock is.
+    deps = {}
+    for fid, f in flows.items():
+        for i in range(2, len(f.get("steps") or []) + 1):
+            deps.setdefault((fid, i), set()).add((fid, i - 1))
+    for a, b in step_edges:
+        deps.setdefault(a, set()).add(b)
+    seen, stack, reported = set(), [], set()
 
-    def dfs(n, path):
+    def dfs(n):
         if n in stack:
-            E("dependency cycle between flows: " + " → ".join(path + [n]))
+            loop = stack[stack.index(n):] + [n]
+            fl = []
+            for x in loop:
+                if not fl or fl[-1] != x[0]:
+                    fl.append(x[0])
+            key = frozenset(fl)
+            if len(key) > 1 and key not in reported:
+                reported.add(key)
+                links = ["%s step %d needs %s step %d" % (x + y) for x, y in zip(loop, loop[1:]) if x[0] != y[0]]
+                E("dependency cycle between flows: " + " → ".join(fl) + " (" + "; ".join(links)
+                  + ") — set forStep on a need if it applies only from a later step")
             return
         if n in seen:
             return
         seen.add(n)
-        stack.add(n)
-        for m in sorted(edges.get(n, ()), key=str):
-            dfs(m, path + [n])
-        stack.discard(n)
-    for n in sorted(edges, key=str):
-        dfs(n, [])
+        stack.append(n)
+        for m in sorted(deps.get(n, ()), key=str):
+            dfs(m)
+        stack.pop()
+    for n in sorted(deps, key=str):
+        dfs(n)
     for sid in screens:
         if sid not in used and states.get(sid) is not None:
             W(f"screen {sid}: no flow step or branch uses it")
@@ -490,11 +544,9 @@ def run_checks(board, base):
         for i in list(flows) + list(screens):
             if not re.search(rf"(?<![\w-]){re.escape(i)}(?![\w-])", etext):
                 W(f"EXPERIENCE.md does not mention {i}")
-    jr = out / "journeys.md"
-    if jr.is_file():
-        jids = set(re.findall(r"^##\s+(J-\d+)\b", jr.read_text(encoding="utf-8"), re.M))
-        for j in sorted(jids - set(flows)):
-            W(f"journeys.md has {j} but the board has no such flow")
+    if jids:
+        for j in sorted(jids - set(flows) - set(oos)):
+            W(f"journeys.md has {j} but the board has no such flow (draw it, or list it in outOfScope with the reason)")
         for j in sorted(i for i in flows if re.fullmatch(r"J-\d+", i) and i not in jids):
             W(f"board flow {j} is not in journeys.md")
 
@@ -508,6 +560,8 @@ def run_checks(board, base):
         if r.get("hash") == content_hash(board, base):
             for c in r.get("clipped") or []:
                 W(f"screen {c.get('screen')} [{c.get('state')}]: content is {c.get('content')}px in a {c.get('viewport')}px viewport — clipped in the shot")
+            for v in r.get("truncated") or []:
+                W(f"board view {v} is longer than the shots take ({MAX_BANDS} bands) — split it, or the reviewer reads the rest in ux-board.html")
         else:
             W("shots are older than the board — run ux_board.py shots before the review")
 
@@ -645,16 +699,21 @@ def render(board, base, embed=False, errs=(), warns=()):
                 if b.get("screen"):
                     used_in.setdefault(b["screen"], []).append((fid, s.get("n"), b.get("id") or b.get("label")))
 
+    oos = out_of_scope(board)
+    offboard = (set(oos) | journey_ids(base)) - set(flows)
+
     def need_rows(f):
         rows = []
         for n in f.get("needs") or []:
-            k, ref, step = maker_of(n.get("madeBy"), flows)
+            k, ref, step = maker_of(n.get("madeBy"), flows, offboard)
             blocked = n.get("status") == "blocked" or k == "unknown"
             if k == "flow":
                 ss = [x.get("screen") for x in flows[ref].get("steps") or [] if step is None or x.get("n") == step]
                 blocked = blocked or any((screens.get(x) or {}).get("status") == "missing" for x in ss)
                 tail = (" · %s %s" % (esc(L["step"]), step)) if step else ""
                 link = '<a href="#flow-%s">%s%s</a>' % (esc(ref), flow_label(ref), tail)
+            elif k == "offboard":
+                link = '<span class="b-muted">%s · %s</span>' % (esc(n.get("madeBy")), esc(L["offboard"]))
             else:
                 link = '<span class="b-muted">%s</span>' % esc(n.get("madeBy"))
             rows.append((n, link, blocked))
@@ -736,6 +795,8 @@ def render(board, base, embed=False, errs=(), warns=()):
                          '<div class="b-src-title">%s</div>%s%s</div>'
                          % (esc(s.get("id")), badge("r-" + str(s.get("role")), L.get(s.get("role"), s.get("role"))),
                             esc(s.get("kind")), esc(s.get("title")), takes, link))
+    oos_list = when(oos, '<h2>%s</h2><ul class="b-oos">%s</ul>' % (esc(L["out_scope"]), "".join(
+        '<li><b>%s</b>%s</li>' % (esc(i), when(w, ' · <span class="b-muted">%s</span>' % esc(w))) for i, w in oos.items())))
     deps_table = when(dep_rows, '<h2>%s</h2><p class="b-muted">%s</p><table class="b-table"><thead><tr><th>%s</th><th>%s</th><th>%s</th><th></th></tr></thead>'
                       '<tbody>%s</tbody></table>' % (esc(L["deps"]), esc(L["deps_sub"]), esc(L["flow"]), esc(L["needs"]), esc(L["made_by"]), "".join(dep_rows)))
     views.append(
@@ -744,7 +805,7 @@ def render(board, base, embed=False, errs=(), warns=()):
         '<h2>%s</h2><p class="b-muted">%s</p><div class="b-map">%s</div>%s%s<p class="b-foot">%s</p></section>'
         % (esc(board.get("version", "")), esc(board.get("date", "")), esc(board.get("project", "")), esc(board.get("summary", "")),
            vbadge, badge("", "Sketch" if sketch else "Full"), when(sketch, '<div class="b-note">%s</div>' % esc(L["sketch_note"])),
-           stats, esc(L["map"]), esc(L["map_sub"]), stage_row, deps_table,
+           stats, esc(L["map"]), esc(L["map_sub"]), stage_row, deps_table + oos_list,
            when(src_cards, '<h2>%s</h2><div class="b-srcs">%s</div>' % (esc(L["sources"]), "".join(src_cards))), esc(L["planning"])))
 
     # ---- directions
@@ -763,8 +824,11 @@ def render(board, base, embed=False, errs=(), warns=()):
                          % (" chosen" if is_c else "", body, esc(d.get("id")), esc(d.get("name")), when(is_c, badge("s-approved", L["chosen"])),
                             esc(d.get("idea")), esc(L["pros"]), pros, esc(L["cons"]), cons,
                             when(d.get("basedOn"), '<div class="b-muted">%s: %s</div>' % (esc(L["sources"]), esc(", ".join(d.get("basedOn") or []))))))
-        views.append('<section class="b-view" id="v-directions"><h1>%s</h1><p class="b-lead">%s · %s</p><div class="b-dirs">%s</div></section>'
-                     % (esc(L["directions"]), esc((screens.get(ds) or {}).get("name", "")), esc(board.get("decision", "")), "".join(cards)))
+        ds_state = board.get("directionState") or ((states.get(ds) or [("", "", "")])[0][0])
+        ds_label = next((lb or n for n, lb, _ in states.get(ds) or [] if n == ds_state), "")
+        lead = " · ".join(x for x in [(screens.get(ds) or {}).get("name", ""), ds_label, board.get("decision", "")] if x)
+        views.append('<section class="b-view" id="v-directions"><h1>%s</h1><p class="b-lead">%s</p><div class="b-dirs">%s</div></section>'
+                     % (esc(L["directions"]), esc(lead), "".join(cards)))
 
     # ---- flows
     for idx, fid in enumerate(flow_order):
@@ -924,8 +988,7 @@ SKETCH_TOKENS = {"--color-primary": "#3f4652", "--color-primary-hover": "#2d333c
                  "--color-focus": "#3f4652", "--color-info": "#3f4652", "--color-info-soft": "#eceef1"}
 
 PAGE = """<!doctype html>
-<!-- PLANNING ARTIFACT — UX board rendered by bmad:ux (ux_board.py). For review only: the app is built
-     with the project's own components and DESIGN.md tokens; never copy this file into the app. -->
+<!-- UX board: generated from board.json and screens/. Review material only; the app is built with the project's own components. -->
 <html class="no-js" lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title} — UX</title>
 <style>{kit}</style><style>{tokens}</style><style>{chrome}</style></head>
@@ -973,6 +1036,7 @@ h1{font-size:26px;line-height:1.2;margin:0 0 6px;letter-spacing:-.015em}h2{font-
 .b-fc-body{padding:8px 4px 2px}.b-fc-id{font-size:12px;font-weight:700;color:var(--b-mute)}.b-fc-name{font-weight:650;margin:2px 0}.b-fc-meta{font-size:12px;color:var(--b-mute)}.bad{color:var(--b-bad)}
 .b-shot{overflow:hidden;border-radius:8px;border:1px solid var(--b-line);background:#fff;flex:none;pointer-events:none}
 .b-shot .ui-root{pointer-events:none}.b-zoom{transform-origin:0 0}
+.b-oos{margin:0 0 8px;padding-inline-start:20px;line-height:1.9}
 .b-table{width:100%;border-collapse:separate;border-spacing:0;background:var(--b-panel);border:1px solid var(--b-line);border-radius:12px;overflow:hidden}
 .b-table th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--b-mute);background:#f7f8fa;padding:8px 14px;border-bottom:1px solid var(--b-line)}
 .b-table td{padding:10px 14px;border-bottom:1px solid var(--b-line)}.b-table tr:last-child td{border-bottom:0}.b-table a{text-decoration:none;font-weight:600}
@@ -1049,7 +1113,7 @@ JS = r"""
   window.addEventListener('hashchange',show); window.addEventListener('resize',fit); show();
   // ux_board.py shots: ?measure writes the page height for --dump-dom, ?band=N shifts the page up N bands (headless shots do not scroll reliably)
   var q=new URLSearchParams(location.search);
-  if(q.has('measure')) document.body.setAttribute('data-bmad-h', document.documentElement.scrollHeight);
+  if(q.has('measure')) document.body.setAttribute('data-board-h', document.documentElement.scrollHeight);
   if(q.has('band')){var mn=document.querySelector('.b-main'); mn.style.marginTop=(-(+q.get('band'))*BAND)+'px';}
 })();
 """
@@ -1101,14 +1165,15 @@ def dump_dom(browser, url, w=1600, h=1000):
     return _chrome(browser, [f"--window-size={w},{h}", "--dump-dom", url]) or ""
 
 
-BAND, BAND_H, MAX_BANDS = 900, 1000, 8
+BAND, BAND_H, MAX_BANDS = 900, 1000, 24
 
 
 def page_bands(browser, board_html, view):
-    """How many 1000px bands a board view needs (measured by the page itself)."""
-    m = re.search(r'data-bmad-h="(\d+)"', dump_dom(browser, board_html.as_uri() + "?measure=1#" + view))
+    """How many 1000px bands a board view needs (measured by the page itself) → (shot, needed)."""
+    m = re.search(r'data-board-h="(\d+)"', dump_dom(browser, board_html.as_uri() + "?measure=1#" + view))
     hgt = int(m.group(1)) if m else BAND_H
-    return max(1, min(MAX_BANDS, -(-(hgt - BAND_H) // BAND) + 1 if hgt > BAND_H else 1))
+    need = max(1, -(-(hgt - BAND_H) // BAND) + 1 if hgt > BAND_H else 1)
+    return min(MAX_BANDS, need), need
 
 
 def measure_states(browser, board, base, kit, tcss, pages):
@@ -1158,9 +1223,12 @@ def do_shots(board, base, board_html):
         return 2
     views = ["overview", "screens", "system", "checks"] + (["directions"] if board.get("directions") else []) + \
             [f"flow-{f['id']}" for f in board.get("flows", [])]
-    bands = {}
+    bands, cut = {}, []
     for v in views:
-        bands[v] = page_bands(browser, board_html, v)
+        bands[v], need = page_bands(browser, board_html, v)
+        if need > bands[v]:
+            cut.append(v)
+            print(f"TRUNCATED view {v}: needs {need} bands, shots stop at {MAX_BANDS} — split the flow, or read the rest in ux-board.html")
         for k in range(bands[v]):
             suffix = "" if k == 0 else f"--{k + 1}"
             jobs.append((board_html.as_uri() + (f"?band={k}" if k else "") + "#" + v, shots / f"board--{v}{suffix}.png", 1600, BAND_H))
@@ -1179,7 +1247,7 @@ def do_shots(board, base, board_html):
         if vh and hgt > vh + 8:
             clipped.append({"screen": sid, "state": n, "content": hgt, "viewport": vh})
             print(f"CLIPPED screen {sid} [{n}]: content {hgt}px in a {vh}px viewport — shorten it, or make it a scroll area on purpose and say so in notes")
-    (shots / "report.json").write_text(json.dumps({"hash": content_hash(board, base), "clipped": clipped, "bands": bands},
+    (shots / "report.json").write_text(json.dumps({"hash": content_hash(board, base), "clipped": clipped, "bands": bands, "truncated": cut},
                                                   indent=2) + "\n", encoding="utf-8")
     print(f"shots: {ok}/{len(jobs)} written to {shots} (board views in 1000px bands: " +
           ", ".join(f"{v} {n}" for v, n in bands.items()) + ")")

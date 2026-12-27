@@ -210,7 +210,7 @@ DESIGN.md §2 and note it in the screen's `notes`.
   "stages": [{"id": "ST-1", "name": "Prepare master data", "note": "…", "flows": ["J-00"]}],
   "flows": [{"id": "J-01", "name": "…", "kind": "setup|main", "persona": "…", "goal": "…",
              "data": "…", "doneWhen": "…", "cover": "S-05~cart", "noErrorBranch": "why (rare)",
-             "needs": [{"what": "…", "madeBy": "J-00 step 2 | seed | import | outside: … | CQ-012", "status": "blocked?"}],
+             "needs": [{"what": "…", "madeBy": "J-00 step 2 | seed | import | outside: … | CQ-012", "forStep": 3, "status": "blocked?"}],
              "steps": [{"n": 1, "title": "…", "screen": "S-05", "state": "cart", "user": "…", "system": "…",
                         "refs": ["FR-021", "D-004"],
                         "branches": [{"id": "J-01a", "kind": "error|empty|approval|alt|loading|offline",
@@ -220,6 +220,7 @@ DESIGN.md §2 and note it in the screen's `notes`.
                "source": {"id": "DS-1", "frame": "Sell / cart", "image": "../design-sources/sell.png"},
                "purpose": "…", "refs": ["FR-020"], "notes": ["…"]}],
   "openQuestions": [{"id": "CQ-004", "title": "…", "status": "open|provisional"}],
+  "outOfScope": ["J-08", {"id": "J-11", "why": "this board covers selling only"}],
   "review": {"verdict": "none|PASS|CONCERNS|FAIL", "date": "…", "report": "audit/…", "round": 1, "hash": "…"}
 }
 ```
@@ -230,7 +231,17 @@ stable (`S-01`, or the project's own scheme). `review` is written only by `ux_bo
 - `cover`: the screen (and `~state`) on the flow card; default the first step that is not an
   overlay / drawer.
 - `noErrorBranch`: a main flow without an error / offline branch is an error unless this says why.
-- `madeBy` starts with a flow id (`J-00 step 2`), `seed`, `import`, `outside: …` or a CQ id.
+- `madeBy` starts with a flow id (`J-00 step 2`), `seed`, `import`, `outside: …` or a CQ id. A
+  journey that is not drawn on this board (in `journeys.md` or `outOfScope`) may make a need too
+  (`J-11 step 4`); the board shows it as "not on this board".
+- `forStep`: the step of this flow from which a need applies (default its first step). `check`
+  looks for dependency cycles step by step, so two setup flows that interleave (devices step 3 →
+  accounts step 4 → devices step 5) are fine and a real deadlock is an error.
+- `outOfScope`: journeys left off this board on purpose (a slice of a large project), each with
+  its reason. `check` stops warning about them; a journey in `journeys.md` that is neither drawn
+  nor listed is still a warning.
+- `kind: setup` is what must be prepared before the main flows: master data, and also daily
+  preparation such as opening the day. The board labels it "Setup" / "Chuẩn bị".
 - Screen files may use a shell: `screens/_shell-<name>.html` holds `{{content}}` and `{{title}}`;
   `data-nav="x"` items get `data-active` when the screen's `nav` is `x`.
 The bundled example: `templates/board-sample/` (`ux_board.py render --sample`).

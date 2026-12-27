@@ -99,7 +99,7 @@ Keep `ux-research.md` ([template](templates/ux-research.template.md)) as the not
    journeys' sample data, every state the flows reach (Sketch: Default + Empty + Error). A screen
    with a binding source is rebuilt to match it; a missing screen is drawn in the same style.
 9. **Board.** Fill `ux/board.json` (stages → flows → steps + branches → screens, sources,
-   directions, open CQs) and write the short `EXPERIENCE.md`
+   directions, open CQs; a slice of a large project lists the rest in `outOfScope`) and write the short `EXPERIENCE.md`
    ([template](templates/experience.template.md)). Then:
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/skills/ux/scripts/ux_board.py" new    # once
