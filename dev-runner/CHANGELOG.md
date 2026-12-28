@@ -1,5 +1,29 @@
 # Changelog — dev-runner
 
+## [0.27.0] — 2026-12-28
+
+### Added: lessons while the run goes on (handoff 1.11 `runPolicy.lessons`)
+- The run keeps the facts lessons are drawn from, per story, as they happen (`events`):
+  - blocking review findings of each round, read from the reviewer's report before the next
+    round overwrites it;
+  - merge conflicts and their files, test failures after a merge, fixes with the fixer's
+    cause;
+  - parked / failed stories, files outside the Owned Scope, planning ids and likely secrets
+    caught at merge.
+- When every story of a wave is merged (with its conflict-zone tests recorded), parked or
+  failed, `R merge`, `R tested` or `R set` prints `WAVE <n> CLOSED` and writes
+  `<output>/run-notes/wave-<n>.json` once.
+- With `runPolicy.lessons.draw`, a `Then:` line tells the orchestrator to spawn a background
+  agent that runs `bmad:retrospective` Wave. A wave with nothing to learn skips it. The run
+  never waits for it.
+- `R brief` adds the in-flight how-to lessons that touch the story's Owned Scope (then the
+  general ones, at most `maxLines`) to the developer brief. They never override the story's
+  ACs. The reviewer brief makes repeating one BLOCKING. The ` — L-NNN` tail is stripped, so no
+  planning id reaches a brief or code.
+- New `R lessons [--wave N]`, a line in the plan, and a "Lessons during the run" section in
+  the report (waves noted, active lessons, repeats for the epic retro).
+- Older manifests: wave notes on, no lesson step.
+
 ## [0.26.0] — 2026-12-23
 
 ### Added: story invariants

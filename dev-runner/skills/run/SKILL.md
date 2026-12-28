@@ -176,6 +176,17 @@ Repeat until `R next` prints `[]` and no agent is running:
    - `BLOCKING` after one fix round → `R set <id> parked --note "review failed twice: <top finding>"`.
 5. After every event print the progress line (`R set` and `R merge` print it) and go to 1.
    A slot that frees starts the next story at once. Do not wait for the rest of a wave.
+   **Wave closed** (`R merge`, `R tested` or `R set` prints `WAVE <n> CLOSED — run notes …`):
+   the runner wrote `<output>/run-notes/wave-<n>.json`. These facts are already in it:
+   - blocking review findings, before the next round overwrote them;
+   - conflicts, test failures, fixes and their causes;
+   - parked stories, files outside the scope, planning ids.
+
+   When it also prints a `Then:` line, do exactly that, once: spawn the background agent it
+   names, which runs `bmad:retrospective` intent Wave. Do not wait for it, and go on with the
+   loop. That agent writes the how-to lessons into `<output>/lessons-in-flight.md`. From then
+   on, `R brief` adds the ones that match a story's Owned Scope to its developer and reviewer
+   briefs. Never write lessons yourself, and never edit a story because of one.
 6. **Hand-over pending** (`R next` prints `[]` with `hand-over pending`, or the progress line
    says `hand-over`): this tab's conversation got large. Start no new story. Finish what is in
    flight here (developer → review → merge → tests, and their fixes and resolves), because agents

@@ -1,24 +1,18 @@
 ---
 name: retrospective
 description: |
-  CROSS-PHASE epic retrospective and lessons ledger (L-IDs). After an epic (or a batch
-  of stories) reaches `done` in sprint-status.yaml, reads PLANNING-SIDE evidence only —
-  sprint-status.yaml, the Dev Agent Record / Change Log the dev tool wrote into each
-  story, investigation case files, cq-log.md, decision-log.md, advisory-log.md — and
-  turns it into a retrospective plus sourced, atomic L-NNN lessons in lessons-learned.md.
-  Recurring lessons are PROMOTED (human-gated) into project-context.md or architecture.md
-  and fed forward into the next epic's "Learnings from Previous Stories".
-
-  Use when the user says: "retrospective", "retro", "run the retro", "epic retrospective",
-  "epic N is done", "what did we learn", "lessons learned", "capture lessons",
-  "promote a lesson", "feed lessons forward", "what should the next epic know",
-  "rút kinh nghiệm", "họp retro", "bài học kinh nghiệm", "tổng kết epic",
-  or when bmad:help reports an epic whose stories are all done with no retro file.
-
-  Intents: Create (new epic retro), Update (add evidence / promote / retire L-IDs),
-  Validate (check a retro + ledger against the contract). Count-based only — no
-  velocity, no story points, no burndown. PLANS only — never reads code diffs, never
-  runs tests, never judges code quality.
+  CROSS-PHASE retrospective and lessons ledger (L-IDs). After an epic or batch is `done`,
+  reads planning-side evidence only (sprint-status.yaml, each story's Dev Agent Record /
+  Change Log, the dev tool's run notes, investigations, cq-log, decision-log, advisory-log)
+  and writes a retro plus sourced, atomic L-NNN lessons in lessons-learned.md; recurring ones
+  are PROMOTED (human-gated) and fed forward. Wave: while the dev tool runs, one closed wave's
+  run notes become how-to lessons the next stories' briefs carry (lessons-in-flight.md).
+  Use when the user says "retrospective", "retro", "epic N is done", "what did we learn",
+  "lessons learned", "promote a lesson", "feed lessons forward", "wave retro", "rút kinh
+  nghiệm", "rút kinh nghiệm giữa chừng", "retro theo wave", "họp retro", "bài học kinh
+  nghiệm", "tổng kết epic", or when bmad:help reports a done epic with no retro.
+  Intents: Create, Wave, Update, Validate. Count-based only. PLANS only — never reads code
+  diffs, runs tests or judges code quality.
 allowed-tools: Read, Write, Edit, Glob, Grep, TodoWrite
 effort: medium
 ---
@@ -53,6 +47,8 @@ No velocity, points, or burndown: progress is reported as story counts only.
 | `{outputFolder}/decision-log.md` | Decisions made / superseded during the epic |
 | `{outputFolder}/advisory-log.md` (if present) | Open / rejected R-records touching this epic |
 | `{outputFolder}/lessons-learned.md` (if present) | Existing L-IDs — to dedupe and count recurrence |
+| `{outputFolder}/run-notes/wave-*.json` (if present) | Facts the dev tool recorded while it ran: blocking review findings per round, merge conflicts and their files, test failures, fixes with their root cause, parked stories, files outside scope |
+| `{outputFolder}/lessons-in-flight.md` (if present) | How-to lessons given to later stories during the run, and what repeated |
 | `{outputFolder}/retrospectives/` | Prior retros — did their action items land? |
 | User conversation | What felt hard, what went well (ask; never invent) |
 
@@ -63,6 +59,8 @@ Resolve `{outputFolder}` from `config.yaml` (`paths.output_folder`, default `bma
 ## Intents
 
 - **Create** — new retrospective for epic N (or a named story batch).
+- **Wave** — while the dev tool runs: one closed wave's run notes → L-IDs and how-to lessons
+  for the stories not started yet. Light, no conversation. Usually started by the dev tool.
 - **Update** — add evidence to an existing retro; promote, retire, or re-count L-IDs.
 - **Validate** — check the retro and ledger against the contract (see REFERENCE.md).
 
@@ -147,6 +145,14 @@ unless the user asks via `bmad:correct-course`.
   recommend `bmad:correct-course`.
 - A defect pattern with unclear cause → recommend `bmad:investigate`.
 
+### 7b. Close the batch's in-flight lessons
+If `lessons-in-flight.md` exists for this batch:
+- move each `## Active` line to `## Closed`, with its outcome: still held, broken again (from
+  `## Repeats`), or never needed;
+- count repeated ones in their L-ID's `Frequency`, which makes them promotion candidates in
+  step 5;
+- read the batch's `run-notes/` as evidence in step 2.
+
 ### 8. Write the artifacts
 - Retro: `{outputFolder}/retrospectives/epic-{N}-retro.md` from
   `${CLAUDE_PLUGIN_ROOT}/skills/retrospective/templates/retrospective.template.md`.
@@ -155,6 +161,39 @@ unless the user asks via `bmad:correct-course`.
   if missing. **Append-only**: never delete an entry; change status instead.
 - Mark the epic's retro done in the retro file header (sprint-status stays owned by
   `bmad:sprint-planning`; suggest it if the epic status is not `done`).
+
+---
+
+## Workflow — Wave (lessons while the run goes on)
+
+Started by the dev tool when a wave closes (`WAVE <n> CLOSED`, a background agent), or by the
+user ("retro wave 2"). Input: `run-notes/wave-<n>.json`. No question to the user: the run
+does not stop for it. Details and the file format are in [REFERENCE.md](REFERENCE.md#wave-lessons-in-flight).
+1. **Read** the wave's notes, and only the parts of its stories' files you need (Dev Notes,
+   Owned Scope). Read `lessons-learned.md` and `lessons-in-flight.md` to dedupe.
+2. **Distill** as in Create step 4. Only facts in the notes count: each lesson cites
+   `[Source: run-notes/wave-<n>.json#<story>]`. A single one-off (one flaky test, one typo) is
+   not a lesson. The same finding in two stories, or a cause a fixer named, is.
+3. **Classify each L-ID:**
+   - **how-to**: how to do the work right in this codebase, with no change to any AC, scope
+     or decision. For example "register every new route in `routes.go` in the same story",
+     "use the shared money formatter". It goes to `## Active` in `lessons-in-flight.md` with
+     the paths it applies to;
+   - **plan change**: the lesson would change an AC, a scope, the order or a decision. It is
+     not applied. Raise a CQ (`bmad:cq`) or name `bmad:correct-course` in the file's
+     `## Needs the user`;
+   - **observed only**: true but not useful to the stories left.
+4. **Repeats:** a lesson already in `## Active` that this wave broke again moves to
+   `## Repeats` with its waves. The run report lists it for the epic retro, and it is a
+   promotion candidate.
+5. **Collisions:** a file in conflicts of two or more waves (`repeatConflictFiles`) is an R10
+   hotspot. Note it for `bmad:refactor` Prep in `## Needs the user`.
+6. Write only `lessons-learned.md` (new L-IDs, `observed`), `lessons-in-flight.md` and CQs.
+   Keep `## Active` at 15 lines or fewer, and drop the weakest when it is over: the dev tool
+   gives each brief at most `retrospective.in_flight_max` (10). Never edit a story, the
+   manifest or code, and never promote at this stage. Reply in at most 3 lines.
+
+At night (`bmad:night`), Wave runs only when queued; plan changes stay CQs for the morning.
 
 ---
 
@@ -177,6 +216,9 @@ per item; do not edit unless asked.
 - `bmad:epics-and-stories` / `story-author` read `lessons-learned.md` (status
   `observed` or `promoted`) when filling `## Learnings from Previous Stories`.
 - `bmad:advisory` receives process-change R-records; `bmad:cq` receives Review prompts.
+- The dev tool (`dev-runner`) writes `run-notes/wave-<n>.json` when a wave closes, starts Wave
+  in the background, and puts the matching `## Active` how-to lessons into the next developer and
+  reviewer briefs (`runPolicy.lessons` in the handoff manifest, schema 1.11).
 - `bmad:sprint-planning` keeps epic status; this skill never rewrites sprint-status.yaml.
 
 ## Validate runs on a stronger model

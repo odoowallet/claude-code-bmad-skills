@@ -4,6 +4,30 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method** by the BMAD Code Organization (v6.x up to
 0.48.1; v6.12 with selected v7.2 ideas from 0.49.0); each release notes the upstream line it follows.
 
+## [0.54.0] — 2026-12-28
+
+Tracks BMAD Method **v6.12** (unchanged).
+
+### Added: lessons while the dev tool runs (`bmad:retrospective` Wave)
+- New intent **Wave**. It reads the dev tool's `run-notes/wave-<n>.json`, written when a wave
+  closes, and draws sourced L-IDs (`observed`) without stopping the run:
+  - **how-to** lessons (no AC, scope or decision change) go to `lessons-in-flight.md` under
+    `## Active`, with the paths they apply to;
+  - **plan changes** become CQs under `## Needs the user`, and are never applied;
+  - one-offs are recorded only;
+  - a lesson broken again moves to `## Repeats`;
+  - a file in conflicts of 2+ waves is noted for `bmad:refactor` Prep.
+- The epic retro (Create step 7b) reads the run notes, closes every in-flight lesson with its
+  outcome, and counts repeats toward promotion. Only the epic retro promotes.
+- New template `lessons-in-flight.template.md`; REFERENCE.md documents the run-notes events,
+  what counts as a lesson, the file's line shapes, and a checklist item.
+- Handoff manifest **1.11**: optional `runPolicy.lessons` (`waveNotes`, `draw`, `notesDir`,
+  `inFlight`, `maxLines`), from the new `config.yaml` → `retrospective:` (`wave_lessons: true`,
+  `in_flight_max: 10`). Schema, template, SKILL and REFERENCE are updated; older dev tools
+  ignore the field.
+- README, skill catalog, method mapping and the Vietnamese guide (section 7, "Rút kinh nghiệm
+  ngay trong lúc chạy").
+
 ## [0.53.0] — 2026-12-28
 
 Tracks BMAD Method **v6.12** (unchanged).

@@ -533,7 +533,7 @@ Không cần làm gì với các quyết định AI đã chốt. Chỉ khi bạn
 | `bmad:advisory` | Claude thấy một cách tốt hơn yêu cầu hoặc quyết định đã ghi. Mỗi đề xuất (`R-NNN`) chỉ được nêu một lần; nếu bạn từ chối, nó chỉ được nêu lại khi điều kiện mở lại xảy ra. Đề xuất đi ngược một D-ID đã chốt thì không bao giờ được âm thầm áp dụng. | `advisory-log.md` |
 | `bmad:bpm` | Muốn **vẽ lại quy trình nghiệp vụ** từ code: "vẽ lại quy trình nghiệp vụ", "vòng đời đơn hàng", "sequence diagram tích hợp thanh toán" | `business-processes/`: sơ đồ BPMN 2.0 (BP, file `.bpmn` + `bpmn-viewer.html`), state diagram (LC), sequence diagram (INT), mỗi bước có giải thích và dẫn nguồn code |
 | `bmad:elicit` | Một phần tài liệu còn mơ hồ hoặc mỏng: "làm rõ phần NFR", "đào sâu phần này" | Bản viết lại (trước/sau) để bạn duyệt |
-| `bmad:retrospective` | Mọi story của một epic đã `done` | `retrospectives/epic-N-retro.md`, `lessons-learned.md` (`L-NNN`) |
+| `bmad:retrospective` | Mọi story của một epic đã `done`; hoặc giữa lúc chạy, khi một wave đóng (intent Wave, xem mục 7) | `retrospectives/epic-N-retro.md`, `lessons-learned.md` (`L-NNN`), `lessons-in-flight.md` |
 | Claims (`C-NNN`) | Các sự thật mà kế hoạch dựa vào, kèm trạng thái `checked / cited / attested / assumed`. `scripts/claims-lint.sh <file> --decay` báo claim đã cũ khi file mã liên quan thay đổi. | Bảng `## Claims` cuối tài liệu |
 | `project-brain.md` | Tệp ngắn mà phiên mới (hoặc sau khi nén ngữ cảnh) đọc đầu tiên. Hook PreCompact giữ nó cập nhật. | Claude tóm tắt lại hiểu biết trong ≤6 dòng để bạn sửa |
 | Điểm rủi ro story | Mỗi story có `**Risk:**` 5–15. Mức critical (12–15) cần bạn duyệt trước khi chuyển sang `ready-for-dev`. | Trường `risk` trong `handoff-manifest.json` (schema 1.1) |
@@ -818,6 +818,31 @@ Handoff ghi `runPolicy` để công cụ dev biết cách chạy:
 - Model: mọi story dev **sonnet / medium**, mọi review **opus / medium**. Story rủi ro chỉ có checklist review kỹ hơn, không đổi model.
 
 Muốn dừng sau mỗi wave để tự merge thì đặt `parallel.run: merge-gate`.
+
+### Rút kinh nghiệm ngay trong lúc chạy (retro theo wave)
+
+Không cần chờ hết epic. Wave sau có thể tránh lỗi mà wave trước vừa gặp:
+
+1. Khi mọi story của một wave đã merge, bị gác lại hoặc lỗi, dev-runner ghi `bmad-output/run-notes/wave-N.json`. File này giữ các dữ kiện của wave:
+   - lỗi BLOCKING mà reviewer opus tìm ra, giữ trước khi vòng review sau ghi đè;
+   - file bị conflict lúc merge, test fail sau merge;
+   - nguyên nhân gốc mà fixer tìm ra;
+   - story bị gác lại, file bị sửa ngoài Owned Scope.
+2. Nếu wave đó có chuyện để học, dev-runner chạy nền `bmad:retrospective` (intent **Wave**, sonnet). Run không dừng lại chờ nó. Skill này rút bài học `L-NNN` và chia làm ba loại:
+   - **Cách làm** (không đổi AC hay phạm vi), ví dụ "route mới phải đăng ký ở `routes.go` ngay trong story": ghi vào `bmad-output/lessons-in-flight.md`.
+   - **Đổi kế hoạch** (đổi AC, phạm vi, thứ tự hay quyết định): không tự áp dụng, mà thành CQ để bạn quyết.
+   - Lỗi chỉ gặp một lần: chỉ ghi lại.
+3. Từ đó, brief của developer và reviewer ở các story sau có thêm tối đa 10 bài học "cách làm" khớp với Owned Scope của story. Reviewer coi việc lặp lại lỗi đã học là BLOCKING. Story đã khóa không bị sửa, và mã L-NNN không lọt vào code.
+4. Bài học bị phá lại ở wave sau được đưa vào mục **Repeats**. File bị conflict qua nhiều wave được gợi ý cho `bmad:refactor` Prep.
+5. Báo cáo cuối đợt chạy có mục "Lessons during the run". Retro cuối epic đóng các bài học này, và chỉ retro đó mới đề xuất nâng một bài học thành quy tắc lâu dài (bạn duyệt).
+
+Bạn cũng có thể tự gọi: "retro wave 2". Xem nhanh trạng thái bằng lệnh `runner.py lessons`. Cấu hình trong `config.yaml` (handoff ghi vào `runPolicy.lessons`, schema 1.11):
+
+```yaml
+retrospective:
+  wave_lessons: true    # false = tắt
+  in_flight_max: 10     # số bài học tối đa trong một brief
+```
 
 ### Chạy E2E: chạy cái nào, lúc nào (`testing.e2e`)
 
