@@ -136,6 +136,12 @@ sources, in order, citing the source in `night/progress.md`:
      AC's only test, and dropping or moving a data migration are **Rung 3 — PARK** (Open
      CQ + brief). Their stories stay `backlog`; the night never fills Approved removals
      with a strategic row.
+8c. **Refactor** (`bmad:refactor`), only when queued: Scan or Prep (read-only scanner and
+   `git log`, writes only `refactor/`), confirm the findings by reading the code, draft the
+   plan's findings and options and the stories as `backlog`; Verify when `scan-after.json` or
+   `after.json` is new. The target structure, every Approved API change, deleting code, a
+   move without a shim and anything in the legacy zone are **Rung 3 — PARK** (Open CQ +
+   brief). A Verify FAIL becomes morning items, never a re-run.
 9. **Test-policy upkeep:** re-run `bmad:parallel-plan` Update for batches whose stories
    moved today (fresh conflict zones and per-wave test tables); have `readiness-auditor`
    check every story names tests for each AC and has a Run policy line; build the

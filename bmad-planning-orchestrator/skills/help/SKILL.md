@@ -73,7 +73,7 @@ It prints every step for the project's track with a status:
 - the steps run from init, through brownfield and SDD steps when they apply, requirements,
   UX, architecture, and the DevOps and security steps on Enterprise;
 - then epics, stories, CQs, readiness, sprint and parallel planning, and handoff;
-- then the after-dev loop: report, retrospective, consolidate;
+- then the after-dev loop: report, retrospective, consolidate, and refactor when the code is hard to change;
 - marks: ✓ done · → current · ⚠ needs attention · ○ to do · – skipped / not for this track;
 - the facts behind each mark: stories ready or done, oversized stories, outside waits,
   shared-file hotspots, missing `current-ui.md`, reports due.

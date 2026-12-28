@@ -161,7 +161,7 @@ Sau điểm vào, quy trình đi tiếp như sau:
 4. Chia việc: `bmad:epics-and-stories`.
 5. Cổng kiểm tra: `bmad:readiness-check`.
 6. Xếp lịch và bàn giao: `bmad:sprint-planning` → `bmad:parallel-plan` → `bmad:handoff`.
-7. Sau khi công cụ dev code xong: `bmad:report` → `bmad:retrospective` → `bmad:consolidate`.
+7. Sau khi công cụ dev code xong: `bmad:report` → `bmad:retrospective` → `bmad:consolidate`; khi chính cấu trúc code làm chậm việc thì thêm `bmad:refactor` (mục 7g).
 
 Dùng xuyên suốt: `bmad:cq` cho chỗ chưa rõ, `bmad:elicit` để đào sâu phần còn mỏng, `bmad:correct-course` khi yêu cầu thay đổi.
 
@@ -1238,6 +1238,114 @@ Mở board: nhấp đúp `ux-board.html`, hoặc trong VS Code chuột phải �
 - App dựng bằng component và token của dự án, **không dán HTML prototype vào code**.
 - Sửa board sau khi duyệt thì kết quả duyệt thành "cũ"; `bmad:readiness-check` báo story giao diện dựa trên board chưa duyệt hoặc đã cũ.
 - Cấu hình: `help.ux_depth: ask | sketch | full`, `help.ux_references: web | user | off` (tham khảo trên web, chỉ nguồn của bạn, hoặc tắt), `help.ux_design_model: ask | opus | sonnet | fable` (ai vẽ).
+
+## 7g. Phân tích source và tái cấu trúc (`bmad:refactor`)
+
+Code lớn dần sẽ có file nghìn dòng, module gì cũng chứa, import vòng tròn, cùng một đoạn code copy ở nhiều nơi, và vài file mà story nào cũng phải sửa nên không chạy song song được. `bmad:refactor` đọc source (chỉ đọc), tìm những chỗ cấu trúc đang tốn công nhất, cùng bạn chốt cấu trúc đích, rồi lập kế hoạch chuyển sang đó thành các story **không đổi hành vi**, xếp sao cho chính việc refactor cũng chạy song song được.
+
+Plugin chỉ lập kế hoạch: không sửa, không di chuyển, không đổi tên file code, không chạy test. Công cụ dev (ví dụ `dev-runner`) làm phần code.
+
+### Khi nào chạy
+
+- Code khó sửa: đổi một chỗ phải sửa cả chục file, bug cũ cứ quay lại.
+- `bmad:parallel-plan` báo có file mà nhiều story cùng phải sửa (hotspot) và một story nhỏ không gỡ được.
+- Trước một epic rơi vào vùng code rối: dùng **Prep**, chỉ refactor đúng phần epic đó cần.
+- Dự án có sẵn: chạy `bmad:document-project` trước.
+
+Nói: **"tái cấu trúc code"**, **"chia lại module"**, **"tách file này"**, **"phụ thuộc vòng"**, hoặc `/bmad:refactor`.
+
+### Năm chế độ
+
+| Chế độ | Làm gì |
+|--------|--------|
+| Scan | Quét source, đọc lại từng chỗ nghi vấn, ghi các phát hiện RF-NN có mức bằng chứng |
+| Target | Đưa 2–3 phương án cấu trúc đích để bạn chọn, rồi lập Move map và các story |
+| Prep | Chỉ các refactor mà epic sắp làm cần, thành story nền ở wave 1 của chính epic đó |
+| Verify | Quét lại sau khi xong và đối chiếu báo cáo trước–sau của công cụ dev |
+| Validate | Soát kế hoạch bằng `readiness-auditor` (opus) |
+
+### Scan tìm gì
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/refactor/scripts/refactor_check.py" scan --json bmad-output/refactor/scan.json
+```
+
+| Mã | Dấu hiệu |
+|----|----------|
+| R1 | File quá dài (`refactor.file_lines`, mặc định 500 dòng code) |
+| R2 | Hàm quá dài (`refactor.function_lines`, mặc định 80) |
+| R3 | File "ôm hết": quá nhiều định nghĩa, hoặc vừa bị nhiều nơi import vừa import nhiều nơi |
+| R4 | Import vòng tròn: giữa file, giữa module, giữa các addon Odoo (`depends`) |
+| R5 | Cùng một đoạn code ở nhiều nơi |
+| R6 | Import sai tầng theo bảng Layer rules trong kế hoạch |
+| R7 | Điểm nóng: file lớn hoặc rối mà lại bị sửa nhiều nhất (theo `git log`) |
+| R8 | Hai file ở hai module khác nhau mà lần nào cũng bị sửa cùng nhau |
+| R9 | File đặt sai chỗ: phần lớn quan hệ import của nó nằm ở module khác |
+| R10 | File nằm trong Owned Scope của nhiều story (từ `hotspot-check.py`) |
+| R11 | Addon Odoo import addon khác mà không khai báo trong `depends` |
+
+Import được phân tích đầy đủ cho Python (kể cả `odoo.addons.*`), JS/TS (kể cả `tsconfig` paths của từng app), Go (theo `go.mod`) và Dart/Flutter (theo `pubspec.yaml`). Các ngôn ngữ khác có R1, R2, R5, R7, R8. Với monorepo, mỗi thư mục có manifest riêng (`package.json`, `go.mod`, `pubspec.yaml`…) là một app, và module được đặt tên bên trong từng app. File test (kể cả `smoke/`, `e2e/`, `*.spec.*`) không bị tính là code cần refactor, nhưng được dùng để biết module nào đã có test. Kết quả quét chỉ là ứng viên: Claude mở từng file để xác nhận, bỏ những chỗ báo nhầm (code sinh tự động, file lớn theo quy ước framework, vòng import chỉ do type hint) và ghi rõ lý do.
+
+### Cấu trúc đích và Move map
+
+Khi cách chia không hiển nhiên, Claude đưa 2–3 phương án (theo tầng, theo tính năng, ports and adapters, modular monolith, hoặc đơn vị của framework như addon Odoo), mỗi phương án có ưu nhược điểm, chi phí chuyển và các RF nó giải quyết, kèm phương án Claude đề xuất. **Bạn chọn** (một D-ID). Kế hoạch có ba bảng mà script đọc được:
+
+- **Layer rules**: tầng nào được import tầng nào. Scan dùng bảng này để đếm R6.
+- **Move map**: file hoặc hàm nào chuyển từ đâu sang đâu, và có giữ shim ở đường dẫn cũ không.
+- **Approved API changes**: tên public hay interface nào được đổi có chủ đích. Thứ gì không nằm trong hai bảng cuối thì không được đổi.
+
+### Story theo kiểu expand → migrate → contract
+
+| Wave | Story | Ý nghĩa |
+|------|-------|---------|
+| 1 | Baseline + lưới an toàn | Viết test ghi lại hành vi hiện tại cho phần chưa có test, ghi `baseline.json` |
+| 2 | Expand | Tạo module mới; đường dẫn cũ thành shim re-export, nên code đang gọi vẫn chạy |
+| 3 | Migrate | Đổi chỗ gọi sang đường dẫn mới, mỗi story một vùng, không đụng file của nhau, chạy song song |
+| Cuối | Contract | Xóa shim, thêm luật chặn import sai tầng vào CI (import-linter, dependency-cruiser, ArchUnit…) |
+
+Mỗi story refactor có các AC khóa: test đã pass ở baseline vẫn pass, kết quả ghi lại không đổi, interface không đổi (trừ Approved API changes), không thêm vòng import hay vi phạm tầng. Story refactor không được kèm tính năng hay sửa bug: gặp bug thì ghi lại và mở `bmad:investigate`. Đợt refactor chạy trên nhánh riêng `integration/refactor-<ngày>`, không trộn với wave tính năng.
+
+### Đối chiếu kết quả (Verify)
+
+Khi nhánh integration đã được checkout:
+
+```bash
+P="${CLAUDE_PLUGIN_ROOT}/skills/refactor/scripts/refactor_check.py"
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "$P" scan --json bmad-output/refactor/scan-after.json
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "$P" diff bmad-output/refactor/scan.json bmad-output/refactor/scan-after.json --plan bmad-output/refactor/refactor-plan.md
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "$P" compare bmad-output/refactor/baseline.json bmad-output/refactor/after.json --plan bmad-output/refactor/refactor-plan.md
+```
+
+`diff` kiểm cấu trúc: RF đã xử lý, không có vòng import hay vi phạm tầng mới, không mất tên public nào ngoài Move map / Approved API changes. `compare` kiểm hành vi từ báo cáo của công cụ dev. Cả hai PASS thì đợt refactor mới được mở PR cuối.
+
+### Quyết định
+
+Bạn quyết: cấu trúc đích, mọi thay đổi API, chuyển mà không có shim, xóa code tưởng là không dùng, refactor vùng code cũ, tạm dừng tính năng trên các file đang refactor. Việc nhỏ (tách hàm trong một file, gộp hàm giống hệt trong một module, chuyển file đặt sai chỗ có shim) thì Claude tự chốt tạm được với `cq.preflight: auto`.
+
+### Chạy đêm
+
+Scan, Prep, Verify chạy đêm được. Những quyết định ở mục trên được để lại thành CQ cho buổi sáng, story luôn ở `backlog`.
+
+### Cấu hình (`bmad-output/config.yaml`)
+
+```yaml
+refactor:
+  paths: []              # để trống = cả repo
+  exclude: []
+  module_depth: 0        # 0 = tự nhận module; N = N thư mục đầu
+  file_lines: 500        # R1
+  function_lines: 80     # R2
+  top_level_defs: 30     # R3
+  fan: 10                # R3
+  dup_lines: 8           # R5
+  churn_months: 6        # R7, R8
+  cochange_min: 5        # R8
+  legacy: false          # dự án có sẵn: refactor vùng code cũ chỉ khi bật và đã chốt CQ
+```
+
+Ở chế độ `publish: export` hoặc `publish.mention_bmad: false`, mã RF/CQ/D và chữ BMAD không được lọt vào code, comment của shim, tên nhánh hay commit message.
+
+---
 
 ## 8. Xử lý tình huống thường gặp
 

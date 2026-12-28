@@ -4,6 +4,55 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method** by the BMAD Code Organization (v6.x up to
 0.48.1; v6.12 with selected v7.2 ideas from 0.49.0); each release notes the upstream line it follows.
 
+## [0.53.0] — 2026-12-28
+
+Tracks BMAD Method **v6.12** (unchanged).
+
+### Added: `bmad:refactor` — analyze the source, plan the restructure
+- New skill that reads the code (read-only) and plans how to reorganize it, as stories that
+  change no behavior. Intents: **Scan**, **Target**, **Prep**, **Verify**, **Validate**.
+- New read-only scanner `skills/refactor/scripts/refactor_check.py`:
+  - `scan` reads source files and `git log`, and lists candidates with an evidence grade:
+    - R1 large file, R2 long function, R3 god file;
+    - R4 import cycle (file, module, Odoo addon); a module cycle names its weakest edge, the
+      cheapest place to cut;
+    - R5 duplicated block (all copies in one finding), R6 layer-rule violation;
+    - R7 churn hotspot, R8 change coupling across modules, R9 misplaced file;
+    - R11 Odoo addon importing another addon it does not depend on.
+  - Imports are resolved for Python, JS / TS (each app's `tsconfig` paths), Go (`go.mod`) and
+    Dart (`pubspec.yaml`). A monorepo's apps are found by their manifests, and modules are
+    named inside each app.
+  - It also records modules (files, lines, fan-in, fan-out, instability), every file's
+    public names, a Mermaid module graph and the modules without tests.
+  - `diff` compares two scans:
+    - FAIL: a new cycle or layer violation, a public name lost outside the Move map and
+      Approved API changes, or a `remove` shim still present;
+    - WARN: a targeted finding still reported, or a shim callers still import.
+  - `compare` reads the dev tool's `baseline.json` / `after.json` (tests, characterization
+    outputs, interfaces). A test that moved is matched through the Move map. Failures already
+    present at baseline are listed, never blamed.
+- `refactor/refactor-plan.md`:
+  - goal, current structure and graded RF-NN findings;
+  - 2–3 target-structure options; the user picks one (strategic D-ID, an ADR when
+    `architecture.md` exists);
+  - machine-read Layer rules, Move map and Approved API changes;
+  - a safety net, and stories in expand → migrate → contract waves. Shims keep callers
+    working, so the migrate stories run in parallel. The contract wave adds a boundary guard
+    in CI.
+- Every refactor story carries a behavior contract as LOCKED ACs. It never mixes in a feature
+  or a fix. The batch runs on its own integration branch (`integration/refactor-<date>`).
+- **Prep** plans only the refactors an upcoming epic needs, as foundation stories in that
+  epic's wave 1.
+- Wiring:
+  - `config.yaml` → `refactor:` (paths, exclude, module depth, thresholds, legacy);
+  - `bmad:help` map and next-steps; the `story-author` rules for refactor stories;
+  - `bmad:parallel-plan`: refactor batches, and a pointer to Prep when one decoupling
+    story is not enough;
+  - `bmad:night` (Scan / Prep / Verify are night-safe; the target, API changes and
+    deletions are parked);
+  - brownfield protect mode (legacy zone only with `refactor.legacy: true` and a decided CQ);
+  - README, the skill catalog and the Vietnamese guides (section 7g).
+
 ## [0.52.0] — 2026-12-27
 
 Tracks BMAD Method **v6.12** (unchanged).
