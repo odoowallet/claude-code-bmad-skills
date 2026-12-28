@@ -271,6 +271,10 @@ Nói **"cập nhật SDD map"** (intent *Update*). Claude đối chiếu các m�
 
 Thay đổi "bề mặt dùng chung" như schema DB, API, event, config hay phiên bản thư viện cũng cần CQ, kể cả khi không sửa file code cũ nào.
 
+### Muốn tái cấu trúc code cũ
+
+Ở protect mode, `bmad:refactor` không quét vùng code cũ. Muốn refactor vùng đó thì bật `refactor.legacy: true` và chốt một CQ nêu rõ các đường dẫn; mỗi file khi đó là một Legacy Touchpoint. Xem mục 7g của [Hướng dẫn sử dụng](huong-dan-su-dung.html).
+
 ## 5b. Chính sách test: test xung đột trong lúc làm, test đầy đủ ở PR cuối
 
 Plugin **lập kế hoạch** test, còn **dev tool chạy**. Mặc định trong `config.yaml`:

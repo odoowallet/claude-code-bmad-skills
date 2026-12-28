@@ -77,7 +77,7 @@ Use TodoWrite with these steps.
 3. **Queue.** Agree an ordered list of planning items with the user, e.g. "author stories
    for epic 3", "readiness audit", "elicit PRD NFRs", "research X", "threat model
    draft", "retrospective draft for epic 2", "consolidation scan", "verify the
-   consolidation reports". Initiative: `queue-only` (default) or
+   consolidation reports", "refactor scan", "verify the refactor". Initiative: `queue-only` (default) or
    `planning` (see REFERENCE.md §Initiative).
    **Pre-approval** (ask once; default none): may stories that pass every check become
    `ready-for-dev` overnight, so the dev run can start in the morning? Which epics (`3,4` or
@@ -105,7 +105,7 @@ Use TodoWrite with these steps.
    them ends the night, and that the night uses the same subscription quota as day work.
 6. **Run the night.** Work the queue top-down with the normal skills
    (`bmad:epics-and-stories`, `bmad:readiness-check`, `bmad:elicit`, `bmad:research`,
-   `bmad:threat-model`, `bmad:retrospective`, `bmad:consolidate` Scan / Verify, …), fanning out subagents for independent
+   `bmad:threat-model`, `bmad:retrospective`, `bmad:consolidate` Scan / Verify, `bmad:refactor` Scan / Prep / Verify, …), fanning out subagents for independent
    items. The charter is write-protected at night: log each start / finish / fork / park
    as one line in `night/progress.md`, starting the item with its queue number `#<n>`
    (format in REFERENCE.md §6; `bmad:status` reads it for the night's %). Apply the **Night

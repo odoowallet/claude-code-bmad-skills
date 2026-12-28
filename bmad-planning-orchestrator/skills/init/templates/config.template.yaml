@@ -132,6 +132,21 @@ consolidate:
                                  #   to the final-PR checklist (bmad:consolidate Pre-release)
   legacy: false                  # brownfield protect mode: include the legacy zone (needs a decided CQ)
 
+# Refactor (bmad:refactor): read-only analysis of the source → a refactor plan and behavior-preserving
+# stories (expand → migrate → contract). Planning only: the dev tool refactors and writes the reports.
+refactor:
+  paths: []                      # empty = the whole repo (vendored, generated, migration files left out)
+  exclude: []                    # globs to leave out, e.g. ["scripts/legacy/**"]
+  module_depth: 0                # 0 = auto (folder below where the tree branches); N = first N folders
+  file_lines: 500                # code lines above this = large file (R1)
+  function_lines: 80             # lines above this = long function (R2)
+  top_level_defs: 30             # definitions above this = god file (R3)
+  fan: 10                        # fan-in AND fan-out at least this = god file (R3)
+  dup_lines: 8                   # identical normalized lines = duplicated block (R5)
+  churn_months: 6                # git history window for hotspots (R7) and change coupling (R8)
+  cochange_min: 5                # commits two files must share to count as coupled (R8)
+  legacy: false                  # brownfield protect mode: include the legacy zone (needs a decided CQ)
+
 # Reports (bmad:report): evidence-based, paste-ready task / epic / wave / PR / release text.
 report:
   format: "markdown"          # markdown (GitHub PR) | jira (Jira wiki markup) | both

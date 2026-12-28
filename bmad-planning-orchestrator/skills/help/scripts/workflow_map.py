@@ -190,6 +190,8 @@ def build(out, s):
         add(G1, "setup-map", "✓" if has(out, "system-setup.md") else "–",
             "system setup + flow catalog" if has(out, "system-setup.md") else "optional: setup order + named flows")
         add(G1, "bpm", "✓" if has(out, "business-processes/*.md") else "–", "business-process maps" if has(out, "business-processes/*.md") else "optional")
+        add(G1, "refactor", "✓" if has(out, "refactor/refactor-plan.md") else "–",
+            "refactor plan" if has(out, "refactor/refactor-plan.md") else "optional: when the code is hard to change")
     if s.get("SDD_ADOPTED") == "1":
         drift = i(s, "SDD_DRIFT")
         add(G1, "adopt-sdd", "⚠" if drift else "✓", f"{drift} status marker(s) drifted" if drift else "SDD adopted")
@@ -263,6 +265,9 @@ def build(out, s):
     add(G5, "retrospective", "⚠" if retro else "✓" if has(out, "retrospectives/*.md") else "○", f"due for epic {retro}" if retro else "when an epic is done")
     cons = s.get("CONSOLIDATE_DUE") or ""
     add(G5, "consolidate", "⚠" if cons else "✓" if has(out, "consolidation/consolidation-plan.md") else "○", f"due after epic {cons}" if cons else "after an epic")
+    if not (brown or s.get("HAS_UI_CODE") == "1"):   # existing code shows it under Start
+        add(G5, "refactor", "✓" if has(out, "refactor/refactor-plan.md") else "–",
+            "refactor plan" if has(out, "refactor/refactor-plan.md") else "optional: when the code is hard to change")
     # a made artifact is ✓ only once a review passed; otherwise ◐ (made, not reviewed) or ⚠
     if cfg(out, "help", "require_review").lower() != "false":
         for k, (g, n, m, d) in enumerate(steps):

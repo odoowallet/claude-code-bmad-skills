@@ -85,6 +85,8 @@ project's own review and tracking process.
 - No planned refactor, restructure, stack change, or "cleanup" of legacy code.
   `bmad:consolidate` follows this: it scans only paths that BMAD stories created, unless
   `consolidate.legacy: true` and a decided CQ name the legacy migrations or tests in scope.
+  `bmad:refactor` too: the legacy zone is in scope only with `refactor.legacy: true` and a
+  decided CQ naming the legacy paths; each is then a Legacy Touchpoint.
 - Shared surfaces change old behavior even when old files do not: database schema,
   API contracts, events, configuration, dependency versions. Any change to one needs a CQ.
 
