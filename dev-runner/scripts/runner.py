@@ -68,6 +68,8 @@ plugin (handoff-manifest.json, schema >= 1.5) and keeps the run state in
   runner.py scope ID             files the branch changed outside the story's Owned Scope
   runner.py tests ID|final       what to test after a merge / at the end, with commands (a wave with no
                                  conflict zone is recorded as a clean merge)
+  runner.py lessons [--wave N]    run notes and in-flight lessons: what each closed wave's notes hold, and the
+                                 lessons the next briefs carry (the planning side writes lessons-in-flight.md)
   runner.py tested ID pass|fail --command CMD [--test T]
                                  record the tests run after a merge (or after its fix); fail also marks
                                  the story test-failed. The PR description and the report count them
@@ -138,6 +140,7 @@ import shlex
 import subprocess
 import sys
 import time
+from collections import Counter, defaultdict
 
 ROOT = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
 RUNNING = ("running", "review", "fixing", "resolving")
@@ -325,6 +328,7 @@ def cmd_init(_args):
             "journeys": story_journeys(s),
             "verify": story_verify(s),
             "invariants": story_invariants(s),
+            "events": prev.get("events", []),
         }
         if st["status"] != "merged" and is_merged(st["branch"], integ):
             st["status"] = "merged"
@@ -356,6 +360,7 @@ def cmd_init(_args):
         "finish": old.get("finish", {}), "prs": old.get("prs", {}), "pr_settings": old.get("pr_settings", {}),
         "walkthrough": old.get("walkthrough", {"status": "pending", "notes": []}), "evidence": old.get("evidence", {}),
         "approved_ids": approved_ids, "pending": pending,
+        "lessons": lessons_policy(m), "waves_noted": old.get("waves_noted", []),
         "security": {"level": (m.get("securityPolicy") or {}).get("level") or cfg("security", "level", "standard"),
                      "depCheck": (m.get("securityPolicy") or {}).get("depCheck") or cfg("security", "dep_check", "auto"),
                      "secrets": old.get("security", {}).get("secrets", {}),
@@ -623,6 +628,10 @@ def cmd_plan(_args):
             row.append(f"{s['short']}[{s['status']}]" + (f"(needs {deps})" if deps else "") + (" !" + s["risk"] if s["risk"] in ("critical", "high") else ""))
         print(f"  Wave {w}: " + "  ".join(row))
     print(f"Models: implement {im.get('model')}/{im.get('effort')} · review {rv.get('model')}/{rv.get('effort')}")
+    lp = lp_of(st)
+    print("Lessons: " + ("wave notes when a wave closes" + (" → bmad:retrospective Wave in the background → how-to lessons in "
+                                                             f"the later briefs (max {lp.get('maxLines')})" if lp.get("draw") else "")
+                         if lp.get("waveNotes", True) else "off"))
     needs = target_needs(st, merged_only=False)
     if needs:
         print("Test targets (the approval covers these commands; one that cannot run here is listed in the PR as "
@@ -738,6 +747,168 @@ def cmd_next(_args):
     return 0
 
 
+# ---------------------------------------------------------------- lessons during the run
+TERMINAL = ("merged", "parked", "failed", "cancelled")
+
+
+def lessons_policy(m):
+    """runPolicy.lessons (handoff 1.11). An older manifest: wave notes on, no lesson step (its
+    planning side cannot draw them yet)."""
+    lp = (m.get("runPolicy") or {}).get("lessons")
+    if isinstance(lp, dict):
+        return {"waveNotes": lp.get("waveNotes", True) is not False, "notesDir": lp.get("notesDir") or "run-notes",
+                "inFlight": lp.get("inFlight") or "lessons-in-flight.md", "maxLines": int(lp.get("maxLines") or 10),
+                "draw": lp.get("draw", True) is not False}
+    return {"waveNotes": True, "notesDir": "run-notes", "inFlight": "lessons-in-flight.md", "maxLines": 10, "draw": False}
+
+
+def add_event(s, kind, text, **extra):
+    """A fact a wave's lessons are drawn from, kept when it happens: the next review round
+    overwrites the reviewer's report and an aborted merge leaves no trace."""
+    s.setdefault("events", []).append({"kind": kind, "text": (text or "")[:500], "at": now(), **extra})
+    del s["events"][:-40]
+
+
+def review_findings(path, limit=8):
+    """The numbered findings of a reviewer report (`1. file:line — what — fix`)."""
+    out = []
+    for ln in read_text(path).splitlines():
+        mm = re.match(r"^\s*(\d+)[.)]\s+(.+)$", ln)
+        if mm:
+            out.append(mm.group(2).strip()[:300])
+    return out[:limit]
+
+
+def lp_of(st):
+    return st.get("lessons") or lessons_policy({})
+
+
+def wave_done(st, wave):
+    """Every story of the wave merged (and its conflict-zone tests recorded, when the wave has a zone),
+    parked or failed."""
+    ws = [s for s in st["stories"].values() if s.get("wave") == wave]
+    if not ws:
+        return False
+    zone = (st.get("testPolicy", {}).get("zones") or {}).get(str(wave))
+    for s in ws:
+        if s["status"] not in TERMINAL:
+            return False
+        if s["status"] == "merged" and zone and not s.get("tests"):
+            return False
+    return True
+
+
+def wave_notes(st, wave):
+    """<output>/run-notes/wave-N.json: the facts of one closed wave, for the planning side's Wave retro."""
+    lp = lp_of(st)
+    stories, conflicts = [], {}
+    all_conf = defaultdict(set)
+    for sid, s in st["stories"].items():
+        for e in s.get("events", []):
+            if e["kind"] == "conflict":
+                for f in e.get("files", []):
+                    all_conf[f].add(s.get("wave"))
+        if s.get("wave") != wave:
+            continue
+        stories.append({"id": sid, "short": s["short"], "title": s["title"], "file": s["file"], "status": s["status"],
+                        "note": s.get("note", ""), "scope": s.get("scope", []), "reviewRounds": s.get("rounds", 0),
+                        "resolves": s.get("resolves", 0),
+                        "tests": [{k: t.get(k) for k in ("result", "test", "command")} for t in s.get("tests", [])],
+                        "events": s.get("events", [])})
+        for e in s.get("events", []):
+            if e["kind"] == "conflict":
+                for f in e.get("files", []):
+                    conflicts.setdefault(f, []).append(s["short"])
+    kinds = Counter(e["kind"] for x in stories for e in x["events"])
+    data = {"schemaVersion": 1, "project": st.get("project", ""), "run": st["integration"], "wave": wave,
+            "closedAt": now(), "stories": stories, "conflictFiles": conflicts,
+            "repeatConflictFiles": sorted(f for f, w in all_conf.items() if len(w) >= 2),
+            "counts": {"stories": len(stories), "merged": sum(x["status"] == "merged" for x in stories),
+                       "parked": sum(x["status"] in ("parked", "failed") for x in stories),
+                       "reviewBlocking": kinds.get("review-blocking", 0), "conflicts": kinds.get("conflict", 0),
+                       "testFailures": kinds.get("test-failed", 0), "fixes": kinds.get("fix", 0),
+                       "outsideScope": kinds.get("outside-scope", 0), "planningIds": kinds.get("planning-ids", 0)},
+            "inFlightActive": len(in_flight_rows(st))}
+    d = os.path.join(OUT, lp.get("notesDir") or "run-notes")
+    os.makedirs(d, exist_ok=True)
+    path = os.path.join(d, f"wave-{wave}.json")
+    json.dump(data, open(path, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
+    return path, data
+
+
+def wave_check(st, wave):
+    """Once a wave is closed: write its run notes (once) and print the lesson step for the orchestrator."""
+    lp = lp_of(st)
+    if wave is None or not lp.get("waveNotes", True) or wave in st.get("waves_noted", []) or not wave_done(st, wave):
+        return
+    path, data = wave_notes(st, wave)
+    st.setdefault("waves_noted", []).append(wave)
+    save(st)
+    c = data["counts"]
+    relp = os.path.relpath(path, ROOT)
+    print(f"WAVE {wave} CLOSED — run notes {relp}: {c['merged']}/{c['stories']} merged, {c['reviewBlocking']} blocking "
+          f"review(s), {c['conflicts']} conflict(s), {c['testFailures']} test failure(s), {c['parked']} parked"
+          + (f"; files in conflicts of 2+ waves: {', '.join(data['repeatConflictFiles'][:5])}" if data["repeatConflictFiles"] else ""))
+    quiet = not any(c[k] for k in ("reviewBlocking", "conflicts", "testFailures", "parked", "outsideScope", "planningIds", "fixes"))
+    if lp.get("draw") and not quiet:
+        print("Then: draw this wave's lessons in the background, without waiting: spawn subagent_type "
+              "\"general-purpose\", model sonnet, run_in_background true, prompt: \"Use the bmad:retrospective skill, "
+              f"intent Wave, on {relp}. Write only what that intent writes. Reply in at most 3 lines.\" "
+              "Then go on with the loop.")
+    elif lp.get("draw"):
+        print("  nothing went wrong in this wave: no lesson step")
+
+
+def in_flight_rows(st):
+    """[(paths, text)] of the `- [how-to]` lines under `## Active` in lessons-in-flight.md."""
+    text = read_text(os.path.join(OUT, lp_of(st).get("inFlight") or "lessons-in-flight.md"))
+    m = re.search(r"^##\s*Active\s*$([\s\S]*?)(?=^##\s|\Z)", text, re.M | re.I)
+    rows = []
+    for ln in (m.group(1).splitlines() if m else []):
+        mm = re.match(r"^\s*[-*]\s*\[how-to\]\s*(?:\(paths?:\s*([^)]*)\))?\s*(.+)$", ln, re.I)
+        if not mm:
+            continue
+        paths = [p.strip().strip("`") for p in (mm.group(1) or "").split(",") if p.strip().strip("`")]
+        body = re.sub(r"\s+[—–-]+\s*L-\d{3}\b.*$", "", mm.group(2)).strip()
+        body = re.sub(r"\s*\bL-\d{3}\b", "", body).strip()      # ids never reach a brief, so never code
+        if body:
+            rows.append((paths, body))
+    return rows
+
+
+def lessons_for(st, s):
+    """The in-flight lessons a story's brief carries: those whose paths touch its Owned Scope first,
+    then the general ones; lessons for other paths are left out."""
+    def stem(p):
+        return re.sub(r"(/\*\*?)?/?\*?$", "", p.strip().rstrip("/"))
+    scope = [stem(p) for p in s.get("scope", [])]
+    hit, general = [], []
+    for paths, body in in_flight_rows(st):
+        if not paths:
+            general.append(body)
+        elif any(a.startswith(b) or b.startswith(a) for a in map(stem, paths) for b in scope if a and b):
+            hit.append(body)
+    return (hit + general)[:max(1, lp_of(st).get("maxLines") or 10)]
+
+
+def cmd_lessons(args):
+    st = load()
+    lp = lp_of(st)
+    print(f"wave notes: {'on' if lp.get('waveNotes', True) else 'off'} · lesson step: "
+          + ("on (bmad:retrospective Wave)" if lp.get("draw") else "off (handoff schema < 1.11)")
+          + f" · in-flight file: {OUT_REL}/{lp.get('inFlight')} · max {lp.get('maxLines')} line(s) per brief")
+    print(f"closed waves with notes: {', '.join(map(str, st.get('waves_noted', []))) or 'none yet'}")
+    rows = in_flight_rows(st)
+    print(f"active how-to lessons: {len(rows)}")
+    for paths, body in rows[:20]:
+        print(f"  - {body}" + (f"  (paths: {', '.join(paths)})" if paths else ""))
+    if "--wave" in args:
+        w = args[args.index("--wave") + 1]
+        p = os.path.join(OUT, lp.get("notesDir") or "run-notes", f"wave-{w}.json")
+        print(read_text(p) or f"no notes for wave {w}")
+    return 0
+
+
 def find(st, sid):
     if sid in st["stories"]:
         return sid
@@ -820,6 +991,11 @@ Reply format: branch, commit SHA, files changed, test command + result, anything
                  "\nbreak, named after the rule: never put the INV-… id in code, test names or comments); if the"
                  "\nstory cannot be done without breaking one, stop with NEEDS-DECISION:\n"
                  + invariant_lines(s))
+    les = lessons_for(st, s)
+    if les:
+        text += ("\n\nLESSONS FROM EARLIER WAVES OF THIS RUN — reviews, fixes and conflicts of stories already merged"
+                 "\nfound these; follow them. They never override the story's ACs; if one contradicts the story,"
+                 "\nfollow the story and say so in your report:\n" + "\n".join(f"- {x}" for x in les))
     if sensitive(st, s):
         text += "\n\n" + ("""SECURITY — this story is sensitive. Implement and test every security AC in the story, and:
 - check authorization on every new endpoint / action server-side: another user's id must be refused;
@@ -850,6 +1026,14 @@ def invariant_review(s):
             + invariant_lines(s) + "\n")
 
 
+def lessons_review(st, s):
+    les = lessons_for(st, s)
+    if not les:
+        return ""
+    return ("Lessons from earlier waves of this run: a change that repeats one of these mistakes is BLOCKING:\n"
+            + "\n".join(f"- {x}" for x in les) + "\n")
+
+
 def review_brief(st, sid, s):
     rv = st["models"]["review"]
     changed = git("diff", "--name-only", f"{st['integration']}...{s['branch']}").stdout.split()
@@ -863,7 +1047,7 @@ Branch: {s['branch']} — diff: `git diff {st['integration']}...{s['branch']}` (
 Focus: {'conflict resolution (both sides kept, no markers)' if kind == 'resolve' else 'the story'}{' + SECURITY PASS (story is sensitive)' if sensitive(st, s) else ''}
 Files outside the Owned Scope: {', '.join(outside) or 'none'}
 Secret scan lines to confirm are not real secrets: {'; '.join(checks) or 'none'}
-{invariant_review(s)}{target_review(st, s)}Reply format: PASS or BLOCKING, then numbered findings `file:line — what — fix`."""
+{invariant_review(s)}{target_review(st, s)}{lessons_review(st, s)}Reply format: PASS or BLOCKING, then numbered findings `file:line — what — fix`."""
     emit_brief(s["short"], "reviewer", text)
     print(f"(model {rv.get('model')}, effort {rv.get('effort')})")
     return 0
@@ -899,8 +1083,14 @@ def cmd_set(args, status=None):
         s["note"] = args[args.index("--note") + 1]
     if status == "fixing":
         s["rounds"] += 1
+        found = review_findings(os.path.join(REPORTS, f"{s['short']}-reviewer.md"))
+        add_event(s, "review-blocking", "; ".join(found) or s.get("note", ""), round=s["rounds"], findings=found)
+    elif status in ("parked", "failed"):
+        add_event(s, status, s.get("note", ""))
     save(st)
     sprint_status(sid, status)
+    if status in TERMINAL:
+        wave_check(st, s.get("wave"))
     print(f"{s['short']} → {status}" + (f" ({s['note']})" if s.get("note") and "--note" in args else ""))
     return cmd_status(["--line"])
 
@@ -928,6 +1118,7 @@ def cmd_merge(args):
         st.setdefault("security", {}).setdefault("secrets", {})[s["short"]] = {"high": high, "medium": med, "at": now()}
         if high:
             s["status"], s["note"] = "parked", "possible secret: " + "; ".join(high[:3])
+            add_event(s, "secret", s["note"])
             save(st)
             sprint_status(sid, "parked")
             print(f"SECRET — {s['short']} parked before merge: " + "; ".join(high[:5])
@@ -937,6 +1128,8 @@ def cmd_merge(args):
         save(st)
     ids = [] if "--skip-ids" in args else id_leaks_diff(f"{st['integration']}...{s['branch']}")
     if ids:
+        add_event(s, "planning-ids", "; ".join(ids[:5]), count=len(ids))
+        save(st)
         print(f"PLANNING IDS — {s['short']} not merged: " + "; ".join(ids[:8])
               + (f" (+{len(ids) - 8} more)" if len(ids) > 8 else "")
               + ". Send the story's developer back (SendMessage) to write these in plain words, commit, then merge again. "
@@ -956,6 +1149,7 @@ def cmd_merge(args):
             return 1
         git("merge", "--abort", cwd=d)
         note = "merge conflict" + (": " + ", ".join(files[:5]) if files else "")
+        add_event(s, "conflict", note, files=files[:20])
         if s.get("resolves", 0) < fix_attempts():
             s["status"], s["note"] = "conflict", note
             save(st)
@@ -978,7 +1172,9 @@ def cmd_merge(args):
     sprint_status(sid, "merged")
     print(f"merged {s['short']} into {st['integration']} at {s['sha']}"
           + ("" if s["pr"] else " (no PR notes in the developer report: `runner.py pr-draft` will mark the gap)"))
-    return cmd_tests([sid])
+    rc = cmd_tests([sid])
+    wave_check(load(), s.get("wave"))
+    return rc
 
 
 def cmd_scope(args):
@@ -989,6 +1185,9 @@ def cmd_scope(args):
     scope = [p.rstrip("/") for p in s["scope"]]
     outside = [f for f in changed if not any(f == p or f.startswith(p + "/") for p in scope)
                and not f.startswith(OUT_REL + "/")]
+    if outside and not any(e["kind"] == "outside-scope" and e.get("files") == outside[:20] for e in s.get("events", [])):
+        add_event(s, "outside-scope", ", ".join(outside[:10]), files=outside[:20])
+        save(st)
     print(json.dumps({"changed": len(changed), "outside_scope": outside}, ensure_ascii=False))
     return 0
 
@@ -1065,10 +1264,13 @@ def cmd_tested(args):
     record_test(st, sid, result, opt("--command"), opt("--test"))
     if result == "fail":
         s["status"], s["note"] = "test-failed", opt("--test") or opt("--command")
+        add_event(s, "test-failed", opt("--test") or opt("--command"))
     save(st)
     if result == "fail":
         sprint_status(sid, "test-failed")
     print(f"{s['short']}: tests {result} on {s['tests'][-1]['sha']}")
+    if result == "pass":
+        wave_check(st, s.get("wave"))
     return 0
 
 
@@ -1687,6 +1889,8 @@ def cmd_report(_args):
             f"- tours: `{OUT_REL}/evidence/tours/index.md`" if run_journeys(st) else "- tours: none (no journey touched)"]
            + [f"- [{n['kind']}] {n['text']}" for n in (st.get('walkthrough') or {}).get('notes', [])])
           if walk_needed(st) else ["- not needed (no screen or journey changed)"]), "",
+        "## Lessons during the run", "",
+        *lesson_report_lines(st), "",
         "## Decisions", "",
         "_A record of the planning decisions this work relies on. Provisional ones are final; "
         "nothing to confirm. Change one only by reversing it in the planning tab._", "",
@@ -1710,6 +1914,24 @@ def cmd_report(_args):
     open(path, "w", encoding="utf-8").write(text)
     print(os.path.relpath(path, ROOT))
     return 0
+
+
+def lesson_report_lines(st):
+    lp = lp_of(st)
+    if not lp.get("waveNotes", True):
+        return ["- off (runPolicy.lessons.waveNotes: false)"]
+    rows = in_flight_rows(st)
+    notes = st.get("waves_noted", [])
+    out = [f"- wave notes: {', '.join(f'wave {w}' for w in notes) or 'none'} (`{OUT_REL}/{lp.get('notesDir')}/`)",
+           f"- active how-to lessons (each later brief carried those matching its Owned Scope): {len(rows)}" + ("" if lp.get("draw") else " (no lesson step: handoff schema < 1.11)")]
+    out += [f"  - {b}" for _, b in rows[:10]]
+    rep_txt = read_text(os.path.join(OUT, lp.get("inFlight") or "lessons-in-flight.md"))
+    m = re.search(r"^##\s*Repeats\s*$([\s\S]*?)(?=^##\s|\Z)", rep_txt, re.M | re.I)
+    reps = [ln.strip() for ln in (m.group(1).splitlines() if m else []) if ln.strip().startswith(("-", "*"))]
+    if reps:
+        out.append("- repeated across waves (for the epic retrospective):")
+        out += ["  " + re.sub(r"\s+", " ", re.sub(r"L-[0-9]{3}[,;:]?", "", x)).strip() for x in reps[:10]]
+    return out
 
 
 TODO = "<!-- TODO"
@@ -2064,6 +2286,9 @@ def cmd_merge_fix(args):
                 it.update({"status": "fixed", "sha": fx["sha"]})
     if fx.get("story"):
         sid = find(st, fx["story"])
+        pn = fx.get("pr") or {}
+        add_event(st["stories"][sid], "fix", f"{label}: " + (pn.get("cause") or pn.get("fix") or "no cause in the fixer's notes"),
+                  cause=pn.get("cause", ""), fix=pn.get("fix", ""))
         if st["stories"][sid]["status"] == "test-failed":
             st["stories"][sid]["status"] = "merged"
             st["stories"][sid]["note"] = f"fixed by {fx['branch']}"
@@ -3782,7 +4007,7 @@ def main(argv):
             "pr-set": cmd_pr_set, "pr-replies": cmd_pr_replies, "allow-all": cmd_allow_all,
             "evidence": cmd_evidence, "fix-review": cmd_fix_review, "finish-set": cmd_finish_set,
             "publish": cmd_publish, "pr-draft": cmd_pr_draft, "pr-state": cmd_pr_state, "pr-wait": cmd_pr_wait, "land": cmd_land,
-            "next-step": cmd_next_step, "tour": cmd_tour, "test": cmd_test, "test-env": cmd_test_env, "pr-config": cmd_pr_config, "walkthrough": cmd_walkthrough}
+            "next-step": cmd_next_step, "lessons": cmd_lessons, "tour": cmd_tour, "test": cmd_test, "test-env": cmd_test_env, "pr-config": cmd_pr_config, "walkthrough": cmd_walkthrough}
     if argv[0] not in cmds:
         print(__doc__)
         return 1

@@ -27,14 +27,23 @@ dev-side companion of the `bmad` planning plugin: `bmad` plans and writes
 8. A story that still fails after `fix_attempts`, needs a human decision, or fails review
    twice is **parked** with a short note. The other stories go on and nobody is asked
    mid-run.
-9. **UI evidence.** Every screen a story lists under `UI affected` is screenshotted:
+9. **Lessons while it runs.** When every story of a wave is merged, parked or failed:
+   - the runner writes `<output>/run-notes/wave-<n>.json`: blocking review findings (kept
+     before the next round overwrites the report), conflicts, test failures, fix causes,
+     parked stories, files outside scope;
+   - with handoff 1.11 (`runPolicy.lessons`), a background agent runs `bmad:retrospective`
+     Wave. It writes how-to lessons to `<output>/lessons-in-flight.md`;
+   - every later developer and reviewer brief carries the ones that touch its Owned Scope (at
+     most 10). Repeating one is BLOCKING in review;
+   - lessons never edit a story or the plan; `runner.py lessons` shows them.
+10. **UI evidence.** Every screen a story lists under `UI affected` is screenshotted:
    - before (base branch) and after (integration branch), in each listed state and
      viewport, with the project's own Playwright or Cypress;
    - how each app starts (command, URL / port, login state, viewports) is **detected** from
      the project's configs and shown in the plan for one confirmation;
    - the images go to `<output>/evidence/`, with `index.md` per story;
    - `runner.py evidence set APP start|url|login VALUE` fixes a wrong guess.
-10. At the end:
+11. At the end:
    - the E2E targets once (`testPolicy.e2e`), then the full suite once;
    - a **bug hunt**: an opus **bug-hunter** reads the whole batch for bugs between stories,
      and the chosen findings get a fixer and a review;

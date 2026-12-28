@@ -147,6 +147,13 @@ refactor:
   cochange_min: 5                # commits two files must share to count as coupled (R8)
   legacy: false                  # brownfield protect mode: include the legacy zone (needs a decided CQ)
 
+# Lessons while the dev tool runs (bmad:retrospective Wave → handoff runPolicy.lessons).
+retrospective:
+  wave_lessons: true             # when a wave closes the dev tool writes run-notes/wave-<n>.json and a
+                                 #   background Wave retro writes how-to lessons to lessons-in-flight.md;
+                                 #   later briefs carry those matching their Owned Scope. false = off
+  in_flight_max: 10              # most in-flight lessons one brief carries
+
 # Reports (bmad:report): evidence-based, paste-ready task / epic / wave / PR / release text.
 report:
   format: "markdown"          # markdown (GitHub PR) | jira (Jira wiki markup) | both

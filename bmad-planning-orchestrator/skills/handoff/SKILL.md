@@ -101,7 +101,7 @@ Write to `{outputFolder}/handoff-manifest.json`.
 
 Use the schema from
 `${CLAUDE_PLUGIN_ROOT}/skills/handoff/templates/handoff-manifest.schema.json`
-as the structural contract. Populate `schemaVersion: "1.10"`, `testPolicy` (from `testing:` in `config.yaml` and each wave's `conflict_zone` in `waves.json`; `finalPrRequirements` = `testing.final_pr_requirements` plus "full test suite";
+as the structural contract. Populate `schemaVersion: "1.11"`, `testPolicy` (from `testing:` in `config.yaml` and each wave's `conflict_zone` in `waves.json`; `finalPrRequirements` = `testing.final_pr_requirements` plus "full test suite";
 per wave `ownTests` (stories marked `run_own_tests_at_merge`) and `beforeWave`;
 `finalPrScope`, `nightlyCi`; `e2e` (1.6) from `waves.json` `test_policy.e2e`: `scope`, `when`,
 `fullOn`, `targets`, `noE2eStories`, and per wave `conflictZones[].e2e` when `when` is `per-wave`),
@@ -118,6 +118,9 @@ one policy for every story, never tiered by risk. And `runPolicy` (1.5) from `pa
 `mergeBy: dev-tool`, `integrationBranch` (= `testPolicy.integrationBranch`), `maxParallel`
 (`userConfig.maxParallel`, default 3), `onAskFirst: park-and-continue`, `push: false`.
 `parallel.run: merge-gate` gives `approval: per-wave`, `startWhen: wave-complete`, `mergeBy: human`.
+`runPolicy.lessons` (1.11) from `retrospective:`: `waveNotes` and `draw` = `wave_lessons`
+(default true), `notesDir: run-notes`, `inFlight: lessons-in-flight.md`, `maxLines` = `in_flight_max`
+(default 10). With `wave_lessons: false`, write `{"waveNotes": false, "draw": false}`.
 
 Sort stories by `wave` ascending, then by `id` ascending within each wave.
 
@@ -148,7 +151,7 @@ Print a compact summary:
 
 ```
 Handoff manifest written → bmad-output/handoff-manifest.json
-  schemaVersion : 1.10
+  schemaVersion : 1.11
   test policy   : conflict checks per wave; full suite on <integration branch> -> main
   models        : implement <dev_model>/<dev_effort> (default sonnet/medium) · review <review_model>/<review_effort> (default opus/medium)
   run           : roll — approve once; the dev tool merges reviewed stories into <integration branch> locally and keeps going; you merge only the final PR
@@ -168,8 +171,8 @@ See REFERENCE.md for the full schema narrative and adapter notes.
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `schemaVersion` | string | yes | Semver string; current = `"1.10"` |
-| `runPolicy` | object | no | How the waves run (1.5): `roll` (default) = no human merge between waves, or `merge-gate` |
+| `schemaVersion` | string | yes | Semver string; current = `"1.11"` |
+| `runPolicy` | object | no | How the waves run (1.5): `roll` (default) = no human merge between waves, or `merge-gate`; `lessons` (1.11): wave run notes and in-flight lessons in later briefs |
 | `testPolicy` | object | no | During-epic conflict checks, final-PR full run and its requirements, conflict zones per wave (1.3); `targets` (1.9): where ACs that need an emulator / device / browser build are verified |
 | `modelHint` | string | no | Implementation model for all stories (1.2); default `"sonnet"` |
 | `modelPolicy` | object | no | `implement` / `review` → `{model, effort}` (1.4); default sonnet·medium / opus·medium |
