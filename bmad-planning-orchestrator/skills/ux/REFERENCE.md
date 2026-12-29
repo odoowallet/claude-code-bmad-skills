@@ -164,6 +164,13 @@ come only from tokens, so one token change restyles every screen.
   (wraps every state in `screens/_shell-<name>.html` at `{{content}}`; `{{title}}` = screen
   name), `nav` (marks `data-nav="<nav>"` active in the shell).
 - Real copy and the journeys' sample data (names, amounts, dates), never lorem ipsum.
+- **Simplicity & ease of use**: keep the main path uncluttered with one clear primary action,
+  sensible defaults, and plain language. Keep high-frequency actions visible with the fewest
+  clicks/touches; tuck rare or advanced options behind progressive disclosure.
+- **Flexibility & easy customization**: enforce **system-level** customizability by default
+  (modular kit blocks, shared shells, semantic tokens — no hardcoded styles); add **end-user**
+  customization UI only when the PRD or domain requires it. Binding sources (`match exactly`)
+  stay faithful to the source; log simplification ideas as CQs.
 - Every state the flows reach; Sketch: Default + Empty + Error.
 - No raw `#hex`, `rgb()` or px font sizes in `style` attributes (check warns); widths in px are fine.
 - No JavaScript, no external requests, no images from the web; links are not needed (the board
@@ -310,6 +317,7 @@ binding screen beside its source image. The report lists the shot files read.
 | G7 | Accessibility | `check` has no contrast error; status never by colour alone; touch targets ≥ 44px on touch screens; focus visible on inputs | a contrast error; colour-only status |
 | G8 | Presentation | the board reads in order (overview → flows → screens); names match EXPERIENCE.md and journeys.md; open CQs listed | the board and EXPERIENCE.md disagree on flows or screens |
 | G9 | References used | `ux-research.md` has the sources with roles, 3–5 named references (with a URL or the source id) with take / avoid (unless `help.ux_references: off`), with a current UI the heuristic table, and §6 the shots the author read | no research at all behind a Full board; references with no name or link |
+| G10 | Simplicity & customizability | main flows keep frequent actions directly reachable with one clear primary action, sensible defaults, and progressive disclosure for rare options; screens use modular kit blocks, shared shells, and semantic tokens (no unrequested end-user customization UI). On `binding` screens, G3 takes precedence and simplification ideas are logged as CQs | cluttered default screens, frequent actions buried behind extra clicks, unrequested settings/customization chrome outside FRs, or rigid/hardcoded styles that block token-level theming (except where mandated by a `binding` source under G3) |
 
 Verdict: PASS = no FAIL and at most minor notes; CONCERNS = no FAIL, some majors with a fix;
 FAIL = any FAIL row. CONCERNS the user accepts are recorded with `ux_board.py review --accept

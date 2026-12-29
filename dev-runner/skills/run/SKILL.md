@@ -114,10 +114,25 @@ The person sees only a task's name and its running time, so both must make sense
 
 ## 1. One approval
 
-Show the plan `R init` printed: waves, stories with their dependencies, models
-(implement / review), the test policy, the test commands, and the detected app settings for
-UI evidence (start command, URL, login, viewports, and where each was found). A `?` or a
-wrong value: ask in the same message and record the answer with
+Show the plan `R init` printed: waves, stories with their dependencies, **models
+(implement / review)** from `handoff-manifest.json`, the test policy, the test commands, and
+the detected app settings for UI evidence (start command, URL, login, viewports, and where each
+was found).
+
+**Confirm coding & review models before starting (handoff-first rule):**
+- Explicitly ask the user in this approval message to confirm the **implement** (coding) and
+  **review** models shown from `handoff-manifest.json` (`modelPolicy`), or say if they want to
+  change them.
+- **If the user wants to change either model, do NOT switch models directly or override them
+  silently.** Stop before `R approve`, tell the user to re-run `/bmad:handoff` first to update
+  `modelPolicy` in `handoff-manifest.json` (and `dev-run-prompt.md`), and then run `R init`
+  again so the dev run picks up the new models cleanly.
+- **If the user requests a model change mid-run** (e.g. quota exhaustion), never cut off an
+  in-flight agent: finish or park every running story first so nothing is in flight, re-run
+  `/bmad:handoff` to update `handoff-manifest.json`, and then continue with `/dev-runner:continue`
+  using the new model policy.
+
+A `?` or a wrong value: ask in the same message and record the answer with
 `R evidence set <app> start|url|login "<value>"`. If a test command shows `?`,
 read the project's own task runner (pixi.toml tasks, package.json scripts, Makefile,
 CLAUDE.md) and propose `focused`, `e2e`, `full` commands in the same message. Ask for ONE
