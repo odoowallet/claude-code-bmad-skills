@@ -20,7 +20,7 @@ description: |
   dev-run-prompt.md, the exact text the user pastes into the dev session to run every wave.
   See REFERENCE.md (bundled) for the full manifest schema and adapter notes for
   git-worktree parallel development and autonomous dependency-graph orchestrators.
-allowed-tools: Read, Write, Edit, Bash, Glob, Grep, TodoWrite
+allowed-tools: Read, Write, Edit, Bash, Glob, Grep, TodoWrite, AskUserQuestion
 effort: medium
 ---
 
@@ -94,6 +94,27 @@ If stories do not already carry explicit wave annotations:
 - Stories with empty `dependencies` arrays are wave 1.
 - A story whose every dependency is in wave N or lower is wave N+1.
 - Add the computed `wave` value; leave `parallelSet` null when not annotated.
+
+### 5b. Confirm implement & review models
+
+Before writing the manifest, read the current defaults from `config.yaml`
+(`delivery.dev_model` / `dev_effort`, default `sonnet` / `medium`; `delivery.review_model` /
+`review_effort`, default `opus` / `medium`).
+
+Unless running unattended (`bmad:night`), ask the user with one `AskUserQuestion` card to
+confirm the **implement** (coding) and **review** models for this handoff:
+- **Keep current models (Recommended)** — implement `<dev_model>` · review `<review_model>`
+- **Change implement model** — pick a different coding model (`sonnet`, `opus`, `haiku`; on
+  Antigravity: `flash`, `pro`, `flash_lite`)
+- **Change review model** — pick a different review model (`opus`, `sonnet`; on Antigravity:
+  `pro`, `flash`)
+- **Change both** — pick both implement and review models
+
+If the user changes either model, ask once whether to also save it to `config.yaml` as the
+project default, then write the chosen pair into `modelPolicy` (`implement` and `review`) and
+`modelHint` in `handoff-manifest.json` and `dev-run-prompt.md`. Any later model change before
+or during a dev run must re-run `bmad:handoff` first so `handoff-manifest.json` stays the
+single source of truth before switching models.
 
 ### 6. Write the manifest
 
@@ -220,14 +241,18 @@ The coordinator merges, computes waves, sorts, and writes the manifest.
 
 ## Model policy for the dev side
 
-The manifest carries `modelPolicy`. Tell the user what it means for their dev tool:
-- implementation agents run on sonnet at medium effort;
-- every review, including the re-review of a fix, runs on opus at medium effort;
+The manifest carries `modelPolicy` (confirmed in step 5b). Tell the user what it means for
+their dev tool:
+- implementation agents run on `modelPolicy.implement` (default `sonnet` at `medium` effort);
+- every review, including the re-review of a fix, runs on `modelPolicy.review` (default `opus`
+  at `medium` effort);
 - the policy is the same for every story — a risky story gets a stricter review checklist,
   not a bigger dev model;
+- to change the coding or review model later, re-run `bmad:handoff` first so
+  `handoff-manifest.json` is updated before switching models on the dev side;
 - a **fork** always inherits the main session's model, so implementation should use a named
   dev agent whose frontmatter sets `model` and `effort`, or the main session must itself run
-  on sonnet at medium effort.
+  on `modelPolicy.implement`.
 
 `bmad:preflight --for dev` checks the project's agent files and commands against this.
 
