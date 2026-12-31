@@ -310,6 +310,8 @@ def build_hooks(src, dest, plugin, name_map):
 
 
 def build_rules(dest, plugin, extra):
+    with open(os.path.join(dest, "host.txt"), "w", encoding="utf-8") as f:
+        f.write("antigravity\n")   # read by scripts run from a shell, where no hook sets BMAD_HOST
     with open(os.path.join(HERE, "rules", "common.md"), encoding="utf-8") as f:
         text = f.read()
     text = text.replace("{{PLUGIN}}", plugin).replace(

@@ -325,5 +325,77 @@ class Hosts(Project):
         self.assertEqual(self.hook("antigravity", "Stop", terminationReason="USER_CANCELED", **me)["decision"], "stop")
 
 
+
+class Models(Project):
+    SCRIPT = os.path.join(BMAD, "scripts", "host_models.py")
+
+    def call(self, *a, fake="", host="copilot"):
+        bin_ = os.path.join(self.root, "bin")
+        gh = 'echo "  Logged in to github.com account free-one (keyring)"; echo "  - Active account: true"\n'
+        for name, body in (("copilot", fake), ("agy", fake), ("gh", gh)):
+            os.chmod(put(self.root, "bin/" + name, "#!/bin/sh\n" + body), 0o755)
+        env = dict(os.environ, HOME=self.root, DEV_RUNNER_HOME=self.root + "/.dr", BMAD_HOST=host,
+                   PATH=bin_ + os.pathsep + os.environ["PATH"])
+        return subprocess.run([sys.executable, self.SCRIPT, *a], env=env, cwd=self.root, capture_output=True, text=True)
+
+    def choice(self, host="copilot"):
+        return json.loads(get(self.root + "/.dr/host-models.json"))[host]
+
+    def line(self, role, model, host):
+        code = "import sys; sys.path.insert(0, %r); import runner; print(runner.host_model(%r, {'model': %r, 'effort': 'medium'}))" % (
+            os.path.dirname(RUNNER), role, model)
+        env = dict(os.environ, HOME=self.root, DEV_RUNNER_HOME=self.root + "/.dr", BMAD_HOST=host, CLAUDE_PROJECT_DIR=self.root)
+        r = subprocess.run([sys.executable, "-c", code], env=env, cwd=self.root, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.strip()
+
+    @staticmethod
+    def acp(*models, off=()):
+        rows = [{"modelId": m, "_meta": {"copilotEnablement": "required" if m in off else "enabled", "copilotPriceCategory": "high"}} for m in models]
+        res = dict({"sessionId": "s"}, **({"models": {"availableModels": [{"modelId": "auto"}] + rows}} if rows else {}))
+        return "".join("read x; echo '%s'\n" % json.dumps({"jsonrpc": "2.0", "id": n, "result": r}) for n, r in ((1, {}), (2, res), (3, {})))
+
+    def test_auto_only_account(self):
+        r = self.call("check", fake=self.acp())
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue(self.choice()["auto_only"])
+        self.assertIn("now: free-one", r.stdout)
+        self.assertTrue(self.line("review", "opus", "copilot").startswith("pass NO model"))
+
+    def test_newest_listed_model_wins(self):
+        r = self.call("check", fake=self.acp("claude-sonnet-5.9", "claude-sonnet-5.10", "claude-sonnet-7", "claude-opus-6", "claude-opus-5.6", off=("claude-sonnet-7",)))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual((self.choice()["implement"], self.choice()["review"]), ("claude-sonnet-5.10", "claude-opus-6"))
+        self.assertIn("model claude-opus-6", self.line("review", "opus", "copilot"))
+
+    def test_user_choice_stays_while_listed(self):
+        self.call("check", fake=self.acp("claude-sonnet-6", "claude-opus-6", "gpt-7-sol"))
+        self.assertEqual(self.call("set", "--review", "nope-1").returncode, 2)
+        self.assertEqual(self.call("set", "--review", "gpt-7-sol").returncode, 0)
+        self.call("check", fake=self.acp("claude-sonnet-6", "claude-opus-7", "gpt-7-sol"))
+        self.assertEqual(self.choice()["review"], "gpt-7-sol")
+        self.call("check", fake=self.acp("claude-sonnet-6", "claude-opus-7"))
+        self.assertEqual(self.choice()["review"], "claude-opus-7")
+
+    def test_errors_save_nothing(self):
+        r = self.call("check", fake="exit 1\n")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertFalse(os.path.exists(self.root + "/.dr/host-models.json"))
+
+    def test_antigravity(self):
+        self.assertEqual(self.line("review", "opus", "antigravity"), "Model pro")
+        self.call("check", host="antigravity", fake='echo "gemini-4-neon-high  Neon"; echo "claude-opus-5-5-high x"\n')
+        self.assertEqual((self.choice("antigravity")["implement"], self.choice("antigravity")["review"]), ("flash", "gemini-4-neon-high"))
+        self.assertEqual(self.line("review", "opus", "antigravity"), "Model gemini-4-neon-high; refused: pro")
+        self.assertEqual(self.call("set", "--review", "claude-opus-5-5-high", host="antigravity").returncode, 2)
+        self.call("set", "--review", "pro", host="antigravity")
+        self.assertEqual(self.line("review", "opus", "antigravity"), "Model pro")
+        self.call("set", "--review", "default", host="antigravity")
+        self.assertEqual(self.choice("antigravity")["review"], "gemini-4-neon-high")
+
+    def test_claude_code_is_unchanged(self):
+        self.assertEqual(self.line("review", "opus", "claude"), "model opus, effort medium")
+
+
 if __name__ == "__main__":
     unittest.main()

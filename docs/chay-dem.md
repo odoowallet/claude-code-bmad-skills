@@ -113,13 +113,13 @@ Chọn nhanh:
      finish: pr                 # chạy tới lúc push; push đầu tiên luôn chờ bạn OK (sáng)
    ```
 
-3. Mở **tab mới**, chọn chế độ (**Auto**; Copilot: **Agent**), tab dùng **sonnet / Flash / Sonnet-tier**, gõ `dev-runner:run`.
+3. Mở **tab mới**, chọn chế độ (**Auto**; Copilot: **Agent**), tab dùng **sonnet** (Copilot, Antigravity: model vai code), gõ `dev-runner:run`.
 4. Đọc kế hoạch chạy và trả lời **"ok" một lần**. Kế hoạch có lệnh test, lệnh chạy app để chụp bằng chứng, database test. Mọi câu hỏi phải được trả lời **trước** khi ok, vì đêm không có ai trả lời.
 5. Đợi tới khi story đầu tiên bắt đầu chạy. Không còn hộp hỏi quyền nào hiện ra thì đi ngủ.
 
 ### Trong đêm
 
-- Mỗi story một worktree, developer (sonnet / Flash) code, reviewer (opus / Pro) soát theo AC, phạm vi file và invariant; đạt thì merge vào nhánh tích hợp trên máy, chạy test vùng xung đột.
+- Mỗi story một worktree, developer (sonnet) code, reviewer (opus) soát theo AC, phạm vi file và invariant; đạt thì merge vào nhánh tích hợp trên máy, chạy test vùng xung đột.
 - **Không chờ người:** story cần quyết định (đổi AC, tiền, migration, hợp đồng công khai, secret nghi thật) bị **gác lại**; các story khác vẫn chạy.
 - **Không quay vòng:** review chặn sau 1 vòng sửa thì gác; xung đột / test đỏ được sửa tối đa `fix_attempts` lần; tác vụ nền không được tự chế vòng chờ (`until … sleep`).
 - Hết các story: đồng bộ `main`, E2E và full test một lần, quét secret, soi bug, báo cáo. Rồi tới **push**: dừng ở hộp hỏi quyền. Đây là điểm dừng có chủ đích.
@@ -137,7 +137,7 @@ Chọn nhanh:
 | **Một epic mỗi đêm** | Vừa quota, sáng dễ duyệt, test không giẫm nhau |
 | Xếp hàng việc **có giá trị cao trước** (đêm lập kế hoạch) | Hết giờ hay hết quota giữa chừng thì việc quan trọng đã xong |
 | Hỏi hết câu "chỉ bạn biết" **trước khi ngủ** | Câu hỏi mở là lý do số một khiến việc bị gác |
-| Tab điều phối dùng **sonnet / Flash / Sonnet-tier** | Chỉ agent review mới cần model mạnh. Tab chạy opus tốn gấp nhiều lần |
+| Tab điều phối dùng **sonnet** (Copilot, Antigravity: model vai code) | Chỉ agent review mới cần model mạnh. Tab chạy opus tốn gấp nhiều lần |
 | Giữ `audit.max_rounds` và `fix_attempts` mặc định | Đây là giới hạn chống vòng lặp, không phải giới hạn chất lượng: phần còn lại sáng ra người quyết nhanh hơn AI đoán |
 | `maxParallel` vừa phải (mặc định 3) | Nhiều agent cùng lúc tiêu quota theo đợt; hết quota lúc 2 giờ sáng là mất nửa đêm |
 | Đặt `test_failed` và `test_env` | Không chạy lại full test hàng giờ sau mỗi lần sửa; không đụng database của epic khác |

@@ -30,7 +30,8 @@ To update: `git pull` and run `./install.sh` again.
 
 - **Names.** No `plugin:` namespace here: `/bmad:prd` → `/bmad-prd`,
   `/dev-runner:run` → `/dev-runner-run`, `/bmad-cq-gate:cq-gate` → `/cq-gate`.
-- **Models.** sonnet → `flash`, opus → `pro` (the plan-on-one, review-on-the-stronger split stays).
+- **Models.** sonnet → `flash`, opus → `pro` in the agent files; `bmad handoff` suggests the real
+  models for this account (Gemini 4 Hydrogen to code, Gemini 4 Carbon to review).
 - **Permissions.** Pick the permission preset in the message box (Request Review / Default /
   Auto / Turbo). Auto is the right one for planning and dev runs. The plugins' own hooks
   auto-approve only their safe actions; your own deny / ask rules still win.

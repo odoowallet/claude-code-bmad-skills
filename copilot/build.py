@@ -280,13 +280,13 @@ def build_agents(dest, prefix):
                     tools.append(mapped)
             if tools:
                 lines.append("tools: [" + ", ".join("'%s'" % t for t in tools) + "]")
-        # Keep model omitted so VS Code inherits whatever model the user enabled in Copilot
-        # (different Copilot plans expose different model IDs). Record the intended tier in a note.
+        # Never write `model:` here, not even a fallback list: on an account that can only use Auto,
+        # Copilot CLI 1.0.129 then fails every call of the agent (400 "model is not supported").
         notes = []
         if orig_model in ("opus", "sonnet", "haiku"):
             notes.append(
-                "> **VS Code Copilot:** intended model tier: **%s** (pick a matching tier in VS Code's "
-                "Copilot model picker if you invoke this agent directly)." % orig_model
+                "> **Copilot:** role: **%s**. Runs on the conversation's model unless the caller passes one."
+                % ("review" if orig_model == "opus" else "implement / plan")
             )
         if fm.get("isolation") == "worktree":
             notes.append(
@@ -379,6 +379,8 @@ def build_hooks(src, dest, plugin, name_map):
 
 
 def build_instructions(dest, plugin, extra):
+    with open(os.path.join(dest, "host.txt"), "w", encoding="utf-8") as f:
+        f.write("copilot\n")   # read by scripts run from a shell, where no hook sets BMAD_HOST
     with open(os.path.join(HERE, "rules", "common.md"), encoding="utf-8") as f:
         text = f.read()
     text = text.replace("{{PLUGIN}}", plugin).replace("{{ROOT}}", "$HOME/.copilot/plugins/" + plugin)

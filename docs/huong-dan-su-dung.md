@@ -30,8 +30,8 @@ Plugin chạy được ở bốn nơi, cùng skill và cùng hook:
 |---|---|---|---|
 | Claude Code CLI | lệnh `/plugin …` bên dưới | `/bmad:prd` | sonnet lập kế hoạch, opus soát |
 | Claude Code trên VS Code | `/plugins` → *Manage plugins* | `/bmad:prd` | như trên |
-| Google Antigravity | `git clone --branch antigravity --single-branch https://github.com/odoowallet/claude-code-bmad-skills.git bmad-antigravity` → `./install.sh` | `/bmad-prd` | Flash lập kế hoạch, Pro soát |
-| GitHub Copilot (VS Code) | `settings.json`: `"chat.plugins.enabled": true`, `"chat.plugins.marketplaces": ["odoowallet/claude-code-bmad-skills#copilot"]` → *Chat: Open Customizations* → *Plugins* | `/bmad:prd` | Sonnet-tier lập kế hoạch, Opus-tier soát |
+| Google Antigravity | `git clone --branch antigravity --single-branch https://github.com/odoowallet/claude-code-bmad-skills.git bmad-antigravity` → `./install.sh` | `/bmad-prd` | xem "Chọn model" |
+| GitHub Copilot (VS Code) | `settings.json`: `"chat.plugins.enabled": true`, `"chat.plugins.marketplaces": ["odoowallet/claude-code-bmad-skills#copilot"]` → *Chat: Open Customizations* → *Plugins* | `/bmad:prd` | xem "Chọn model" |
 
 Chỉ trên Antigravity, tên skill dùng dấu gạch ngang (`bmad-prd`) thay cho dấu hai chấm. Gõ `bmad prd` (không có `/`) thì nơi nào cũng hiểu. Các bước dưới đây viết theo Claude Code.
 
@@ -194,6 +194,16 @@ help:
 ---
 
 ### Chọn model (tiết kiệm token mà vẫn giữ chất lượng)
+
+> Phần dưới viết cho Claude Code. **Copilot và Antigravity có danh sách model khác, và khác nhau theo tài khoản.**
+> Ở đó `sonnet` nghĩa là "vai code", `opus` là "vai review". `bmad handoff` dò model tài khoản bạn dùng được,
+> gợi ý rồi lưu cho máy này (`~/.claude/dev-runner/host-models.json`).
+>
+> | Nơi | Code | Review |
+> |---|---|---|
+> | Copilot (gói chọn được model) | Claude Sonnet 5.6, hoặc GPT-6.2 Sol | Claude Opus 5.6, hoặc Gemini 4 Carbon |
+> | Copilot (chỉ có Auto; gói trả phí mà vẫn thấy dòng này thì gõ `/login` trong `copilot` để đổi đúng tài khoản) | Auto | Auto: review không mạnh hơn code, nên xem kỹ test và diff |
+> | Antigravity | Gemini 4 Hydrogen (High) | Gemini 4 Carbon (High) |
 
 - **Chạy phiên bằng sonnet, effort medium** (`/model` → Sonnet). Các skill không khai báo model riêng nên dùng luôn model của phiên. Không đổi model giữa chừng nên không mất cache.
 - **Review / Validate chạy bằng opus**: khi bạn nói "kiểm tra PRD", "validate story 2.3"…, skill giao việc cho subagent `readiness-auditor` (opus, context riêng), rồi trả về PASS / CONCERNS / FAIL. `bmad:readiness-check` cũng chạy bằng opus.
@@ -444,7 +454,7 @@ Tên file: `{epic}.{story}.{slug}.story.md`, ví dụ `2.1.stripe-integration.st
 
 ### Soát lại có giới hạn (không vòng lặp vô tận)
 
-Mọi chế độ **Validate** và cổng kiểm tra đều do agent soát chạy model mạnh (opus / Pro / Opus-tier), nên mỗi lần soát tốn đáng kể. Trước mỗi lần soát, skill chạy `scripts/audit_round.py`, đếm số báo cáo soát đã có trên đĩa cho tài liệu đó trong ngày:
+Mọi chế độ **Validate** và cổng kiểm tra đều do agent soát chạy model vai review (Claude Code: opus), nên mỗi lần soát tốn đáng kể. Trước mỗi lần soát, skill chạy `scripts/audit_round.py`, đếm số báo cáo soát đã có trên đĩa cho tài liệu đó trong ngày:
 
 - Lần 1 soát toàn bộ. Lần 2 và 3 **chỉ soát các mục còn mở** và đoạn vừa sửa, đánh dấu FIXED / OPEN / REPEAT.
 - Tối đa `audit.max_rounds` lần (mặc định **2**, cả ban đêm; chế độ `/bmad:next go`: 1). Đạt PASS thì dừng ngay.

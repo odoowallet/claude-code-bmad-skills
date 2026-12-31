@@ -32,7 +32,7 @@ Cùng một bộ plugin chạy trên bốn nơi. Quy trình giống nhau, chỉ 
 | **Cập nhật** | *Marketplaces* → cập nhật **trước**, rồi *Plugins* → cập nhật từng plugin → mở tab mới | `/plugin marketplace update bmad-method-harness` → `/plugin update <plugin>@bmad-method-harness` | `git pull` → `./install.sh` | cập nhật trong *Plugins* (hoặc `git pull` → `./install.sh` nếu cài bằng clone) |
 | **Tên lệnh** | `/bmad:prd`, `/dev-runner:run` | `/bmad:prd`, `/dev-runner:run` | `/bmad-prd`, `/dev-runner-run` | `/bmad:prd`, `/dev-runner:run` |
 | **Quyền khi chạy dev** | nút chế độ dưới ô chat → **Auto** | `claude --permission-mode auto` hoặc Shift+Tab | preset trong ô nhập → **Auto** | Copilot Chat ở chế độ **Agent**; tự duyệt lệnh terminal bằng `chat.tools.terminal.autoApprove` nếu muốn |
-| **Model** | lập kế hoạch và code: sonnet · mọi review: opus | như bên trái | sonnet → **Flash**, opus → **Pro** (agent tự có model) | chọn trong model picker: Sonnet-tier để lập kế hoạch và code, Opus-tier cho review |
+| **Model** | lập kế hoạch và code: sonnet · mọi review: opus | như bên trái | theo tài khoản: `bmad handoff` dò và gợi ý. Mặc định code **Gemini 4 Hydrogen**, review **Gemini 4 Carbon** | theo tài khoản: `bmad handoff` dò và gợi ý. Mặc định code **Claude Sonnet 5.6**, review **Claude Opus 5.6**; tài khoản chỉ có Auto thì mọi agent chạy bằng Auto |
 | **Khác biệt** | — | — | không có hook PreCompact và cảnh báo context của dev-runner; dev-runner tự tạo worktree cho developer | như Antigravity; custom agent nằm trong `com.github.copilot/agents/` |
 
 Tùy chọn trên mọi nơi: `bmad-cq-gate` (bắt chốt câu hỏi mở trước khi sửa code), `pixi-env` (dự án dùng pixi).
@@ -113,7 +113,7 @@ Câu hỏi chưa rõ thì **không đoán**: `bmad:cq` nêu câu hỏi kèm phư
 | 7 | Chạy dev | Mở tab mới → chọn chế độ **Auto** (Copilot: **Agent**) → **`dev-runner:run`** → đọc kế hoạch → trả lời **"ok" một lần** |
 
 Sau "ok", `dev-runner` tự làm đến hết:
-- mỗi story một worktree, một **developer** (sonnet / Flash); xong thì một **reviewer** (opus / Pro) kiểm tra theo AC, phạm vi file và **từng invariant** của story;
+- mỗi story một worktree, một **developer** (sonnet); xong thì một **reviewer** (opus) kiểm tra theo AC, phạm vi file và **từng invariant** của story;
 - review đạt thì merge vào **nhánh tích hợp** trên máy, rồi chạy test vùng xung đột;
 - trước mỗi merge: **quét secret** trên diff; story nhạy cảm được soát thêm phần bảo mật;
 - **merge xung đột** thì tự gỡ, **test đỏ** thì tự tìm nguyên nhân và sửa, **tối đa `fix_attempts` lần**; quá số lần thì gác lại cho người, các story khác vẫn chạy;
@@ -160,7 +160,7 @@ Trong worktree: chặn nhắc tên công cụ (`mention_bmad: false`) vẫn áp 
 
 ## 5. Kiểm soát chi phí: không có vòng lặp vô tận
 
-Bước tốn nhất là **soát lại** bằng model mạnh (opus / Pro). Mọi vòng lặp đều có giới hạn, và giới hạn được đếm bằng **file trên đĩa**, không dựa vào trí nhớ của AI. Vì vậy nó giống nhau ở cả bốn nơi, kể cả khi cuộc trò chuyện bị nén hay mở lại.
+Bước tốn nhất là **soát lại** bằng model mạnh (opus). Mọi vòng lặp đều có giới hạn, và giới hạn được đếm bằng **file trên đĩa**, không dựa vào trí nhớ của AI. Vì vậy nó giống nhau ở cả bốn nơi, kể cả khi cuộc trò chuyện bị nén hay mở lại.
 
 | Vòng lặp | Giới hạn | Khi chạm giới hạn |
 |---|---|---|
@@ -173,7 +173,7 @@ Bước tốn nhất là **soát lại** bằng model mạnh (opus / Pro). Mọi
 | Cuộc trò chuyện quá dài (Claude Code) | cảnh báo mỗi 50k token | Mở tab mới, `dev-runner:continue`; trạng thái nằm trong file |
 
 Thêm vài thói quen tiết kiệm:
-- **Tab điều phối chạy sonnet / Flash / Sonnet-tier.** Chỉ agent review mới dùng model mạnh. Tab chạy opus tốn gấp nhiều lần cho cùng một lượt chạy.
+- **Tab điều phối chạy sonnet (Copilot, Antigravity: model vai code).** Chỉ agent review mới dùng model mạnh. Tab chạy opus tốn gấp nhiều lần cho cùng một lượt chạy.
 - **Hết một phase lớn thì mở tab mới.** Không mất gì: kế hoạch, quyết định, trạng thái chạy đều nằm trong file.
 - Muốn soát lại từ đầu sau khi đã sửa nhiều: nói rõ *"soát lại từ đầu"*. Đó là lần soát mới (`--fresh`), không phải vòng sửa lặp.
 - Chạy qua đêm cho hiệu quả (một kiểu mỗi đêm, máy không ngủ, chuẩn bị trước): xem [Chạy qua đêm](chay-dem.md).
@@ -208,7 +208,7 @@ Không có tiến trình điều phối chạy ngầm. **Chính tab bạn đang 
 4. **Mọi thứ truy vết được.** Yêu cầu `FR-NNN` → story → code; luật `INV-N` → story → review. Kiểm tra truy vết phải sạch trước `ready-for-dev`.
 5. **Duyệt một lần.** Sau "ok", không ai can thiệp giữa các wave. Việc cần quyết được gác lại chứ không dừng cả lượt.
 6. **Push có kiểm soát.** Chỉ push nhánh tích hợp của lượt chạy sau lần OK duy nhất, không force push, không deploy. Merge PR cuối là việc của người, trừ khi nhóm bật `auto_merge`.
-7. **Model cố định:** lập kế hoạch và code dùng sonnet (Flash / Sonnet-tier), mọi review dùng opus (Pro / Opus-tier). Không đổi model vì story "khó". **Một lượt chạy = một epic**, có database test riêng.
+7. **Model cố định:** lập kế hoạch và code dùng sonnet, mọi review dùng opus (Copilot, Antigravity: theo gợi ý của `bmad handoff`). Không đổi model vì story "khó". **Một lượt chạy = một epic**, có database test riêng.
 8. **Vòng lặp có giới hạn.** Soát lại tối đa `audit.max_rounds` lần, sửa tự động tối đa `fix_attempts` lần; quá thì trả về cho người quyết (mục 5).
 9. **Test theo kế hoạch:** sau mỗi merge chỉ chạy test vùng xung đột; E2E bị ảnh hưởng chạy khi hết epic; full test chạy ở PR cuối.
 10. **Sửa lỗi đúng gốc.** Không sửa test cho xanh, không bỏ qua test.
