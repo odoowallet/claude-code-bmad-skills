@@ -1,9 +1,9 @@
 
 **dev-runner specifics.**
 - **Worktrees.** In Claude Code the developer agent gets its own worktree automatically. Here you make it: before invoking `dev-runner:developer` for story `<id>`, run `git worktree add .worktrees/dev-<id> <integration-branch>` from the project root (reuse it when it exists). Start the subagent's prompt with "Your working directory is `<absolute path>`; run every command there and use absolute paths for edits." Remove it with `git worktree remove .worktrees/dev-<id>` after the story is merged or parked. Fixer, resolver and evidence agents get the worktree `runner.py` prepared for them; pass it the same way.
-- **Models.** Keep the orchestrator and developer / fixer / resolver / evidence agents on a Sonnet-tier model, and reviewer / bug-hunter / tour-triage on an Opus-tier model when available.
+- **Models.** The line in brackets under each brief says what to pass for this host and account; follow it exactly.
 - **The one OK.** The push is still behind one explicit approval: VS Code Copilot asks to approve the `git push` terminal command; that prompt is the user's one OK. Never force-push, never deploy. Agents never run `git push` or `gh pr` writes themselves.
 - **allow_all.** When on (`dev_runner.allow_all`), the `PreToolUse` hook answers `allow` for terminal / file tools outside the safety floor; VS Code's own safety confirmations and user deny rules still win. Its machine-wide switch stays `~/.claude/dev-runner.yaml`.
 - The context-size Stop hook of Claude Code does not run here; a long session is no reason to stop a run.
-- **Model names.** A model the host does not have (`sonnet` / `opus` "unavailable") never stops or parks anything: use the strongest available model for reviews and the usual one for coding, or leave the model out so the agent inherits yours. Say it once in the report; do not go back to `bmad:handoff` for it.
+- **Same model for code and review** (account limited to Auto): still review in a fresh agent, and lean on what does not depend on the model: tests, `runner.py` checks, one AC at a time with file:line proof. Say it in the report.
 - **Keep going.** The `Stop` hook sends you back to work while the approved run has something to do. End a turn only while a subagent or background command is working, or at a stop card.

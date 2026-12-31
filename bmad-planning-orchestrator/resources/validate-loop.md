@@ -57,7 +57,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/audit_
 ## Hosts
 
 - Claude Code: the auditor is the `readiness-auditor` subagent (opus).
-- Antigravity / Copilot: the same agent under its host name (`bmad-readiness-auditor`), on the
-  host's strongest model; with no subagent support, run its checklist in a separate pass and
-  write the report to `REPORT` the same way, so the counter still sees it.
+- Antigravity / Copilot: the same agent (Antigravity: `bmad-readiness-auditor`), on the review
+  model saved by `scripts/host_models.py`, or no model when none is saved; with no subagent
+  support, run its checklist in a separate pass and write the report to `REPORT` the same way, so the counter still sees it.
 - The report must keep its `**Verdict:**` line and the name `REPORT` gives: the counter reads both.

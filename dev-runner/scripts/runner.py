@@ -313,6 +313,34 @@ def unplanned_deps(s, stories):
     return out
 
 
+def host():
+    """claude, copilot or antigravity: the builds put host.txt in the plugin; hooks set BMAD_HOST."""
+    try:
+        h = os.environ.get("BMAD_HOST") or open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                                             "host.txt"), encoding="utf-8").read().strip()
+    except OSError:
+        h = ""
+    return h if h in ("copilot", "antigravity") else "claude"
+
+
+def host_model(role, policy):
+    """What to put in the agent call on this host. The manifest names roles by Claude Code model; the other
+    hosts have other lists, per account (bmad's host_models.py saves the choice on this machine)."""
+    h, m = host(), str(policy.get("model") or "")
+    if h == "claude":
+        return f"model {m}, effort {policy.get('effort')}"
+    try:
+        s = json.load(open(os.path.join(os.environ.get("DEV_RUNNER_HOME") or os.path.expanduser("~/.claude/dev-runner"),
+                                        "host-models.json"), encoding="utf-8")).get(h) or {}
+    except (OSError, ValueError, AttributeError):
+        s = {}
+    pick = s.get(role) or ""
+    if h == "antigravity":
+        tier = {"sonnet": "flash", "opus": "pro", "haiku": "flash_lite"}.get(m, "pro" if role == "review" else "flash")
+        return f"Model {pick or tier}" + (f"; refused: {tier}" if pick and pick != tier else "")
+    return (f"model {pick}; refused: pass no model" if pick else "pass NO model: the agent runs on this conversation's model")
+
+
 def cmd_init(_args):
     if not os.path.isfile(MANIFEST):
         print(f"missing {OUT_REL}/handoff-manifest.json — in the planning session run "
@@ -653,7 +681,8 @@ def cmd_plan(_args):
             deps = ",".join(short(d) for d in s["deps"])
             row.append(f"{s['short']}[{s['status']}]" + (f"(needs {deps})" if deps else "") + (" !" + s["risk"] if s["risk"] in ("critical", "high") else ""))
         print(f"  Wave {w}: " + "  ".join(row))
-    print(f"Models: implement {im.get('model')}/{im.get('effort')} · review {rv.get('model')}/{rv.get('effort')}")
+    print(f"Models: implement {im.get('model')}/{im.get('effort')} · review {rv.get('model')}/{rv.get('effort')}" if host() == "claude" else
+          f"Models on {host()}: implement → {host_model('implement', im)} · review → {host_model('review', rv)}")
     lp = lp_of(st)
     print("Lessons: " + ("wave notes when a wave closes" + (" → bmad:retrospective Wave in the background → how-to lessons in "
                                                              f"the later briefs (max {lp.get('maxLines')})" if lp.get("draw") else "")
@@ -701,12 +730,12 @@ def cmd_plan(_args):
              else "— ! NO dev_runner.test_env: its tests share the project's test database with any other run "
                   "(another epic, another tab). Propose one with the approval: `runner.py test-env detect`, a database "
                   "named with {run} (one per epic), then `runner.py test-env set …`"))
-    if os.environ.get("BMAD_HOST") == "antigravity":
-        print("Orchestrator: run THIS conversation on Flash — agents keep their own models "
-              "(implement flash, review pro); a Pro orchestrator costs several times more for the same run")
-    elif os.environ.get("BMAD_HOST") == "copilot":
-        print("Orchestrator: run THIS Copilot Chat in Agent mode on a Sonnet-tier model — "
-              "use an Opus-tier model for reviews/audits when available")
+    if host() == "antigravity":
+        print("Orchestrator: run THIS conversation on a mid-size Gemini model (Hydrogen or Neon): on a Claude model the agents "
+              "cannot be given a named Gemini model")
+    elif host() == "copilot":
+        print("Orchestrator: agents given no model run on THIS conversation's model. An account that can only use Auto cannot pick "
+              "a stronger reviewer: say so in the report, do not call it an independent stronger review")
     else:
         print("Orchestrator: run THIS tab on sonnet (model picker) — agents keep their own models "
               "(implement sonnet, review opus); an opus orchestrator costs several times more for the same run")
@@ -892,7 +921,7 @@ def wave_check(st, wave):
     quiet = not any(c[k] for k in ("reviewBlocking", "conflicts", "testFailures", "parked", "outsideScope", "planningIds", "fixes"))
     if lp.get("draw") and not quiet:
         print("Then: draw this wave's lessons in the background, without waiting: spawn subagent_type "
-              "\"general-purpose\", model sonnet, run_in_background true, prompt: \"Use the bmad:retrospective skill, "
+              "\"general-purpose\"" + (", model sonnet" if host() == "claude" else "") + ", run_in_background true, prompt: \"Use the bmad:retrospective skill, "
               f"intent Wave, on {relp}. Write only what that intent writes. Reply in at most 3 lines.\" "
               "Then go on with the loop.")
     elif lp.get("draw"):
@@ -1044,7 +1073,7 @@ Reply format: branch, commit SHA, files changed, test command + result, anything
   (read them from env / config); fail closed on errors;
 - write the story's Security tests and run them with the focused tests.""")
     emit_brief(s["short"], "developer", text)
-    print(f"(model {im.get('model')}, effort {im.get('effort')})")
+    print(f"({host_model('implement', im)})")
     return 0
 
 
@@ -1089,7 +1118,7 @@ Files outside the Owned Scope: {', '.join(outside) or 'none'}
 Secret scan lines to confirm are not real secrets: {'; '.join(checks) or 'none'}
 {invariant_review(s)}{target_review(st, s)}{lessons_review(st, s)}Reply format: PASS or BLOCKING, then numbered findings `file:line — what — fix`."""
     emit_brief(s["short"], "reviewer", text)
-    print(f"(model {rv.get('model')}, effort {rv.get('effort')})")
+    print(f"({host_model('review', rv)})")
     return 0
 
 
@@ -2286,7 +2315,7 @@ Focus: fix (the root cause named is the real one, the change removes it, a test 
 no test weakened, skipped or deleted).
 Reply format: PASS or BLOCKING, then numbered findings `file:line — what — fix`.""")
     rv = st["models"]["review"]
-    print(f"(model {rv.get('model')}, effort {rv.get('effort')})")
+    print(f"({host_model('review', rv)})")
     return 0
 
 

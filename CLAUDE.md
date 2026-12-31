@@ -133,6 +133,11 @@ bmad-planning-orchestrator/
   `runner.py keep-going`; `runner.py pause` holds it).
 - **One command set.** `/bmad:prd`, `/dev-runner:run` on Claude Code and Copilot; only
   Antigravity (no plugin namespace) uses `/bmad-prd`. `bmad prd` without the slash works on all.
+- **Model names are per host and per account.** `sonnet` / `opus` in the plan are roles (implement / review).
+  `scripts/host_models.py` reads the live list (`copilot --acp`, `agy models`; never hardcode a version, only the
+  preferred lines in `FAMILIES`) and saves the choice in
+  `~/.claude/dev-runner/host-models.json`; `runner.py host_model()` prints what to pass. Never write a model
+  into a Copilot agent file (Auto-only accounts: the agent fails) or a model id into an Antigravity one (skipped).
 - **Night mode is still planning.** `bmad:night` + its hooks must never allow code,
   tests, builds, git writes, `ready-for-dev` (except stories the user pre-approved in the
   charter at Sleep, through the `night_ready.py` gate only), or deciding for the user overnight beyond what

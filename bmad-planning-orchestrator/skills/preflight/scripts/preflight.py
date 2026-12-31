@@ -30,6 +30,7 @@ import sys
 
 ROOT = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
 HOME = os.path.expanduser("~")
+PLUGIN_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 FILES = [("user", os.path.join(HOME, ".claude", "settings.json")),
          ("project", os.path.join(ROOT, ".claude", "settings.json")),
          ("local", os.path.join(ROOT, ".claude", "settings.local.json"))]
@@ -392,7 +393,11 @@ def main_checked(a):
         for r in SAFETY_DENY:
             if r not in deny:
                 warn.append(f"consider a deny rule: {r}")
-        model_policy_check(warn, missing)
+        if os.path.isfile(os.path.join(PLUGIN_DIR, "host.txt")):
+            sys.stdout.flush()
+            subprocess.run([sys.executable, os.path.join(PLUGIN_DIR, "scripts", "host_models.py"), "show"], check=False)
+        else:
+            model_policy_check(warn, missing)
         runner_check(warn)
         stale_rules(allow, warn)
 

@@ -51,8 +51,9 @@ To update: `git pull` and run `./install.sh` again.
   0.55.0 showed them as `/bmad:bmad-prd`; those names are gone.
 - **Custom agents.** Bundled under `com.github.copilot/agents/*.agent.md` with Copilot tool
   aliases (`read`, `search`, `edit`, `execute`, `web`). Model is inherited from your VS Code
-  Copilot picker so it works across Copilot plans; keep planning/coding on a Sonnet-tier
-  model and reviews/audits on an Opus-tier model when available.
+  Copilot picker so it works across Copilot plans; `bmad handoff` checks which
+  models your account can use and saves one for coding and one for reviews. An account limited
+  to Auto runs every agent on Auto.
 - **Permissions.** Switch Copilot Chat to **Agent** mode. Configure terminal auto-approval via
   `chat.tools.terminal.autoApprove` in VS Code settings if desired. The plugins' own hooks
   guard safety boundaries; VS Code's own confirmations and deny rules still win.

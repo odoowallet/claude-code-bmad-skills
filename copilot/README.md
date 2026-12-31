@@ -26,7 +26,7 @@ git push origin copilot                                          # publish (your
 | `skills/<x>/SKILL.md`, `name: x` | unchanged folder and name. Copilot adds the plugin name itself, so the command is `/bmad:<x>`, the same as in Claude Code. |
 | frontmatter `effort`, `allowed-tools`, `context`, `model` | dropped (Copilot `SKILL.md`: `name`, `description`, `argument-hint`, `user-invocable`, `disable-model-invocation`, `license`, `compatibility`) |
 | description > 1024 chars | cut at a sentence / clause boundary |
-| `agents/<x>.md` | `com.github.copilot/agents/<x>.agent.md` (`user-invocable: false`; `model` omitted so Copilot inherits the user's enabled model, with tier noted in body) |
+| `agents/<x>.md` | `com.github.copilot/agents/<x>.agent.md` (`user-invocable: false`; `model` never written: on an Auto-only account it makes every call of the agent fail; `scripts/host_models.py` finds what the account can use) |
 | agents `tools: Read, Grep, Glob, Bash, Edit, Write` | `['read', 'search', 'execute', 'edit']` |
 | `${CLAUDE_PLUGIN_ROOT}` in Markdown | `${CLAUDE_PLUGIN_ROOT:-$HOME/.copilot/plugins/<plugin>}`; the SessionStart note gives the real folder when it differs |
 | `bmad:prd`, `dev-runner:developer` in Markdown | unchanged |
