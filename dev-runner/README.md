@@ -150,8 +150,25 @@ Interrupted? Open a new session and type `/dev-runner:continue`. Merged stories 
 | `/dev-runner:sync [branch]` | merge main, or the branch you name (`develop`, `release/x`), into the integration branch, resolving conflicts |
 | `/dev-runner:pr-fix <number>` | read a PR's open review comments, triage them once, fix the chosen ones, and draft replies (you push and post) |
 | `/dev-runner:bugs` | bug hunt over the batch, then fix the findings you pick |
+| `/dev-runner:ui [S-05 …]` | screens already built, design made or changed later: picture the app, compare with the UX board, fix the differences you pick |
 | `/dev-runner:fix <description>` | reproduce, root-cause and fix one bug you report |
 | `/dev-runner:tour [J-01 …]` | film the journeys on the running app with demo data: video with a caption per step, screenshots, a checklist |
+
+## Does it look like the design?
+
+When the plan has a UX board (`bmad:ux`) or a style document, a story that changes a screen passes a
+picture check before it is merged:
+
+1. the developer's brief names the drawn picture, the size, the state and the style documents;
+2. the developer pictures its own screen, compares, and fixes what is off (3 rounds at most);
+3. an opus **look-reviewer** opens both pictures. `BLOCKING` sends it back once, together with the
+   code review. Still different after that: it merges and the report and the PR list it.
+
+A screen nobody could picture, or a host whose model cannot open images, is reported as *not
+checked*, never as passed. `evidence.look: off` turns the check off.
+
+**The design came later?** Stories not started yet take the new drawing by themselves. For screens
+already built, `/dev-runner:ui` (`--changed` = only what was redrawn since the last comparison).
 
 ## Start it
 

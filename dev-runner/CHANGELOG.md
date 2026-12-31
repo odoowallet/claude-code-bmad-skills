@@ -1,5 +1,17 @@
 # Changelog — dev-runner
 
+## [0.32.0] — 2026-12-31
+
+### Added: screens that look like the design
+- A story with screens gets the UX board's drawings in its brief (picture, size, state, tokens). The
+  developer pictures its own screens and compares before it reports.
+- New agent `look-reviewer` (review model): opens the built and the drawn picture of each screen.
+  `R merge` / `R merge-fix` wait for it (exit 6). A PASS from an agent that opened no picture counts as not
+  verified. `R look <id> skip|later --reason` records an honest way past it; the report and the PR list it.
+- `/dev-runner:ui`: apply a design made or changed after the code. `R ui plan [--changed|--app|--all]`,
+  `R ui review`, `R ui done`, then `R fix <name> --screens …`.
+- `evidence.look: auto | off`. Projects without a UX board or style document are not affected.
+
 ## [0.31.0] — 2026-12-31
 
 ### Added

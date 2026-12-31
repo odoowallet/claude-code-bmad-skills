@@ -30,6 +30,13 @@ plugin (handoff-manifest.json, schema >= 1.5) and keeps the run state in
   runner.py fix NAME [--story ID] [--test T] [--bug TEXT] [--report evidence/tours/<slug>/failure.md]
                                  worktree .worktrees/fix-NAME on branch fix/NAME from the
                                  integration branch, for the fixer agent
+                                 --screens S-05,S-07--empty: a fix of the look, against the UX board's drawings
+  runner.py look ID|fix-NAME [skip|later --reason TEXT]
+                                 the pictures a story / fix owes (built beside drawn). merge and merge-fix
+                                 refuse (exit 6) until dev-runner:look-reviewer passed them; skip = could not
+                                 be pictured, later = still differs: both merge and are listed for the user
+  runner.py ui plan [SCREEN … | --app APP | --changed | --all] | ui review | ui done
+                                 compare the app as it is now with the UX board (/dev-runner:ui); no run needed
   runner.py merge-fix NAME       merge fix/NAME into the integration branch (--no-ff)
   runner.py fix-set NAME STATUS [--note TEXT]
   runner.py bugs                 the range, files and stories the bug hunter reviews
@@ -377,7 +384,7 @@ def cmd_init(_args):
             "journeys": story_journeys(s),
             "verify": story_verify(s),
             "invariants": story_invariants(s),
-            "events": prev.get("events", []),
+            "events": prev.get("events", []), "look": prev.get("look", {}),
         }
         if st["status"] != "merged" and is_merged(st["branch"], integ):
             st["status"] = "merged"
@@ -1073,8 +1080,273 @@ Reply format: branch, commit SHA, files changed, test command + result, anything
 - no secret, token, password or personal data in code, logs, error messages or test fixtures
   (read them from env / config); fail closed on errors;
 - write the story's Security tests and run them with the focused tests.""")
+    s["look"] = {}
+    save(st)
+    text += look_build(st, story_look(s))
     emit_brief(s["short"], "developer", text)
     print(f"({host_model('implement', im)})")
+    return 0
+
+
+# ---------------------------------------------------------------- does it look like the drawing
+def look_mod():
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import look
+    return look
+
+
+LOOK_SEEN = os.path.join(STATE_DIR, "look", "seen.json")   # screen--state -> the drawing it last matched
+
+
+def look_on():
+    return cfg("evidence", "look", "auto").lower() not in ("off", "false")
+
+
+def has_design():
+    """Without a UX board or a style document there is nothing to compare a screen with."""
+    return bool(look_mod().board(OUT)[0] or look_mod().style_files(OUT))
+
+
+def look_dir(name):
+    return os.path.join(STATE_DIR, "look", name)
+
+
+def story_look(s):
+    """The pictures a story owes: its screens paired with the drawings of the UX board."""
+    if not look_on() or not has_design():
+        return []
+    return look_mod().rows(OUT, look_dir(s["short"]), read_text(os.path.join(ROOT, s.get("file", ""))), s.get("ui") or [])
+
+
+def fix_look(name, fx):
+    return look_mod().rows(OUT, look_dir("fix-" + name), ids=fx.get("screens") or []) if look_on() and fx.get("screens") else []
+
+
+def look_apps(st):
+    return "\n".join(f"- app {a['app'] or '.'}: start `{a['start'] or '?'}` · usual URL {a['url'] or '?'} · login "
+                     f"{a['login'] or a['auth_setup'] or 'none'} · browser tool {a['tool'] or 'none in this app'}"
+                     for a in detected_apps(st)) or "- no web app detected: use the project's own way to picture a screen"
+
+
+def look_build(st, rows):
+    """The developer's / fixer's part: what to draw from, and the pictures to take."""
+    if not rows:
+        return ""
+    lm = look_mod()
+    os.makedirs(os.path.dirname(rows[0]["built"]), exist_ok=True)
+    exclude_any(".dev-runner-evidence/")
+    style = lm.style_files(OUT)
+    return ("\n\nLOOK — another agent opens your pictures beside the drawn ones before the merge. Follow \"The look\" in"
+            "\nyour agent instructions. Screens (open `drawn` BEFORE you write the UI, save yours as `built`):\n"
+            + "\n".join(lm.row_line(r) for r in rows)
+            + ("\nStyle (tokens, components, tone): " + ", ".join(style) if style else "")
+            + (f"\nThe drawing's HTML ({os.path.join(OUT, 'ux', 'screens')}/<screen>.html) is for reading sizes and"
+               " structure only: never paste it" if any(r["target"] for r in rows) else "")
+            + "\nApps (other agents run theirs now, so start yours on a FREE port, never the usual one):\n" + look_apps(st)
+            + "\nAdd to the reply format: per screen `built` taken or why not, and what still differs from `drawn`.")
+
+
+def look_brief(name, title, rows, st, part="look"):
+    """Brief for the picture reviewer. An older verdict is removed: it was about other pictures."""
+    lm = look_mod()
+    report = os.path.join(REPORTS, f"{name}-{part}.md")
+    if os.path.isfile(report):
+        os.remove(report)
+    missing = [r for r in rows if not os.path.isfile(r["built"])]
+    emit_brief(name, part, f"""Look review — {title}
+Screens (open both pictures of each):
+{chr(10).join(lm.row_line(r) + ('' if os.path.isfile(r['built']) else '   ! MISSING') for r in rows)}
+Style documents: {', '.join(lm.style_files(OUT)) or 'none'}
+Reply format: line 1 PASS, BLOCKING or NOT-VERIFIED; line 2 `Pictures opened: <n>` (only the ones you really
+saw; 0 when this host cannot show you an image); then numbered findings
+`screen · state — drawn: … — built: … — fix: …`, each marked shared or this screen.""")
+    print(f"(agent dev-runner:look-reviewer, {host_model('review', st['models']['review'])})")
+    return missing
+
+
+def look_ask(st, name, title, rows, who):
+    """The orchestrator's part after a developer / fixer is done. `who` = the `R look` argument."""
+    missing = [r for r in rows if not os.path.isfile(r["built"])]
+    if len(missing) == len(rows):
+        print(f"LOOK — no picture of {title} was taken ({len(rows)} due). SendMessage its developer once: \"take the pictures "
+              f"your brief lists under LOOK\", then repeat this command. Truly not possible: "
+              f"`runner.py look {who} skip --reason \"<why>\"` (reported as not verified)")
+        return
+    look_brief(name, title, rows, st)
+    if missing:
+        print(f"  {len(missing)} of {len(rows)} picture(s) missing: " + ", ".join(os.path.basename(r["built"]) for r in missing[:6]))
+    print("  spawn it in the same message as the code reviewer; either one BLOCKING = ONE fix round with both lists")
+
+
+def look_seen(rows):
+    lm = look_mod()
+    try:
+        seen = json.load(open(LOOK_SEEN, encoding="utf-8"))
+    except (OSError, ValueError):
+        seen = {}
+    for r in rows:
+        if r["target"] and os.path.isfile(r["built"]):
+            seen[f"{r['id']}--{r['state']}"] = lm.fingerprint(r["target"])
+    os.makedirs(os.path.dirname(LOOK_SEEN), exist_ok=True)
+    json.dump(seen, open(LOOK_SEEN, "w", encoding="utf-8"), indent=1)
+
+
+def look_gate(rec, rows, name, who):
+    """(the record to keep, why the merge must wait or '')."""
+    if not rows:
+        return rec, ""
+    if (rec or {}).get("set"):
+        return rec, ""
+    lm = look_mod()
+    text = read_text(os.path.join(REPORTS, f"{name}-look.md"))
+    v = lm.result(text)
+    if not v:
+        return rec, (f"LOOK — not merged: its {len(rows)} screen picture(s) were not reviewed. Run the review brief again and "
+                     f"spawn dev-runner:look-reviewer; not possible: `runner.py look {who} skip --reason \"<why>\"`")
+    found = review_findings(os.path.join(REPORTS, f"{name}-look.md"))
+    if v == "BLOCKING":
+        return rec, ("LOOK — not merged, it does not look like the drawing: " + "; ".join(found[:3])
+                     + ". Send the findings to its developer (one round), then review again. Still off after that round: "
+                       f"`runner.py look {who} later --reason \"<top finding>\"` merges it and lists it for the user")
+    short_by = [r for r in rows if not os.path.isfile(r["built"])]
+    if v == "PASS":
+        look_seen(rows)
+    return {"verdict": v, "screens": len(rows), "missing": len(short_by),
+            "why": "" if v == "PASS" else (found[0] if found else "the reviewer could not see the pictures")}, ""
+
+
+def cmd_look(args):
+    """look ID|fix-NAME [skip|later --reason TEXT]: the pictures due, or an honest way past the check."""
+    st = load()
+    who = args[0]
+    fix = who.startswith("fix-") and slug(who[4:]) in st["fixes"]
+    name = slug(who[4:]) if fix else st["stories"][find(st, who)]["short"]
+    rec = st["fixes"][name] if fix else st["stories"][find(st, who)]
+    rows = fix_look(name, rec) if fix else story_look(rec)
+    if len(args) > 1 and args[1] in ("skip", "later"):
+        why = " ".join(args[args.index("--reason") + 1:]).strip() if "--reason" in args else ""
+        if not why:
+            print("say why: --reason \"…\" (the report and the PR show it)")
+            return 1
+        rec["look"] = {"verdict": "NOT-VERIFIED" if args[1] == "skip" else "DIFFERS", "screens": len(rows), "why": why[:300], "set": True}
+        save(st)
+        print(f"{who}: look {rec['look']['verdict']} ({why[:120]}); it can merge, the report lists it")
+        return 0
+    if not look_on():
+        print("the look check is off (evidence.look)")
+    elif not rows:
+        print(f"{who}: names no screen")
+    for r in rows:
+        print(look_mod().row_line(r) + ("" if os.path.isfile(r["built"]) else "   ! not taken"))
+    return 0
+
+
+def look_lines(st):
+    """([screens compared], [not verified or different]) for the report and the PR."""
+    ok, bad = 0, []
+    items = [(f"{s['short']} {s['title']}", s) for s in st["stories"].values() if s["status"] == "merged"]
+    items += [(f.get("bug") or "fix", f) for f in st.get("fixes", {}).values() if f.get("status") == "merged"]
+    for label, x in items:
+        k = x.get("look") or {}
+        if k.get("verdict") == "PASS":
+            ok += k["screens"] - k.get("missing", 0)
+            if k.get("missing"):
+                bad.append(f"- {label}: {k['missing']} screen picture(s) not taken")
+        elif k.get("verdict") == "DIFFERS":
+            bad.append(f"- {label}: still looks different from the design ({k['why']})")
+        elif k.get("verdict"):
+            bad.append(f"- {label}: look not checked ({k['why']})")
+    return ([f"- {ok} screen picture(s) compared with the design by a reviewer"] if ok else []), bad
+
+
+def cmd_ui(args):
+    """ui plan [SCREEN … | --app APP | --changed | --all], ui review: compare the app AS IT IS NOW with the
+    UX board, for a design made or changed after the screens were built. Works without a dev run."""
+    lm = look_mod()
+    st = load() if os.path.isfile(STATE) else {"stories": {}, "fixes": {}, "models": {"review": {"model": "opus", "effort": "medium"},
+                                                                                       "implement": {"model": "sonnet", "effort": "medium"}}}
+    sub = args[0] if args else "plan"
+    plan_file = os.path.join(look_dir("ui"), "plan.json")
+    if sub == "review":
+        try:
+            rows = json.load(open(plan_file, encoding="utf-8"))["rows"]
+        except (OSError, ValueError, KeyError):
+            print("no plan yet: `runner.py ui plan`")
+            return 1
+        have = [r for r in rows if os.path.isfile(r["built"])]
+        print(f"{len(have)} of {len(rows)} picture(s) taken" + ("" if len(have) == len(rows) else "; without one: "
+              + ", ".join(f"{r['id']}--{r['state']}" for r in rows if r not in have)))
+        for i in range(0, len(have), lm.MAX_ROWS):
+            look_brief(f"ui-{i // lm.MAX_ROWS + 1}", f"the built app, part {i // lm.MAX_ROWS + 1}", have[i:i + lm.MAX_ROWS], st)
+        if have:
+            print("Then: one dev-runner:look-reviewer per brief, all in one message; then `runner.py ui done`.")
+        return 0
+    if sub == "done":
+        try:
+            rows = json.load(open(plan_file, encoding="utf-8"))["rows"]
+        except (OSError, ValueError, KeyError):
+            print("no plan yet: `runner.py ui plan`")
+            return 1
+        have = [r for r in rows if os.path.isfile(r["built"])]
+        for i in range(0, len(have), lm.MAX_ROWS):
+            n = i // lm.MAX_ROWS + 1
+            path = os.path.join(REPORTS, f"ui-{n}-look.md")
+            v = lm.result(read_text(path))
+            if v == "PASS":
+                look_seen(have[i:i + lm.MAX_ROWS])
+            print(f"part {n}: {v or 'no report'} ({len(have[i:i + lm.MAX_ROWS])} picture(s)) — {os.path.relpath(path, ROOT)}")
+            for f in review_findings(path, 12) if v == "BLOCKING" else []:
+                print("  - " + f)
+        return 0
+    if sub != "plan":
+        print("usage: runner.py ui plan [SCREEN … | --app APP | --changed | --all] | ui review | ui done")
+        return 1
+    screens, base = lm.board(OUT)
+    if not screens:
+        print(f"no UX board ({OUT_REL}/ux/board.json): draw the screens first with /bmad:ux")
+        return 1
+    app = args[args.index("--app") + 1] if "--app" in args and args.index("--app") + 1 < len(args) else ""
+    ids = [a for a in args[1:] if not a.startswith("--") and a != app]
+    unknown = [i for i in ids if i.partition("--")[0] not in screens]
+    if unknown:
+        print("not on the UX board: " + ", ".join(unknown))
+        return 1
+    folder = look_dir("ui")
+    if not ids:
+        merged = [s for s in st["stories"].values() if s["status"] == "merged"]
+        if merged and "--all" not in args and not app:
+            ids = sorted({r["id"] for s in merged for r in lm.rows(OUT, folder, read_text(os.path.join(ROOT, s.get("file", ""))),
+                                                                   s.get("ui") or []) if r["id"] in screens})
+        ids = ids or [k for k, s in screens.items() if not app or lm.same_app(s.get("app"), app)]
+    rows = [r for r in lm.rows(OUT, folder, ids=ids) if r["target"]]
+    if "--changed" in args:
+        try:
+            seen = json.load(open(LOOK_SEEN, encoding="utf-8"))
+        except (OSError, ValueError):
+            seen = {}
+        rows = [r for r in rows if seen.get(f"{r['id']}--{r['state']}") != lm.fingerprint(r["target"])]
+    if not rows:
+        print("nothing to compare: " + ("no screen was redrawn since it was last compared" if "--changed" in args else "no drawn picture for these screens"))
+        return 0
+    os.makedirs(folder, exist_ok=True)
+    exclude(os.path.join(OUT_REL, ".local"))
+    exclude_any(".dev-runner-evidence/")
+    for r in rows:              # our own pictures of an earlier audit: a stale one must not pass for a new one
+        if os.path.isfile(r["built"]):
+            os.remove(r["built"])
+    where = ensure_worktree(st) if st.get("worktree") and branch_exists(st["integration"]) else ROOT
+    json.dump({"rows": rows, "dir": where}, open(plan_file, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
+    print(f"UI audit: {len(rows)} screen(s) of the app in {os.path.relpath(where, ROOT)}, {-(-len(rows) // lm.MAX_ROWS)} reviewer(s)")
+    emit_brief("ui", "evidence", f"""Picture the built app — no before side, no tours. Run the app from: {where}
+Follow your agent instructions (steps 1–6, quiet flags, never open a picture), with this list instead of evidence-plan.json.
+Save each picture as `built`, at exactly the size given (viewport only, not the full page). `drawn` is only there
+to tell which state is meant. A route that does not exist yet: skip it and say "not built".
+{chr(10).join(lm.row_line(r) for r in rows)}
+Apps:
+{look_apps(st)}
+Reply format: pictures taken / not built / missing (with reason), the URL really used, anything mocked.""")
+    print(f"(agent dev-runner:evidence, {host_model('implement', st['models']['implement'])})")
+    print("Then: `runner.py ui review`.")
     return 0
 
 
@@ -1120,6 +1392,15 @@ Secret scan lines to confirm are not real secrets: {'; '.join(checks) or 'none'}
 {invariant_review(s)}{target_review(st, s)}{lessons_review(st, s)}Reply format: PASS or BLOCKING, then numbered findings `file:line — what — fix`."""
     emit_brief(s["short"], "reviewer", text)
     print(f"({host_model('review', rv)})")
+    if kind == "resolve" or not look_on() or (s.get("look") or {}).get("set"):
+        return 0
+    rows = story_look(s)
+    if rows:
+        look_ask(st, s["short"], f"story {s['short']} — {s['title']}", rows, s["short"])
+    elif has_design() and look_mod().ui_changed(changed):
+        s["look"] = {"verdict": "NOT-VERIFIED", "screens": 0, "why": "screen files changed but the story names no screen"}
+        save(st)
+        print("LOOK — screen files changed but the story names no screen: no picture check, the report says so")
     return 0
 
 
@@ -1205,6 +1486,11 @@ def cmd_merge(args):
               + ". Send the story's developer back (SendMessage) to write these in plain words, commit, then merge again. "
               "A false positive: `runner.py merge " + s["short"] + " --skip-ids`")
         return 5
+    s["look"], why = look_gate(s.get("look") or {}, story_look(s), s["short"], s["short"])
+    save(st)
+    if why:
+        print(why)
+        return 6
     d = ensure_worktree(st)
     why = merge_blocked(d)
     if why:
@@ -2004,6 +2290,8 @@ def cmd_report(_args):
                               + (", ".join(st['security']['deps'].get('tools') or []) or "none — reviewed by hand, not scanned for CVEs")
                               if st.get("security", {}).get("deps") else "_fill in from the final check_"),
         "- security review of the batch: _fill in from the bug hunt's security pass_", "",
+        *(["## Look", "", *look_lines(st)[0], *look_lines(st)[1],
+           *(["- compare or fix them later: `/dev-runner:ui`"] if look_lines(st)[1] else []), ""] if any(look_lines(st)) else []),
         "## UI evidence", "",
         (f"- {st['evidence'].get('shots', 0) - st['evidence'].get('missing', 0)} of {st['evidence'].get('shots', 0)} screenshot(s): "
          f"`{OUT_REL}/evidence/index.md`" if st.get("evidence", {}).get("shots") else "- none captured (no UI affected screens, or evidence.ui off)"), "",
@@ -2130,6 +2418,9 @@ def cmd_pr_draft(args):
     out += ["## Tests", "", *([merge_test_line(st)] if merge_test_line(st) else []), *tl, *ran, ""]
     if unverified:
         out += ["## Not verified", "", "These acceptance criteria were not tested by this run:", "", *unverified, ""]
+    seen, unseen = look_lines(st)
+    if seen or unseen:
+        out += ["## Look", "", *seen, *unseen, ""]
     sec = st.get("security", {})
     fin_scan = (sec.get("secrets") or {}).get("final")
     deps = sec.get("deps") or {}
@@ -2333,11 +2624,25 @@ def cmd_fix(args):
     fx.update({"branch": "fix/" + name, "dir": os.path.relpath(d, ROOT), "status": "fixing", "into": base,
                "pr": opt("--pr") or fx.get("pr", ""), "item": opt("--item") or fx.get("item", ""),
                "story": opt("--story") or fx.get("story", ""), "test": opt("--test") or fx.get("test", ""),
-               "bug": opt("--bug") or fx.get("bug", ""), "report": opt("--report") or fx.get("report", ""),
+               "bug": opt("--bug") or fx.get("bug", ""), "report": opt("--report") or fx.get("report", ""), "look": {},
+               "screens": [x for x in re.split(r"[,\s]+", opt("--screens")) if x] or fx.get("screens", []),
                "attempts": fx.get("attempts", 0) + 1,
                "note": fx.get("note", ""), "sha": fx.get("sha", "")})
+    known = look_mod().board(OUT)[0] if fx["screens"] else {}
+    unknown = [x for x in fx["screens"] if x.partition("--")[0] not in known]
+    if unknown:
+        print("not on the UX board: " + ", ".join(unknown))
+        return 1
     st["fixes"][name] = fx
     save(st)
+    steps = f"""1. Reproduce it first{(' (' + st['commands']['focused'] + ')') if st['commands'].get('focused') else ''}: a failing test, or a new test that fails for this bug.
+2. Find the root cause; fix the code, never weaken or skip the test.
+3. Re-run the reproducing test and the tests around the change. Commit on {fx['branch']}. Never push."""
+    if fx["screens"]:
+        steps = f"""1. Picture each screen under LOOK as it is now and open it beside the drawing: that is your reproduction.
+2. Fix the look where it comes from: a token or shared component before a page, the project's own components
+   before new ones. Behaviour, data, routes and permissions stay as they are.
+3. Picture again and compare; run the tests around the change. Commit on {fx['branch']}. Never push."""
     what = (f"failing test: {fx['test']}" if fx["test"] else "") + (f"; bug: {fx['bug']}" if fx["bug"] else "")
     sfile = st["stories"][find(st, fx["story"])]["file"] if fx["story"] else ""
     emit_brief(f"fix-{name}", "fixer", f"""Fixer brief — {name}
@@ -2345,11 +2650,9 @@ Work only in: {fx['dir']}  (branch {fx['branch']}, cut from {base})
 Problem: {what or 'see the request'}
 {('Story behind it: ' + sfile) if sfile else ''}
 {('Failure report (read it first): ' + fx['report'] + ' — the step, the failed requests, console errors, matching server log lines, the Need it points to and the trace; reproduce from it instead of guessing.') if fx.get('report') else ''}
-1. Reproduce it first{(' (' + st['commands']['focused'] + ')') if st['commands'].get('focused') else ''}: a failing test, or a new test that fails for this bug.
-2. Find the root cause; fix the code, never weaken or skip the test.
-3. Re-run the reproducing test and the tests around the change. Commit on {fx['branch']}. Never push.
+{steps}
 Reply format: root cause, files changed, tests and result, anything unsure — or NEEDS-DECISION.
-{PR_NOTES_FIX}
+{PR_NOTES_FIX}{look_build(st, fix_look(name, fx))}
 Then: `runner.py fix-review {name}` and the reviewer → PASS: `runner.py merge-fix {name}`.""")
     return 0
 
@@ -2363,14 +2666,20 @@ def cmd_fix_review(args):
         return 1
     base = fx.get("into") or st["integration"]
     what = fx.get("test") or fx.get("bug") or name
+    focus = ("a change of look only: no behaviour, data, route or permission changed, a shared component not broken\n"
+             "for its other users, no test weakened, skipped or deleted" if fx.get("screens") else
+             "fix (the root cause named is the real one, the change removes it, a test covers it,\n"
+             "no test weakened, skipped or deleted)")
     emit_brief(f"fix-{name}", "reviewer", f"""Review fix {name}
 Branch: {fx['branch']} — diff: `git diff {base}...{fx['branch']}`
 Problem it fixes: {what}
-Focus: fix (the root cause named is the real one, the change removes it, a test covers it,
-no test weakened, skipped or deleted).
+Focus: {focus}.
 Reply format: PASS or BLOCKING, then numbered findings `file:line — what — fix`.""")
     rv = st["models"]["review"]
     print(f"({host_model('review', rv)})")
+    rows = fix_look(name, fx)
+    if rows and not (fx.get("look") or {}).get("set"):
+        look_ask(st, f"fix-{name}", f"fix {name}", rows, f"fix-{name}")
     return 0
 
 
@@ -2390,6 +2699,11 @@ def cmd_merge_fix(args):
               + ". Send the fixer back to write these in plain words, then merge again "
               "(false positive: `runner.py merge-fix " + name + " --skip-ids`)")
         return 5
+    fx["look"], why = look_gate(fx.get("look") or {}, fix_look(name, fx), f"fix-{name}", f"fix-{name}")
+    save(st)
+    if why:
+        print(why)
+        return 6
     why = merge_blocked(d)
     if why:
         print(f"not merged (fix {name}): {why}")
@@ -4244,13 +4558,13 @@ def main(argv):
             "fix": cmd_fix, "merge-fix": cmd_merge_fix, "fix-set": cmd_fix_set, "bugs": cmd_bugs,
             "cleanup": cmd_cleanup, "secrets": cmd_secrets, "deps": cmd_deps, "pr": cmd_pr,
             "pr-set": cmd_pr_set, "pr-replies": cmd_pr_replies, "allow-all": cmd_allow_all,
-            "evidence": cmd_evidence, "fix-review": cmd_fix_review, "finish-set": cmd_finish_set,
+            "evidence": cmd_evidence, "look": cmd_look, "ui": cmd_ui, "fix-review": cmd_fix_review, "finish-set": cmd_finish_set,
             "publish": cmd_publish, "pr-draft": cmd_pr_draft, "pr-state": cmd_pr_state, "pr-wait": cmd_pr_wait, "land": cmd_land,
             "next-step": cmd_next_step, "lessons": cmd_lessons, "tour": cmd_tour, "test": cmd_test, "test-env": cmd_test_env, "pr-config": cmd_pr_config, "walkthrough": cmd_walkthrough}
     if argv[0] not in cmds:
         print(__doc__)
         return 1
-    if argv[0] in ("brief", "start", "set", "merge", "scope", "tests", "resolve", "fix", "merge-fix", "fix-set", "secrets", "pr", "pr-replies", "fix-review") and len(argv) < 2:
+    if argv[0] in ("brief", "start", "set", "merge", "scope", "tests", "resolve", "fix", "merge-fix", "fix-set", "secrets", "pr", "pr-replies", "fix-review", "look") and len(argv) < 2:
         print(f"usage: runner.py {argv[0]} ID …")
         return 1
     if argv[0] == "pr-set" and len(argv) < 4:

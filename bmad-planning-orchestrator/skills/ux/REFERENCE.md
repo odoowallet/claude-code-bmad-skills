@@ -54,6 +54,7 @@ FR / D-ID references. Branches hang under the step that triggers them, with a ki
 |---|---|---|---|
 | Figma | Figma tools (ToolSearch "figma"): the named frames (or top-level frames), variables / styles, a screenshot per frame | tokens = Figma variables; screens rebuilt to match the frames; board shows frame next to prototype | learn layout and style; tokens are `[Inference]` proposals |
 | Images / screenshots | Read each image (3–10; ask which screens when there are more); attachments saved to `<output>/design-sources/` | measured values `[Inference]`, screens rebuilt to match | patterns and style only |
+| claude.ai artifact link | the artifact tools (ToolSearch "artifact"; one shared by someone else asks the user first): its HTML and tokens are the source. No such tool on this host → ask the user to save the page into `<output>/design-sources/` | as Figma: real values from its CSS, screens rebuilt to match | patterns and style only |
 | Web page | public pages read-only (WebFetch; `web-fetch` agent for long pages); behind a login → ask for screenshots, never log in | as images | patterns and style only |
 | Current UI | Adopt → `current-ui.md` (+ its screenshots) | default for brownfield: new screens look like the app | when the user wants a redesign |
 | Domain documents | Read (procedures, forms, rules, sample receipts) | the business rules and field order are binding | — |
