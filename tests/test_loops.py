@@ -546,5 +546,124 @@ class FasterTests(Project):
                     self.assertEqual(end, ["fail" if bad else "pass"])
 
 
+class Look(Project):
+    """Built screens are compared with the UX board: who gets the drawing, and what may merge."""
+
+    def setUp(self):
+        super().setUp()
+        put(self.root, self.out + "/config.yaml", 'paths:\n  output_folder: "%s"\nevidence:\n  look: "auto"\n' % self.out)
+        put(self.root, ".gitignore", self.out + "/\n.worktrees/\n.dr/\n")
+        self.git("init", "-q", "-b", "main")
+        self.git("add", ".gitignore")
+        self.git("commit", "-qm", "x")
+        self.git("branch", "integration/next")
+        for b, f in (("story/1.1", "web/cart.tsx"), ("story/1.2", "api/a.go")):
+            self.git("checkout", "-q", "-b", b, "integration/next")
+            put(self.root, f, "x\n")
+            self.git("add", f)
+            self.git("commit", "-qm", "work")
+        self.git("checkout", "-q", "main")
+        put(self.root, self.out + "/ux/board.json", json.dumps({"screens": [
+            {"id": "S-05", "name": "Cart", "app": "pos", "route": "/cart/:id", "viewport": "tablet"},
+            {"id": "S-06", "name": "Staff", "app": "admin", "route": "/staff", "viewport": "1440x900"}]}))
+        for n in ("S-05--default", "S-05--empty", "S-06--default"):
+            put(self.root, self.out + "/ux/shots/%s.png" % n, n)
+        put(self.root, self.out + "/s11.md", "[Source: ux/board.json#S-05 (state empty)]\n")
+        put(self.root, self.out + "/s12.md", "no screen\n")
+        base = {"scope": [], "deps": [], "wave": 1, "status": "review", "sha": "", "note": "", "rounds": 0, "events": []}
+        put(self.root, self.out + "/.local/dev-run/state.json", json.dumps({
+            "project": "p", "integration": "integration/next", "main": "main", "base": "main", "approved": True,
+            "worktree": os.path.join(self.root, ".worktrees", "int"), "fixes": {}, "commands": {}, "testPolicy": {"zones": {}},
+            "models": {"implement": {"model": "sonnet", "effort": "medium"}, "review": {"model": "opus", "effort": "medium"}},
+            "stories": {"1.1.cart": dict(base, short="1.1", title="Cart", file=self.out + "/s11.md", branch="story/1.1",
+                                         ui=[{"app": "apps/pos", "route": "/cart/[id]", "states": ["empty"], "ref": ""}]),
+                        "1.2.api": dict(base, short="1.2", title="Api", file=self.out + "/s12.md", branch="story/1.2", ui=[])}}))
+        self.dir = os.path.join(self.root, self.out, ".local/dev-run")
+
+    def git(self, *a):
+        subprocess.run(["git", "-C", self.root, "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True)
+
+    def r(self, *a):
+        p = self.run_(sys.executable, RUNNER, *a)
+        self.assertNotIn("Traceback", p.stderr)
+        return p.returncode, p.stdout + p.stderr
+
+    def shot(self, name="1.1/S-05--empty"):
+        put(self.dir, "look/%s.png" % name, "built")
+
+    def report(self, text, name="1.1"):
+        put(self.dir, "reports/%s-look.md" % name, text)
+
+    def story_state(self, sid="1.1.cart"):
+        return json.loads(get(self.dir + "/state.json"))["stories"][sid]
+
+    def test_developer_gets_the_drawing(self):
+        self.r("brief", "1.1")
+        b = get(glob.glob(self.dir + "/**/1.1-developer.md", recursive=True)[0])
+        for x in ("LOOK", "ux/shots/S-05--empty.png", "look/1.1/S-05--empty.png", "1024×768", "FREE port"):
+            self.assertIn(x, b)
+        self.assertNotIn("S-06", b)
+        self.r("brief", "1.2")
+        self.assertNotIn("LOOK", get(glob.glob(self.dir + "/**/1.2-developer.md", recursive=True)[0]))
+
+    def test_merge_waits_for_the_look(self):
+        self.assertIn("no picture of story 1.1", self.r("brief", "1.1", "--role", "reviewer")[1])
+        self.shot()
+        self.report("PASS\nPictures opened: 2\n")
+        self.assertIn("dev-runner:look-reviewer", self.r("brief", "1.1", "--role", "reviewer")[1])
+        code, out = self.r("merge", "1.1")                    # the older verdict went with the new brief
+        self.assertEqual((code, "were not reviewed" in out), (6, True), out)
+        self.report("BLOCKING\nPictures opened: 2\n1. Cart · empty — two columns drawn, one built\n")
+        code, out = self.r("merge", "1.1")
+        self.assertEqual((code, "two columns drawn" in out), (6, True), out)
+        self.report("PASS\nPictures opened: 2\n")
+        self.assertEqual(self.r("merge", "1.1")[0], 0)
+        self.assertEqual(self.story_state()["look"]["verdict"], "PASS")
+        self.assertIn("nothing to compare", self.r("ui", "plan", "S-05--empty", "--changed")[1])
+        put(self.root, self.out + "/ux/shots/S-05--empty.png", "redrawn")
+        self.assertIn("1 screen(s)", self.r("ui", "plan", "S-05--empty", "--changed")[1])
+
+    def test_a_pass_without_pictures_is_not_a_pass(self):
+        self.shot()
+        self.report("PASS\nlooks fine from the code\n")
+        self.assertEqual(self.r("merge", "1.1")[0], 0)
+        self.assertEqual(self.story_state()["look"]["verdict"], "NOT-VERIFIED")
+        self.r("report")
+        self.assertIn("look not checked", get(glob.glob(self.dir + "/report-*.md")[0]))
+
+    def test_later_needs_a_reason_and_is_reported(self):
+        self.assertEqual(self.r("look", "1.1", "later")[0], 1)
+        self.assertEqual(self.r("look", "1.1", "later", "--reason", "header too tall")[0], 0)
+        self.assertEqual(self.r("merge", "1.1")[0], 0)
+        self.r("pr-draft")
+        self.assertIn("still looks different from the design (header too tall)", get(self.dir + "/pr-body.md"))
+
+    def test_no_screen_or_check_off_merges_as_before(self):
+        self.assertEqual(self.r("merge", "1.2")[0], 0)
+        put(self.root, self.out + "/config.yaml", 'paths:\n  output_folder: "%s"\nevidence:\n  look: "off"\n' % self.out)
+        self.assertEqual(self.r("merge", "1.1")[0], 0)
+
+    def test_design_applied_later(self):
+        code, out = self.r("ui", "plan")
+        self.assertIn("2 screen(s)", out)
+        self.assertIn("nothing", self.r("ui", "plan", "--app", "nope")[1])
+        self.shot("ui/S-05--default")
+        self.assertIn("1 of 2", self.r("ui", "review")[1])
+        self.report("BLOCKING\nPictures opened: 2\n1. shared — button colour\n", "ui-1")
+        self.assertIn("button colour", self.r("ui", "done")[1])
+        self.assertIn("not on the UX board", self.r("fix", "ui-a", "--screens", "S-99")[1])
+        self.r("fix", "ui-a", "--screens", "S-05", "--bug", "button colour")
+        self.assertIn("LOOK", get(glob.glob(self.dir + "/**/fix-ui-a-fixer.md", recursive=True)[0]))
+        self.assertEqual(self.r("merge-fix", "ui-a")[0], 6)
+        self.shot("fix-ui-a/S-05--default")
+        self.assertIn("look-reviewer", self.r("fix-review", "ui-a")[1])
+        self.report("PASS\nPictures opened: 2\n", "fix-ui-a")
+        self.assertEqual(self.r("merge-fix", "ui-a")[0], 0)
+
+    def test_audit_needs_no_run(self):
+        os.remove(self.dir + "/state.json")
+        self.assertIn("2 screen(s)", self.r("ui", "plan")[1])
+
+
 if __name__ == "__main__":
     unittest.main()

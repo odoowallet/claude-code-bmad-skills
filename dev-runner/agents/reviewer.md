@@ -65,7 +65,8 @@ The brief says which kind of branch you are reviewing:
 
 - First line: `PASS` or `BLOCKING`.
 - BLOCKING: numbered findings, each `file:line — what is wrong — what fixes it`. Only real
-  defects a user or the next story would hit; style and taste are not blocking.
+  defects a user or the next story would hit; style and taste are not blocking (another reviewer
+  judges the look from pictures; never judge it from the code).
 - PASS may add up to 3 non-blocking notes.
 
 ## Reporting: keep the orchestrator's context small

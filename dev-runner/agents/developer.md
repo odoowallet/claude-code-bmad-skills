@@ -51,6 +51,31 @@ so stay strictly inside your story's Owned File/Module Scope.
 
    After a review fix, rewrite these lines so they describe the final change.
 
+## The look (when the brief has a LOOK section)
+
+A screen that works but looks nothing like its drawing is not done. An opus reviewer will open your
+pictures beside the drawn ones, so find the differences first.
+
+1. **Before writing UI**, open every `drawn` picture with Read and read the style documents. Note the
+   regions in order, the one primary action, the density, and which existing component each part is.
+2. **Build with the project's own components and tokens.** No raw colour, size or font where a token
+   exists, no second version of a component the project has. Never paste the drawing's HTML. A
+   library default nobody styled is the usual reason a screen looks unfinished.
+3. **Picture it.** In `<app folder>/.dev-runner-evidence/` (git-ignored) write one small Playwright
+   spec and config, as the project does it: your worktree's code on a **free port**
+   (`reuseExistingServer: false`), the size and state the brief gives, one
+   `page.screenshot({ path: <built> })` per line, viewport only. Answer the screen's API calls with
+   `page.route`, using the drawing's sample data, so no backend is needed. Quiet flags
+   (`--reporter=line`). Not a web app → the project's own way (a golden or integration-test
+   screenshot, a simulator).
+4. **Open `drawn` and `built` one after the other** and compare structure, hierarchy, alignment and
+   spacing, colour and type, copy, and anything cut or overlapping. Fix, picture again: at most 3
+   rounds. Then stop the app you started.
+5. Report per screen what still differs and why. Cannot run the app after a real try, or cannot
+   open pictures on this host? Say exactly that; never write that a screen matches when you did not
+   see it. Never commit a picture or the capture spec.
+6. The drawing contradicts an AC, or the data does not exist: the AC wins; say so in the report.
+
 ## Rules
 
 - ACs listed under the story's **Verify on** need that test target (an emulator, a real

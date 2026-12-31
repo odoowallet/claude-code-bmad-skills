@@ -4,6 +4,12 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method** by the BMAD Code Organization (v6.x up to
 0.48.1; v6.12 with selected v7.2 ideas from 0.49.0); each release notes the upstream line it follows.
 
+## [0.56.2] — 2026-12-31
+
+### Added
+- `config.yaml` template: `evidence.look` (dev-runner 0.32.0). `bmad:ux` Update says how screens that are
+  already built get the new design; a claude.ai artifact link is a design source like a Figma link.
+
 ## [0.56.1] — 2026-12-31
 
 ### Added

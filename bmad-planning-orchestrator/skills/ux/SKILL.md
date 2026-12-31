@@ -59,8 +59,11 @@ All are planning artifacts: the dev tool reads them and never edits or copies th
 - **Adopt**: a UI exists. Inventory it read-only into `current-ui.md` (below). Run it before
   Create whenever a frontend exists.
 - **Create**: the steps below, at Sketch or Full depth.
-- **Update**: change the affected flows, screens or tokens (drawn by `ux-designer`, card 3); re-render, re-shoot, re-review;
-  log the change as a D-ID (`scripts/update-status.sh decision`).
+- **Update** (a new Figma, artifact or image given after the code counts too: read it as a source, ask only
+  "match exactly" or "reference"): change the affected flows, screens or tokens (drawn by `ux-designer`, card 3); re-render, re-shoot, re-review;
+  log the change as a D-ID (`scripts/update-status.sh decision`). Then say what it means for the code:
+  stories not started take the new drawing by themselves; screens already built, look only →
+  `/dev-runner:ui --changed`; new behaviour, screen or data → `/bmad:correct-course`.
 - **Validate**: the review gate (step 10) on the current board and documents.
 - **Expand**: a Sketch with a Go becomes Full (direction, tokens, all states, DESIGN.md).
 
@@ -68,7 +71,7 @@ All are planning artifacts: the dev tool reads them and never edits or copies th
 
 One AskUserQuestion per card, recommended option first, skipped when the answer is clear.
 
-**Card 1: what do you have?** (multi-select) Existing UI in the code · Figma link(s) ·
+**Card 1: what do you have?** (multi-select) Existing UI in the code · Figma / claude.ai artifact link(s) ·
 screenshots / images · web pages · business documents (procedures, forms, rules) · nothing yet.
 Then, per source: **Match exactly** (binding: an approved design or the current UI to keep)
 or **Reference only** (learn the style and patterns, do not copy). How to read each kind:

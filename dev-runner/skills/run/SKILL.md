@@ -180,7 +180,10 @@ Repeat until `R next` prints `[]` and no agent is running:
      - `R brief <id> --role reviewer` writes the reviewer's brief: story file, branch,
        files outside scope, secret lines to confirm, and the security pass when sensitive;
      - spawn `subagent_type: "dev-runner:reviewer"` with the review policy model / effort
-       (default opus / medium), `run_in_background: true`, prompt = its `agent prompt:` line.
+       (default opus / medium), `run_in_background: true`, prompt = its `agent prompt:` line;
+     - a story with screens also prints a **look** brief: spawn `dev-runner:look-reviewer` in the same
+       message. It opens the developer's pictures beside the drawn ones. Both must pass; findings
+       of both go back in one round.
 4. **Reviewer finished:**
    - `PASS` → `R merge <id>`. It merges `--no-ff` into the integration branch in its own
      worktree and prints the tests to run. Run them: `cd` into the integration worktree,
@@ -192,6 +195,8 @@ Repeat until `R next` prints `[]` and no agent is running:
    - Exit 5 `PLANNING IDS` → not merged, nothing parked: SendMessage the listed lines to the
      same developer ("write these in plain words, commit"), then `R merge <id>` again. It
      costs minutes now; at the PR it costs a cleanup agent over the whole epic.
+   - Exit 6 `LOOK` → do what the line says. Only the look still differs after the fix round → never
+     park the story for it: `R look <id> later --reason "…"`, then merge.
    - Exit 4 `SECRET` → the story is parked before merge. Go on; the report lists it for the
      user. A confirmed false positive is merged with `R merge <id> --skip-secrets` only on the
      user's word.

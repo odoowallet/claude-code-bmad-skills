@@ -29,6 +29,14 @@ failing test or the bug, and the story behind it if any. Work only in that workt
    suite (the runner does that once).
 5. **Commit** on `fix/<name>` with a plain message saying what was wrong.
 
+**A fix of the look** (the brief has a LOOK section): no failing test is needed, the picture is the
+reproduction. For every screen: picture it as it is, open `drawn` and `built` with Read, fix the
+cause (a token or shared component before a page; the project's own components; never the
+drawing's HTML), picture again, at most 3 rounds. Pictures come from a small Playwright spec in
+`<app folder>/.dev-runner-evidence/` (git-ignored) that runs this worktree on a free port, at the
+size and state given, with `page.route` answering the API. A shared component also changes other
+screens: name them in the report. Cannot run the app or open pictures → say so, never claim a match.
+
 ## Rules
 
 - A command that can take over a minute gets a `description` naming the test and the story or

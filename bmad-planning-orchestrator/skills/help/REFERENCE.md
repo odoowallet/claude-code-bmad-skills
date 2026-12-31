@@ -118,6 +118,7 @@ what the user has, then hand over to the normal flow (`bmad:help` routes each st
 | Spec-kit / SDD specs, plans, tasks | `bmad:adopt-sdd` | the existing specs brought into one plan, read-only |
 | Running code | `bmad:document-project` → `bmad:setup-map` → `bmad:bpm` → `bmad:ux` Adopt (UI) | the system, its setup order, the flows named, processes and UI as built |
 | Running code that is hard to change, or many stories colliding on the same files | `bmad:document-project` → `bmad:refactor` (Scan → Target; Prep before one epic) | a refactor plan and stories that change no behavior, in parallel-safe waves |
+| Screens already coded, and a new or changed design (Figma, artifact, images) | `/bmad:ux <link>` (Update: redraws the board) → `/dev-runner:ui --changed` (dev tab); new behaviour, or the PR is merged → `/bmad:correct-course` → `/bmad:handoff` → `/dev-runner:run` | the built screens match the board |
 | Running code, and the wish to watch the main flows run | `bmad:document-project` → `bmad:setup-map` → `bmad:journeys` From code → `/dev-runner:tour` (dev tab) | the setup journey and the main flows, filmed step by step with a video |
 
 Then the flow is:
