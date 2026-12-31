@@ -10,9 +10,10 @@
 #
 #   (default path: bmad-output/cq-log.md)
 #   --line   Emit one summary line (used by the SessionStart hook); silent if 0 Open & 0 Provisional
-#   --open   List Open CQs, one per line: CQ-NNN<TAB>title (used by the CQ preflight)
+#   --open   List Open CQs, one per line: CQ-NNN<TAB>title (used by the CQ preflight).
+#            A parked CQ (`- **Parked:** <date> — <reason>`) is left out: it was tried and waits
 #
-# Default output (key=value): OPEN= PROVISIONAL= CONFIRMED= REVERSED=
+# Default output (key=value): OPEN= (parked included) PROVISIONAL= CONFIRMED= REVERSED=
 # Exit codes: 0 ok (also when the file is missing — prints nothing), 2 bad usage
 
 LOG="bmad-output/cq-log.md"
@@ -33,9 +34,13 @@ done
 if [ "$OPEN_LIST" = true ]; then
   awk '
     /<!--/ { c=1 }
+    function out() { if (cid != "" && open && !parked) printf "%s\t%s\n", cid, t; cid=""; open=0; parked=0; seen=0 }
+    !c && /^## / { out() }
     !c && /^## CQ-[0-9]+/ { id=$0; sub(/^## /, "", id); split(id, p, ":"); cid=p[1]; t=id; sub(/^[^:]*:[ \t]*/, "", t) }
-    !c && /^- \*\*Status:\*\*[ \t]*Open/ && cid != "" { printf "%s\t%s\n", cid, t; cid="" }
+    !c && /^- \*\*Status:\*\*/ && !seen { seen=1; open=($0 ~ /^- \*\*Status:\*\*[ \t]*Open/) }
+    !c && /^- \*\*Parked:\*\*[ \t]*[^ \t\r]/ { parked=1 }
     /-->/ { c=0 }
+    END { out() }
   ' "$LOG"
   exit 0
 fi

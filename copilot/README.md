@@ -23,17 +23,25 @@ git push origin copilot                                          # publish (your
 | Claude Code | VS Code GitHub Copilot |
 |---|---|
 | `.claude-plugin/plugin.json` | `plugin.json` (Agent Plugins 1.0 `$schema`, no `userConfig`) + root `.github/plugin/marketplace.json` |
-| `skills/<x>/SKILL.md`, `name: x` | `skills/<prefix><x>/SKILL.md`, `name: <prefix><x>`: `bmad-`, `dev-runner-`, none for `cq-gate` / `pixi-env`. Only `SKILL.md` moves; `REFERENCE.md`, scripts and templates stay in `skills/<x>/` because scripts reach each other through those paths. |
+| `skills/<x>/SKILL.md`, `name: x` | unchanged folder and name. Copilot adds the plugin name itself, so the command is `/bmad:<x>`, the same as in Claude Code. |
 | frontmatter `effort`, `allowed-tools`, `context`, `model` | dropped (Copilot `SKILL.md`: `name`, `description`, `argument-hint`, `user-invocable`, `disable-model-invocation`, `license`, `compatibility`) |
 | description > 1024 chars | cut at a sentence / clause boundary |
-| `agents/<x>.md` | `com.github.copilot/agents/<prefix><x>.agent.md` (`user-invocable: false`; `model` omitted so Copilot inherits the user's enabled model, with tier noted in body) |
+| `agents/<x>.md` | `com.github.copilot/agents/<x>.agent.md` (`user-invocable: false`; `model` omitted so Copilot inherits the user's enabled model, with tier noted in body) |
 | agents `tools: Read, Grep, Glob, Bash, Edit, Write` | `['read', 'search', 'execute', 'edit']` |
 | `${CLAUDE_PLUGIN_ROOT}` in Markdown | `${CLAUDE_PLUGIN_ROOT:-$HOME/.copilot/plugins/<plugin>}`; the SessionStart note gives the real folder when it differs |
-| `bmad:prd`, `dev-runner:developer` in Markdown | `bmad-prd`, `dev-runner-developer` |
+| `bmad:prd`, `dev-runner:developer` in Markdown | unchanged |
 | hooks `SessionStart` / `UserPromptSubmit` / `PreToolUse` / `PostToolUse` / `Stop` | `com.github.copilot/hooks/hooks.json` (`version: 1`) invoking `hooks/copilot/run.sh <Event>` |
 | hook `PreCompact`, hook `PermissionRequest` (night dialog answers), dev-runner `context_watch.py` | dropped (no equivalent) |
 | hook PreToolUse tool names (`run_in_terminal`, `create_file`, `replace_string_in_file`, …) | mapped to Claude Code tool names (`Bash`, `Write`, `Edit`, …) before calling original hook scripts |
 | hook Stop `{"decision":"block"}` | `{"hookSpecificOutput":{"hookEventName":"Stop","decision":"block","reason":...}}` |
+
+**Copilot CLI** loads the same build (`copilot plugin marketplace add ./dist/copilot`, then
+`copilot plugin install bmad@bmad-method-harness-copilot`). The adapter detects it by
+`COPILOT_CLI=1` and answers with top-level fields instead of `hookSpecificOutput`. An edit sent
+as a patch (`*** Begin Patch`) is split per file: any deny / ask wins, and it is auto-allowed
+only when every file is, never for a delete or a move.
+
+Test the adapter: `bash bmad-planning-orchestrator/scripts/py.sh copilot/test_hook_adapter.py`.
 
 Scripts (`.sh`, `.py`) are copied unchanged. The adapter gives them the env they have in
 Claude Code (`CLAUDE_PLUGIN_ROOT`, `CLAUDE_PROJECT_DIR`, cwd = the project) plus

@@ -42,13 +42,13 @@ cd bmad-copilot
 
 `install.sh` copies each plugin to `~/.copilot/plugins/<plugin>/` and prints the
 `chat.plugins.paths` snippet to add to VS Code `settings.json`. Reload VS Code, open Copilot
-Chat in **Agent** mode, and type `/bmad-help`.
+Chat in **Agent** mode, and type `/bmad:help`.
 To update: `git pull` and run `./install.sh` again.
 
 ## Differences from the Claude Code edition
 
-- **Names.** No `plugin:` namespace here: `/bmad:prd` → `/bmad-prd`,
-  `/dev-runner:run` → `/dev-runner-run`, `/bmad-cq-gate:cq-gate` → `/cq-gate`.
+- **Names.** The same as in Claude Code: `/bmad:prd`, `/dev-runner:run`. Builds before bmad
+  0.55.0 showed them as `/bmad:bmad-prd`; those names are gone.
 - **Custom agents.** Bundled under `com.github.copilot/agents/*.agent.md` with Copilot tool
   aliases (`read`, `search`, `edit`, `execute`, `web`). Model is inherited from your VS Code
   Copilot picker so it works across Copilot plans; keep planning/coding on a Sonnet-tier
@@ -61,7 +61,7 @@ To update: `git pull` and run `./install.sh` again.
   Claude Code's `PreCompact` hook and dev-runner's context-size hook have no Copilot
   equivalent and are omitted.
 - **Worktrees.** `dev-runner` creates each developer's worktree itself (`.worktrees/dev-<id>`)
-  before delegating to `dev-runner-developer`.
+  before delegating to `dev-runner:developer`.
 - Every plugin carries `instructions/<plugin>-copilot.instructions.md` (`applyTo: "**"`) so
   Copilot knows how to map Claude Code tool names and UI terms inside the skills.
 - Each plugin uses Python ≥ 3.8 for its hooks (`python3` on PATH, or `BMAD_PYTHON`).

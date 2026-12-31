@@ -47,6 +47,11 @@ Once the plan is approved, **everything is decided**. Run on, without stopping, 
 - After every step read `R next-step`: its first line says `go on` or `stop`. `go on` → do
   that step and read it again. Never write a plan of the remaining steps and wait for an answer;
   the card is the plan.
+- **End your turn only while an agent or background command is working, or at a stop card.** A turn
+  that ends with a status report and nothing running leaves the run dead until someone types
+  "next". A Stop hook (`R keep-going`) sends you back to work then; do what it says.
+- The user asks something mid-run ("how far?", "bao nhiêu %")? Answer in a few lines from `R status`, then go
+  on in the same turn. The user says stop / pause ("dừng lại") → `R pause`, and stop.
 - Do not wait "for a go-ahead" between steps. Waiting is only for background agents and
   `R pr-wait`, and you wake on their notification.
 - Stop ONLY at these points, each one a card or a single question:
@@ -54,8 +59,9 @@ Once the plan is approved, **everything is decided**. Run on, without stopping, 
   2. the walkthrough, when `dev_runner.walkthrough` needs the person's hands;
   3. Claude Code's permission prompt on `R publish --yes` (the one OK to push, see section 1);
   4. the PR is ready and the user merges it (or `auto_merge` merges it);
-  5. the quota ran out or the tab must be handed over (`/dev-runner:continue`; the `handoff`
-     card, only once nothing is in flight: see step 6 of the loop).
+  5. the quota ran out, or (`dev_runner.auto_handoff: true` only) the `handoff` card: see step 6 of
+     the loop.
+  6. `nothing-merged`: no story could be merged; one table of what each parked story needs.
 - One epic = one PR: the integration branch of this handoff goes to its target in one PR. Stories
   are never pushed or opened as PRs of their own.
 
@@ -202,7 +208,7 @@ Repeat until `R next` prints `[]` and no agent is running:
    loop. That agent writes the how-to lessons into `<output>/lessons-in-flight.md`. From then
    on, `R brief` adds the ones that match a story's Owned Scope to its developer and reviewer
    briefs. Never write lessons yourself, and never edit a story because of one.
-6. **Hand-over pending** (`R next` prints `[]` with `hand-over pending`, or the progress line
+6. **Hand-over pending** (only with `dev_runner.auto_handoff: true`; `R next` prints `[]` with `hand-over pending`, or the progress line
    says `hand-over`): this tab's conversation got large. Start no new story. Finish what is in
    flight here (developer → review → merge → tests, and their fixes and resolves), because agents
    belong to this tab and a new tab cannot see them. When nothing is in flight, `R next-step`

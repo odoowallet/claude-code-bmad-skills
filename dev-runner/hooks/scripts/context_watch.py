@@ -5,13 +5,15 @@ Reads the hook JSON on stdin (transcript_path). Counts the text kept since the l
 compaction in that transcript (messages, tool calls and results; ~3.5 characters per
 token) and, in a session that drives a dev run (it called runner.py), prints ONE
 systemMessage when the estimate crosses dev_runner.context_warn (default 150000 tokens of
-messages), then again only every further 50000. The run state is in files, so a new tab +
+messages), then again only every further 50000. By default that is all: Claude Code compacts the
+conversation by itself, the run state is in files, and the run goes on in this tab.
+With dev_runner.auto_handoff: true it hands the run to a fresh tab instead. A new tab +
 /dev-runner:continue loses nothing, but only once nothing is in flight: agents belong to the tab
 that started them and a new tab cannot see them. So, with agents running, it DRAINS the tab: it
 writes <output>/.local/dev-run/handoff.json, `runner.py next` then starts no new story and the
 work in flight finishes here. With nothing in flight it hands the run over itself (a Stop `block`
 that makes the session print the hand-over card and tell the user to open a new tab).
-dev_runner.auto_handoff: false keeps both a plain message. Silent otherwise. Writes only
+Silent otherwise. Writes only
 handoff.json and its own ~/.claude/dev-runner/context-warned.json.
 """
 import json
@@ -151,7 +153,7 @@ def main():
     sid = data.get("session_id", tp)
     step = int((tokens - limit) // 50000)
     k = int(tokens / 1000)
-    auto = (cfg_val("dev_runner", "auto_handoff") or "true").lower() != "false"
+    auto = (cfg_val("dev_runner", "auto_handoff") or "false").lower() == "true"
     busy = in_flight()
     # the hand-over (nothing in flight) and the warning (agents running) are counted apart, so the
     # hand-over still comes when the agents a warning waited for are done
@@ -187,14 +189,13 @@ def main():
                "says to open a new tab (/dev-runner:continue). Do not open it before that: agents belong to this tab "
                "and a new tab cannot see them.")
     elif vi:
-        msg = (f"dev-runner: context của phiên này đã khoảng {k}k token (phần hội thoại). Khi xong lượt đang chạy, "
-               "đợi tới khi thẻ dừng hiện ra hoặc không còn agent chạy, rồi mới mở tab mới và gõ /dev-runner:continue. "
-               "Đừng mở tab mới khi agent còn đang chạy: agent thuộc về tab này, tab mới hiện 0 agents và không thấy chúng. "
-               "Trạng thái nằm trong file nên không mất gì.")
+        msg = (f"dev-runner: context của phiên này đã khoảng {k}k token (phần hội thoại). Không cần làm gì: run vẫn chạy tiếp "
+               "ở tab này và Claude Code tự nén hội thoại. Chỉ khi muốn tiết kiệm quota: đợi không còn agent chạy, mở tab mới "
+               "và gõ /dev-runner:continue.")
     else:
-        msg = (f"dev-runner: this session's conversation is about {k}k tokens. When the current step ends, open a new "
-               "tab and type /dev-runner:continue, but only once the stop card shows or no agent is running: agents belong to this tab "
-               "and a new tab shows 0 agents and cannot see them. The run state is in files, so nothing is lost.")
+        msg = (f"dev-runner: this session's conversation is about {k}k tokens. Nothing to do: the run goes on in this "
+               "tab and Claude Code compacts the conversation by itself. Only to save quota: once no agent is running, open a "
+               "new tab and type /dev-runner:continue.")
     print(json.dumps({"systemMessage": msg}, ensure_ascii=False))
     return 0
 

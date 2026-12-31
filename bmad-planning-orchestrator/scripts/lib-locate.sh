@@ -69,3 +69,19 @@ bmad_locate() {
   done
   return 1
 }
+
+# bmad_out_folder [arg]: print the output folder to read. The arg stands when it is one. Agents
+# also pass the project root, or nothing when the folder is not called bmad-output; reading that
+# as "not initialized" would send the user back to bmad:init, so look for the real one.
+bmad_out_folder() {
+  _a="${1:-bmad-output}"
+  if [ -f "$_a/config.yaml" ] || [ -f "$_a/project-context.md" ]; then
+    printf '%s\n' "$_a"; return 0
+  fi
+  if [ -d "$_a" ]; then
+    if _o=$(_bmad_cfg_in "${_a%/}"); then _o="${_o%/config.yaml}"; printf '%s\n' "${_o#./}"; return 0; fi
+  elif [ "$_a" = "bmad-output" ] && bmad_locate .; then
+    printf '%s\n' "${BMAD_CFG%/config.yaml}"; return 0
+  fi
+  printf '%s\n' "$_a"
+}

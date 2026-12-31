@@ -21,7 +21,9 @@ allowed-tools: Read, Edit, Write, Grep, Glob, AskUserQuestion
      recommended option first, labelled "(Recommended)"). Batch up to 4 CQs per card. Ask
      nothing else: record it as **Provisional**, unless the user says it is final. You write
      the assumption and a concrete review trigger.
-   - Never pick for the user, even if they are away — wait.
+   - Never pick for the user, even if they are away — wait. Exception: the user said to decide
+     for them ("chốt hết", "duyệt hết", "you decide", or `cq.preflight: all`): then take every
+     recommended option at once, record it as `Decided by: user (delegated)`, and go on coding.
    - A decided CQ (Provisional or Confirmed) is final. Never ask to confirm it again.
 3. Record each decision exactly as the `bmad:cq` Decide step does: CQ block + History,
    overview row, `decision-log.md` entry, story `## Clarifications (CQ)` → resolved,

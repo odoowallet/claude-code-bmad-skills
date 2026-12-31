@@ -5,4 +5,6 @@
 - **Waiting.** "Wait for task notifications" = wait for the subagents' messages. Do not poll or sleep.
 - **The one OK.** The push is still behind exactly one approval: Antigravity asks to approve the `git push` command; that prompt is the user's one OK. Never force-push, never deploy. Agents never run `git push` or `gh pr` writes themselves.
 - **allow_all.** When on (`dev_runner.allow_all`), the hook answers `auto_approve` for `run_command`, `edit_file`, `write_file` and `read_file` outside the safety floor; the user's own deny / ask rules still win. Its machine-wide switch stays `~/.claude/dev-runner.yaml`.
-- The context-size Stop hook of Claude Code does not run here; if the conversation gets very long, suggest a new conversation and `/dev-runner-continue`.
+- The context-size Stop hook of Claude Code does not run here; a long conversation is no reason to stop a run.
+- **Model names.** A model the host does not have (`sonnet` / `opus` "unavailable") never stops or parks anything: leave `Model` out, so the agent runs on its own default. Say it once in the report; do not go back to `/bmad-handoff` for it.
+- **Keep going.** The `Stop` hook sends you back to work while the approved run has something to do. End a turn only while a subagent or background command is working, or at a stop card.

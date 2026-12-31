@@ -53,7 +53,7 @@ Chọn nhanh:
      preflight: auto            # câu hỏi mở được AI chốt tạm trước khi đi ngủ
                                 # all = giao hết cho AI chọn, có hồ sơ + opus audit, không gác lại
    audit:
-     max_rounds: 3              # ban đêm tự hạ còn 2
+     max_rounds: 2              # ban đêm không bao giờ quá 2
    ```
 
 2. Gõ: *"chạy qua đêm tới 7 giờ sáng"*. Claude sẽ:
@@ -160,11 +160,11 @@ Chọn nhanh:
 
 | | Claude Code (CLI, VS Code) | Antigravity | GitHub Copilot |
 |---|---|---|---|
-| Lệnh | `/bmad:night`, `/dev-runner:run` | `/bmad-night`, `/dev-runner-run` | `/bmad-night`, `/dev-runner-run` |
-| Giữ phiên chạy tiếp khi định dừng (kế hoạch) | hook Stop | cùng hook, qua adapter | cùng hook, qua adapter |
+| Lệnh | `/bmad:night`, `/dev-runner:run` | `/bmad-night`, `/dev-runner-run` | `/bmad:night`, `/dev-runner:run` (giống Claude Code) |
+| Giữ phiên chạy tiếp khi định dừng (kế hoạch và `dev-runner`) | hook Stop | cùng hook, qua adapter | cùng hook, qua adapter |
 | Sàn an toàn ban đêm | có | có (qua adapter) | có (qua adapter) |
 | Giữ charter qua lúc nén hội thoại | hook PreCompact | không có hook này; charter vẫn là file nên không mất | như Antigravity |
-| Cảnh báo context / tự bàn giao tab dev | có (`auto_handoff`) | không có | không có |
+| Cảnh báo context / tự bàn giao tab dev | có (`auto_handoff`, mặc định tắt) | không có | không có |
 | Worktree cho developer | host tự tạo | dev-runner tự tạo (`.worktrees/dev-<id>`) | dev-runner tự tạo |
 | Windows | Git Bash; PowerShell bị chặn khi đêm đang mở | như bên trái | như bên trái |
 

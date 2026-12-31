@@ -1,5 +1,25 @@
 # Changelog — dev-runner
 
+## [0.28.0] — 2026-12-31
+
+### Fixed: the run stopped between steps until someone typed "next"
+- New Stop hook `R keep-going` on Claude Code, Antigravity and Copilot. In the tab that drives an approved
+  run it sends the agent back to work when stories can start, or when the next step is the run's own and nothing is
+  working. It knows real work from the host (Claude Code `background_tasks`, the Copilot CLI
+  transcript); where the host does not say, stories in flight count as work. It gives up after
+  the same state twice. `dev_runner.keep_going: false` turns it off.
+- `R pause` holds a run at the user's word; `/dev-runner:continue` goes on.
+- `R next-step` no longer sends a run with no merged story to the final tests: it stops with
+  `nothing-merged`.
+
+### Fixed: partial handoffs
+- `R init` parks a story whose dependency is outside the batch and not built yet (`waits for
+  planning: 2.1`) and queues it again once that story is handed off. It used to count as merged.
+
+### Changed
+- `dev_runner.auto_handoff` now defaults to `false`: a long conversation no longer makes the run
+  stop and ask for a new tab. Set `true` for the old behaviour (it saves quota on long runs).
+
 ## [0.27.0] — 2026-12-28
 
 ### Added: lessons while the run goes on (handoff 1.11 `runPolicy.lessons`)

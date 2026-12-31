@@ -70,7 +70,7 @@ brownfield:
 
 # Validate rounds (resources/validate-loop.md, scripts/audit_round.py): the same on every host.
 audit:
-  max_rounds: 3                  # audits of one artifact per day, the first included; re-checks
+  max_rounds: 2                  # audits of one artifact per day, the first included; re-checks
                                  #   look only at the open items. 2 while a night charter is open.
 
 # Story shape (bmad:epics-and-stories).
@@ -271,8 +271,11 @@ dev_runner:
   sync_from: ""               # branch to sync from instead of the final PR's target, e.g. "develop"
   sync_base: before-pr        # when to merge the PR's target (e.g. develop) in: before-pr = before the final tests
                               #   and the PR; after-pr = open the PR first for review, then sync, re-test, update it
-  context_warn: 150000        # tokens of conversation after which a dev-run tab suggests a fresh tab
-                              #   + /dev-runner:continue (0 = never)
+  keep_going: true            # an approved run goes on until its stop card: a Stop hook sends the agent back
+                              #   to work instead of waiting for "next"; false = it may stop between steps
+  context_warn: 150000        # tokens of conversation after which a dev-run tab says so once (0 = never)
+  auto_handoff: false         # true = then hand the run to a fresh tab (you type /dev-runner:continue);
+                              #   saves quota on long runs, but needs you
   post_pr_replies: false      # /dev-runner:pr-fix drafts replies; true = it may post them after your OK
                               #   (every post still asks for permission)
   walkthrough: before-merge   # your hands-on walkthrough of the tours (evidence/tours/): before-merge = the PR

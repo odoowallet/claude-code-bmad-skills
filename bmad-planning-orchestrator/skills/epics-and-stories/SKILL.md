@@ -129,7 +129,8 @@ vs. completion rate. See [REFERENCE.md](REFERENCE.md) for the split heuristics.
 7. **Set status** — `backlog` while drafting; flip to `ready-for-dev` only when every section
    is complete, ACs are testable, scope is declared, the conflict and trace checks are clean, and
    `## Clarifications (CQ)` lists **no Open CQ** (Provisional is fine — cite it). Open CQ →
-   stay `backlog` and route to `bmad:cq` to have the user decide.
+   stay `backlog` and route to `bmad:cq` to have the user decide (all of them in one go). A gate the user
+   accepted (D-ID, `resources/decision-flow.md` §4) does not hold a story back.
 8. **Log + hand off** — append decisions to `decision-log.md`; tell the user which stories are
    `ready-for-dev` and hand off to the external dev tool. Do NOT implement.
 
@@ -206,7 +207,7 @@ in its own context: spawn it with domain `artifact`, the artifact path(s), this 
 `SKILL.md` (and `REFERENCE.md` if it holds the checklist) as the checklist source, and a
 report path `{outputFolder}/audit/validate-<artifact>-<date>.md`. Present its verdict and
 findings; apply fixes only after the user agrees. Do not validate inline on the session
-model. Before each audit run `audit_round.py` and follow `${CLAUDE_PLUGIN_ROOT}/resources/validate-loop.md`: at most `audit.max_rounds` audits (default 3), re-checks only the open items, and only-CONCERNS or a repeated finding goes to the user.
+model. Before each audit run `audit_round.py` and follow `${CLAUDE_PLUGIN_ROOT}/resources/validate-loop.md`: at most `audit.max_rounds` audits (default 2), re-checks only the open items, and only-CONCERNS or a repeated finding goes to the user.
 
 ## Existing projects (brownfield)
 
