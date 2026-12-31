@@ -88,7 +88,8 @@ The person sees only a task's name and its running time, so both must make sense
 - The final E2E and full suite go through `R test e2e` / `R test full`, in the background,
   never as the raw command. It runs one long run at a time on the machine (the others wait
   in line), reuses a pass on the same commit, builds first when `dev_runner.test_build` is
-  set, and keeps the log. `R test status` shows what is running or waiting. Never stop a run
+  set, and keeps the log. `R test status` shows what is running or waiting, and how far:
+  while a test runs, quote its `progress:` line to the user, never just "waiting for the result". Never stop a run
   this session did not start.
 
 ## 0. Before anything

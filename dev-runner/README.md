@@ -226,6 +226,10 @@ can never pass. `R test` names such a stop (`TIME LIMIT, not a failing test`). T
 Both go in through `GOFLAGS`, for `R test full|failed` only; the project's files stay as they are.
 Not on Windows (the package runs whole there).
 
+**How far is it?** `runner.py test status` (and `/dev-runner:status`) prints a `progress:` line for a
+running test: packages or files done, failed so far, what is left, and the tests done inside a
+split package. For a whole suite the total is "about", taken from the last runs.
+
 **Test targets.** Some acceptance criteria need more than the normal tests: an emulator, a
 simulator, a browser build, a real device. Planning lists the project's targets cheapest first
 (`testing.targets`) and gives each such AC the cheapest target that can prove it (the story's
