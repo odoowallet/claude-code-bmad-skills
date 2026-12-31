@@ -4,6 +4,14 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method** by the BMAD Code Organization (v6.x up to
 0.48.1; v6.12 with selected v7.2 ideas from 0.49.0); each release notes the upstream line it follows.
 
+## [0.57.0] — 2026-12-31
+
+### Added: `bmad:ux`, which colours to take
+- A Figma / artifact / image that shows several palettes or versions: the skill asks which one, with the colour
+  codes, and never mixes them. The board and the D-ID keep the pick (`sources[].variant`).
+- New role for a source, **Colours only** (`role: "colors"`): its palette, our layout, type and components. On an
+  existing board only the tokens change; no screen is redrawn.
+
 ## [0.56.2] — 2026-12-31
 
 ### Added

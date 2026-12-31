@@ -52,7 +52,7 @@ RAW_FONT_RE = re.compile(r"font-size\s*:\s*\d", re.I)
 STYLE_ATTR_RE = re.compile(r"""\bstyle\s*=\s*["']([^"']*)["']""", re.I)
 STYLE_TAG_RE = re.compile(r"<style[^>]*>(.*?)</style>", re.I | re.S)
 KINDS_SOURCE = {"figma", "image", "web", "current-ui", "domain", "other"}
-ROLES = {"binding", "reference"}
+ROLES = {"binding", "colors", "reference"}
 STATUSES = {"from-source", "drawn", "missing", "approved"}
 ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 TOKEN_KEY_RE = re.compile(r"^--[a-z0-9-]+$")
@@ -80,7 +80,7 @@ T = {
            "made_by": "Tạo bởi", "blocked": "Chặn", "ok": "Đã có", "user_does": "Người dùng", "system_does": "Hệ thống",
            "branches": "Nhánh", "persona": "Ai làm", "goal": "Mục tiêu", "data": "Dữ liệu mẫu", "done": "Xong khi",
            "screens": "Màn hình", "system": "Hệ thống giao diện", "directions": "Hướng thiết kế", "checks": "Kiểm tra",
-           "sources": "Nguồn thiết kế", "binding": "Làm đúng theo", "reference": "Tham khảo",
+           "sources": "Nguồn thiết kế", "binding": "Làm đúng theo", "colors": "Chỉ lấy màu", "reference": "Tham khảo",
            "from-source": "Theo nguồn", "drawn": "Tự vẽ", "missing": "Còn thiếu", "approved": "Đã duyệt",
            "states": "Trạng thái", "compare": "So với nguồn", "used_in": "Dùng ở", "purpose": "Mục đích",
            "notes": "Ghi chú", "open_q": "Câu hỏi còn mở", "review": "Cổng duyệt", "no_review": "Chưa duyệt",
@@ -98,7 +98,7 @@ T = {
            "made_by": "Made by", "blocked": "Blocked", "ok": "Ready", "user_does": "User", "system_does": "System",
            "branches": "Branches", "persona": "Who", "goal": "Goal", "data": "Sample data", "done": "Done when",
            "screens": "Screens", "system": "Design system", "directions": "Design directions", "checks": "Checks",
-           "sources": "Design sources", "binding": "Match exactly", "reference": "Reference",
+           "sources": "Design sources", "binding": "Match exactly", "colors": "Colours only", "reference": "Reference",
            "from-source": "From source", "drawn": "Drawn", "missing": "Missing", "approved": "Approved",
            "states": "States", "compare": "Compare with source", "used_in": "Used in", "purpose": "Purpose",
            "notes": "Notes", "open_q": "Open questions", "review": "Review gate", "no_review": "Not reviewed",
@@ -329,7 +329,7 @@ def run_checks(board, base):
             seen.add(i)
     for s in board.get("sources", []):
         if s.get("role") not in ROLES:
-            E(f"source {s.get('id')}: role must be binding or reference")
+            E(f"source {s.get('id')}: role must be binding, colors or reference")
         if s.get("kind") not in KINDS_SOURCE:
             W(f"source {s.get('id')}: kind '{s.get('kind')}' is not one of {sorted(KINDS_SOURCE)}")
         img = s.get("image")
@@ -373,6 +373,8 @@ def run_checks(board, base):
                 W(f"screen {sid}: binding source {src['id']} but no source image to compare with")
             elif not (base / img).is_file():
                 W(f"screen {sid}: source image {img} not found")
+        if src.get("id") in sources and sources[src["id"]].get("role") == "colors":
+            E(f"screen {sid}: source {src['id']} gives colours only; it cannot be the source of a screen")
         if st == "from-source" and not src.get("id"):
             E(f"screen {sid}: status from-source but no source id")
         for name, _, body in states[sid]:
@@ -794,7 +796,7 @@ def render(board, base, embed=False, errs=(), warns=()):
         src_cards.append('<div class="b-src"><div class="b-row"><b>%s</b>%s<span class="b-muted">%s</span></div>'
                          '<div class="b-src-title">%s</div>%s%s</div>'
                          % (esc(s.get("id")), badge("r-" + str(s.get("role")), L.get(s.get("role"), s.get("role"))),
-                            esc(s.get("kind")), esc(s.get("title")), takes, link))
+                            esc(s.get("kind")), esc(s.get("title")) + when(s.get("variant"), " · " + esc(s.get("variant"))), takes, link))
     oos_list = when(oos, '<h2>%s</h2><ul class="b-oos">%s</ul>' % (esc(L["out_scope"]), "".join(
         '<li><b>%s</b>%s</li>' % (esc(i), when(w, ' · <span class="b-muted">%s</span>' % esc(w))) for i, w in oos.items())))
     deps_table = when(dep_rows, '<h2>%s</h2><p class="b-muted">%s</p><table class="b-table"><thead><tr><th>%s</th><th>%s</th><th>%s</th><th></th></tr></thead>'
@@ -1016,7 +1018,7 @@ h1{font-size:26px;line-height:1.2;margin:0 0 6px;letter-spacing:-.015em}h2{font-
 .b-eyebrow{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--b-mute)}
 .b-row{display:flex;align-items:center;gap:10px}.b-row.wrap{flex-wrap:wrap}.b-row h1{margin:0}
 .b-badge{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:99px;font-size:12px;font-weight:600;background:#eef0f3;color:#3a414c;white-space:nowrap}
-.s-approved,.v-PASS{background:var(--b-ok-soft);color:var(--b-ok)}.s-from-source,.r-binding{background:var(--b-acc-soft);color:#2443b8}
+.s-approved,.v-PASS{background:var(--b-ok-soft);color:var(--b-ok)}.s-from-source,.r-binding,.r-colors{background:var(--b-acc-soft);color:#2443b8}
 .s-drawn,.r-reference{background:#f2f4f7;color:#3a414c}.s-missing,.v-FAIL{background:var(--b-bad-soft);color:var(--b-bad)}.v-CONCERNS{background:var(--b-warn-soft);color:var(--b-warn)}
 .v-none{background:#f2f4f7;color:var(--b-mute)}.k-setup.b-badge{background:var(--b-setup-soft);color:var(--b-setup)}.k-main.b-badge{background:var(--b-acc-soft);color:#2443b8}
 .kb-error,.kb-offline{background:var(--b-bad-soft);color:var(--b-bad)}.kb-approval{background:var(--b-warn-soft);color:var(--b-warn)}.kb-empty,.kb-loading{background:#f2f4f7;color:#3a414c}.kb-alt{background:var(--b-acc-soft);color:#2443b8}
