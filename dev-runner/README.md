@@ -74,7 +74,8 @@ dev-side companion of the `bmad` planning plugin: `bmad` plans and writes
    each epic its own (`runner.py test-env detect` proposes it).
 
    **Faster after a failure.** `runner.py test failed` re-runs only the packages / tests that
-   failed in the last full run (`dev_runner.test_failed`, a command with `{targets}`); the full
+   failed in the last full run (`dev_runner.test_failed`, a command with `{targets}`). Called again, it
+   runs only what still failed in the re-run (`--all` = the whole first list); the full
    suite runs once more before the PR. Merges refuse planning ids on added lines (plain mode), so
    the story's own developer fixes them in minutes.
 
@@ -172,6 +173,8 @@ dev_runner:
   test_e2e: ""          # e.g. "pixi run e2e"
   test_full: ""         # e.g. "pixi run test"
   test_build: ""        # compile / type check that runs before the full suite, e.g. "go vet ./..."
+  test_go_timeout: ""   # Go stops a package after 10 minutes by default; e.g. "40m" for a big one
+  test_go_split: ""     # a big Go package as several processes, e.g. "cmd/app=4" (see "A big Go package")
   test_env: ""          # isolated test environments, e.g. "TEST_DB=app_{run}_test API_PORT={port:8092} REDIS_DB={lane}"
                         #   {run} = this run's name, {lane} = the slot, {port:N} = N + lane × test_port_step
   test_env_cleanup: ""  # drops this run's own test resources once the PR is merged; must name {run}
@@ -208,6 +211,20 @@ starting when a value would match a running test, or when a port is held by anot
 process. It warns about any other process on a port. A project without `test_env` keeps
 using slot 0 only, one run at a time. Only runs started through `R test` are isolated: the
 tests after each merge use the project's defaults.
+
+**A big Go package.** Go runs the packages side by side, but the tests inside one package one
+after the other (unless they call `t.Parallel()`), and stops a package after 10 minutes. One
+package with most of the tests decides how long the whole suite takes, and past 10 minutes it
+can never pass. `R test` names such a stop (`TIME LIMIT, not a failing test`). Two settings:
+
+- `test_go_timeout: "40m"` gives it room to finish.
+- `test_go_split: "cmd/app=4"` deals its tests out over 4 processes. Every test still runs once.
+  Use it only when the tests can run side by side: each with its own database, no fixed port, no
+  shared file. Go keeps no test cache in such a run, so the other packages run again too; a
+  `R test failed` without a split package keeps the cache.
+
+Both go in through `GOFLAGS`, for `R test full|failed` only; the project's files stay as they are.
+Not on Windows (the package runs whole there).
 
 **Test targets.** Some acceptance criteria need more than the normal tests: an emulator, a
 simulator, a browser build, a real device. Planning lists the project's targets cheapest first

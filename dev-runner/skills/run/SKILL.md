@@ -83,7 +83,8 @@ The person sees only a task's name and its running time, so both must make sense
   another call started: `R test wait --minutes 30` (capped, prints the result).
 - **After a test fix, re-run only what failed**: `R test failed` (it reads the last full / E2E
   log and runs `dev_runner.test_failed` with the failing packages / tests). Minutes, not
-  hours. The full suite runs **once**, after the last fix, before the PR; never after each fix.
+  hours. Called again it runs only what still fails. `TIME LIMIT, not a failing test` in the
+  output → no fixer and no second run: propose the settings it prints. The full suite runs **once**, after the last fix, before the PR; never after each fix.
 - The final E2E and full suite go through `R test e2e` / `R test full`, in the background,
   never as the raw command. It runs one long run at a time on the machine (the others wait
   in line), reuses a pass on the same commit, builds first when `dev_runner.test_build` is
