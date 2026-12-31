@@ -9,6 +9,8 @@ set -u
 
 OUT="${1:-bmad-output}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "$SCRIPT_DIR/../../../scripts/lib-locate.sh"
+OUT="$(bmad_out_folder "$OUT")"
 
 if [ -t 1 ]; then
   GREEN='\033[0;32m'; YELLOW='\033[1;33m'; BLUE='\033[0;34m'; GRAY='\033[0;37m'; NC='\033[0m'
@@ -40,6 +42,9 @@ CQ_OPEN="$(get CQ_OPEN)"
 CQ_PROVISIONAL="$(get CQ_PROVISIONAL)"
 CQ_BLOCKED_COUNT="$(get CQ_BLOCKED_COUNT)"
 CQ_BLOCKED_IDS="$(get CQ_BLOCKED_IDS)"
+CQ_PARKED="$(get CQ_PARKED)"
+CQ_PARKED_STORIES="$(get CQ_PARKED_STORIES)"
+CQ_STALE="$(get CQ_STALE)"
 HAS_THREAT="$(get HAS_THREAT)"
 HAS_CYBERSEC="$(get HAS_CYBERSEC)"
 NIGHT_OPEN="$(get NIGHT_OPEN)"
@@ -55,6 +60,18 @@ WAITING_COUNT="$(get WAITING_COUNT)"
 HOTSPOTS="$(get HOTSPOTS)"
 HOTSPOT_SAVES="$(get HOTSPOT_SAVES)"
 SDD_DRIFT="$(get SDD_DRIFT)"
+READY_NEW="$(get READY_NEW)"
+READY_NEW_IDS="$(get READY_NEW_IDS)"
+READY_HELD="$(get READY_HELD)"
+READY_HELD_IDS="$(get READY_HELD_IDS)"
+DEV_OPEN="$(get DEV_OPEN)"
+READY_WORKED="$(get READY_WORKED)"
+# stories somebody still has to plan (open CQ or unfinished); parked ones wait on purpose
+LEFT=$(( ${STORY_COUNT:-0} - ${READY_COUNT:-0} - ${CQ_PARKED_STORIES:-0} ))
+# Complete stories go to the dev tool now instead of waiting for the last one: at the first handoff,
+# when the dev side has run dry, or when nothing is left to plan.
+SHIP=0
+if [ "${READY_NEW:-0}" -gt 0 ] && { [ "${HAS_RUN_PROMPT:-0}" != "1" ] || [ "${DEV_OPEN:-0}" = "0" ] || [ "$LEFT" -le 0 ]; }; then SHIP=1; fi
 
 # Track flags
 needs_arch=0; needs_epics=0; needs_prd=0
@@ -131,10 +148,12 @@ elif [ "$needs_arch" = "1" ] && [ "${HAS_ARCH:-0}" != "1" ]; then
   if [ "$TRACK" = "enterprise" ]; then
     NOTE="Enterprise: bmad:devops (deployment plan) and bmad:threat-model (security) follow."
   fi
-elif [ "$TRACK" = "enterprise" ] && [ "${HAS_DEVOPS:-0}" != "1" ]; then
+# once a story is ready-for-dev the plan has moved past these two: they become a note (below), so
+# the router does not name the same skipped step forever; readiness-check still judges them
+elif [ "$TRACK" = "enterprise" ] && [ "${HAS_DEVOPS:-0}" != "1" ] && [ "${READY_COUNT:-0}" = "0" ]; then
   SKILL="bmad:devops"
   WHY="No devops-plan.md. Enterprise requires environment and deployment planning before epics and stories."
-elif [ "$TRACK" = "enterprise" ] && [ "${HAS_THREAT:-0}" != "1" ]; then
+elif [ "$TRACK" = "enterprise" ] && [ "${HAS_THREAT:-0}" != "1" ] && [ "${READY_COUNT:-0}" = "0" ]; then
   SKILL="bmad:threat-model"
   WHY="No threat-model.md. Enterprise requires a STRIDE/DREAD threat model before epics and stories, so security work items become stories."
 elif [ "$needs_epics" = "1" ] && [ "${HAS_EPICS:-0}" != "1" ]; then
@@ -146,12 +165,19 @@ elif [ "${HAS_STORIES:-0}" != "1" ]; then
   SKILL="bmad:epics-and-stories"
   WHY="No story files yet. Compile ready-for-dev story context objects."
   NOTE="Story files: {epic}.{story}.{slug}.story.md. Size each 'small enough for one agent session' (~2-8h); split if larger."
+elif [ "$SHIP" = "1" ] && [ "${READY_NEW:-0}" -ge 3 ] && [ "${HAS_PARALLEL_PLAN:-0}" != "1" ]; then
+  SKILL="bmad:parallel-plan"
+  WHY="${READY_NEW} stories are ready-for-dev but there is no parallelization-plan.md. Plan conflict-free waves for them so dev agents run in parallel instead of one by one."
+elif [ "$SHIP" = "1" ]; then
+  SKILL="bmad:handoff"
+  WHY="${READY_NEW} stor(ies) are complete and not handed off yet. Handoff writes handoff-manifest.json and dev-run-prompt.md, and coding can start."
+  NOTE="With the dev-runner plugin, open a new session and type /dev-runner:run (or /dev-runner:continue when a run exists); otherwise paste ${OUT}/dev-run-prompt.md into a new dev session."
 elif [ "${CQ_BLOCKED_COUNT:-0}" -gt 0 ]; then
   SKILL="bmad:cq"
-  WHY="${CQ_BLOCKED_COUNT} story(ies) (${CQ_BLOCKED_IDS}) list Open CQs and cannot become ready-for-dev. Decide them with the user first (bmad:cq shows the options and the AI recommendation)."
+  WHY="${CQ_BLOCKED_COUNT} story(ies) (${CQ_BLOCKED_IDS}) list Open CQs and cannot become ready-for-dev. Decide them in one go (bmad:cq Decide all: one table, the AI recommendation for each, one answer)."
   NOTE="With cq.preflight: auto (default) the AI decides them Provisionally on the best option (asks only on a floor hit; with all it decides those too, recorded and audited); with ask, the user decides each. Provisional unblocks the story."
-elif [ "${STORY_COUNT:-0}" -gt 0 ] && [ "${READY_COUNT:-0}" -lt "${STORY_COUNT:-0}" ]; then
-  remaining=$(( ${STORY_COUNT:-0} - ${READY_COUNT:-0} ))
+elif [ "${STORY_COUNT:-0}" -gt 0 ] && [ $(( ${READY_COUNT:-0} + ${CQ_PARKED_STORIES:-0} )) -lt "${STORY_COUNT:-0}" ]; then
+  remaining=$(( ${STORY_COUNT:-0} - ${READY_COUNT:-0} - ${CQ_PARKED_STORIES:-0} ))
   SKILL="bmad:epics-and-stories"
   WHY="${remaining} of ${STORY_COUNT} stories are not yet ready-for-dev. Finish compiling their context objects."
   NOTE="Delivery is count-based: ${READY_COUNT}/${STORY_COUNT} ready. No velocity/points/burndown."
@@ -163,13 +189,6 @@ elif [ -n "${CONSOLIDATE_DUE:-}" ]; then
   SKILL="bmad:consolidate"
   WHY="Epic(s) ${CONSOLIDATE_DUE} are done and not covered by a consolidation plan. Scan (read-only) for migrations and tests that piled up, and plan their cleanup as a separate batch with a before/after verification contract."
   NOTE="Run it when no feature wave is in flight. Set consolidate.every_epics: 0 in config.yaml to stop this suggestion."
-elif [ "${READY_COUNT:-0}" -ge 3 ] && [ "${HAS_PARALLEL_PLAN:-0}" != "1" ] && [ "${BEYOND_COUNT:-0}" -lt "${READY_COUNT:-0}" ]; then
-  SKILL="bmad:parallel-plan"
-  WHY="${READY_COUNT} stories are ready-for-dev but there is no parallelization-plan.md. Plan conflict-free waves so dev agents run in parallel instead of one by one."
-elif [ "$TODO_COUNT" -gt 0 ] && [ "${HAS_RUN_PROMPT:-0}" != "1" ]; then
-  SKILL="bmad:handoff"
-  WHY="${TODO_COUNT} stor(ies) are ready-for-dev but there is no run prompt yet. Handoff writes handoff-manifest.json and dev-run-prompt.md: the exact text to paste into a new dev session so it runs every wave back to back."
-  NOTE="You do not need to know what to say to the dev tool: with the dev-runner plugin, open a new session and type /dev-runner:run; otherwise paste ${OUT}/dev-run-prompt.md into a new dev session."
 elif [ -n "${REPORT_DUE:-}" ]; then
   SKILL="bmad:report"
   WHY="Story(ies) ${REPORT_DUE} are done but have no report yet. Write the evidence-based task comment (and the PR description when the batch is complete) so the team has exact detail even without a Jira key."
@@ -197,6 +216,31 @@ if [ "${HAS_UI_CODE:-0}" = "1" ] && [ "${HAS_CURRENT_UI:-0}" != "1" ] \
   NOTE="${NOTE:+$NOTE }${UIN}"
 fi
 
+if [ "$TRACK" = "enterprise" ] && [ "${READY_COUNT:-0}" -gt 0 ]; then
+  MISS=""
+  [ "${HAS_DEVOPS:-0}" != "1" ] && MISS="bmad:devops"
+  [ "${HAS_THREAT:-0}" != "1" ] && MISS="${MISS:+$MISS and }bmad:threat-model"
+  [ -n "$MISS" ] && NOTE="${NOTE:+$NOTE }Enterprise still needs ${MISS} before release (stories went ahead without)."
+fi
+if [ "$SHIP" = "1" ] && [ "$LEFT" -gt 0 ]; then
+  NOTE="${NOTE:+$NOTE }The other ${LEFT} stor(ies)${CQ_BLOCKED_IDS:+ (open CQ: ${CQ_BLOCKED_IDS})} can be planned while these are coded."
+elif [ "$SHIP" != "1" ] && [ "${DEV_OPEN:-0}" -gt 0 ] && [ "$LEFT" -gt 0 ]; then
+  NOTE="${NOTE:+$NOTE }${DEV_OPEN} handed-off stor(ies) do not wait for this: code them now in a dev session (/dev-runner:run or /dev-runner:continue)."
+  [ "${READY_NEW:-0}" -gt 0 ] && NOTE="${NOTE} ${READY_NEW} more are marked ready-for-dev; bmad:handoff checks which are not built yet and adds those."
+fi
+if [ "${READY_HELD:-0}" -gt 0 ] 2>/dev/null; then
+  NOTE="${NOTE:+$NOTE }Ready but waiting for a story still being planned or an open CQ: ${READY_HELD_IDS}."
+fi
+if [ "${READY_WORKED:-0}" -gt 0 ] 2>/dev/null; then
+  NOTE="${NOTE:+$NOTE }${READY_WORKED} stor(ies) say ready-for-dev but have ticked tasks: probably built already; set them to done (bmad:sprint-planning Update). They are not handed off again."
+fi
+if [ "${CQ_PARKED_STORIES:-0}" -gt 0 ] 2>/dev/null; then
+  NOTE="${NOTE:+$NOTE }${CQ_PARKED_STORIES} stor(ies) wait on a parked CQ; the rest goes on without them."
+fi
+if [ "${CQ_STALE:-0}" -gt 0 ] 2>/dev/null; then
+  NOTE="${NOTE:+$NOTE }${CQ_STALE} CQ mark(s) are outdated (already decided in cq-log.md): bmad:cq Sync ticks them, nothing to ask."
+fi
+
 echo ""
 echo -e "${BLUE}== Next Step ==${NC}"
 echo -e "${BLUE}Phase:${NC} ${PHASE}    ${BLUE}Track:${NC} ${TRACK}"
@@ -216,7 +260,7 @@ fi
 echo ""
 
 if [ "${CQ_OPEN:-0}" -gt 0 ] || [ "${CQ_PROVISIONAL:-0}" -gt 0 ]; then
-  echo -e "${GRAY}CQs: ${CQ_OPEN:-0} Open, ${CQ_PROVISIONAL:-0} Provisional — Provisional decisions stand; bmad:cq Status lists them.${NC}"
+  echo -e "${GRAY}CQs: ${CQ_OPEN:-0} Open (${CQ_PARKED:-0} parked), ${CQ_PROVISIONAL:-0} Provisional — Provisional decisions stand; bmad:cq Status lists them.${NC}"
   echo ""
 fi
 

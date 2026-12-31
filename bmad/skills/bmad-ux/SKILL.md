@@ -9,15 +9,22 @@ description: "Solutioning UX planning for projects with a UI. Starts from the bu
 
 Planning skill: it produces specifications and review screens, never application code.
 
-**Three rules behind every step**
+**Four rules behind every step**
 1. **Right comes from the business.** Screens follow the business flows in the order people
    work: what must exist first (setup, master data), then the main flows, each with its
    branches. Domain rules decide what a screen shows first.
-2. **Good-looking comes from looking.** Read the design sources, study similar products, pick a
+2. **Simple, easy to use, and easy to customize.** Keep frequent tasks visible with the
+   fewest steps, one clear primary action, and sensible defaults; use progressive disclosure
+   for rare or advanced options rather than hiding frequent actions. Keep customizability at
+   the system level by default (shared shells, modular blocks, semantic tokens); add end-user
+   customization UI only when the PRD or domain calls for it. When a source is binding
+   (`match exactly`), match it and raise simplification ideas as a CQ.
+3. **Good-looking comes from looking.** Read the design sources, study similar products, pick a
    direction with the user, compose screens from a shared kit, then *look* at the screenshots
    and let an opus reviewer judge them. Nobody judges a screen they have not seen.
-3. **The prototype is the visual target.** The dev side builds what it sees. An ugly prototype
-   ships an ugly app, so the board passes the review gate before stories cite it.
+4. **The prototype is the visual target.** The dev side builds what it sees. An ugly or
+   overcomplicated prototype ships an ugly or overcomplicated app, so the board passes the
+   review gate before stories cite it.
 
 ## What it produces
 
@@ -111,10 +118,12 @@ Keep `ux-research.md` ([template](templates/ux-research.template.md)) as the not
    screens and states to draw, the user's feedback and the paths it reads. It first reads 2–3
    screens of the bundled sample (`templates/board-sample/screens/`) to see the level expected.
    One file per screen in `ux/screens/`, composed from the kit ([ux-kit.css](templates/ux-kit.css),
-   REFERENCE.md §6): shared app shells, real copy and the journeys' sample data, every state the
-   flows reach (Sketch: Default + Empty + Error). A screen with a binding source is rebuilt to
-   match it; a missing screen is drawn in the same style. Large boards: one `ux-designer` per
-   app or stage, at most 3 at once, each owning its own screens.
+   REFERENCE.md §6): shared app shells, modular blocks, token-only styling for easy system-level
+   theming and customization (no unrequested end-user settings), minimal steps with progressive
+   disclosure for rare options, real copy and the journeys' sample data, every state the flows
+   reach (Sketch: Default + Empty + Error). A screen with a binding source is rebuilt to match
+   it; a missing screen is drawn in the same style. Large boards: one `ux-designer` per app or
+   stage, at most 3 at once, each owning its own screens.
 9. **Board.** `ux-designer` fills `ux/board.json` (stages → flows → steps + branches → screens,
    sources, directions, open CQs; a slice of a large project lists the rest in `outOfScope`)
    and the short `EXPERIENCE.md` ([template](templates/experience.template.md)), then runs:

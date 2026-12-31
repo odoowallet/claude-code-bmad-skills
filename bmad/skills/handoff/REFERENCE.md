@@ -13,21 +13,21 @@ dependency on any specific runner.
 
 ```json
 {
-  "schemaVersion": "1.5",
+  "schemaVersion": "1.11",
   "generatedAt": "2026-06-19T14:30:00Z",
   "projectName": "my-project",
   "outputFolder": "bmad-output",
   "modelHint": "sonnet",
   "modelPolicy": { "implement": { "model": "sonnet", "effort": "medium" }, "review": { "model": "opus", "effort": "medium" } },
-  "runPolicy": { "mode": "roll", "approval": "once", "startWhen": "deps-merged-into-integration", "mergeBy": "dev-tool", "integrationBranch": "integration/next", "maxParallel": 3, "onAskFirst": "park-and-continue", "push": false },
+  "runPolicy": { "mode": "roll", "approval": "once", "startWhen": "deps-merged-into-integration", "mergeBy": "dev-tool", "integrationBranch": "integration/next", "maxParallel": 3, "onAskFirst": "park-and-continue", "push": false, "lessons": { "waveNotes": true, "draw": true, "notesDir": "run-notes", "inFlight": "lessons-in-flight.md", "maxLines": 10 } },
   "stories": [ ... ]
 }
 ```
 
 | Field | Description |
 |---|---|
-| `schemaVersion` | Semver string. Tools should reject or warn on unknown major versions. Current stable: `"1.10"` (1.1 added the optional `risk` and `decisionIds` story fields; 1.2 added the optional top-level `modelHint`; 1.3 added the optional top-level `testPolicy`; 1.4 added the optional top-level `modelPolicy`; 1.5 added the optional top-level `runPolicy`; 1.6 added the optional `testPolicy.e2e` and `conflictZones[].e2e`; 1.7 added the optional `securityPolicy` and story `security`; 1.8 added the optional `evidencePolicy` and story `uiAffected`; 1.9 added the optional `testPolicy.targets` and story `verifyOn`; 1.10 added the optional story `invariants`). |
-| `runPolicy` | Optional (1.5). From `parallel.run` and `userConfig.maxParallel`. `roll` (default): approve once; the dev tool merges each story whose review passed into `integrationBranch` itself (local, `push: false`) and starts every story whose dependencies are merged there as soon as a slot frees; a story needing a human decision is parked (`onAskFirst: park-and-continue`); the human merges only the final PR. `merge-gate`: stop after each wave until a human merges it. See §3.3. |
+| `schemaVersion` | Semver string. Tools should reject or warn on unknown major versions. Current stable: `"1.11"` (1.1 added the optional `risk` and `decisionIds` story fields; 1.2 added the optional top-level `modelHint`; 1.3 added the optional top-level `testPolicy`; 1.4 added the optional top-level `modelPolicy`; 1.5 added the optional top-level `runPolicy`; 1.6 added the optional `testPolicy.e2e` and `conflictZones[].e2e`; 1.7 added the optional `securityPolicy` and story `security`; 1.8 added the optional `evidencePolicy` and story `uiAffected`; 1.9 added the optional `testPolicy.targets` and story `verifyOn`; 1.10 added the optional story `invariants`; 1.11 added the optional `runPolicy.lessons`). |
+| `runPolicy` | Optional (1.5). From `parallel.run` and `userConfig.maxParallel`. `roll` (default): approve once; the dev tool merges each story whose review passed into `integrationBranch` itself (local, `push: false`) and starts every story whose dependencies are merged there as soon as a slot frees; a story needing a human decision is parked (`onAskFirst: park-and-continue`); the human merges only the final PR. `merge-gate`: stop after each wave until a human merges it. See §3.3. `lessons` (1.11): when a wave closes the dev tool writes `run-notes/wave-<n>.json` and, with `draw`, starts `bmad-retrospective` Wave in the background; the how-to lessons it writes to `lessons-in-flight.md` go into later briefs whose Owned Scope they touch (at most `maxLines`). Lessons never edit a story or the plan. |
 | `generatedAt` | ISO-8601 UTC timestamp of when the manifest was written. |
 | `projectName` | Human-readable project name. Sourced from `project-context.md` or user input. |
 | `testPolicy` | Optional (1.3). `duringEpic: conflict` → after each wave merge, run only tests covering `conflictZones[wave]` (+ contract tests of `sharedSurfaces`); `fullSuite: final-pr` → the full suite and `finalPrRequirements` run once, on `finalPr`. `e2e` (1.6): `scope` affected (only `targets`) / epic (targets plus their folders) / full; `when` end-of-epic (once, after the last wave merged, before the final PR) / per-wave (`conflictZones[].e2e`) / final-pr; `fullOn` final-pr / nightly / never — where the whole E2E suite runs. |

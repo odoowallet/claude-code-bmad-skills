@@ -1,5 +1,49 @@
 # Changelog — dev-runner
 
+## [0.28.0] — 2026-12-31
+
+### Fixed: the run stopped between steps until someone typed "next"
+- New Stop hook `R keep-going` on Claude Code, Antigravity and Copilot. In the tab that drives an approved
+  run it sends the agent back to work when stories can start, or when the next step is the run's own and nothing is
+  working. It knows real work from the host (Claude Code `background_tasks`, the Copilot CLI
+  transcript); where the host does not say, stories in flight count as work. It gives up after
+  the same state twice. `dev_runner.keep_going: false` turns it off.
+- `R pause` holds a run at the user's word; `/dev-runner-continue` goes on.
+- `R next-step` no longer sends a run with no merged story to the final tests: it stops with
+  `nothing-merged`.
+
+### Fixed: partial handoffs
+- `R init` parks a story whose dependency is outside the batch and not built yet (`waits for
+  planning: 2.1`) and queues it again once that story is handed off. It used to count as merged.
+
+### Changed
+- `dev_runner.auto_handoff` now defaults to `false`: a long conversation no longer makes the run
+  stop and ask for a new tab. Set `true` for the old behaviour (it saves quota on long runs).
+
+## [0.27.0] — 2026-12-28
+
+### Added: lessons while the run goes on (handoff 1.11 `runPolicy.lessons`)
+- The run keeps the facts lessons are drawn from, per story, as they happen (`events`):
+  - blocking review findings of each round, read from the reviewer's report before the next
+    round overwrites it;
+  - merge conflicts and their files, test failures after a merge, fixes with the fixer's
+    cause;
+  - parked / failed stories, files outside the Owned Scope, planning ids and likely secrets
+    caught at merge.
+- When every story of a wave is merged (with its conflict-zone tests recorded), parked or
+  failed, `R merge`, `R tested` or `R set` prints `WAVE <n> CLOSED` and writes
+  `<output>/run-notes/wave-<n>.json` once.
+- With `runPolicy.lessons.draw`, a `Then:` line tells the orchestrator to spawn a background
+  agent that runs `bmad-retrospective` Wave. A wave with nothing to learn skips it. The run
+  never waits for it.
+- `R brief` adds the in-flight how-to lessons that touch the story's Owned Scope (then the
+  general ones, at most `maxLines`) to the developer brief. They never override the story's
+  ACs. The reviewer brief makes repeating one BLOCKING. The ` — L-NNN` tail is stripped, so no
+  planning id reaches a brief or code.
+- New `R lessons [--wave N]`, a line in the plan, and a "Lessons during the run" section in
+  the report (waves noted, active lessons, repeats for the epic retro).
+- Older manifests: wave notes on, no lesson step.
+
 ## [0.26.0] — 2026-12-23
 
 ### Added: story invariants

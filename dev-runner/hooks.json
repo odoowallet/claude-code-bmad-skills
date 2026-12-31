@@ -20,6 +20,13 @@
         ]
       }
     ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "bash ./hooks/agy/run.sh Stop",
+        "timeout": 25
+      }
+    ],
     "PostToolUse": [
       {
         "matcher": "run_command",

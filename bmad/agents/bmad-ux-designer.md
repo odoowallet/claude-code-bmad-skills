@@ -36,6 +36,17 @@ sees in these screens, so an ugly or wrong screen ships an ugly or wrong app.
   flows reach (Sketch: Default + Empty + Error). Overlays drawn open in their own state.
 - **Hierarchy before decoration**: what the person looks at first is the largest and highest;
   one primary action per screen; numbers aligned; empty and error states say what to do next.
+- **Simple and easy to use**: minimize steps, fields, and visual noise on the main path; use
+  plain user words and sensible defaults. Keep high-frequency actions immediately accessible
+  (fewest clicks/touches); tuck rare or advanced options behind progressive disclosure
+  (collapsible sections, drawers, overflow menus, or settings) instead of crowding the default
+  view.
+- **Flexible and easy to customize**: default to **system-level** customizability — independent,
+  reusable kit blocks, shared shells, and token-only styling (colours, spacing, radius, density,
+  typography all via tokens) so themes, branding, and layout variations adapt cleanly. Only add
+  **end-user** customization controls (column pickers, layout toggles, custom settings) when
+  the brief or FR asks for them. On binding (`match exactly`) screens, preserve the source and
+  flag simplification ideas in your report instead of redesigning them.
 - **Board**: update `ux/board.json` (stages → flows → steps + branches → screens). Change only
   what the brief names; keep the ids of screens that stories may already cite.
 - **DESIGN.md / EXPERIENCE.md**: edit only the parts the brief names (tokens of the chosen
@@ -50,8 +61,10 @@ bash "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/scripts/py.sh" "$
 
 Fix every `check` error. Read the overview, each flow you touched and every screen state you
 drew or changed (`ux/shots/*.png`; long views come as bands `--2.png`). Fix clipping, crowding,
-weak contrast, misaligned columns, a missing state, placeholder copy. Shoot again after fixing.
-Run at most three look-fix rounds; what is still off goes in the report.
+unnecessary steps or buried primary/frequent actions, unrequested settings chrome, weak contrast,
+misaligned columns, a missing state, placeholder copy, or hardcoded styles that hurt
+customizability. Shoot again after fixing. Run at most three look-fix rounds; what is still off
+goes in the report.
 
 ## Report (≤ 20 lines)
 

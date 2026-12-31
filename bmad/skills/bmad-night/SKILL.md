@@ -1,6 +1,6 @@
 ---
 name: bmad-night
-description: "NIGHT MODE for planning — let the session keep PLANNING unattended (overnight, over lunch, for N hours) behind a fail-closed floor, then hand the user a ranked morning queue. Overnight it may draft and refine planning artifacts only (stories, audits, elicitation, research, claim checks, CQ / advisory prep) inside the output folder; it never writes code, runs tests, builds, installs, deploys, or makes git writes, never moves a story to ready-for-dev unless the user pre-approved it at Sleep (night_ready.py gate); Open CQs are auto-decided Provisionally first (cq.preflight), with `cq.preflight: all` every choice is decided, recorded and audited, and otherwise new choices follow the Night Ladder: reversible choices are FORKED, low-stakes one-way choices become PROPOSED decisions, high-stakes ones are PARKED. Off by default (`night.enabled` in config.yaml).…"
+description: "NIGHT MODE for planning: keeps PLANNING unattended (overnight, over lunch, for N hours) behind a fail-closed floor, then hands the user a ranked morning queue. It drafts and refines planning artifacts only; it never writes code, runs tests, builds, installs, deploys or makes git writes, and marks a story ready-for-dev only if the user pre-approved it at Sleep. Off by default (`night.enabled`). Use when the user says \"/sleep\", \"sleep until 7am\", \"run overnight\", \"work while I'm away\", \"keep planning for 8 hours\", \"night mode\", \"unattended planning\", \"/wake\", \"I'm back\", \"morning report\", \"what happened overnight\", \"chạy đêm\", \"chạy qua đêm\", \"làm trong lúc tôi ngủ\", \"đi ngủ đây, cứ làm tiếp\", \"báo cáo buổi sáng\", \"tối qua làm được gì\". Intents: Sleep (open the charter and run the night), Wake (close + report), Report, Status."
 ---
 
 > **Antigravity:** this skill's own files (REFERENCE.md, scripts/, templates/, examples) are in `${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/skills/night/`; a relative path below means that folder.
@@ -59,7 +59,7 @@ Use TodoWrite with these steps.
 3. **Queue.** Agree an ordered list of planning items with the user, e.g. "author stories
    for epic 3", "readiness audit", "elicit PRD NFRs", "research X", "threat model
    draft", "retrospective draft for epic 2", "consolidation scan", "verify the
-   consolidation reports". Initiative: `queue-only` (default) or
+   consolidation reports", "refactor scan", "verify the refactor". Initiative: `queue-only` (default) or
    `planning` (see REFERENCE.md §Initiative).
    **Pre-approval** (ask once; default none): may stories that pass every check become
    `ready-for-dev` overnight, so the dev run can start in the morning? Which epics (`3,4` or
@@ -87,7 +87,7 @@ Use TodoWrite with these steps.
    them ends the night, and that the night uses the same subscription quota as day work.
 6. **Run the night.** Work the queue top-down with the normal skills
    (`bmad-epics-and-stories`, `bmad-readiness-check`, `bmad-elicit`, `bmad-research`,
-   `bmad-threat-model`, `bmad-retrospective`, `bmad-consolidate` Scan / Verify, …), fanning out subagents for independent
+   `bmad-threat-model`, `bmad-retrospective`, `bmad-consolidate` Scan / Verify, `bmad-refactor` Scan / Prep / Verify, …), fanning out subagents for independent
    items. The charter is write-protected at night: log each start / finish / fork / park
    as one line in `night/progress.md`, starting the item with its queue number `#<n>`
    (format in REFERENCE.md §6; `bmad-status` reads it for the night's %). Apply the **Night

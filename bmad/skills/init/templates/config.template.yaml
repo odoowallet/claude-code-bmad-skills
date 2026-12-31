@@ -70,7 +70,7 @@ brownfield:
 
 # Validate rounds (resources/validate-loop.md, scripts/audit_round.py): the same on every host.
 audit:
-  max_rounds: 3                  # audits of one artifact per day, the first included; re-checks
+  max_rounds: 2                  # audits of one artifact per day, the first included; re-checks
                                  #   look only at the open items. 2 while a night charter is open.
 
 # Story shape (bmad:epics-and-stories).
@@ -131,6 +131,28 @@ consolidate:
   prerelease_squash: true        # parallel-plan adds "collapse this batch's unreleased migrations"
                                  #   to the final-PR checklist (bmad:consolidate Pre-release)
   legacy: false                  # brownfield protect mode: include the legacy zone (needs a decided CQ)
+
+# Refactor (bmad:refactor): read-only analysis of the source → a refactor plan and behavior-preserving
+# stories (expand → migrate → contract). Planning only: the dev tool refactors and writes the reports.
+refactor:
+  paths: []                      # empty = the whole repo (vendored, generated, migration files left out)
+  exclude: []                    # globs to leave out, e.g. ["scripts/legacy/**"]
+  module_depth: 0                # 0 = auto (folder below where the tree branches); N = first N folders
+  file_lines: 500                # code lines above this = large file (R1)
+  function_lines: 80             # lines above this = long function (R2)
+  top_level_defs: 30             # definitions above this = god file (R3)
+  fan: 10                        # fan-in AND fan-out at least this = god file (R3)
+  dup_lines: 8                   # identical normalized lines = duplicated block (R5)
+  churn_months: 6                # git history window for hotspots (R7) and change coupling (R8)
+  cochange_min: 5                # commits two files must share to count as coupled (R8)
+  legacy: false                  # brownfield protect mode: include the legacy zone (needs a decided CQ)
+
+# Lessons while the dev tool runs (bmad:retrospective Wave → handoff runPolicy.lessons).
+retrospective:
+  wave_lessons: true             # when a wave closes the dev tool writes run-notes/wave-<n>.json and a
+                                 #   background Wave retro writes how-to lessons to lessons-in-flight.md;
+                                 #   later briefs carry those matching their Owned Scope. false = off
+  in_flight_max: 10              # most in-flight lessons one brief carries
 
 # Reports (bmad:report): evidence-based, paste-ready task / epic / wave / PR / release text.
 report:
@@ -249,8 +271,11 @@ dev_runner:
   sync_from: ""               # branch to sync from instead of the final PR's target, e.g. "develop"
   sync_base: before-pr        # when to merge the PR's target (e.g. develop) in: before-pr = before the final tests
                               #   and the PR; after-pr = open the PR first for review, then sync, re-test, update it
-  context_warn: 150000        # tokens of conversation after which a dev-run tab suggests a fresh tab
-                              #   + /dev-runner:continue (0 = never)
+  keep_going: true            # an approved run goes on until its stop card: a Stop hook sends the agent back
+                              #   to work instead of waiting for "next"; false = it may stop between steps
+  context_warn: 150000        # tokens of conversation after which a dev-run tab says so once (0 = never)
+  auto_handoff: false         # true = then hand the run to a fresh tab (you type /dev-runner:continue);
+                              #   saves quota on long runs, but needs you
   post_pr_replies: false      # /dev-runner:pr-fix drafts replies; true = it may post them after your OK
                               #   (every post still asks for permission)
   walkthrough: before-merge   # your hands-on walkthrough of the tours (evidence/tours/): before-merge = the PR

@@ -201,6 +201,11 @@ as PASS / CONCERNS / FAIL):
 | Existing-project protection (brownfield) | no violation, or disabled | — | any violation (3e) |
 | Decisions / advisories / claims / threats (3c-ter) | clean | any CONCERNS item | contradiction of an accepted D-ID, Enterprise without threat model, unmitigated Critical/High threat |
 
+**Accepted by the user:** a finding covered by a D-ID `Gate … accepted by …`
+(`${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/resources/decision-flow.md` §4) is listed under "Accepted" with that D-ID.
+It counts as CONCERNS with mitigation, never as FAIL, and is not asked about again. Stories held only by a
+parked CQ stay out of the batch; they do not fail the gate.
+
 **Overall verdict rule:**
 - **PASS** — all criteria at PASS threshold, no blockers.
 - **CONCERNS** — one or more criteria in CONCERNS band, blockers have
@@ -249,9 +254,10 @@ Then give a concrete **Next Step** recommendation:
   (`/bmad-epics-and-stories`).
 - **CONCERNS** → Proceed with caution; list the open items the story author
   must carry forward as Dev Notes.
-- **FAIL** → List the top 3–5 required fixes; re-run readiness check after
+- **FAIL** → Fix what the documents can answer without asking; put the rest in ONE table with a
+  recommendation each (decision-flow.md §2), including "accept and go on" when the user may. Then re-run readiness check after
   addressing them. Re-runs follow `${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/resources/validate-loop.md`
-  (`audit_round.py --artifact readiness`; at most `audit.max_rounds`, default 3; a re-run
+  (`audit_round.py --artifact readiness`; at most `audit.max_rounds`, default 2; a re-run
   checks the previous FAIL items and what the fixes changed).
 
 ---

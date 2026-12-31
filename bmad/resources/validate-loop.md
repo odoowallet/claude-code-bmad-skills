@@ -17,7 +17,8 @@ bash "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/scripts/py.sh" "$
   again from scratch"). The re-check after your own fixes never uses it.
 - `ACTION=audit` → spawn the auditor with `MODE`, `PREVIOUS` and `REPORT` from the output.
 - `ACTION=stop` → do not spawn. Tell the user `WHY` in one line and show the open FAIL / CONCERNS
-  items of `PREVIOUS`. They choose: fix by hand, accept the CONCERNS, or ask for a fresh audit.
+  items of `PREVIOUS`. Recommend one way out and ask once: accept them and go on (usually best
+  when none breaks a story that comes next), fix by hand, or a fresh audit.
 
 ## Rounds
 
@@ -26,11 +27,20 @@ bash "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/scripts/py.sh" "$
 | 1 | `full` | the whole checklist |
 | 2 … `audit.max_rounds` | `delta` | only the FAIL / CONCERNS items of `PREVIOUS` (fixed or still open?), plus anything the fixes broke |
 
-- `audit.max_rounds` in `config.yaml` (default **3**) counts all audits of one artifact in one day,
+- `audit.max_rounds` in `config.yaml` (default **2**) counts all audits of one artifact in one day,
   the first included. While a night charter is open the cap is **2**.
 - A delta audit adds **no new CONCERNS** about text the fixes did not touch: new ideas on old text
   wait for the next fresh audit. A new FAIL (a real defect) is always reported.
+- Straight to code (decision-flow.md §8): add `--go`. One audit, no re-check.
 - After a PASS there is nothing to re-check (`ACTION=stop`).
+
+## Do not ask in between
+
+- Findings you can fix from the documents: fix them and re-check, without asking "shall I fix them?".
+- Findings that need the user: collect them over the rounds and ask once, at the end, as one table
+  (`${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/resources/decision-flow.md`).
+- The user accepted the open findings → record the D-ID (decision-flow.md §4). The artifact is done for
+  every later step, whatever its last verdict: no skill audits it again or names it as a blocker.
 
 ## Stop early
 

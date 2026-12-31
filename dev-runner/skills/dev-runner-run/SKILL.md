@@ -38,6 +38,11 @@ Once the plan is approved, **everything is decided**. Run on, without stopping, 
 - After every step read `R next-step`: its first line says `go on` or `stop`. `go on` → do
   that step and read it again. Never write a plan of the remaining steps and wait for an answer;
   the card is the plan.
+- **End your turn only while an agent or background command is working, or at a stop card.** A turn
+  that ends with a status report and nothing running leaves the run dead until someone types
+  "next". A Stop hook (`R keep-going`) sends you back to work then; do what it says.
+- The user asks something mid-run ("how far?", "bao nhiêu %")? Answer in a few lines from `R status`, then go
+  on in the same turn. The user says stop / pause ("dừng lại") → `R pause`, and stop.
 - Do not wait "for a go-ahead" between steps. Waiting is only for background agents and
   `R pr-wait`, and you wake on their notification.
 - Stop ONLY at these points, each one a card or a single question:
@@ -45,8 +50,9 @@ Once the plan is approved, **everything is decided**. Run on, without stopping, 
   2. the walkthrough, when `dev_runner.walkthrough` needs the person's hands;
   3. Claude Code's permission prompt on `R publish --yes` (the one OK to push, see section 1);
   4. the PR is ready and the user merges it (or `auto_merge` merges it);
-  5. the quota ran out or the tab must be handed over (`/dev-runner-continue`; the `handoff`
-     card, only once nothing is in flight: see step 6 of the loop).
+  5. the quota ran out, or (`dev_runner.auto_handoff: true` only) the `handoff` card: see step 6 of
+     the loop.
+  6. `nothing-merged`: no story could be merged; one table of what each parked story needs.
 - One epic = one PR: the integration branch of this handoff goes to its target in one PR. Stories
   are never pushed or opened as PRs of their own.
 
@@ -105,10 +111,25 @@ The person sees only a task's name and its running time, so both must make sense
 
 ## 1. One approval
 
-Show the plan `R init` printed: waves, stories with their dependencies, models
-(implement / review), the test policy, the test commands, and the detected app settings for
-UI evidence (start command, URL, login, viewports, and where each was found). A `?` or a
-wrong value: ask in the same message and record the answer with
+Show the plan `R init` printed: waves, stories with their dependencies, **models
+(implement / review)** from `handoff-manifest.json`, the test policy, the test commands, and
+the detected app settings for UI evidence (start command, URL, login, viewports, and where each
+was found).
+
+**Confirm coding & review models before starting (handoff-first rule):**
+- Explicitly ask the user in this approval message to confirm the **implement** (coding) and
+  **review** models shown from `handoff-manifest.json` (`modelPolicy`), or say if they want to
+  change them.
+- **If the user wants to change either model, do NOT switch models directly or override them
+  silently.** Stop before `R approve`, tell the user to re-run `/bmad-handoff` first to update
+  `modelPolicy` in `handoff-manifest.json` (and `dev-run-prompt.md`), and then run `R init`
+  again so the dev run picks up the new models cleanly.
+- **If the user requests a model change mid-run** (e.g. quota exhaustion), never cut off an
+  in-flight agent: finish or park every running story first so nothing is in flight, re-run
+  `/bmad-handoff` to update `handoff-manifest.json`, and then continue with `/dev-runner-continue`
+  using the new model policy.
+
+A `?` or a wrong value: ask in the same message and record the answer with
 `R evidence set <app> start|url|login "<value>"`. If a test command shows `?`,
 read the project's own task runner (pixi.toml tasks, package.json scripts, Makefile,
 CLAUDE.md) and propose `focused`, `e2e`, `full` commands in the same message. Ask for ONE
@@ -167,7 +188,18 @@ Repeat until `R next` prints `[]` and no agent is running:
    - `BLOCKING` after one fix round → `R set <id> parked --note "review failed twice: <top finding>"`.
 5. After every event print the progress line (`R set` and `R merge` print it) and go to 1.
    A slot that frees starts the next story at once. Do not wait for the rest of a wave.
-6. **Hand-over pending** (`R next` prints `[]` with `hand-over pending`, or the progress line
+   **Wave closed** (`R merge`, `R tested` or `R set` prints `WAVE <n> CLOSED — run notes …`):
+   the runner wrote `<output>/run-notes/wave-<n>.json`. These facts are already in it:
+   - blocking review findings, before the next round overwrote them;
+   - conflicts, test failures, fixes and their causes;
+   - parked stories, files outside the scope, planning ids.
+
+   When it also prints a `Then:` line, do exactly that, once: spawn the background agent it
+   names, which runs `bmad-retrospective` intent Wave. Do not wait for it, and go on with the
+   loop. That agent writes the how-to lessons into `<output>/lessons-in-flight.md`. From then
+   on, `R brief` adds the ones that match a story's Owned Scope to its developer and reviewer
+   briefs. Never write lessons yourself, and never edit a story because of one.
+6. **Hand-over pending** (only with `dev_runner.auto_handoff: true`; `R next` prints `[]` with `hand-over pending`, or the progress line
    says `hand-over`): this tab's conversation got large. Start no new story. Finish what is in
    flight here (developer → review → merge → tests, and their fixes and resolves), because agents
    belong to this tab and a new tab cannot see them. When nothing is in flight, `R next-step`

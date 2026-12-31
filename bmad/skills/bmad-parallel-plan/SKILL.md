@@ -68,6 +68,8 @@ user has) are asked now. Show the result table, then continue — stories unbloc
    **foundation story**. When that saves waves, do not serialise silently. Show the user
    the before/after ("7 waves → 3") and recommend the foundation story plus dropping the
    collision edges. The change goes through `bmad-correct-course`, since stories change.
+   When one small story cannot decouple the hotspot (a god file, an import cycle), point
+   to `bmad-refactor` Prep.
    The user decides; until then, plan with the current edges and say what it costs.
 
 4. **Emit `parallelization-plan.md`.** For each wave, list the ready-for-dev stories; give
@@ -160,6 +162,10 @@ update `testing.integration_branch`. Story branches and merge messages carry no 
   planned on their own, never mixed with feature waves: baseline story alone in wave 1, the
   migration squash story alone in its wave, and the batch test policy from the
   consolidation plan (full suite at baseline and at the final PR, Verify PASS before merge).
+- **Refactor batches** (`integration/refactor-<date>`, from `bmad-refactor`) are planned on
+  their own too: baseline + safety net in wave 1, expand, then migrate (parallel, shims keep
+  callers working), contract alone in the last wave, and the batch test policy from the
+  refactor plan. No in-flight feature story may own a path the batch owns.
 
 **E2E tests (`testing.e2e`).** Each story's Testing › `E2E affected` line lists its E2E
 specs / routes; the planner collects them (`waves.json` → `test_policy.e2e.targets`).
@@ -223,7 +229,7 @@ in its own context: spawn it with domain `artifact`, the artifact path(s), this 
 `SKILL.md` (and `REFERENCE.md` if it holds the checklist) as the checklist source, and a
 report path `{outputFolder}/audit/validate-<artifact>-<date>.md`. Present its verdict and
 findings; apply fixes only after the user agrees. Do not validate inline on the session
-model. Before each audit run `audit_round.py` and follow `${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/resources/validate-loop.md`: at most `audit.max_rounds` audits (default 3), re-checks only the open items, and only-CONCERNS or a repeated finding goes to the user.
+model. Before each audit run `audit_round.py` and follow `${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/resources/validate-loop.md`: at most `audit.max_rounds` audits (default 2), re-checks only the open items, and only-CONCERNS or a repeated finding goes to the user.
 
 ## Existing projects (brownfield)
 

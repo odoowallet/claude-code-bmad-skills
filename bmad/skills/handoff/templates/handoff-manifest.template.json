@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "1.10",
+  "schemaVersion": "1.11",
   "generatedAt": "2026-06-19T14:30:00Z",
   "projectName": "acme-commerce",
   "outputFolder": "bmad-output",
@@ -16,7 +16,8 @@
     "integrationBranch": "integration/next",
     "maxParallel": 3,
     "onAskFirst": "park-and-continue",
-    "push": false
+    "push": false,
+    "lessons": { "waveNotes": true, "draw": true, "notesDir": "run-notes", "inFlight": "lessons-in-flight.md", "maxLines": 10 }
   },
   "securityPolicy": { "level": "standard", "depCheck": "auto" },
   "evidencePolicy": { "ui": "auto", "before": "auto" },

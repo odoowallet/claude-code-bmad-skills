@@ -5,6 +5,7 @@
 | Field | Meaning |
 |-------|---------|
 | Status | `Open` · `Provisional` · `Confirmed` · `Reversed` |
+| Parked | Only on a stuck Open CQ, right under Status: `YYYY-MM-DD — reason; needs: who / what`. Holds its own stories, never the router or the other stories (`resources/decision-flow.md` §6) |
 | Raised by | Skill / persona that raised it (e.g. `bmad-prd`, `bmad-architecture`, story 2.1) |
 | Context | The ambiguity, with `[Source: file#anchor]` citations |
 | Where | Epic · Stories · Feature (FR-/NFR- id + name) · Flow (journey / business process + step) · Scenario ("when …") · Kind (business / data / UX / technical / security / cost). Taken from epics.md, journeys.md, bpm/, prd. Never blank: write `none` when it truly has none |
@@ -81,8 +82,9 @@ Provisional + High → warn the user and require an isolation note in the story 
    step 7. FAIL → fix what it names (fill the record, or re-decide when it shows the choice
    breaks the plan) and re-audit those CQs once in delta mode. Still FAIL → status back to
    Open (block and overview row), History `audit failed twice — <top finding>`; since nothing
-   was propagated, the stories keep `- [ ] CQ-NNN (Open)` and no D-ID exists. By day show its
-   decision card, at night park it. The Audit field is written by this skill from the
+   was propagated, the stories keep `- [ ] CQ-NNN (Open)` and no D-ID exists. Then park it
+   (`- **Parked:** …`, `resources/decision-flow.md` §6), by day and at night: a third round or a
+   replacement CQ on the same story only starts the loop again. The Audit field is written by this skill from the
    auditor's report, never left blank.
 7. **Propagate the audited ones** exactly as Decide steps 5–6: docs, stories (`- [x] CQ-NNN …
    (Provisional)`, citations), D-ID with `Made by: AI via bmad-cq auto-preflight` and
@@ -123,7 +125,8 @@ AI recommendation: A — fits NFR-004 and is the cheapest to change later.
   Recorded as Provisional, review trigger: end of epic 2. No later confirmation needed.
 ```
 
-Then AskUserQuestion, one question per CQ (up to 4 per call): the options as choices, the
+With 3 or more open CQs, first one table (number · question · recommendation · why · cost to
+change), then the cards; "ok" / "chốt hết" accepts every recommendation. Then AskUserQuestion, one question per CQ (up to 4 per call): the options as choices, the
 recommended one first with "(Recommended)" in its label, each description = the pros / cons
 and reversal cost. The user's free-text "Other" answer is recorded as a new option. Saying
 "final" / "chốt hẳn" makes it Confirmed.
@@ -192,7 +195,7 @@ decision stands without it.
 
 ```
 CQ status — bmad-output/cq-log.md
-  Open: N   Provisional: N   Confirmed: N   Reversed: N
+  Open: N (parked: N)   Provisional: N   Confirmed: N   Reversed: N
   Open:            CQ-004 <title> → blocks 2.1, 2.3
   Blocked stories: 2.1, 2.3
   Decided (record): CQ-001 <title> → A, 30-min timeout (Provisional, AI) — fits NFR-004

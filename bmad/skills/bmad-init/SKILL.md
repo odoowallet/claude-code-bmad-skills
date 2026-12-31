@@ -51,6 +51,9 @@ call. A heuristic may suggest a default — **the user always confirms**.
    - Multiple teams or just one builder?
    - Hard compliance / security / infra requirements?
 
+   Size **the work the user wants to do now**, not the repository: one feature of a large product
+   with a spec of its own is Quick Flow. A later, bigger piece can change the track.
+
 3. **Suggest a track.** Run the helper to print the three tracks and a suggested
    default, then state your recommendation and **ask the user to confirm or override**:
 

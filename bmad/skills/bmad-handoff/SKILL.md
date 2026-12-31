@@ -1,6 +1,6 @@
 ---
 name: bmad-handoff
-description: "Emits a dev-tool-agnostic handoff manifest from ready-for-dev stories so an external dev plugin or runner can pick up and execute the work. Use when the user says \"generate a handoff\", \"create handoff manifest\", \"export stories for dev\", \"hand off to dev tool\", \"produce handoff manifest\", \"ready to hand off\", \"prepare handoff for external tool\", \"export ready-for-dev stories\", or \"create the handoff package\". Also trigger when the user asks \"what stories are ready for dev?\" and wants an exportable artifact rather than a status report, or asks how to START or CONTINUE the dev run: \"run the waves\", \"run all waves\", \"run the stories in parallel\", \"how do I start dev\", \"what do I tell the dev tool\", \"continue the run\", \"chạy nhiều wave\", \"chạy hết các wave\", \"chạy song song\", \"bắt đầu code thế nào\", \"nói gì để chạy dev\", \"chạy tiếp các wave\".…"
+description: "Emits handoff-manifest.json (ready-for-dev stories with file, owned scope, wave, dependencies, AC summary, schemaVersion) and dev-run-prompt.md, the exact text that starts the dev session, so an external dev plugin or runner can execute the plan. PLANS only: never writes code. Use when the user says \"generate a handoff\", \"create handoff manifest\", \"export stories for dev\", \"hand off to dev tool\", \"ready to hand off\", \"create the handoff package\", asks \"what stories are ready for dev?\" and wants an artifact, or asks how to START or CONTINUE the dev run: \"run the waves\", \"run all waves\", \"run the stories in parallel\", \"how do I start dev\", \"what do I tell the dev tool\", \"continue the run\", \"chạy nhiều wave\", \"chạy hết các wave\", \"chạy song song\", \"bắt đầu code thế nào\", \"nói gì để chạy dev\", \"chạy tiếp các wave\"."
 ---
 
 > **Antigravity:** this skill's own files (REFERENCE.md, scripts/, templates/, examples) are in `${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/skills/handoff/`; a relative path below means that folder.
@@ -46,6 +46,13 @@ Read the `**Status:**` header field of each story file (in the story header bloc
 If none are found, report which statuses were seen and stop — do not produce an
 empty manifest.
 
+**Partial handoff is normal.** Other stories may still be in planning. Run
+`bash "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/skills/help/scripts/ready_now.py" <output>`
+and leave out the `READY_HELD_IDS` (waiting for a story still being planned, or an open CQ) and the
+`READY_WORKED_IDS` (tasks already ticked: probably built, status outdated); name both in the report.
+In a project that already has merged work, look each new id up in `git log --oneline` (read-only) first:
+a story whose code commit or merge is there goes to the same "probably built" list, not into the manifest. When a manifest exists, keep its stories the dev tool has not finished and add the new ones.
+
 ### 4. Extract per-story fields
 
 For each qualifying story file, extract:
@@ -76,13 +83,34 @@ If stories do not already carry explicit wave annotations:
 - A story whose every dependency is in wave N or lower is wave N+1.
 - Add the computed `wave` value; leave `parallelSet` null when not annotated.
 
+### 5b. Confirm implement & review models
+
+Before writing the manifest, read the current defaults from `config.yaml`
+(`delivery.dev_model` / `dev_effort`, default `sonnet` / `medium`; `delivery.review_model` /
+`review_effort`, default `opus` / `medium`).
+
+Unless running unattended (`bmad-night`) or straight to code (`decision-flow.md` §8: keep the current models), ask the user with one `AskUserQuestion` card to
+confirm the **implement** (coding) and **review** models for this handoff:
+- **Keep current models (Recommended)** — implement `<dev_model>` · review `<review_model>`
+- **Change implement model** — pick a different coding model (`sonnet`, `opus`, `haiku`; on
+  Antigravity: `flash`, `pro`, `flash_lite`)
+- **Change review model** — pick a different review model (`opus`, `sonnet`; on Antigravity:
+  `pro`, `flash`)
+- **Change both** — pick both implement and review models
+
+If the user changes either model, ask once whether to also save it to `config.yaml` as the
+project default, then write the chosen pair into `modelPolicy` (`implement` and `review`) and
+`modelHint` in `handoff-manifest.json` and `dev-run-prompt.md`. Any later model change before
+or during a dev run must re-run `bmad-handoff` first so `handoff-manifest.json` stays the
+single source of truth before switching models.
+
 ### 6. Write the manifest
 
 Write to `{outputFolder}/handoff-manifest.json`.
 
 Use the schema from
 `${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/skills/handoff/templates/handoff-manifest.schema.json`
-as the structural contract. Populate `schemaVersion: "1.10"`, `testPolicy` (from `testing:` in `config.yaml` and each wave's `conflict_zone` in `waves.json`; `finalPrRequirements` = `testing.final_pr_requirements` plus "full test suite";
+as the structural contract. Populate `schemaVersion: "1.11"`, `testPolicy` (from `testing:` in `config.yaml` and each wave's `conflict_zone` in `waves.json`; `finalPrRequirements` = `testing.final_pr_requirements` plus "full test suite";
 per wave `ownTests` (stories marked `run_own_tests_at_merge`) and `beforeWave`;
 `finalPrScope`, `nightlyCi`; `e2e` (1.6) from `waves.json` `test_policy.e2e`: `scope`, `when`,
 `fullOn`, `targets`, `noE2eStories`, and per wave `conflictZones[].e2e` when `when` is `per-wave`),
@@ -99,6 +127,9 @@ one policy for every story, never tiered by risk. And `runPolicy` (1.5) from `pa
 `mergeBy: dev-tool`, `integrationBranch` (= `testPolicy.integrationBranch`), `maxParallel`
 (`userConfig.maxParallel`, default 3), `onAskFirst: park-and-continue`, `push: false`.
 `parallel.run: merge-gate` gives `approval: per-wave`, `startWhen: wave-complete`, `mergeBy: human`.
+`runPolicy.lessons` (1.11) from `retrospective:`: `waveNotes` and `draw` = `wave_lessons`
+(default true), `notesDir: run-notes`, `inFlight: lessons-in-flight.md`, `maxLines` = `in_flight_max`
+(default 10). With `wave_lessons: false`, write `{"waveNotes": false, "draw": false}`.
 
 Sort stories by `wave` ascending, then by `id` ascending within each wave.
 
@@ -129,7 +160,7 @@ Print a compact summary:
 
 ```
 Handoff manifest written → bmad-output/handoff-manifest.json
-  schemaVersion : 1.10
+  schemaVersion : 1.11
   test policy   : conflict checks per wave; full suite on <integration branch> -> main
   models        : implement <dev_model>/<dev_effort> (default sonnet/medium) · review <review_model>/<review_effort> (default opus/medium)
   run           : roll — approve once; the dev tool merges reviewed stories into <integration branch> locally and keeps going; you merge only the final PR
@@ -149,8 +180,8 @@ See REFERENCE.md for the full schema narrative and adapter notes.
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `schemaVersion` | string | yes | Semver string; current = `"1.10"` |
-| `runPolicy` | object | no | How the waves run (1.5): `roll` (default) = no human merge between waves, or `merge-gate` |
+| `schemaVersion` | string | yes | Semver string; current = `"1.11"` |
+| `runPolicy` | object | no | How the waves run (1.5): `roll` (default) = no human merge between waves, or `merge-gate`; `lessons` (1.11): wave run notes and in-flight lessons in later briefs |
 | `testPolicy` | object | no | During-epic conflict checks, final-PR full run and its requirements, conflict zones per wave (1.3); `targets` (1.9): where ACs that need an emulator / device / browser build are verified |
 | `modelHint` | string | no | Implementation model for all stories (1.2); default `"sonnet"` |
 | `modelPolicy` | object | no | `implement` / `review` → `{model, effort}` (1.4); default sonnet·medium / opus·medium |
@@ -198,14 +229,18 @@ The coordinator merges, computes waves, sorts, and writes the manifest.
 
 ## Model policy for the dev side
 
-The manifest carries `modelPolicy`. Tell the user what it means for their dev tool:
-- implementation agents run on sonnet at medium effort;
-- every review, including the re-review of a fix, runs on opus at medium effort;
+The manifest carries `modelPolicy` (confirmed in step 5b). Tell the user what it means for
+their dev tool:
+- implementation agents run on `modelPolicy.implement` (default `sonnet` at `medium` effort);
+- every review, including the re-review of a fix, runs on `modelPolicy.review` (default `opus`
+  at `medium` effort);
 - the policy is the same for every story — a risky story gets a stricter review checklist,
   not a bigger dev model;
+- to change the coding or review model later, re-run `bmad-handoff` first so
+  `handoff-manifest.json` is updated before switching models on the dev side;
 - a **fork** always inherits the main session's model, so implementation should use a named
   dev agent whose frontmatter sets `model` and `effort`, or the main session must itself run
-  on sonnet at medium effort.
+  on `modelPolicy.implement`.
 
 `bmad-preflight --for dev` checks the project's agent files and commands against this.
 

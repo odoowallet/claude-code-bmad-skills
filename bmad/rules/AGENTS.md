@@ -6,9 +6,11 @@ The skills and agents of this plugin were written for Claude Code. They still us
 
 **Names.** Antigravity has no `plugin:` namespace, so skills and subagent types were renamed: `bmad:<x>` → `bmad-<x>` (`/bmad:prd` → `/bmad-prd`), `dev-runner:<x>` → `dev-runner-<x>`, `bmad-cq-gate:cq-gate` → `cq-gate`, `pixi-env:pixi-env` → `pixi-env`. Script output may still print the old form; read it the same way.
 
+**Words instead of slashes.** On every host `bmad <x>` typed without a slash is that skill (`bmad next` = `/bmad-next`), and `dev-runner <x>` is `/dev-runner-<x>`. A user who types the Claude Code / Copilot form `/bmad:<x>` means the same skill: run it, do not correct them.
+
 **Tools.**
 - Read / Glob / Grep → `read_file`, or a read-only `run_command` (ls, find, grep). Edit / MultiEdit → `edit_file`. Write → `write_file`. Bash → `run_command`. WebSearch / WebFetch → `search_web`.
-- AskUserQuestion → `ask_question` with the same options. TodoWrite → `manage_task`.
+- AskUserQuestion → `ask_question` with the same options, all open questions in one go, the recommended option marked. TodoWrite → `manage_task`.
 - Agent / Task tool with `subagent_type: "X"` → `invoke_subagent`, TypeName = X renamed as above, Prompt = the prompt. "Spawn N agents in one message" → one `invoke_subagent` call with N entries. `run_in_background: true` → the same call; then wait for their messages instead of polling. SendMessage to a running agent → `send_message`.
 - `model: sonnet / opus / haiku` and `effort` → each agent already has its model (sonnet → flash, opus → pro, haiku → flash_lite). Never pick a model yourself; ignore effort.
 - A model card (e.g. bmad:ux "who draws?": Opus / Sonnet / Fable) → skip it: the subagent (`bmad-ux-designer`, pro) draws on its own model. Tell the user once that the model is set in that agent's file.
@@ -21,6 +23,12 @@ The skills and agents of this plugin were written for Claude Code. They still us
 - `.claude/settings*.json` allow / deny rules → Antigravity permissions (`command(...)`, `read_file(...)`, `write_file(...)`). Never create `.claude/` files for the user here.
 - "Open in New Tab" / a new Claude session → a new conversation in the Agent Manager (or a new `agy` session). `/plugins` → `agy plugin`. CLAUDE.md → AGENTS.md / GEMINI.md.
 - Claude Code features without an equivalent here (PreCompact and PermissionRequest hooks, task notifications, `/compact`; at night, run the preflight so no approval waits for a human) simply do not happen; carry on without them.
+
+**Decide once, then move.** The full rules are in the bmad plugin's `resources/decision-flow.md`. In short:
+- "chốt hết", "duyệt hết", "gợi ý duyệt luôn", "you decide", "approve all" = yes to every recommendation. Write the decisions down in the same turn and go on. Never answer it with another question or by repeating what is open.
+- Every question carries your recommendation. An answered question is not asked again in other words.
+- Findings you can fix, you fix; do not ask "shall I fix them?".
+- Something that stays stuck is parked with its own stories; the other stories go on.
 
 **bmad specifics.**
 - Validate / review steps go to the `bmad-readiness-auditor` subagent (model pro); `bmad-story-author` and `bmad-epic-scoper` run on flash. `bmad-readiness-check` runs the whole gate inside `bmad-readiness-auditor`.

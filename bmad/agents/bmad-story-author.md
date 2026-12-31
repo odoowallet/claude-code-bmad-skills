@@ -296,6 +296,15 @@ Copy the verification contract (`skills/consolidate/REFERENCE.md` §4) into LOCK
 `[Source: consolidation/consolidation-plan.md#CF-NN]` in Dev Notes, list each removed test
 from Approved removals, and write the batch test policy (§5) as the Run policy line.
 
+**Refactor stories** (from `refactor/refactor-plan.md`)
+Copy the behavior contract (`skills/refactor/REFERENCE.md` §7) into LOCKED ACs, cite
+`[Source: refactor/refactor-plan.md#RF-NN]` in Dev Notes, copy the Move map rows the story
+carries (From, To, Symbols, Shim) and the Approved API changes rows, list both From and To
+paths in Owned Scope, and write the batch test policy (§8) as the Run policy line. A refactor
+story holds no feature and no bug fix; a bug found on the way goes into the Dev Agent Record.
+A story that adds a file in a module named by the plan's Layer rules imports only what the
+rules allow; when it cannot, raise a CQ.
+
 **Decision citations**
 When a Dev Note or AC rests on an accepted decision, cite it: `[Source: decision-log.md#D-NNN]`
 in Dev Notes, `(D-NNN)` at the end of an AC.

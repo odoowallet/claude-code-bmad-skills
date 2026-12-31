@@ -4,6 +4,121 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method** by the BMAD Code Organization (v6.x up to
 0.48.1; v6.12 with selected v7.2 ideas from 0.49.0); each release notes the upstream line it follows.
 
+## [0.55.0] — 2026-12-31
+
+### Changed: the short way to code
+- **Partial handoff.** The router waited until every story was ready, so one open CQ held back all the
+  complete ones. Complete stories now go to `bmad-handoff` at once and planning goes on beside the dev
+  run. New `skills/help/scripts/ready_now.py` leaves out stories behind an unplanned one, with an
+  undecided CQ, or with ticked tasks (built, status outdated).
+- **`/bmad-next go`** runs every planning step up to the handoff on the recommendations, without
+  questions in between (`resources/decision-flow.md` §8). It plans only the feature named, and an
+  existing spec is sharded straight into stories.
+- **`/bmad-next` runs the step** instead of asking "run it?" each time.
+- `audit.max_rounds` defaults to **2** (was 3); `audit_round.py --go` allows one. Existing
+  projects keep the value in their `config.yaml`.
+- `bmad-init` sizes the track on the work planned now, not on the repository.
+
+Tracks BMAD Method **v6.12** (unchanged).
+
+### Changed: decide once, then move (Claude Code, Antigravity, Copilot)
+- New `resources/decision-flow.md`, followed by `bmad-cq`, `bmad-next`, `bmad-readiness-check`,
+  `bmad-epics-and-stories` and the validate loop: one table for everything open, a
+  recommendation for each, "chốt hết" / "approve all" = yes to all of them, no second confirmation.
+- `bmad-cq` gains **Decide all** and **Sync**. A CQ whose audit failed twice is **parked**
+  (`- **Parked:** …`): it holds its own stories only.
+- A gate the user accepts with open findings is recorded as a D-ID and stops blocking later steps.
+  Its verdict is never rewritten.
+- `bmad-cq`, `bmad-handoff`, `bmad-help` and `bmad-night` descriptions shortened to under 1024 characters: the Antigravity and Copilot builds cut the
+  old one, and its trigger phrases were lost.
+
+### Fixed: loops
+- The router counted unticked `- [ ] CQ-NNN` boxes in stories even when `cq-log.md` had the decision, so it led back
+  to `bmad-cq` with nothing to decide. New `skills/cq/scripts/cq_sync.py` compares both and repairs
+  the boxes. `CQ-?` placeholders, which nothing counted before, now block their story.
+- The router said `bmad-init` for a project that was set up when it was given the project root, or
+  when the output folder has another name. It now finds the planning folder.
+- Enterprise: a missing `devops-plan.md` / `threat-model.md` is a note once stories are
+  `ready-for-dev`, not the next step forever.
+
+### Changed: one set of commands
+- Copilot uses the Claude Code names: `/bmad-prd`, `/dev-runner-run` (they were `/bmad:bmad-prd`,
+  `/dev-runner:dev-runner-run`). `bmad next` typed without a slash works on every host. Antigravity has no
+  plugin namespace and keeps `/bmad-prd`.
+
+## [0.54.0] — 2026-12-28
+
+Tracks BMAD Method **v6.12** (unchanged).
+
+### Added: lessons while the dev tool runs (`bmad-retrospective` Wave)
+- New intent **Wave**. It reads the dev tool's `run-notes/wave-<n>.json`, written when a wave
+  closes, and draws sourced L-IDs (`observed`) without stopping the run:
+  - **how-to** lessons (no AC, scope or decision change) go to `lessons-in-flight.md` under
+    `## Active`, with the paths they apply to;
+  - **plan changes** become CQs under `## Needs the user`, and are never applied;
+  - one-offs are recorded only;
+  - a lesson broken again moves to `## Repeats`;
+  - a file in conflicts of 2+ waves is noted for `bmad-refactor` Prep.
+- The epic retro (Create step 7b) reads the run notes, closes every in-flight lesson with its
+  outcome, and counts repeats toward promotion. Only the epic retro promotes.
+- New template `lessons-in-flight.template.md`; REFERENCE.md documents the run-notes events,
+  what counts as a lesson, the file's line shapes, and a checklist item.
+- Handoff manifest **1.11**: optional `runPolicy.lessons` (`waveNotes`, `draw`, `notesDir`,
+  `inFlight`, `maxLines`), from the new `config.yaml` → `retrospective:` (`wave_lessons: true`,
+  `in_flight_max: 10`). Schema, template, SKILL and REFERENCE are updated; older dev tools
+  ignore the field.
+- README, skill catalog, method mapping and the Vietnamese guide (section 7, "Rút kinh nghiệm
+  ngay trong lúc chạy").
+
+## [0.53.0] — 2026-12-28
+
+Tracks BMAD Method **v6.12** (unchanged).
+
+### Added: `bmad-refactor` — analyze the source, plan the restructure
+- New skill that reads the code (read-only) and plans how to reorganize it, as stories that
+  change no behavior. Intents: **Scan**, **Target**, **Prep**, **Verify**, **Validate**.
+- New read-only scanner `skills/refactor/scripts/refactor_check.py`:
+  - `scan` reads source files and `git log`, and lists candidates with an evidence grade:
+    - R1 large file, R2 long function, R3 god file;
+    - R4 import cycle (file, module, Odoo addon); a module cycle names its weakest edge, the
+      cheapest place to cut;
+    - R5 duplicated block (all copies in one finding), R6 layer-rule violation;
+    - R7 churn hotspot, R8 change coupling across modules, R9 misplaced file;
+    - R11 Odoo addon importing another addon it does not depend on.
+  - Imports are resolved for Python, JS / TS (each app's `tsconfig` paths), Go (`go.mod`) and
+    Dart (`pubspec.yaml`). A monorepo's apps are found by their manifests, and modules are
+    named inside each app.
+  - It also records modules (files, lines, fan-in, fan-out, instability), every file's
+    public names, a Mermaid module graph and the modules without tests.
+  - `diff` compares two scans:
+    - FAIL: a new cycle or layer violation, a public name lost outside the Move map and
+      Approved API changes, or a `remove` shim still present;
+    - WARN: a targeted finding still reported, or a shim callers still import.
+  - `compare` reads the dev tool's `baseline.json` / `after.json` (tests, characterization
+    outputs, interfaces). A test that moved is matched through the Move map. Failures already
+    present at baseline are listed, never blamed.
+- `refactor/refactor-plan.md`:
+  - goal, current structure and graded RF-NN findings;
+  - 2–3 target-structure options; the user picks one (strategic D-ID, an ADR when
+    `architecture.md` exists);
+  - machine-read Layer rules, Move map and Approved API changes;
+  - a safety net, and stories in expand → migrate → contract waves. Shims keep callers
+    working, so the migrate stories run in parallel. The contract wave adds a boundary guard
+    in CI.
+- Every refactor story carries a behavior contract as LOCKED ACs. It never mixes in a feature
+  or a fix. The batch runs on its own integration branch (`integration/refactor-<date>`).
+- **Prep** plans only the refactors an upcoming epic needs, as foundation stories in that
+  epic's wave 1.
+- Wiring:
+  - `config.yaml` → `refactor:` (paths, exclude, module depth, thresholds, legacy);
+  - `bmad-help` map and next-steps; the `story-author` rules for refactor stories;
+  - `bmad-parallel-plan`: refactor batches, and a pointer to Prep when one decoupling
+    story is not enough;
+  - `bmad-night` (Scan / Prep / Verify are night-safe; the target, API changes and
+    deletions are parked);
+  - brownfield protect mode (legacy zone only with `refactor.legacy: true` and a decided CQ);
+  - README, the skill catalog and the Vietnamese guides (section 7g).
+
 ## [0.52.0] — 2026-12-27
 
 Tracks BMAD Method **v6.12** (unchanged).

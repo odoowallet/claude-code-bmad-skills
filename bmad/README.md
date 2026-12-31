@@ -110,7 +110,7 @@ you which skill to run next.
 
 ---
 
-## Skill catalog (37 skills)
+## Skill catalog (38 skills)
 
 **Orchestration spine**
 - `bmad-help` — “what do I run next?” router; skips optional phases
@@ -151,7 +151,8 @@ you which skill to run next.
 - `bmad-report` — evidence-based, paste-ready task / epic / wave / PR / release reports (Markdown or Jira wiki), plus temporary ticket keys (TMP-) with a Jira CSV import and a scan that keeps them out of main; never posts anything
 - `bmad-preflight` — permission check before parallel / night runs; an auto-allow hook approves only the plugin's safe planning actions so runs do not stall on prompts
 - `bmad-consolidate` — read-only scan of redundant migrations and tests → a consolidation plan and cleanup stories with a before/after verification contract (schema equality, no lost test or AC); Verify reads the dev tool's reports (never edits, migrates or runs tests)
-- `bmad-retrospective` — epic retrospective from planning-side evidence → `lessons-learned.md` (L-IDs) fed into the next epic's stories
+- `bmad-refactor` — read-only analysis of the source (imports, cycles, god files, duplicates, layer violations, churn hotspots) → a refactor plan with a user-chosen target structure and a Move map → stories that change no behavior, in expand → migrate → contract waves that run in parallel; Verify re-scans and reads the dev tool's reports (never edits code or runs tests)
+- `bmad-retrospective` — epic retrospective from planning-side evidence → `lessons-learned.md` (L-IDs) fed into the next epic's stories; **Wave** draws how-to lessons from the dev tool's run notes while it runs, and later stories' briefs carry them (`lessons-in-flight.md`)
 - `bmad-night` — **night mode**: keep planning unattended (`/sleep`-style) behind a fail-closed floor — plan only, nothing becomes ready-for-dev — then a ranked **morning report** (off by default)
 - `bmad-setup-map` — first step on existing code (read-only): `system-setup.md` lists what must be set up before the app is usable, in order (start and env variable names, first admin, organization, roles × permissions, users, settings with the flows each changes, master data), and `flow-catalog.md` names the business flows in the users' words; `bmad-bpm`, `bmad-journeys` From code (setup journey J-00) and `/dev-runner-tour` reuse both
 - `bmad-bpm` — scan the code (read-only) and redraw the business processes: BPMN 2.0 process diagrams (`.bpmn` + a browser viewer; open in Camunda Modeler / VS Code), D2 entity state diagrams and integration sequence diagrams (with a Mermaid fallback for GitHub); numbered steps explained in plain language and cited to code, business rules, exceptions, and gaps vs the PRD; **From doc** turns a flow analysis someone already wrote (HTML / MD / JSON, SOP) into the same maps (`as-documented`, its open points become CQs) for `bmad-journeys`

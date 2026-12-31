@@ -1,6 +1,6 @@
 ---
 name: bmad-cq
-description: "CROSS-PHASE clarification-question (CQ) log with PROVISIONAL decisions, for teams with no Lead / BA / PO to answer open questions. Any planning skill that hits an ambiguous, missing, or contradictory requirement — or two+ materially different options (behavior, data, security, cost) — raises a CQ instead of guessing or writing \"TBD\". The user decides — or, with `cq.preflight: auto` (default), the AI picks the best option and decides it Provisionally before sprint planning, parallel planning, and night runs (`all`: every CQ, each with a full record, an opus audit and a decision report). Deciding always shows a decision card: the options to pick from plus the AI's recommended best option and why. A Provisional decision (assumption, reversal cost, review trigger) is final: nobody is asked to confirm it again, reports record it, and it changes only when the user Reverses it. Every decision is propagated to the source doc and appended to decision-log.md.…"
+description: "Clarification questions (CQ) and PROVISIONAL decisions, for teams with no Lead / BA / PO. A planning skill that meets an ambiguous, missing or contradictory requirement raises a CQ instead of guessing. The user decides from one table with an AI recommendation for each, or lets the AI decide (`cq.preflight`). A decision is final until the user reverses it. Use for \"open question\", \"TBD\", \"decide CQ-003\", \"decide them all\", \"approve all\", \"you decide\", \"what's blocking stories\", \"CQ status\", \"reverse CQ\", \"assume for now\", \"chốt CQ\", \"chốt hết\", \"duyệt hết\", \"gợi ý chốt\", \"gợi ý duyệt luôn\", \"quyết hết giúp tôi\", \"chốt tạm\", \"sao cứ hỏi lại hoài\", or when any BMAD skill meets an unresolved question. Intents: Raise, Decide, Decide all, Sync, Auto-decide (preflight), Review, Reverse, Status. Writes cq-log.md, decision-log.md and the CQ references in docs and stories. Plans only — NEVER writes code."
 ---
 
 > **Antigravity:** this skill's own files (REFERENCE.md, scripts/, templates/, examples) are in `${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/skills/cq/`; a relative path below means that folder.
@@ -59,7 +59,16 @@ Open ──decide (card)──▶ Provisional  (final; recorded in reports, neve
    `T021 provisional`, so no BMAD id reaches the code) and to isolate it (config / interface / feature flag) when **High**.
 6. Decide / Reverse that changes scope or plan → route to `bmad-correct-course`.
 
+7. **Decide once, then move:** read and follow
+   `${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/resources/decision-flow.md`. One table for everything open, "chốt hết"
+   = yes to every recommendation, a stuck CQ is parked, nothing is asked twice.
+
 ## Workflow
+
+**Always first — Sync:** `bash "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/skills/cq/scripts/cq_sync.py" <output-folder> --fix`.
+It ticks story boxes whose CQ is already decided and prints what is left: DECIDE, RAISE, AUDIT,
+PARKED. For a box it marks "no AC / Dev Note cites it yet", finish the propagation. Nothing left →
+say so in one line and go to the next step; do not raise questions to fill the list.
 
 Use TodoWrite with the steps of the chosen intent. Full step detail, field definitions,
 and the reversal-cost rubric: [REFERENCE.md](${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/skills/cq/REFERENCE.md).
@@ -73,11 +82,18 @@ pros/cons and **reversal cost** (Low / Medium / High) → recommendation → wri
 (status Open) + overview row → add to `## Clarifications (CQ)` of every affected story;
 a `ready-for-dev` story drops back to `backlog`. Offer to Decide now.
 
+### Decide all ("chốt hết", "duyệt hết", "you decide")
+Take the whole list from Sync (raise its RAISE items first, each with options). Decide every CQ on its
+recommended option **without another card**: status Provisional, `Decided by: user (delegated)`,
+full record, propagate, one decision-log entry each. Limits: decision-flow.md §3 and §5. End with
+one table (CQ · choice · why · cost to change), the parked ones with what they need, and the next step.
+Asked for recommendations only ("gợi ý chốt")? Show the same table once; "ok" then decides it all.
+
 ### Decide
 Show the **decision card** (format in REFERENCE.md): the question in one line, every option
 (A / B / C) with pros, cons and reversal cost, then **AI recommendation**: the best option
 against the plan and why, plus what it assumes. Ask with AskUserQuestion: one question per
-CQ (up to 4 per card), the recommended option first, labelled "(Recommended)". Ask nothing
+CQ, all open CQs in the same turn (up to 4 per card), the recommended option first, labelled "(Recommended)". Ask nothing
 else: the status is **Provisional** (Confirmed only when the user says it is final), and the
 AI writes the assumption and a concrete review trigger. Provisional + High cost → add the
 warning to the card. Offer `bmad-brainstorm` / multi-perspective analysis only when the user
@@ -109,8 +125,8 @@ an explicit user statement. It picks the best option that respects them; only if
 the CQ stays Open (at night: park).
 **Audit** (always, for AI decisions, before anything is propagated): send the decided CQ ids
 to `readiness-auditor` (opus, domain `decision`) in one batch. FAIL → fix the record or
-re-decide once, re-audit in delta mode; a second FAIL → back to Open, nothing propagated (ask
-by day, park at night). Write the verdict into each CQ's `Audit:` field. PASS / CONCERNS →
+re-decide once, re-audit in delta mode; a second FAIL → back to Open and **parked** (decision-flow.md §6), nothing propagated: never a
+third round, never a new CQ about the same story in its place. Write the verdict into each CQ's `Audit:` field. PASS / CONCERNS →
 propagate like Decide (docs, stories, D-ID). Then build the report:
 `bash "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/skills/cq/scripts/decision-report.py" --since <today>`
 (`--check` lists record gaps). Finish with one table, as a record: CQ · where (epic /

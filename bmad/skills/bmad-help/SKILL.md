@@ -1,6 +1,6 @@
 ---
 name: bmad-help
-description: "Orchestration spine and \"what do I do next?\" router for the BMAD Planning & Orchestrator plugin. Detects current planning state by scanning the output folder for which artifacts exist (project-context.md, decision-log.md, product-brief, prd/tech-spec, architecture, ux, epics, stories), infers the current phase and track, then recommends the next BMAD skill to run — skipping optional phases (Analysis is always optional; UX only when there is a UI). Use when the user asks \"what's next\", \"what do I do next\", \"where am I\", \"what's my status\" (for \"what is RUNNING right now\" use bmad-status), \"continue\", \"resume planning\", \"which skill should I run\", \"what BMAD step is next\", or types \"/bmad-help\" / \"/status\". Also the WORKFLOW MAP: \"list the workflow\", \"show the process\", \"workflow map\", \"roadmap\", \"liệt kê quy trình\", \"đang ở bước nào\", \"bản đồ quy trình\", \"quy trình làm phần mềm\", \"từ ý tưởng / tài liệu / BA thì làm sao\". Auto-invoke at the start of any BMAD planning session to orient.…"
+description: "\"What do I do next?\" router for BMAD planning. Reads which artifacts exist in the output folder, infers phase and track, and recommends the next skill, skipping optional phases. Use when the user asks \"what's next\", \"what do I do next\", \"where am I\", \"what's my status\" (for \"what is RUNNING right now\" use bmad-status), \"continue\", \"resume planning\", \"which skill should I run\", \"what BMAD step is next\", or types \"/bmad-help\" / \"/status\". Also the WORKFLOW MAP: \"list the workflow\", \"show the process\", \"workflow map\", \"roadmap\", \"liệt kê quy trình\", \"đang ở bước nào\", \"bản đồ quy trình\", \"quy trình làm phần mềm\", \"từ ý tưởng / tài liệu / BA thì làm sao\". Auto-invoke at the start of a BMAD planning session to orient. ROUTES only: it never writes planning documents itself."
 ---
 
 > **Antigravity:** this skill's own files (REFERENCE.md, scripts/, templates/, examples) are in `${CLAUDE_PLUGIN_ROOT:-$HOME/.gemini/config/plugins/bmad}/skills/help/`; a relative path below means that folder.
@@ -72,7 +72,7 @@ It prints every step for the project's track with a status:
 - the steps run from init, through brownfield and SDD steps when they apply, requirements,
   UX, architecture, and the DevOps and security steps on Enterprise;
 - then epics, stories, CQs, readiness, sprint and parallel planning, and handoff;
-- then the after-dev loop: report, retrospective, consolidate;
+- then the after-dev loop: report, retrospective, consolidate, and refactor when the code is hard to change;
 - marks: ✓ done · → current · ⚠ needs attention · ○ to do · – skipped / not for this track;
 - the facts behind each mark: stories ready or done, oversized stories, outside waits,
   shared-file hotspots, missing `current-ui.md`, reports due.

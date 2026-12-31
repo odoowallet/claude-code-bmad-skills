@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "kind": "{{baseline|after}}",
+  "batch": "refactor-{{DATE}}",
+  "commit": "{{COMMIT_SHA}}",
+  "tests": [
+    {"id": "{{tests/test_orders.py::test_place_order}}", "status": "{{passed|failed|skipped}}", "file": "{{tests/test_orders.py}}"}
+  ],
+  "characterization": [
+    {"id": "{{orders-export-csv}}", "sha256": "{{SHA256_OF_RECORDED_OUTPUT}}", "file": "{{tests/characterization/orders_export.csv}}"}
+  ],
+  "interfaces": [
+    {"kind": "{{http|cli|event|db|config}}", "id": "{{GET /api/orders}}", "sha256": "{{SHA256_OF_NORMALIZED_DESCRIPTION}}"}
+  ]
+}
