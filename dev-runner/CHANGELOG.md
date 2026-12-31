@@ -1,5 +1,13 @@
 # Changelog — dev-runner
 
+## [0.29.0] — 2026-12-31
+
+### Fixed
+- Briefs name the model this host and account can use (`Models on copilot: …`), with what to pass when it is
+  refused. On Copilot without a saved choice: pass no model.
+- The orchestrator advice for Copilot / Antigravity never showed, because only hooks set `BMAD_HOST`; the
+  builds now add `host.txt`.
+
 ## [0.28.0] — 2026-12-31
 
 ### Fixed: the run stopped between steps until someone typed "next"

@@ -5,7 +5,7 @@ user-invocable: false
 tools: ['read', 'edit', 'search']
 ---
 
-> **VS Code Copilot:** intended model tier: **sonnet** (pick a matching tier in VS Code's Copilot model picker if you invoke this agent directly).
+> **Copilot:** role: **implement / plan**. Runs on the conversation's model unless the caller passes one.
 
 # Story Author — Planning Subagent
 

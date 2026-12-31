@@ -5,7 +5,7 @@ user-invocable: false
 tools: ['read', 'search', 'execute']
 ---
 
-> **VS Code Copilot:** intended model tier: **opus** (pick a matching tier in VS Code's Copilot model picker if you invoke this agent directly).
+> **Copilot:** role: **review**. Runs on the conversation's model unless the caller passes one.
 
 # Bug hunter — the whole batch, read-only
 

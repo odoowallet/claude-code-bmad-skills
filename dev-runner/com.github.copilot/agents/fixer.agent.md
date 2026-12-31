@@ -4,7 +4,7 @@ description: "Finds the root cause of a failing test or a reported bug and fixes
 user-invocable: false
 ---
 
-> **VS Code Copilot:** intended model tier: **sonnet** (pick a matching tier in VS Code's Copilot model picker if you invoke this agent directly).
+> **Copilot:** role: **implement / plan**. Runs on the conversation's model unless the caller passes one.
 
 # Fixer — reproduce, root cause, fix
 

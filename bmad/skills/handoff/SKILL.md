@@ -90,11 +90,16 @@ Before writing the manifest, read the current defaults from `config.yaml`
 Unless running unattended (`night`) or straight to code (`decision-flow.md` §8: keep the current models), ask the user with one `AskUserQuestion` card to
 confirm the **implement** (coding) and **review** models for this handoff:
 - **Keep current models (Recommended)** — implement `<dev_model>` · review `<review_model>`
-- **Change implement model** — pick a different coding model (`sonnet`, `opus`, `haiku`; on
-  Antigravity: `flash`, `pro`, `flash_lite`)
-- **Change review model** — pick a different review model (`opus`, `sonnet`; on Antigravity:
-  `pro`, `flash`)
+- **Change implement model** — pick a different coding model (`sonnet`, `opus`, `haiku`)
+- **Change review model** — pick a different review model (`opus`, `sonnet`)
 - **Change both** — pick both implement and review models
+
+**On Copilot or Antigravity** those names do not exist and the list depends on the account. Run
+`bash "${CLAUDE_PLUGIN_ROOT:-$HOME/.copilot/plugins/bmad}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT:-$HOME/.copilot/plugins/bmad}/scripts/host_models.py" check`
+first: it reads the live list behind `/model` (free), and saves the newest fitting model per role. Offer its models in the
+card and save the answer with `set --implement … --review …`. `modelPolicy` in the manifest keeps the role
+names `sonnet` / `opus`, so the same plan runs on every host. Auto-only account → no card; pass on
+the script's line about the GitHub account (a paid plan is often on another login).
 
 If the user changes either model, ask once whether to also save it to `config.yaml` as the
 project default, then write the chosen pair into `modelPolicy` (`implement` and `review`) and

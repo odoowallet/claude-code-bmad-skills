@@ -4,7 +4,7 @@ description: "Implements ONE story from a planning handoff in its own git worktr
 user-invocable: false
 ---
 
-> **VS Code Copilot:** intended model tier: **sonnet** (pick a matching tier in VS Code's Copilot model picker if you invoke this agent directly).
+> **Copilot:** role: **implement / plan**. Runs on the conversation's model unless the caller passes one.
 
 > **VS Code Copilot:** the orchestrator created your git worktree and named it at the top of your prompt. Run every command in that folder.
 

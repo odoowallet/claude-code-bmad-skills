@@ -118,6 +118,8 @@ was found).
 - Explicitly ask the user in this approval message to confirm the **implement** (coding) and
   **review** models shown from `handoff-manifest.json` (`modelPolicy`), or say if they want to
   change them.
+- On Copilot / Antigravity show the `Models on …` line of the plan instead: those are the models this
+  account can use. Nothing saved or a wrong one → `/handoff` step 5b sets it.
 - **If the user wants to change either model, do NOT switch models directly or override them
   silently.** Stop before `R approve`, tell the user to re-run `/handoff` first to update
   `modelPolicy` in `handoff-manifest.json` (and `dev-run-prompt.md`), and then run `R init`
