@@ -241,8 +241,17 @@ if [ -n "${STORIES_DIR:-}" ] && [ -d "$STORIES_DIR" ]; then
         fi
     done
 fi
+# cq-log.md decides, not the boxes: a box left unticked after the decision is not a blocker.
+# A story held only by a parked CQ stays out of the batch; it does not fail the gate.
+CQ_PARKED=0; CQ_PARKED_STORIES=0; CQ_STALE=0
+CQ_KEYS=$(bash "$(dirname "$CQ_COUNT_SH")/../../../scripts/py.sh" "$(dirname "$CQ_COUNT_SH")/cq_sync.py" "$OUTPUT_DIR" --keys 2>/dev/null | grep -E '^CQ_[A-Z_]+=[0-9A-Za-z.,_-]*$' || true)
+if [ -n "$CQ_KEYS" ]; then
+    eval "$CQ_KEYS"
+    CQ_BLOCKED=$CQ_BLOCKED_COUNT
+fi
 echo -e "${BLUE}Clarification questions (CQ):${NC}"
-echo "  Open: $CQ_OPEN   Provisional: $CQ_PROV   Stories blocked by Open CQs: $CQ_BLOCKED"
+echo "  Open: $CQ_OPEN   Provisional: $CQ_PROV   Stories blocked by Open CQs: $CQ_BLOCKED   Held by a parked CQ: $CQ_PARKED_STORIES"
+[ "$CQ_STALE" -gt 0 ] && echo "  $CQ_STALE outdated CQ mark(s): run cq_sync.py --fix (bmad:cq Sync)"
 echo ""
 
 # ── Existing-project protection (brownfield) ──────────────────────────────────

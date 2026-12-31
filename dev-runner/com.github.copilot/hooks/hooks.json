@@ -15,6 +15,13 @@
         "timeout": 35
       }
     ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "bash \"${PLUGIN_ROOT}/hooks/copilot/run.sh\" Stop",
+        "timeout": 25
+      }
+    ],
     "PostToolUse": [
       {
         "type": "command",

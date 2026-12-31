@@ -3,7 +3,7 @@
 Choose from requirements, team skill and the deployment targets. Reuse what the project
 already runs unless a requirement forces a change. Pick **one tool per concern**, so
 parallel agents do not mix them. Each significant choice is an ADR owned by
-`bmad-architecture`; the DevOps plan cites it. Check current versions, support status and
+`architecture`; the DevOps plan cites it. Check current versions, support status and
 licensing at planning time.
 
 ## Runtime

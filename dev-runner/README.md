@@ -6,7 +6,7 @@ dev-side companion of the `bmad` planning plugin: `bmad` plans and writes
 
 ## What a run does
 
-1. `/dev-runner-run` reads `<output>/handoff-manifest.json` and shows the plan: waves,
+1. `/run` reads `<output>/handoff-manifest.json` and shows the plan: waves,
    dependencies, models, test policy and test commands. You approve **once**.
 2. Rolling queue: each story whose dependencies are merged starts at once, in its own git
    worktree, with one **developer** agent (sonnet / medium). At most `maxParallel` at a time.
@@ -27,14 +27,23 @@ dev-side companion of the `bmad` planning plugin: `bmad` plans and writes
 8. A story that still fails after `fix_attempts`, needs a human decision, or fails review
    twice is **parked** with a short note. The other stories go on and nobody is asked
    mid-run.
-9. **UI evidence.** Every screen a story lists under `UI affected` is screenshotted:
+9. **Lessons while it runs.** When every story of a wave is merged, parked or failed:
+   - the runner writes `<output>/run-notes/wave-<n>.json`: blocking review findings (kept
+     before the next round overwrites the report), conflicts, test failures, fix causes,
+     parked stories, files outside scope;
+   - with handoff 1.11 (`runPolicy.lessons`), a background agent runs `retrospective`
+     Wave. It writes how-to lessons to `<output>/lessons-in-flight.md`;
+   - every later developer and reviewer brief carries the ones that touch its Owned Scope (at
+     most 10). Repeating one is BLOCKING in review;
+   - lessons never edit a story or the plan; `runner.py lessons` shows them.
+10. **UI evidence.** Every screen a story lists under `UI affected` is screenshotted:
    - before (base branch) and after (integration branch), in each listed state and
      viewport, with the project's own Playwright or Cypress;
    - how each app starts (command, URL / port, login state, viewports) is **detected** from
      the project's configs and shown in the plan for one confirmation;
    - the images go to `<output>/evidence/`, with `index.md` per story;
    - `runner.py evidence set APP start|url|login VALUE` fixes a wrong guess.
-10. At the end:
+11. At the end:
    - the E2E targets once (`testPolicy.e2e`), then the full suite once;
    - a **bug hunt**: an opus **bug-hunter** reads the whole batch for bugs between stories,
      and the chosen findings get a fixer and a review;
@@ -74,16 +83,16 @@ dev-side companion of the `bmad` planning plugin: `bmad` plans and writes
    background command without a `description`, so every long task in the list has a name.
    `dev_runner.test_guard: off` turns it off.
 
-   **Film the main flows: `/dev-runner-tour`.** Any time, with or without a run (an app that
+   **Film the main flows: `/tour`.** Any time, with or without a run (an app that
    already exists too): it starts the app, loads the demo data, walks each journey with the
    project's Playwright and records a **video with a caption per step**, plus one screenshot
    per step. Open `evidence/tours/index.html`: the video beside the step list, click a step to
-   jump there. No journeys yet on an existing app → planning tab: `bmad-journeys` **From code**.
+   jump there. No journeys yet on an existing app → planning tab: `journeys` **From code**.
    `evidence.video: always` films the end-of-epic tours too. Each journey's **Needs** (what must
    be true first: accounts and grants, catalog, an open period…) say which journey or seed makes
    them; the tour films those **setup journeys** first, on the same data, and skips a tour whose
    setup stopped. `--only` films just the ones you name. Before filming, the plan warns when a
-   journey has no Needs (the setup data was never scanned: `bmad-journeys` Update first), so a
+   journey has no Needs (the setup data was never scanned: `journeys` Update first), so a
    tour does not stop on missing data that looks like a bug.
 
    **Redo it by hand with the same data.** At each step the evidence agent records the exact
@@ -94,11 +103,11 @@ dev-side companion of the `bmad` planning plugin: `bmad` plans and writes
 
    **Sub-flows.** Each branch of a journey (`J-01a · Out of stock: at step 2, …`) is a tour too:
    the main steps up to the branch point, the condition made true on the app, then the branch's
-   result. `/dev-runner-tour J-01 --branches` films the main flow and then its branches (a branch
+   result. `/tour J-01 --branches` films the main flow and then its branches (a branch
    runs only if the main flow passed); `J-01a` films one branch after its main flow; `J-01a --only`
    films the branch alone; an independent sub-flow written as its own journey: `J-05 --only`.
 
-   **A user guide: `/dev-runner-tour --guide`.** For people learning the app, not for testing:
+   **A user guide: `/tour --guide`.** For people learning the app, not for testing:
    it starts from an empty database plus `evidence.bootstrap` (never the seed), so every record
    is made on screen; the app runs in the guide's language (`evidence.ui_locale`); actions are
    slow, fields highlighted, and each step has a voice-over from the journey's **Say** column
@@ -123,25 +132,25 @@ dev-side companion of the `bmad` planning plugin: `bmad` plans and writes
    fix hint (cause, fix, file:line, test, confidence, who acts) into each. `failure.md`
    also has the matching lines of the app's log (`evidence.server_log`: a path or glob) and names the
    journey **Need** the error code points to. `runner.py tour failures` lists every stopped tour
-   with what to do: make the Need true, `/dev-runner-fix … --report <failure.md>`, or update the
+   with what to do: make the Need true, `/fix … --report <failure.md>`, or update the
    journey.
 
    Every stop shows one card: done, missing, next step, continue or stop.
-   `/dev-runner-status` shows it too.
+   `/status` shows it too.
 
-Interrupted? Open a new session and type `/dev-runner-continue`. Merged stories are skipped.
+Interrupted? Open a new session and type `/continue`. Merged stories are skipped.
 
 | Command | What it does |
 |---|---|
-| `/dev-runner-run` | the whole run, one approval |
-| `/dev-runner-continue` | resume after an interruption or after answering parked stories; act on the card |
-| `/dev-runner-finish` | from the report to the PR (and to the merge with `finish: merged`) |
-| `/dev-runner-status` | the table: stories, fixes, sync |
-| `/dev-runner-sync [branch]` | merge main, or the branch you name (`develop`, `release/x`), into the integration branch, resolving conflicts |
-| `/dev-runner-pr-fix <number>` | read a PR's open review comments, triage them once, fix the chosen ones, and draft replies (you push and post) |
-| `/dev-runner-bugs` | bug hunt over the batch, then fix the findings you pick |
-| `/dev-runner-fix <description>` | reproduce, root-cause and fix one bug you report |
-| `/dev-runner-tour [J-01 …]` | film the journeys on the running app with demo data: video with a caption per step, screenshots, a checklist |
+| `/run` | the whole run, one approval |
+| `/continue` | resume after an interruption or after answering parked stories; act on the card |
+| `/finish` | from the report to the PR (and to the merge with `finish: merged`) |
+| `/status` | the table: stories, fixes, sync |
+| `/sync [branch]` | merge main, or the branch you name (`develop`, `release/x`), into the integration branch, resolving conflicts |
+| `/pr-fix <number>` | read a PR's open review comments, triage them once, fix the chosen ones, and draft replies (you push and post) |
+| `/bugs` | bug hunt over the batch, then fix the findings you pick |
+| `/fix <description>` | reproduce, root-cause and fix one bug you report |
+| `/tour [J-01 …]` | film the journeys on the running app with demo data: video with a caption per step, screenshots, a checklist |
 
 ## Start it
 
@@ -150,7 +159,7 @@ Interrupted? Open a new session and type `/dev-runner-continue`. Merged stories 
 | Install | `/plugins` → Marketplaces: `bmad-method-harness` → Plugins: `dev-runner` | `/plugin install dev-runner@bmad-method-harness` |
 | New session | Command Palette → *Open in New Tab* | a new terminal, `claude` |
 | No prompts | pick **Auto** in the mode indicator under the prompt box | `claude --permission-mode auto` |
-| Run | `/dev-runner-run` | `/dev-runner-run` |
+| Run | `/run` | `/run` |
 
 ## Configuration (`<output>/config.yaml`)
 

@@ -92,7 +92,7 @@ right-sized by an interactive **track**:
 | **Enterprise** | 30+ stories | PRD + Architecture + Security + DevOps |
 
 ```
-bmad-init ──▶ select track, create workspace + decision-log + project-context
+init ──▶ select track, create workspace + decision-log + project-context
     │
 ANALYSIS (optional)   brainstorm · research · product-brief · prfaq · spec
     │
@@ -105,59 +105,60 @@ ORCHESTRATION         sprint-planning · parallel-plan · handoff
     ▼   ready-for-dev story files + handoff-manifest.json  ──▶  YOUR DEV TOOL
 ```
 
-`bmad-help` is the spine: at any point it reads your artifact state and tells
+`help` is the spine: at any point it reads your artifact state and tells
 you which skill to run next.
 
 ---
 
-## Skill catalog (37 skills)
+## Skill catalog (38 skills)
 
 **Orchestration spine**
-- `bmad-help` — “what do I run next?” router; skips optional phases
-- `bmad-init` — interactive track selection; scaffolds workspace, `decision-log.md`, `project-context.md`
+- `help` — “what do I run next?” router; skips optional phases
+- `init` — interactive track selection; scaffolds workspace, `decision-log.md`, `project-context.md`
 
 **Analysis**
-- `bmad-brainstorm` — structured ideation (SCAMPER, SWOT, 5 Whys, … plus 13 more techniques and anti-bias disciplines)
-- `bmad-research` — market / domain / technical research (web-sourced, cited)
-- `bmad-product-brief` — product brief *(Create / Update / Validate)*
-- `bmad-prfaq` — Working-Backwards press release + FAQ
-- `bmad-spec` — five-field `SPEC.md` kernel (problem, capabilities, constraints, non-goals, success metrics)
+- `brainstorm` — structured ideation (SCAMPER, SWOT, 5 Whys, … plus 13 more techniques and anti-bias disciplines)
+- `research` — market / domain / technical research (web-sourced, cited)
+- `product-brief` — product brief *(Create / Update / Validate)*
+- `prfaq` — Working-Backwards press release + FAQ
+- `spec` — five-field `SPEC.md` kernel (problem, capabilities, constraints, non-goals, success metrics)
 
 **Planning**
-- `bmad-prd` — PRD with FRs/NFRs, epics, MoSCoW *(Create / Update / Validate)*; emits `prd.md` + `addendum.md` + `decision-log.md`
-- `bmad-tech-spec` — lightweight tech spec (Quick Flow track)
+- `prd` — PRD with FRs/NFRs, epics, MoSCoW *(Create / Update / Validate)*; emits `prd.md` + `addendum.md` + `decision-log.md`
+- `tech-spec` — lightweight tech spec (Quick Flow track)
 
 **Solutioning**
-- `bmad-ux` — UX that is right and good-looking before any story: starts from the business flows (setup / master data first, then the main flows), the domain and your design sources (Figma, images, web pages, the current UI — each "match exactly" or "reference"), studies similar products, offers design directions, builds real-looking prototype screens from a shared kit and one **UX board** that shows every flow step by step; an opus review gate (screenshots) runs before Go, and stories must look like the board. Also `DESIGN.md` (tokens, WCAG AA) + a short `EXPERIENCE.md`; **Adopt** inventories an existing UI (`current-ui.md`).
-- `bmad-architecture` — `architecture.md` + ADRs; systematic NFR coverage; **semantic-conflict prevention**
-- `bmad-devops` — `devops-plan.md`: local / dev / staging / production on cloud, on-prem or hybrid; tool selection (Docker, Kubernetes, Terraform, Ansible, CI systems, Argo CD / Flux); artifact catalog; parity & local simulation; config & secrets inventory, CI/CD design, rollback, runbooks → DevOps work items
-- `bmad-epics-and-stories` — shards into epics + `{epic}.{story}.{slug}.story.md` compiled-context stories with **owned-file scope**
-- `bmad-threat-model` — STRIDE/DREAD `threat-model.md` from the architecture → security work items for stories (required on Enterprise; never audits code)
-- `bmad-cybersec` — security review (8 control domains, ASVS level, attack paths, zero-trust / OWASP API / LLM lenses, operational readiness), compliance matrix, and abuse cases → SWIs, story ACs and planned security tests (never pen-tests or scans)
-- `bmad-readiness-check` — PASS / CONCERNS / FAIL gate before handoff (also checks D-ID citations, claims, advisories, threats)
+- `ux` — UX that is right and good-looking before any story: starts from the business flows (setup / master data first, then the main flows), the domain and your design sources (Figma, images, web pages, the current UI — each "match exactly" or "reference"), studies similar products, offers design directions, builds real-looking prototype screens from a shared kit and one **UX board** that shows every flow step by step; an opus review gate (screenshots) runs before Go, and stories must look like the board. Also `DESIGN.md` (tokens, WCAG AA) + a short `EXPERIENCE.md`; **Adopt** inventories an existing UI (`current-ui.md`).
+- `architecture` — `architecture.md` + ADRs; systematic NFR coverage; **semantic-conflict prevention**
+- `devops` — `devops-plan.md`: local / dev / staging / production on cloud, on-prem or hybrid; tool selection (Docker, Kubernetes, Terraform, Ansible, CI systems, Argo CD / Flux); artifact catalog; parity & local simulation; config & secrets inventory, CI/CD design, rollback, runbooks → DevOps work items
+- `epics-and-stories` — shards into epics + `{epic}.{story}.{slug}.story.md` compiled-context stories with **owned-file scope**
+- `threat-model` — STRIDE/DREAD `threat-model.md` from the architecture → security work items for stories (required on Enterprise; never audits code)
+- `cybersec` — security review (8 control domains, ASVS level, attack paths, zero-trust / OWASP API / LLM lenses, operational readiness), compliance matrix, and abuse cases → SWIs, story ACs and planned security tests (never pen-tests or scans)
+- `readiness-check` — PASS / CONCERNS / FAIL gate before handoff (also checks D-ID citations, claims, advisories, threats)
 
 **Orchestration & handoff**
-- `bmad-sprint-planning` — `sprint-status.yaml` roadmap (sequencing only — no points/velocity/burndown)
-- `bmad-parallel-plan` — dependency DAG → conflict-free **waves** with worktree branches + merge order
-- `bmad-handoff` — tool-agnostic `handoff-manifest.json` for external dev runners (schema 1.1 adds per-story `risk` and `decisionIds`)
+- `sprint-planning` — `sprint-status.yaml` roadmap (sequencing only — no points/velocity/burndown)
+- `parallel-plan` — dependency DAG → conflict-free **waves** with worktree branches + merge order
+- `handoff` — tool-agnostic `handoff-manifest.json` for external dev runners (schema 1.1 adds per-story `risk` and `decisionIds`)
 
 **Cross-phase & meta**
-- `bmad-correct-course` — mid-stream scope change → re-plan (never re-code)
-- `bmad-investigate` — forensic, evidence-graded triage → a story to hand off
-- `bmad-cq` — clarification questions with **provisional** decisions (no Lead/BA needed): Raise / Decide / Review / Reverse; Open CQs block `ready-for-dev`
-- `bmad-advisory` — stakes-judged recommendations (R-IDs): silent / inline / pause, never silently overriding an accepted decision; one pitch, re-open only on a stated trigger
-- `bmad-elicit` — deepen one weak section of any planning artifact with 16 elicitation methods (Socratic, Edge Case Mining, Pre-Mortem, Evidence Demand, …)
-- `bmad-next` — one command for "what now?": shows the next step from the `bmad-help` router, asks once, and runs it (`/bmad-next map` shows the whole workflow)
-- `bmad-report` — evidence-based, paste-ready task / epic / wave / PR / release reports (Markdown or Jira wiki), plus temporary ticket keys (TMP-) with a Jira CSV import and a scan that keeps them out of main; never posts anything
-- `bmad-preflight` — permission check before parallel / night runs; an auto-allow hook approves only the plugin's safe planning actions so runs do not stall on prompts
-- `bmad-consolidate` — read-only scan of redundant migrations and tests → a consolidation plan and cleanup stories with a before/after verification contract (schema equality, no lost test or AC); Verify reads the dev tool's reports (never edits, migrates or runs tests)
-- `bmad-retrospective` — epic retrospective from planning-side evidence → `lessons-learned.md` (L-IDs) fed into the next epic's stories
-- `bmad-night` — **night mode**: keep planning unattended (`/sleep`-style) behind a fail-closed floor — plan only, nothing becomes ready-for-dev — then a ranked **morning report** (off by default)
-- `bmad-setup-map` — first step on existing code (read-only): `system-setup.md` lists what must be set up before the app is usable, in order (start and env variable names, first admin, organization, roles × permissions, users, settings with the flows each changes, master data), and `flow-catalog.md` names the business flows in the users' words; `bmad-bpm`, `bmad-journeys` From code (setup journey J-00) and `/dev-runner-tour` reuse both
-- `bmad-bpm` — scan the code (read-only) and redraw the business processes: BPMN 2.0 process diagrams (`.bpmn` + a browser viewer; open in Camunda Modeler / VS Code), D2 entity state diagrams and integration sequence diagrams (with a Mermaid fallback for GitHub); numbered steps explained in plain language and cited to code, business rules, exceptions, and gaps vs the PRD; **From doc** turns a flow analysis someone already wrote (HTML / MD / JSON, SOP) into the same maps (`as-documented`, its open points become CQs) for `bmad-journeys`
-- `bmad-adopt-sdd` — bring an existing project's SDD (spec-kit, Kiro, OpenSpec, Taskmaster, home-grown specs / plans / tasks) under the BMAD plan: `sdd-map.md`, adopted FR / ADR / stories citing the SDD, and optional status write-back to the SDD task markers (SDD content stays read-only)
-- `bmad-document-project` — brownfield current-state docs, including the existing spec / plan / task conventions (read-only)
-- `bmad-builder` — scaffold/validate custom **planning** skills
+- `correct-course` — mid-stream scope change → re-plan (never re-code)
+- `investigate` — forensic, evidence-graded triage → a story to hand off
+- `cq` — clarification questions with **provisional** decisions (no Lead/BA needed): Raise / Decide / Review / Reverse; Open CQs block `ready-for-dev`
+- `advisory` — stakes-judged recommendations (R-IDs): silent / inline / pause, never silently overriding an accepted decision; one pitch, re-open only on a stated trigger
+- `elicit` — deepen one weak section of any planning artifact with 16 elicitation methods (Socratic, Edge Case Mining, Pre-Mortem, Evidence Demand, …)
+- `next` — one command for "what now?": shows the next step from the `help` router, asks once, and runs it (`/next map` shows the whole workflow)
+- `report` — evidence-based, paste-ready task / epic / wave / PR / release reports (Markdown or Jira wiki), plus temporary ticket keys (TMP-) with a Jira CSV import and a scan that keeps them out of main; never posts anything
+- `preflight` — permission check before parallel / night runs; an auto-allow hook approves only the plugin's safe planning actions so runs do not stall on prompts
+- `consolidate` — read-only scan of redundant migrations and tests → a consolidation plan and cleanup stories with a before/after verification contract (schema equality, no lost test or AC); Verify reads the dev tool's reports (never edits, migrates or runs tests)
+- `refactor` — read-only analysis of the source (imports, cycles, god files, duplicates, layer violations, churn hotspots) → a refactor plan with a user-chosen target structure and a Move map → stories that change no behavior, in expand → migrate → contract waves that run in parallel; Verify re-scans and reads the dev tool's reports (never edits code or runs tests)
+- `retrospective` — epic retrospective from planning-side evidence → `lessons-learned.md` (L-IDs) fed into the next epic's stories; **Wave** draws how-to lessons from the dev tool's run notes while it runs, and later stories' briefs carry them (`lessons-in-flight.md`)
+- `night` — **night mode**: keep planning unattended (`/sleep`-style) behind a fail-closed floor — plan only, nothing becomes ready-for-dev — then a ranked **morning report** (off by default)
+- `setup-map` — first step on existing code (read-only): `system-setup.md` lists what must be set up before the app is usable, in order (start and env variable names, first admin, organization, roles × permissions, users, settings with the flows each changes, master data), and `flow-catalog.md` names the business flows in the users' words; `bpm`, `journeys` From code (setup journey J-00) and `/tour` reuse both
+- `bpm` — scan the code (read-only) and redraw the business processes: BPMN 2.0 process diagrams (`.bpmn` + a browser viewer; open in Camunda Modeler / VS Code), D2 entity state diagrams and integration sequence diagrams (with a Mermaid fallback for GitHub); numbered steps explained in plain language and cited to code, business rules, exceptions, and gaps vs the PRD; **From doc** turns a flow analysis someone already wrote (HTML / MD / JSON, SOP) into the same maps (`as-documented`, its open points become CQs) for `journeys`
+- `adopt-sdd` — bring an existing project's SDD (spec-kit, Kiro, OpenSpec, Taskmaster, home-grown specs / plans / tasks) under the BMAD plan: `sdd-map.md`, adopted FR / ADR / stories citing the SDD, and optional status write-back to the SDD task markers (SDD content stays read-only)
+- `document-project` — brownfield current-state docs, including the existing spec / plan / task conventions (read-only)
+- `builder` — scaffold/validate custom **planning** skills
 
 Plus **planning subagents** (`story-author`, `epic-scoper`, `readiness-auditor`, `ux-designer`)
 for fan-out, and hooks that nudge you to the next step, flush the **project brain**
@@ -182,8 +183,8 @@ New work is planned the BMAD way. What already exists keeps its architecture, la
 and its own spec / plan / task conventions.
 
 1. Commit, so any change can be reverted.
-2. Run `bmad-document-project`. It records the existing conventions and proposes zones.
-3. Run `bmad-init` with an output folder that holds no existing documents. It stops if
+2. Run `document-project`. It records the existing conventions and proposes zones.
+3. Run `init` with an output folder that holds no existing documents. It stops if
    the folder has files BMAD did not create.
 4. Confirm the zones. They go in `config.yaml`:
 
@@ -197,7 +198,7 @@ and its own spec / plan / task conventions.
 
 Planning skills then follow [`resources/brownfield-guide.md`](resources/brownfield-guide.md).
 A story may change a legacy path only through a **Legacy Touchpoint** backed by a CQ you
-decided; `scripts/brownfield-check.sh` verifies this, and `bmad-readiness-check` fails
+decided; `scripts/brownfield-check.sh` verifies this, and `readiness-check` fails
 on a violation.
 
 **Limits:** the script checks the scope stories declare, and a path in no zone is not
@@ -215,7 +216,7 @@ implementer needs: source-cited Dev Notes, Acceptance Criteria, a Testing
 Scope**. Acceptance Criteria, Dev Notes, and Testing are **locked** — your dev
 tool implements against them but must not edit them.
 
-`bmad-handoff` emits `handoff-manifest.json` (a stable, versioned schema)
+`handoff` emits `handoff-manifest.json` (a stable, versioned schema)
 listing each ready story, its scope, its wave/parallel-set, and its
 dependencies — so any worktree-based or autonomous runner can pick up the work.
 

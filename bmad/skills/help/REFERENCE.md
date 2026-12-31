@@ -31,24 +31,24 @@ Analysis  ──►  Planning  ──►  Solutioning  ──►  Implementation
 
 | Step | Artifact | Skill | Status |
 |------|----------|-------|--------|
-| Project context | project-context.md | bmad-init | required |
-| Analysis | product-brief.md | bmad-product-brief | optional |
-| Tech spec | tech-spec.md | bmad-tech-spec | required |
-| UX | ux-design.md | bmad-ux | optional (only if UI) |
-| Architecture | architecture.md | bmad-architecture | skipped |
-| Stories | *.story.md | bmad-epics-and-stories | required (ready-for-dev) |
+| Project context | project-context.md | init | required |
+| Analysis | product-brief.md | product-brief | optional |
+| Tech spec | tech-spec.md | tech-spec | required |
+| UX | ux-design.md | ux | optional (only if UI) |
+| Architecture | architecture.md | architecture | skipped |
+| Stories | *.story.md | epics-and-stories | required (ready-for-dev) |
 
 ### BMad Method (10–50+ stories)
 
 | Step | Artifact | Skill | Status |
 |------|----------|-------|--------|
-| Project context | project-context.md | bmad-init | required |
-| Analysis | product-brief.md / research | bmad-product-brief / bmad-research | optional |
-| PRD | prd.md | bmad-prd | required |
-| UX | ux-design.md | bmad-ux | required IF UI, else skip |
-| Architecture | architecture.md | bmad-architecture | required |
-| Epics | epics.md | bmad-epics-and-stories | required |
-| Stories | *.story.md | bmad-epics-and-stories | required (ready-for-dev) |
+| Project context | project-context.md | init | required |
+| Analysis | product-brief.md / research | product-brief / research | optional |
+| PRD | prd.md | prd | required |
+| UX | ux-design.md | ux | required IF UI, else skip |
+| Architecture | architecture.md | architecture | required |
+| Epics | epics.md | epics-and-stories | required |
+| Stories | *.story.md | epics-and-stories | required (ready-for-dev) |
 
 ### Enterprise (30+ stories)
 
@@ -56,8 +56,8 @@ Everything in BMad Method, plus:
 
 | Step | Artifact | Skill | Status |
 |------|----------|-------|--------|
-| Security plan | architecture.md (security sections) | bmad-architecture | required |
-| DevOps / deployment plan | devops-plan.md | bmad-devops | required |
+| Security plan | architecture.md (security sections) | architecture | required |
+| DevOps / deployment plan | devops-plan.md | devops | required |
 
 ## Full decision table
 
@@ -65,16 +65,16 @@ Evaluate top-down; the first unmet row for the ACTIVE track is the recommendatio
 
 | # | Condition | Recommend | Notes |
 |---|-----------|-----------|-------|
-| 1 | No project-context.md | bmad-init (or bmad-product-brief) | Confirm track first |
+| 1 | No project-context.md | init (or product-brief) | Confirm track first |
 | 2 | Track unconfirmed in decision-log | (ask user) | Heuristic suggests; user confirms |
-| 3 | No prd.md AND no tech-spec.md | bmad-tech-spec / bmad-prd | tech-spec for Quick Flow, PRD otherwise |
-| 4 | Has UI, no ux-design.md (BMad/Ent) | bmad-ux | Skip if no UI |
-| 5 | Needs architecture, no architecture.md | bmad-architecture | Quick Flow skips |
-| 6 | Enterprise, no security sections | bmad-architecture | Enterprise only |
-| 6a | Enterprise, no devops-plan.md | bmad-devops | Optional on other tracks |
-| 7 | No epics.md (BMad/Ent) | bmad-epics-and-stories | Quick Flow uses tech-spec instead |
-| 8 | No story files | bmad-epics-and-stories | Compile context objects |
-| 9 | Stories exist, some not ready-for-dev | bmad-epics-and-stories | Finish compiling |
+| 3 | No prd.md AND no tech-spec.md | tech-spec / prd | tech-spec for Quick Flow, PRD otherwise |
+| 4 | Has UI, no ux-design.md (BMad/Ent) | ux | Skip if no UI |
+| 5 | Needs architecture, no architecture.md | architecture | Quick Flow skips |
+| 6 | Enterprise, no security sections | architecture | Enterprise only |
+| 6a | Enterprise, no devops-plan.md | devops | Optional on other tracks |
+| 7 | No epics.md (BMad/Ent) | epics-and-stories | Quick Flow uses tech-spec instead |
+| 8 | No story files | epics-and-stories | Compile context objects |
+| 9 | Stories exist, some not ready-for-dev | epics-and-stories | Finish compiling |
 | 10 | All required present, stories ready-for-dev | (none) | Handoff complete |
 
 ## Story status lifecycle (read-only here)
@@ -102,41 +102,43 @@ in order:
 Progress is measured by **stories remaining vs. stories ready-for-dev** — a simple count
 and completion rate. There are NO story points, velocity, burndown, or Fibonacci sizing
 anywhere in this plugin. Story sizing is qualitative: "small enough for one agent
-session" (~2–8h, one dev-day max); larger stories are split by `bmad-epics-and-stories`.
+session" (~2–8h, one dev-day max); larger stories are split by `epics-and-stories`.
 
 ## Entry points
 
 Every project follows the same workflow; only the way in differs. Pick the entry point from
-what the user has, then hand over to the normal flow (`bmad-help` routes each step).
+what the user has, then hand over to the normal flow (`help` routes each step).
 
 | The user has | Start with | Produces |
 |--------------|------------|----------|
-| Only an idea | `bmad-init` → optional `bmad-brainstorm`, `bmad-research`, `bmad-product-brief` or `bmad-prfaq` | a clear product framing: problem, users, goals |
-| Messy material (notes, transcripts, emails, chat) | `bmad-spec` | `SPEC.md`: Problem, Capabilities, Constraints, Non-Goals, Success Metrics |
-| An existing PRD / BRD | `bmad-prd` (Update / Validate) | a normalised PRD with FR / NFR ids; gaps become CQs |
-| A BA's documents (BRD, use cases, user stories, process descriptions) | `bmad-spec` or `bmad-prd` from them, then `bmad-bpm` | a PRD citing the BA's documents, plus process maps for the BA to confirm |
-| Spec-kit / SDD specs, plans, tasks | `bmad-adopt-sdd` | the existing specs brought into one plan, read-only |
-| Running code | `bmad-document-project` → `bmad-setup-map` → `bmad-bpm` → `bmad-ux` Adopt (UI) | the system, its setup order, the flows named, processes and UI as built |
-| Running code, and the wish to watch the main flows run | `bmad-document-project` → `bmad-setup-map` → `bmad-journeys` From code → `/dev-runner-tour` (dev tab) | the setup journey and the main flows, filmed step by step with a video |
+| Only an idea | `init` → optional `brainstorm`, `research`, `product-brief` or `prfaq` | a clear product framing: problem, users, goals |
+| Messy material (notes, transcripts, emails, chat) | `spec` | `SPEC.md`: Problem, Capabilities, Constraints, Non-Goals, Success Metrics |
+| An existing PRD / BRD | `prd` (Update / Validate) | a normalised PRD with FR / NFR ids; gaps become CQs |
+| A BA's documents (BRD, use cases, user stories, process descriptions) | `spec` or `prd` from them, then `bpm` | a PRD citing the BA's documents, plus process maps for the BA to confirm |
+| Spec-kit / SDD specs, plans, tasks | `adopt-sdd` | the existing specs brought into one plan, read-only |
+| Running code | `document-project` → `setup-map` → `bpm` → `ux` Adopt (UI) | the system, its setup order, the flows named, processes and UI as built |
+| Running code that is hard to change, or many stories colliding on the same files | `document-project` → `refactor` (Scan → Target; Prep before one epic) | a refactor plan and stories that change no behavior, in parallel-safe waves |
+| Running code, and the wish to watch the main flows run | `document-project` → `setup-map` → `journeys` From code → `/tour` (dev tab) | the setup journey and the main flows, filmed step by step with a video |
 
 Then the flow is:
-1. requirements (`bmad-prd` or `bmad-tech-spec`);
-2. `bmad-ux`;
-3. `bmad-architecture`, plus `bmad-devops`, `bmad-threat-model` and `bmad-cybersec` on Enterprise;
-4. `bmad-epics-and-stories`;
-5. `bmad-readiness-check`;
-6. `bmad-sprint-planning` → `bmad-parallel-plan` → `bmad-handoff`;
-7. after the dev tool codes: `bmad-report` → `bmad-retrospective` → `bmad-consolidate`.
+1. requirements (`prd` or `tech-spec`);
+2. `ux`;
+3. `architecture`, plus `devops`, `threat-model` and `cybersec` on Enterprise;
+4. `epics-and-stories`;
+5. `readiness-check`;
+6. `sprint-planning` → `parallel-plan` → `handoff`;
+7. after the dev tool codes: `report` → `retrospective` → `consolidate`, and
+   `refactor` when the structure itself slows the work.
 
-Throughout: `bmad-cq` for anything unclear, `bmad-elicit` for a thin section, and
-`bmad-correct-course` for change.
+Throughout: `cq` for anything unclear, `elicit` for a thin section, and
+`correct-course` for change.
 
 **With a BA**:
 - The BA decides the business CQs. Without a BA, the user decides them Provisionally and
   the BA confirms later.
-- The BA confirms the `bmad-bpm` maps before stories are cut.
+- The BA confirms the `bpm` maps before stories are cut.
 - Stories cite the BA's documents (`[Source: BRD#…]`).
-- The BA receives `bmad-report` output: each AC done, not done, or not verified.
+- The BA receives `report` output: each AC done, not done, or not verified.
 
 **Track:**
 - Quick Flow: a small feature, 1–15 stories, tech-spec and no PRD.

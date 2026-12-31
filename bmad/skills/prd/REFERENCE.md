@@ -1,6 +1,6 @@
 # PRD Reference — FR/NFR Taxonomy, Quality Rules, Prioritization
 
-Detailed reference for the `bmad-prd` skill. The SKILL.md keeps the workflow lean; this file holds the depth.
+Detailed reference for the `prd` skill. The SKILL.md keeps the workflow lean; this file holds the depth.
 
 ---
 

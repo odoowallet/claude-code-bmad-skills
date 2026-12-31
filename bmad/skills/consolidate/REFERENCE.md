@@ -1,4 +1,4 @@
-# bmad-consolidate — Reference
+# consolidate — Reference
 
 Planning reference. Everything here is a requirement or guidance written into stories; the
 dev tool executes it. Nothing in this file is run by the plugin.
@@ -42,7 +42,7 @@ Migrations after the cut-off stay untouched. The cut-off is a strategic user dec
 |------|--------|----------------|
 | T1 | skip / xfail / `it.skip` / `xit` / `@Disabled` (B); a runtime `t.Skip` / `pytest.skip` / `test.skip` not visibly guarded (C). Skips guarded by a condition (missing env var, short mode, platform, missing tool, `skipif`) are deliberate and only counted | re-enable, delete with reason, or keep with owner + re-enable trigger |
 | T2 | same test name twice in one file (Python: only the last runs) | rename or merge |
-| T3 | test imports a local module or relative file that no longer exists | delete if the feature was removed on purpose (cite the story / D-ID); else a bug → `bmad-investigate` |
+| T3 | test imports a local module or relative file that no longer exists | delete if the feature was removed on purpose (cite the story / D-ID); else a bug → `investigate` |
 | T4 | identical test bodies (Python AST, ≥ 3 statements) | keep one, or parametrize |
 | T5 | test with no assertion (Python) | add an assertion or delete |
 
@@ -69,7 +69,7 @@ After (each story, and again for the whole batch at its final PR):
 5. **Rollback:** the old migration files stay archived (tag or folder named in the plan)
    until production ran the new set for the period the user set; the rollback step is
    written in the story.
-6. The dev tool writes `consolidation/after.json`; `bmad-consolidate` Verify compares.
+6. The dev tool writes `consolidation/after.json`; `consolidate` Verify compares.
 
 ## 5. Story shapes
 
@@ -81,7 +81,7 @@ After (each story, and again for the whole batch at its final PR):
 | Fixture merge | after test cleanup | shared fixture files | medium | conflicts with any story touching those fixtures |
 | Pre-release collapse | last wave of a feature batch | the batch's new migrations only | high | §7 |
 
-Each story still follows the story contract (`bmad-epics-and-stories`): cited Dev Notes
+Each story still follows the story contract (`epics-and-stories`): cited Dev Notes
 (`[Source: consolidation/consolidation-plan.md#CF-NN]`), Tasks mapped to ACs, Testing with the
 batch run policy, Owned Scope. Size: one dev-day; split a big test cleanup by area.
 

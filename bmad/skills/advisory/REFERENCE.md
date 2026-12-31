@@ -1,4 +1,4 @@
-# bmad-advisory — Reference
+# advisory — Reference
 
 Detail for [SKILL.md](SKILL.md). Adapted for planning from the advisory layer of
 bmad-swarm (MIT). All BMAD methodology credit belongs to the BMAD Code Organization.
@@ -10,7 +10,7 @@ bmad-swarm (MIT). All BMAD methodology credit belongs to the BMAD Code Organizat
 | `R-NNN` | yes | Zero-padded, sequential, never reused |
 | Title | yes | One line |
 | Status | yes | `open` · `accepted` · `rejected` · `reopened` |
-| Raised by / at | yes | Skill + artifact/section + date (e.g. `bmad-architecture · ADR-004 · 2026-11-30`) |
+| Raised by / at | yes | Skill + artifact/section + date (e.g. `architecture · ADR-004 · 2026-11-30`) |
 | Claim | yes | Refutable statement of what should change and why |
 | Changes | yes | What it touches: the ask, `D-NNN`, `PRD:FR-012`, `ARCH:data-model`, `Stories:2.*` |
 | Signals | yes | Which stakes signals fired (reversibility, blast radius, security/legal/data, cost delta, contradiction) |
@@ -80,8 +80,8 @@ Accept:
 - **Rationale:** See R-007 (security stories avoided; lower rework).
 - **Affects:** ARCH:auth, PRD:FR-003, Stories:1.*
 - **Status:** accepted
-- **Made by:** user via bmad-advisory
-- **Source:** bmad-advisory (R-007)
+- **Made by:** user via advisory
+- **Source:** advisory (R-007)
 - **Supersedes:** D-005
 ```
 
@@ -92,15 +92,15 @@ Reject:
 - **Decision:** Do not split `orders` into a separate service now.
 - **Rationale:** Team size; re-open if order volume exceeds 1k/min.
 - **Status:** accepted
-- **Made by:** user via bmad-advisory
-- **Source:** bmad-advisory (R-008)
+- **Made by:** user via advisory
+- **Source:** advisory (R-008)
 - **Supersedes:** none
 ```
 
 ## 8. Self-tuning (human-gated)
 
 Proposed changes to the planner's own process (templates, checklists, ceremony) —
-usually from `bmad-retrospective` — are filed as R-records and go through the same
+usually from `retrospective` — are filed as R-records and go through the same
 accept/reject path. Tuning may make the planner quieter in general but can **never**
 lower the contradiction escalator or the security floor.
 

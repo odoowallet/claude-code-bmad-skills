@@ -1,4 +1,4 @@
-# bmad-adopt-sdd — Reference
+# adopt-sdd — Reference
 
 ## 1. Protect vs adopt
 
@@ -7,7 +7,7 @@
 | SDD content | read-only | read-only |
 | SDD status markers | untouched | written back from story status (if `sdd_writeback: true`) |
 | Work on legacy behavior | planned in SDD format, outside BMAD tracking | planned as BMAD stories citing the SDD |
-| `bmad-help`, sprint planning, waves, handoff, night mode | BMAD stories only | all work |
+| `help`, sprint planning, waves, handoff, night mode | BMAD stories only | all work |
 | Legacy code | protected (Legacy Touchpoints + CQ) | protected (unchanged) |
 
 Switching back to `protect` is allowed: the BMAD artifacts stay, write-back stops. Log it

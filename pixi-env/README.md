@@ -25,7 +25,7 @@ quoted text, `# comments` and heredoc bodies are never inspected, so
 `pixi run`/`pixi exec` options (`-e dev`, `--frozen`, `--manifest-path x`, …) are parsed
 before the wrapped command is checked. Requires `bash` (Git Bash on Windows).
 
-> Note: `bmad-builder/validate-skill.sh` flags `npm run dev` in this skill as a "scope
+> Note: `builder/validate-skill.sh` flags `npm run dev` in this skill as a "scope
 > violation". That rule is for the planning plugin only; pixi-env is a dev-time plugin.
 
 Works with the `bmad` planning plugin with no extra setup. Its Python helpers run through

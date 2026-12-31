@@ -1,7 +1,7 @@
 # Reading code that is broken, unfinished or hard to follow
 
 Shared rules for the skills that rebuild the business from existing code, read-only:
-`bmad-setup-map`, `bmad-bpm`, `bmad-journeys` (From code). Code does not have to compile to be
+`setup-map`, `bpm`, `journeys` (From code). Code does not have to compile to be
 read, so broken code never crashes these skills; it makes the reader **guess** or **get lost**.
 These rules stop both.
 
@@ -34,7 +34,7 @@ Each output that holds `[Broken: …]` markers, or that saw something that looks
 | 1 | Refund never reaches "closed": no code sets it | `src/refund/service.ts:88` | high · medium · low | the refund flow has no end |
 
 Findings are **suspicions from reading**, not proven bugs. They are shown to the user at the end.
-The user may pick some for `bmad-investigate` (a case file and a fix story); nothing is fixed
+The user may pick some for `investigate` (a case file and a fix story); nothing is fixed
 here, and a tour on the running app is the way to confirm one.
 
 ## 3. Reading budget and checkpoints
@@ -72,8 +72,8 @@ Still lost → `[Broken: trace lost at …]` and move on (§1).
 
 Code never shows what people do outside the app: a paper approval, a phone call, a check in a
 spreadsheet. Ask once per `critical` flow, in the first skill that draws it: "is there a step
-done outside the app here?" `bmad-bpm` draws the answer as an "Outside the system" lane;
-`bmad-journeys` reuses that lane (a step with Screen `—`) and asks only when there is no BP map.
+done outside the app here?" `bpm` draws the answer as an "Outside the system" lane;
+`journeys` reuses that lane (a step with Screen `—`) and asks only when there is no BP map.
 Mark it `[Source: user, <date>]`.
 
 > ---

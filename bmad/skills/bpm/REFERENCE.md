@@ -1,4 +1,4 @@
-# bmad-bpm — Reference
+# bpm — Reference
 
 ## 1. Which diagram for what
 
@@ -173,7 +173,7 @@ The script only lists candidates with `path:line`; you decide what is a business
 | A status that moves across flows (order, shift, stock item) | An LC map |
 | A general rule that applies to every flow | One BR in `index.md` (**Rules for every process**), cited by each BP that relies on it |
 | Time of day, shift, deadline | A timer event; the landscape in `index.md` follows the document's order |
-| A groundwork flow (master data, access, opening a period, first stock) | A BP like the others; `bmad-journeys` uses it as the maker of Needs (setup journey) |
+| A groundwork flow (master data, access, opening a period, first stock) | A BP like the others; `journeys` uses it as the maker of Needs (setup journey) |
 
 - **Header:** `Status | as-documented`, `Mapped at | commit <sha>` of the project, plus a
   `Source document | sources/<slug>/ (version / date)` row.

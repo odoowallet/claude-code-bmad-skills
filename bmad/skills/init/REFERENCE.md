@@ -96,7 +96,7 @@ which skill/workflow made it. The first entry is always the track choice from in
 - Creates `config.yaml` once. A re-run updates only `project.name` and `project.track`;
   every other setting is kept. Keys added by newer plugin versions are not back-filled.
 - Stops with exit 3, writing nothing, when the output folder holds files and is not a
-  BMAD workspace. A `project-documentation.md` from `bmad-document-project` is allowed.
+  BMAD workspace. A `project-documentation.md` from `document-project` is allowed.
   `--adopt` overrides this after the user confirms, but never overwrites a `config.yaml`
   that BMAD did not create.
 - Seeds `decision-log.md` and `project-context.md` from templates **only if they do

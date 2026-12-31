@@ -16,6 +16,7 @@ bmad:handoff	hand the ready stories to the dev tool (handoff-manifest.json + dev
 bmad:adopt-sdd	bring the existing specs (SDD) into the plan (sdd-map.md)	đưa các spec có sẵn (SDD) vào kế hoạch (sdd-map.md)
 bmad:advisory	get an advisory review of the plan	xin ý kiến tư vấn về kế hoạch
 bmad:consolidate	plan the cleanup of piled-up migrations and tests	lập kế hoạch dọn migration và test bị dồn
+bmad:refactor	analyze the source and plan how to restructure it, as stories that change no behavior (refactor-plan.md)	phân tích source và lập kế hoạch tái cấu trúc, thành các story không đổi hành vi (refactor-plan.md)
 bmad:night	keep planning unattended overnight, then read the morning report	để lập kế hoạch tự chạy qua đêm, sáng đọc báo cáo
 bmad:report	write the report of what was done, ready to paste into a task or PR	viết báo cáo phần đã làm, dán thẳng vào task hoặc PR
 bmad:retrospective	review the finished epic and record the lessons (lessons-learned.md)	nhìn lại epic vừa xong và ghi bài học (lessons-learned.md)

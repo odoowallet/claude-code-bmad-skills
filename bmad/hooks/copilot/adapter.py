@@ -19,6 +19,11 @@ back into VS Code Copilot's hook output contract:
     PostToolUse        PostToolUse                {}
     Stop               Stop                       hookSpecificOutput {decision: "block", reason}
 
+GitHub Copilot CLI runs the same hooks (it sets COPILOT_CLI=1) with two differences:
+it reads the answer's fields at the top level, not inside hookSpecificOutput (see
+for_host), and an edit can arrive as one patch text that touches several files (see
+patch_inputs): the hooks then run once per file and the strictest answer wins.
+
 Exit 2 becomes "deny" (PreToolUse) or "block" (Stop). Any adapter error fails open so a
 crashing hook never wedges VS Code Copilot. Stdlib only.
 """
@@ -51,7 +56,14 @@ TOOL_TO_CLAUDE = {
     "fetch_webpage": "WebFetch",
     "open_simple_browser": "WebFetch",
     "github_repo": "WebSearch",
+    # Copilot CLI
+    "create": "Write",
+    "edit": "Edit",
+    "str_replace": "Edit",
+    "apply_patch": "Edit",
+    "view": "Read",
 }
+IS_CLI = os.environ.get("COPILOT_CLI") == "1"
 RANK = {"none": 0, "allow": 1, "ask": 2, "deny": 3}
 CLAUDE_DECISION = {
     "allow": "allow",
@@ -79,7 +91,7 @@ NAME_RE = (
 
 
 def rename(text):
-    """bmad:prd -> bmad-prd in hook output, so Copilot sees the Copilot skill/agent names."""
+    """Map skill / agent names in hook output to the built ones (the same names since 0.55.0)."""
     if not text or NAME_RE is None:
         return text
     names = CONF.get("names", {})
@@ -112,16 +124,16 @@ def normalize_tool_input(tool_name, raw_input):
             "command": cmd,
             "description": a.get("explanation") or a.get("description") or "",
         }
-    if lname in ("create_file", "write_file"):
+    if lname in ("create_file", "write_file", "create", "write"):
         return {
             "file_path": a.get("filePath") or a.get("file_path") or a.get("path") or "",
-            "content": a.get("content") or "",
+            "content": a.get("content") or a.get("file_text") or "",
         }
-    if lname in ("replace_string_in_file", "edit_file", "edit_notebook_file"):
+    if lname in ("replace_string_in_file", "edit_file", "edit_notebook_file", "edit", "str_replace"):
         return {
             "file_path": a.get("filePath") or a.get("file_path") or a.get("path") or "",
-            "old_string": a.get("oldString") or a.get("old_string") or "",
-            "new_string": a.get("newString") or a.get("new_string") or "",
+            "old_string": a.get("oldString") or a.get("old_string") or a.get("old_str") or "",
+            "new_string": a.get("newString") or a.get("new_string") or a.get("new_str") or "",
         }
     if lname == "multi_replace_string_in_file":
         reps = a.get("replacements") or []
@@ -130,9 +142,75 @@ def normalize_tool_input(tool_name, raw_input):
             "file_path": first.get("filePath") or a.get("filePath") or a.get("file_path") or "",
             "edits": reps,
         }
-    if lname == "read_file":
+    if lname in ("read_file", "read", "view"):
         return {"file_path": a.get("filePath") or a.get("file_path") or a.get("path") or ""}
     return a
+
+
+def patch_text(raw_input):
+    """The patch in a Copilot CLI edit ("*** Begin Patch ..."), or "" for any other input."""
+    cands = [raw_input]
+    if isinstance(raw_input, dict):
+        cands = [raw_input.get(k) for k in ("patch", "input")]
+    for c in cands:
+        if isinstance(c, str) and c.lstrip().startswith("*** Begin Patch"):
+            return c
+    return ""
+
+
+def patch_inputs(text, cwd):
+    """One (tool, tool_input, may_allow) per file a patch touches, as Claude Code edits.
+
+    A deleted or moved file has no Claude Code edit equivalent. It still goes through the
+    hooks, so they can deny it, but may_allow is False: their "allow" was meant for an edit.
+    """
+    files, cur, hunk = [], None, None
+    for line in text.replace("\r\n", "\n").split("\n"):
+        m = re.match(r"\*\*\* (Add|Update|Delete) File: (.+)$", line)
+        if m:
+            cur = {"op": m.group(1), "path": m.group(2).strip(), "to": "", "add": [], "hunks": []}
+            files.append(cur)
+            hunk = None
+        elif cur is None:
+            continue
+        elif line.startswith("*** Move to: "):
+            cur["to"] = line[len("*** Move to: "):].strip()
+        elif line.startswith("*** "):  # End Patch / End of File
+            hunk = None
+        elif cur["op"] == "Add":
+            if line.startswith("+"):
+                cur["add"].append(line[1:])
+        elif cur["op"] == "Update":
+            if line.startswith("@@"):
+                hunk = None
+                continue
+            if hunk is None:
+                hunk = ([], [])
+                cur["hunks"].append(hunk)
+            if not line.startswith("+"):
+                hunk[0].append(line[1:])
+            if not line.startswith("-"):
+                hunk[1].append(line[1:])
+
+    out = []
+    for f in files:
+        path = os.path.join(cwd, f["path"])
+        if f["op"] == "Add":
+            out.append(("Write", {"file_path": path, "content": "\n".join(f["add"]) + "\n"}, True))
+            continue
+        edits = [{"old_string": "\n".join(o), "new_string": "\n".join(n)} for o, n in f["hunks"]]
+        plain = f["op"] == "Update" and not f["to"]
+        out.append(("MultiEdit", {"file_path": path, "edits": edits}, plain))
+        if f["to"]:
+            out.append(("MultiEdit", {"file_path": os.path.join(cwd, f["to"]), "edits": edits}, False))
+    return out
+
+
+def for_host(answer):
+    """Copilot CLI reads hookSpecificOutput's fields at the top level; VS Code reads them nested."""
+    if not IS_CLI or "hookSpecificOutput" not in answer:
+        return answer
+    return {k: v for k, v in answer["hookSpecificOutput"].items() if k != "hookEventName"}
 
 
 def matches(matcher, tool):
@@ -166,7 +244,7 @@ def run_hooks(event, payload, proj, tool=None):
             "CLAUDE_PLUGIN_ROOT": ROOT,
             "CLAUDE_PROJECT_DIR": proj,
             "BMAD_HOST": "copilot",
-            "CLAUDE_CODE_ENTRYPOINT": "vscode-copilot",
+            "CLAUDE_CODE_ENTRYPOINT": "copilot-cli" if IS_CLI else "vscode-copilot",
         }
     )
     results = []
@@ -180,11 +258,13 @@ def run_hooks(event, payload, proj, tool=None):
             try:
                 p = subprocess.run(
                     [bash_exe(), "-c", cmd],
-                    input=json.dumps(payload),
+                    # real UTF-8: the hooks' shell JSON reader turns \uXXXX into "?"
+                    input=json.dumps(payload, ensure_ascii=False),
                     cwd=proj,
                     env=env,
                     capture_output=True,
-                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
                     timeout=float(h.get("timeout", 60)),
                 )
                 results.append((p.returncode, p.stdout or "", p.stderr or ""))
@@ -233,6 +313,14 @@ def base_payload(event, data, proj):
 
 
 def root_note():
+    if IS_CLI:
+        # always: the CLI loads plugins from the marketplace folder, not from ~/.copilot/plugins
+        return (
+            "Copilot CLI: plugin %s is installed at %s. Where its skills write "
+            '${CLAUDE_PLUGIN_ROOT:-...}, use that folder (run commands as CLAUDE_PLUGIN_ROOT="%s" '
+            "bash ...). The rules below name VS Code tools and menus; here use the Copilot CLI "
+            "tool that does the same thing." % (CONF.get("plugin"), ROOT, ROOT)
+        )
     default = os.path.join(os.path.expanduser("~"), ".copilot", "plugins", CONF.get("plugin", ""))
     if os.path.realpath(default) == os.path.realpath(ROOT):
         return ""
@@ -260,6 +348,48 @@ def copilot_rules():
         return text.strip()
     except OSError:
         return ""
+
+
+def judge(payload, proj, tool):
+    """Run the PreToolUse hooks for one tool call -> (strictest decision, its reasons)."""
+    best, reasons = "none", []
+    for rc, out, err in run_hooks("PreToolUse", payload, proj, tool):
+        decision, reason = None, ""
+        if rc == 2:
+            decision, reason = "deny", err.strip()
+        elif rc == 0:
+            j = parse(out) or {}
+            hso = j.get("hookSpecificOutput") or {}
+            d = hso.get("permissionDecision") or j.get("decision")
+            decision = CLAUDE_DECISION.get(str(d).lower()) if d else None
+            reason = hso.get("permissionDecisionReason") or j.get("reason") or ""
+        if decision is None:
+            continue
+        if RANK[decision] > RANK[best]:
+            best, reasons = decision, [reason] if reason else []
+        elif RANK[decision] == RANK[best] and reason:
+            reasons.append(reason)
+    return best, reasons
+
+
+def judge_patch(calls, base, proj):
+    """A patch is one permission: deny / ask if any file gets it, allow only if every file does."""
+    asks, allows, all_allow = [], [], True
+    asked = False
+    for tool, tool_input, may_allow in calls:
+        decision, reasons = judge(dict(base, tool_name=tool, tool_input=tool_input), proj, tool)
+        if decision == "deny":
+            return decision, reasons
+        if decision == "ask":
+            asked = True
+            asks += reasons
+        elif decision == "allow" and may_allow:
+            allows += reasons
+        else:
+            all_allow = False
+    if asked:
+        return "ask", list(dict.fromkeys(asks))
+    return ("allow", list(dict.fromkeys(allows))) if all_allow else ("none", [])
 
 
 def handle(event, data):
@@ -298,6 +428,7 @@ def handle(event, data):
         raw_name = data.get("tool_name") or data.get("toolName") or ""
         raw_args = data.get("tool_input") if "tool_input" in data else data.get("toolArgs")
         tool = TOOL_TO_CLAUDE.get(raw_name.lower(), raw_name)
+        patch = patch_inputs(patch_text(raw_args), proj) if claude_event == "PreToolUse" else []
         payload = dict(
             base_payload(claude_event, data, proj),
             tool_name=tool,
@@ -308,24 +439,10 @@ def handle(event, data):
             run_hooks("PostToolUse", payload, proj, tool)
             return {}
 
-        best, reasons = "none", []
-        for rc, out, err in run_hooks("PreToolUse", payload, proj, tool):
-            decision, reason = None, ""
-            if rc == 2:
-                decision, reason = "deny", err.strip()
-            elif rc == 0:
-                j = parse(out) or {}
-                hso = j.get("hookSpecificOutput") or {}
-                d = hso.get("permissionDecision") or j.get("decision")
-                decision = CLAUDE_DECISION.get(str(d).lower()) if d else None
-                reason = hso.get("permissionDecisionReason") or j.get("reason") or ""
-            if decision is None:
-                continue
-            if RANK[decision] > RANK[best]:
-                best, reasons = decision, [reason] if reason else []
-            elif RANK[decision] == RANK[best] and reason:
-                reasons.append(reason)
-
+        if patch:
+            best, reasons = judge_patch(patch, base_payload(claude_event, data, proj), proj)
+        else:
+            best, reasons = judge(payload, proj, tool)
         if best == "none":
             return {"continue": True}
         hso = {"hookEventName": "PreToolUse", "permissionDecision": best}
@@ -370,12 +487,12 @@ def fallback(event):
 def main():
     event = sys.argv[1] if len(sys.argv) > 1 else ""
     try:
-        raw = sys.stdin.read()
+        raw = sys.stdin.buffer.read().decode("utf-8", "replace")
         data = json.loads(raw) if raw.strip() else {}
-        out = handle(event, data)
+        out = for_host(handle(event, data))
     except Exception:  # fail open so Copilot never stalls on a hook error
         out = fallback(event)
-    sys.stdout.write(json.dumps(out, ensure_ascii=False) + "\n")
+    sys.stdout.buffer.write((json.dumps(out, ensure_ascii=False) + "\n").encode("utf-8"))
     return 0
 
 

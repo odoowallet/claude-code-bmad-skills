@@ -1,4 +1,4 @@
-# bmad-elicit — Method Library
+# elicit — Method Library
 
 Sixteen focused methods for deepening a thin or vague section of a planning
 artifact, grouped by the kind of weakness they fix. Each card: **When to apply**,
@@ -109,7 +109,7 @@ advanced elicitation (https://github.com/bmad-code-org/BMAD-METHOD).
 ### 13. Spike Questions
 - **When to apply:** An approach relies on unproven technology or integration.
 - **How it works:** Find the single riskiest technical assumption; frame a binary question a time-boxed spike could answer.
-- **Produces:** A **spike story plan** — question, time-box (≤ 1–2 dev-days), success/fail criterion, the decision it unblocks, and the fallback. Hand to `bmad-epics-and-stories`; the dev tool runs it. This skill never runs it.
+- **Produces:** A **spike story plan** — question, time-box (≤ 1–2 dev-days), success/fail criterion, the decision it unblocks, and the fallback. Hand to `epics-and-stories`; the dev tool runs it. This skill never runs it.
 - **Example:** "Can we capture mic input and render a waveform with <200 ms latency on a mid-range Android browser?"
 - **Lands as:** Spike story; architecture "open risk" linked to it; decision deferred as a Provisional CQ if needed.
 

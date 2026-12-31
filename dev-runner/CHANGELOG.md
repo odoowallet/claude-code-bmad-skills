@@ -1,5 +1,49 @@
 # Changelog — dev-runner
 
+## [0.28.0] — 2026-12-31
+
+### Fixed: the run stopped between steps until someone typed "next"
+- New Stop hook `R keep-going` on Claude Code, Antigravity and Copilot. In the tab that drives an approved
+  run it sends the agent back to work when stories can start, or when the next step is the run's own and nothing is
+  working. It knows real work from the host (Claude Code `background_tasks`, the Copilot CLI
+  transcript); where the host does not say, stories in flight count as work. It gives up after
+  the same state twice. `dev_runner.keep_going: false` turns it off.
+- `R pause` holds a run at the user's word; `/continue` goes on.
+- `R next-step` no longer sends a run with no merged story to the final tests: it stops with
+  `nothing-merged`.
+
+### Fixed: partial handoffs
+- `R init` parks a story whose dependency is outside the batch and not built yet (`waits for
+  planning: 2.1`) and queues it again once that story is handed off. It used to count as merged.
+
+### Changed
+- `dev_runner.auto_handoff` now defaults to `false`: a long conversation no longer makes the run
+  stop and ask for a new tab. Set `true` for the old behaviour (it saves quota on long runs).
+
+## [0.27.0] — 2026-12-28
+
+### Added: lessons while the run goes on (handoff 1.11 `runPolicy.lessons`)
+- The run keeps the facts lessons are drawn from, per story, as they happen (`events`):
+  - blocking review findings of each round, read from the reviewer's report before the next
+    round overwrites it;
+  - merge conflicts and their files, test failures after a merge, fixes with the fixer's
+    cause;
+  - parked / failed stories, files outside the Owned Scope, planning ids and likely secrets
+    caught at merge.
+- When every story of a wave is merged (with its conflict-zone tests recorded), parked or
+  failed, `R merge`, `R tested` or `R set` prints `WAVE <n> CLOSED` and writes
+  `<output>/run-notes/wave-<n>.json` once.
+- With `runPolicy.lessons.draw`, a `Then:` line tells the orchestrator to spawn a background
+  agent that runs `retrospective` Wave. A wave with nothing to learn skips it. The run
+  never waits for it.
+- `R brief` adds the in-flight how-to lessons that touch the story's Owned Scope (then the
+  general ones, at most `maxLines`) to the developer brief. They never override the story's
+  ACs. The reviewer brief makes repeating one BLOCKING. The ` — L-NNN` tail is stripped, so no
+  planning id reaches a brief or code.
+- New `R lessons [--wave N]`, a line in the plan, and a "Lessons during the run" section in
+  the report (waves noted, active lessons, repeats for the epic retro).
+- Older manifests: wave notes on, no lesson step.
+
 ## [0.26.0] — 2026-12-23
 
 ### Added: story invariants
@@ -29,7 +73,7 @@
 - **Polished `guide.html` & `index.html`:** upgraded overview KPIs, sticky 16:9 video player, progress
   bars, cross-links (`guide.html` ↔ `index.html` ↔ `map.html`), auto-refresh of `map.html` on `tour index`,
   Vietnamese role picker fix, and keyboard navigation guard on `<video>`/`<select>`.
-- **Antigravity:** shortened `skills/dev-runner-tour/SKILL.md` description under 1,024 chars so all EN/VI trigger
+- **Antigravity:** shortened `skills/tour/SKILL.md` description under 1,024 chars so all EN/VI trigger
   phrases survive build.
 
 ## [0.25.0] — 2026-12-12
@@ -71,7 +115,7 @@
 
 - `runner.py tour plan` prints `· no setup map` on an existing, documented app
   (`project-documentation.md` present) when `<output>/system-setup.md` is missing
-  (bmad 0.47.0 `bmad-setup-map`); the tour skill recommends it on an existing app. Information
+  (bmad 0.47.0 `setup-map`); the tour skill recommends it on an existing app. Information
   only: filming goes on.
 - `evidence.py parse_journeys`: a journey ends at any `## ` heading, so a `## Code findings` or
   `## Open questions` section after the last journey is no longer read as its steps.
@@ -81,7 +125,7 @@
 ### Added: tours check the setup first, record the values entered, end in one full report
 - `runner.py tour plan` prints `! setup not scanned` for every main journey with no **Needs** table,
   and when there is neither a setup journey nor `evidence.seed`. The plan carries `gaps`. The tour
-  skill recommends `bmad-journeys` Update before filming.
+  skill recommends `journeys` Update before filming.
 - The evidence agent writes `tours/<slug>/steps.json` for every tour (with or without video), in a
   `finally`: per step `t`, `ok`, `inputs` (field label → exact value typed or chosen) and `made`
   (what the step created). `times_file` is always set in the plans.
@@ -177,7 +221,7 @@ suite by hand twice (once on the base branch "to compare", once on the epic, `-p
   cleanup agent over the whole epic at the PR (45 min, 233k tokens on that epic).
 - `runner.py test wait [--minutes N]`: a capped wait for a long test run. The skills forbid shell
   wait loops (`until … sleep`): two of them had run for 10 hours.
-- `/dev-runner-pr-fix`: small review items are grouped per app, aiming at 2–3 fixers per round.
+- `/pr-fix`: small review items are grouped per app, aiming at 2–3 fixers per round.
 - **One run = one epic.** The plan shows an **Isolation** line: the run touches only its own
   stories, branch, worktrees and test data; with no `dev_runner.test_env` it warns that tests
   share the project's database with other runs and proposes a database per epic (`{run}`).
@@ -186,7 +230,7 @@ suite by hand twice (once on the base branch "to compare", once on the epic, `-p
 
 ## [0.18.0] — 2026-12-07
 
-### Added: `/dev-runner-tour` — film the main flows with demo data
+### Added: `/tour` — film the main flows with demo data
 - Films each journey of `journeys.md` on the running app, no dev run needed: the evidence agent
   starts the app (or reuses one already running), runs `evidence.seed` once, walks the steps
   with the project's Playwright and records a video with a caption per step (`Bước 2/5: …`),
@@ -208,7 +252,7 @@ suite by hand twice (once on the base branch "to compare", once on the epic, `-p
   `<output>/.local/dev-run/handoff.json`, `runner.py next` starts no new story, and the work in flight
   (review, merge, tests, their fixes) finishes in that tab. When nothing is in flight, `runner.py
   next-step` shows the new `handoff` card and the session tells the user to open a new tab.
-- `runner.py init` in the next tab (`/dev-runner-continue`) ends the hand-over. `runner.py status`
+- `runner.py init` in the next tab (`/continue`) ends the hand-over. `runner.py status`
   shows `hand-over: waiting for N agent(s)`.
 - The hand-over now comes as soon as the agents are done, not 50k tokens later.
 - `dev_runner.auto_handoff: false` keeps the old plain message.
@@ -379,20 +423,20 @@ suite by hand twice (once on the base branch "to compare", once on the epic, `-p
 
 ### Added: a tab guard, and an automatic hand-over when the context is large
 - **Why.** Agents belong to the tab that started them. A new tab shows "0 agents" and cannot see
-  a run in flight elsewhere, so typing `/dev-runner-run` or `:continue` there could merge and test
+  a run in flight elsewhere, so typing `/run` or `:continue` there could merge and test
   over the running tab.
 - **Tab guard** (`hooks/scripts/run_lease.py`). The run keeps `<output>/.local/dev-run/lease.json`
   (which tab, last activity). The tab that drives the run refreshes it on every tool call. When
   another tab is about to run a state-changing `runner.py` command (`init`, `start`, `set`,
   `merge`, `approve`, …) while the lease is live and work is in flight, it gets ONE permission
   question naming the other tab and how long ago it was active. Allow takes the run over; Deny
-  leaves it, and `/dev-runner-status` shows progress. Read-only commands never ask. A tab that
+  leaves it, and `/status` shows progress. Read-only commands never ask. A tab that
   stopped at its card with nothing in flight never blocks a new tab.
 - **Where it shows.** `runner.py status` prints `driven by tab … · last active N min ago`; the session
   hint says so when a new tab opens on a run that is in flight.
 - **Hand-over.** When the conversation passes `dev_runner.context_warn` and nothing is in flight, the
   Stop hook makes the session hand the run over itself: print the stop card and tell the user to open
-  a new tab and type `/dev-runner-continue`. With work in flight it only says to wait for the card first
+  a new tab and type `/continue`. With work in flight it only says to wait for the card first
   (the old message told users to open a tab "when the current step ends", which they read as "now").
 - **Config** (`dev_runner:`): `tab_guard: ask | off` (default `ask`), `tab_guard_minutes: 15`,
   `auto_handoff: true | false` (default `true`).
@@ -487,7 +531,7 @@ New runner commands:
 - `pr-state`, `pr-wait` (wait while CI runs) and `land` (auto-merge).
 
 Other changes:
-- New skill `/dev-runner-finish`. `run`, `continue` and `status` use the card. `fix`, `sync`
+- New skill `/finish`. `run`, `continue` and `status` use the card. `fix`, `sync`
   and `pr-fix` push to the run's own PR through `runner.py publish`.
 - Permission hook: `runner.py publish --yes` always asks, and that prompt is the user's one
   OK. Later pushes of the same run do not ask. Agents still never run `git push` or `gh pr`
@@ -498,7 +542,7 @@ Other changes:
 
 ### Fixed
 - **Planning sessions kept asking for permission** although allow_all was on for the machine. The
-  project config from `bmad-init` said `allow_all: false`, which wins. The session-start hint now
+  project config from `init` said `allow_all: false`, which wins. The session-start hint now
   says so when the project's `false` overrides a machine-wide `true`, and suggests blanking it or
   running `runner.py allow-all on`.
 - An empty `allow_all:` with only a comment is read as unset, not as the comment text.
@@ -531,7 +575,7 @@ long orchestrator recaps about 45k.
     compaction, at about 3.5 characters per token. On a real 204k session it estimated 210k
     and took about 50 ms.
   - Past `dev_runner.context_warn` (default 150000) it suggests a fresh tab plus
-    `/dev-runner-continue`, in the configured language, then again every further 50k.
+    `/continue`, in the configured language, then again every further 50k.
 
 ## [0.5.0] — 2026-12-03
 
@@ -558,7 +602,7 @@ long orchestrator recaps about 45k.
     stop the app. It reaches empty / error / loading states by mocking the API in the spec,
     never in app code. When the app prints another port, it uses the real URL. When an app
     has no browser tool, it borrows another app's or installs nothing.
-  - `/dev-runner-run` captures evidence after the final tests. The report has a UI evidence
+  - `/run` captures evidence after the final tests. The report has a UI evidence
     section. Evidence never blocks the run.
 
 ## [0.4.2] — 2026-12-03
@@ -584,10 +628,10 @@ long orchestrator recaps about 45k.
 ## [0.4.0] — 2026-12-03
 
 ### Added
-- **`/dev-runner-sync [branch]`** syncs from any branch (`develop`, `release/x`). Its
+- **`/sync [branch]`** syncs from any branch (`develop`, `release/x`). Its
   default comes from `dev_runner.sync_from`, else the final PR's target. `runner.py sync
   --from BRANCH`; `--commit` and `--abort` reuse the branch in progress.
-- **`/dev-runner-pr-fix <number>`** handles a PR's review comments:
+- **`/pr-fix <number>`** handles a PR's review comments:
   - `runner.py pr N` reads the open review threads (skipping resolved or outdated ones),
     review summaries and comments, through gh, read-only;
   - one triage approval: fix, question, disagree, done or skip;
@@ -637,12 +681,12 @@ long orchestrator recaps about 45k.
 
 ### Changed
 - **Stories added after the approval wait for their own OK.** Examples are a story from
-  `bmad-epics-and-stories` or `bmad-correct-course` that reaches the manifest mid-run.
+  `epics-and-stories` or `correct-course` that reaches the manifest mid-run.
   - The run state keeps `approved_ids`. `runner.py init` lists new stories as
     "NEW since the approval", with wave, dependencies, scope and risk.
   - `next` never starts them. The approved stories keep running.
   - `approve` lets them in. Without an OK they are listed in the report under "Needs you".
-- `/dev-runner-continue` shows only the new stories and asks one question.
+- `/continue` shows only the new stories and asks one question.
 - Older run states count every known story as approved, so a resumed run is not asked
   again.
 
@@ -651,8 +695,8 @@ long orchestrator recaps about 45k.
 ### Changed
 - **Permission log says who did what.** Each line now carries `agent_id`, plus the
   `worktree` and `branch` (story/…, fix/…, resolve/…) the call ran in. All developers
-  previously logged the same `dev-runner-developer`.
-- `/dev-runner-status` summarizes the log per branch: calls, files edited, test and build
+  previously logged the same `developer`.
+- `/status` summarizes the log per branch: calls, files edited, test and build
   commands. It also flags rule breaks.
 - The developer, fixer and resolver agents, and the developer brief, now say:
   - change files only with the Edit / Write tools: no `sed -i`, and no Python or Node script
@@ -717,13 +761,13 @@ long orchestrator recaps about 45k.
   - The `fixer` agent (sonnet) reproduces the failure, names the root cause and fixes the
     code, never the test.
   - The story's dependents wait until the fix merges.
-- **Sync with main** (`/dev-runner-sync`, also at the start and before the final tests):
+- **Sync with main** (`/sync`, also at the start and before the final tests):
   fetch, merge main into the integration branch, resolve conflicts with a review before the
   local commit.
-- **Bug hunt** (`/dev-runner-bugs`): the `bug-hunter` agent (opus, read-only) looks for bugs
+- **Bug hunt** (`/bugs`): the `bug-hunter` agent (opus, read-only) looks for bugs
   between stories and inside them over `main...integration`; the chosen findings get a fixer
   and a review.
-- **`/dev-runner-fix <description>`** fixes a bug you report, reading an investigation case
+- **`/fix <description>`** fixes a bug you report, reading an investigation case
   file when given.
 - `runner.py cleanup` removes merged resolve and fix worktrees.
 - Status and the report show fixes, resolved conflicts and the sync result.
@@ -732,7 +776,7 @@ long orchestrator recaps about 45k.
 ## [0.1.0] — 2026-12-03
 
 - First release:
-  - `/dev-runner-run`, `:continue`, `:status`;
+  - `/run`, `:continue`, `:status`;
   - developer (sonnet) and reviewer (opus) agents;
   - a rolling wave queue with local `--no-ff` merges;
   - conflict-zone, E2E and full-suite test plan;

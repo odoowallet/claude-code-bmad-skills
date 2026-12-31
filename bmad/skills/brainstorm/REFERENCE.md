@@ -1,4 +1,4 @@
-# bmad-brainstorm — Extended Technique Library
+# brainstorm — Extended Technique Library
 
 The eight techniques in `SKILL.md` cover most sessions. This library adds thirteen more
 and the anti-bias disciplines, grouped by what the conversation needs. Pick by need, and
@@ -98,7 +98,7 @@ the first idea:
 - Ideas that imply a decision → D-ID (`resources/decision-traceability.md`), or a CQ when
   the user cannot decide yet.
 - Claims the session relies on ("users hate X") → mark as `assumed` C-IDs or research items.
-- A thin section of the resulting brief → `bmad-elicit`.
+- A thin section of the resulting brief → `elicit`.
 
 > ---
 > Part of the **BMAD Planning & Orchestrator** plugin — a Claude Code harness for the **BMAD Method** by the **BMAD Code Organization** (https://github.com/bmad-code-org/BMAD-METHOD). Extended techniques and anti-bias disciplines adapted from bmad-swarm (https://github.com/odoowallet/fork-BMAD-Swarm, MIT). All methodology credit belongs to the BMAD Code Organization.

@@ -1,4 +1,4 @@
-# bmad-night — Reference
+# night — Reference
 
 ## 1. Why the pieces exist
 
@@ -105,29 +105,29 @@ sources, in order, citing the source in `night/progress.md`:
    `bash "${CLAUDE_PLUGIN_ROOT:-$HOME/.copilot/plugins/bmad}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT:-$HOME/.copilot/plugins/bmad}/skills/night/scripts/test-signal-map.py" --paths …`,
    and write `night/test-signals.md`: per failure, the suspected wave / story, conflict-zone
    hit, flaky? (failed in only one of the last two runs). For real failures, open a
-   `bmad-investigate` case file and draft a fix story (`backlog`, never `ready-for-dev`).
+   `investigate` case file and draft a fix story (`backlog`, never `ready-for-dev`).
    Never re-run CI, never run tests.
 1. Items newly unblocked by work done tonight (not by decisions — those wait).
-2. `bmad-readiness-check` / `readiness-auditor` on artifacts changed tonight.
-3. `bmad-elicit` Validate on the weakest sections of the PRD / architecture.
+2. `readiness-check` / `readiness-auditor` on artifacts changed tonight.
+3. `elicit` Validate on the weakest sections of the PRD / architecture.
 4. Claim decay: `scripts/claims-lint.sh <artifact> --decay` on artifacts with claims tables.
-5. `bmad-cq` evidence check: a provisional CQ whose assumption new evidence contradicts →
+5. `cq` evidence check: a provisional CQ whose assumption new evidence contradicts →
    write the evidence into the CQ History and list it as a possible reverse; never confirm
    or reverse (that stays the user's), and never list decided CQs for confirmation. New Open
    CQs are auto-decided Provisionally when `cq.preflight: auto`.
-6. `bmad-advisory` Reopen-scan: list rejected R-records whose trigger may have fired.
+6. `advisory` Reopen-scan: list rejected R-records whose trigger may have fired.
 7. `scripts/scope-conflict-check.sh` across backlog stories; fix overlaps in drafts.
-8. `bmad-retrospective` draft for an epic whose stories are all `done`.
-8a. **Reports** (`bmad-report`): draft the task comment for stories that are `done` without a
+8. `retrospective` draft for an epic whose stories are all `done`.
+8a. **Reports** (`report`): draft the task comment for stories that are `done` without a
    report, and the PR description for a batch whose stories are all done. Read-only sources;
    writes only `reports/`. Nothing is posted; the morning reviews them.
-8b. **Consolidation** (`bmad-consolidate`):
+8b. **Consolidation** (`consolidate`):
    - **Verify** first: when `consolidation/baseline.json` and `after.json` exist and the
      plan's Verification table has no verdict for them, run `consolidate_check.py compare`
      and record the verdict. A FAIL becomes a morning item: a CQ for a test missing from
-     Approved removals, and a `backlog` fix story draft via `bmad-correct-course` for a
+     Approved removals, and a `backlog` fix story draft via `correct-course` for a
      schema difference or an unprotected AC.
-   - **Scan** when `bmad-help` reports `CONSOLIDATE_DUE`: run the read-only scan, confirm the
+   - **Scan** when `help` reports `CONSOLIDATE_DUE`: run the read-only scan, confirm the
      findings by reading the files, and draft `consolidation-plan.md` and the cleanup
      stories as `backlog`.
    - Night Ladder for its decisions: merging identical tests, deleting tests of code whose
@@ -136,7 +136,13 @@ sources, in order, citing the source in `night/progress.md`:
      AC's only test, and dropping or moving a data migration are **Rung 3 — PARK** (Open
      CQ + brief). Their stories stay `backlog`; the night never fills Approved removals
      with a strategic row.
-9. **Test-policy upkeep:** re-run `bmad-parallel-plan` Update for batches whose stories
+8c. **Refactor** (`refactor`), only when queued: Scan or Prep (read-only scanner and
+   `git log`, writes only `refactor/`), confirm the findings by reading the code, draft the
+   plan's findings and options and the stories as `backlog`; Verify when `scan-after.json` or
+   `after.json` is new. The target structure, every Approved API change, deleting code, a
+   move without a shim and anything in the legacy zone are **Rung 3 — PARK** (Open CQ +
+   brief). A Verify FAIL becomes morning items, never a re-run.
+9. **Test-policy upkeep:** re-run `parallel-plan` Update for batches whose stories
    moved today (fresh conflict zones and per-wave test tables); have `readiness-auditor`
    check every story names tests for each AC and has a Run policy line; build the
    final-PR readiness list per batch (stories not done, `final_pr_requirements` present).
@@ -172,7 +178,7 @@ Blocked tonight: <items parked with it>
 `night/progress.md` (append-only during the night): one line per event —
 `HH:MM · started | done | forked | proposed D-NNN | parked CQ-NNN | tripwired · #<n> <item> · <pointer>`
 (a new night moves the previous file aside to `progress-before-<date>.md`),
-where `#<n>` is the item's number in the charter queue (initiative items: `#i<n>`). `bmad-status`
+where `#<n>` is the item's number in the charter queue (initiative items: `#i<n>`). `status`
 counts the queue items with a finishing event (done, forked, proposed, parked, tripwired) for
 the night's %, and flags an item `started` 90+ minutes ago with no finishing event.
 The morning report's section 5 is reconciled against it at dawn.

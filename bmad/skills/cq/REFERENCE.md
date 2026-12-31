@@ -1,11 +1,12 @@
-# bmad-cq — Reference
+# cq — Reference
 
 ## CQ block fields
 
 | Field | Meaning |
 |-------|---------|
 | Status | `Open` · `Provisional` · `Confirmed` · `Reversed` |
-| Raised by | Skill / persona that raised it (e.g. `bmad-prd`, `bmad-architecture`, story 2.1) |
+| Parked | Only on a stuck Open CQ, right under Status: `YYYY-MM-DD — reason; needs: who / what`. Holds its own stories, never the router or the other stories (`resources/decision-flow.md` §6) |
+| Raised by | Skill / persona that raised it (e.g. `prd`, `architecture`, story 2.1) |
 | Context | The ambiguity, with `[Source: file#anchor]` citations |
 | Where | Epic · Stories · Feature (FR-/NFR- id + name) · Flow (journey / business process + step) · Scenario ("when …") · Kind (business / data / UX / technical / security / cost). Taken from epics.md, journeys.md, bpm/, prd. Never blank: write `none` when it truly has none |
 | Options | 2–3 options, each with pros / cons / reversal cost |
@@ -81,14 +82,15 @@ Provisional + High → warn the user and require an isolation note in the story 
    step 7. FAIL → fix what it names (fill the record, or re-decide when it shows the choice
    breaks the plan) and re-audit those CQs once in delta mode. Still FAIL → status back to
    Open (block and overview row), History `audit failed twice — <top finding>`; since nothing
-   was propagated, the stories keep `- [ ] CQ-NNN (Open)` and no D-ID exists. By day show its
-   decision card, at night park it. The Audit field is written by this skill from the
+   was propagated, the stories keep `- [ ] CQ-NNN (Open)` and no D-ID exists. Then park it
+   (`- **Parked:** …`, `resources/decision-flow.md` §6), by day and at night: a third round or a
+   replacement CQ on the same story only starts the loop again. The Audit field is written by this skill from the
    auditor's report, never left blank.
 7. **Propagate the audited ones** exactly as Decide steps 5–6: docs, stories (`- [x] CQ-NNN …
-   (Provisional)`, citations), D-ID with `Made by: AI via bmad-cq auto-preflight` and
-   `Source: bmad-cq (CQ-NNN, auto)`; fill `Propagated to`. Reversal cost High → also the
+   (Provisional)`, citations), D-ID with `Made by: AI via cq auto-preflight` and
+   `Source: cq (CQ-NNN, auto)`; fill `Propagated to`. Reversal cost High → also the
    isolation note in story Dev Notes (rule 5). Decision changes scope or plan → also route to
-   `bmad-correct-course` before continuing.
+   `correct-course` before continuing.
 8. **Decision report:** run `decision-report.py --since <date of this pass>` (via `py.sh`);
    it writes `reports/decisions-<date>.md`, grouped epic → feature, each CQ with Where,
    options (pros / cons / cost), decision record, history and audit, and on top CHECK THESE
@@ -123,7 +125,8 @@ AI recommendation: A — fits NFR-004 and is the cheapest to change later.
   Recorded as Provisional, review trigger: end of epic 2. No later confirmation needed.
 ```
 
-Then AskUserQuestion, one question per CQ (up to 4 per call): the options as choices, the
+With 3 or more open CQs, first one table (number · question · recommendation · why · cost to
+change), then the cards; "ok" / "chốt hết" accepts every recommendation. Then AskUserQuestion, one question per CQ (up to 4 per call): the options as choices, the
 recommended one first with "(Recommended)" in its label, each description = the pros / cons
 and reversal cost. The user's free-text "Other" answer is recorded as a new option. Saying
 "final" / "chốt hẳn" makes it Confirmed.
@@ -144,7 +147,7 @@ and reversal cost. The user's free-text "Other" answer is recorded as a new opti
      add citations to dependent ACs / Dev Notes; add the code-marker / isolation Dev Note when
      cost ≥ Medium. Stories are LOCKED sections owned by planning — edit them here via this
      explicit decision, never via the dev tool.
-   - Plan / scope changes → recommend `bmad-correct-course`.
+   - Plan / scope changes → recommend `correct-course`.
 6. Append to `decision-log.md` (newest first):
    ```
    ### D-NNN · YYYY-MM-DD — CQ-NNN: <title> (Provisional)
@@ -153,19 +156,19 @@ and reversal cost. The user's free-text "Other" answer is recorded as a new opti
    - **Rationale:** <assumption>; alternatives: <others>; reversal cost: <cost>; review: <trigger>
    - **Affects:** <PRD:FR-..., ARCH:..., Stories:...>
    - **Status:** accepted
-   - **Made by:** <decider> via bmad-cq
-   - **Source:** bmad-cq (CQ-NNN)
+   - **Made by:** <decider> via cq
+   - **Source:** cq (CQ-NNN)
    - **Supersedes:** none | D-NNN
    ```
    Next D-ID = highest `D-NNN` in the log + 1. Write the D-ID back into the CQ block's
    History (`decided → D-NNN`) so the CQ and the decision point at each other. Rules:
    `${CLAUDE_PLUGIN_ROOT:-$HOME/.copilot/plugins/bmad}/resources/decision-traceability.md`.
 7. If a story now has no Open CQ and is otherwise complete → tell the user it can return to
-   `ready-for-dev` (via `bmad-epics-and-stories` validate).
+   `ready-for-dev` (via `epics-and-stories` validate).
 
 ## Review — detailed steps (only when the user asks)
 
-Never offered by a hook, a report, `bmad-help`, a retrospective or a night run. A Provisional
+Never offered by a hook, a report, `help`, a retrospective or a night run. A Provisional
 decision stands without it.
 
 1. Filter Provisional. Sort: trigger reached / overdue → High → Medium → Low.
@@ -184,7 +187,7 @@ decision stands without it.
 3. ADR → Superseded; write new ADR.
 4. Find every doc/story citing `CQ-NNN` (Grep in the output folder) and update them.
 5. decision-log entry with **Supersedes** pointing at the earlier CQ entry.
-6. Route to `bmad-correct-course` to create the rework story. Its Dev Notes tell the dev tool
+6. Route to `correct-course` to create the rework story. Its Dev Notes tell the dev tool
    to search code for the `CQ-NNN provisional` marker. This skill never searches or edits code.
 7. Set the new state (Provisional or Confirmed) per the user.
 
@@ -192,7 +195,7 @@ decision stands without it.
 
 ```
 CQ status — bmad-output/cq-log.md
-  Open: N   Provisional: N   Confirmed: N   Reversed: N
+  Open: N (parked: N)   Provisional: N   Confirmed: N   Reversed: N
   Open:            CQ-004 <title> → blocks 2.1, 2.3
   Blocked stories: 2.1, 2.3
   Decided (record): CQ-001 <title> → A, 30-min timeout (Provisional, AI) — fits NFR-004

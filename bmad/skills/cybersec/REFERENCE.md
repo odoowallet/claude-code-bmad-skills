@@ -1,4 +1,4 @@
-# bmad-cybersec — Reference
+# cybersec — Reference
 
 Rubrics for the three intents. These are planning prompts about the designed system. None of
 them is an instruction to test, scan or inspect a live system.
@@ -42,7 +42,7 @@ Run after the per-flow STRIDE in `threat-model.md`:
 - **External integrations:** webhook sender verification, replay windows, partner credential scope, failure modes when the partner is down or hostile.
 - **Shared infrastructure:** shared database, cache, bucket or CI runner across tenants or environments.
 
-A credible new threat becomes a THR through a `bmad-threat-model` Update. Record it here only as a pointer.
+A credible new threat becomes a THR through a `threat-model` Update. Record it here only as a pointer.
 
 ## 3. Attack paths (design-time)
 
@@ -122,7 +122,7 @@ lockout after 10 failures per account per 15 min; MFA mandatory for the admin ro
 
 ## 6. Operational readiness
 
-These are requirements for the system and its operators. They go to `bmad-devops` (Update) and to NFRs.
+These are requirements for the system and its operators. They go to `devops` (Update) and to NFRs.
 
 ### Vulnerability-remediation SLA (policy, planned now, operated later)
 | Priority | Rule (any match) | Fix within |

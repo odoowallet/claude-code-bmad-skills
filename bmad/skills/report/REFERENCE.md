@@ -1,4 +1,4 @@
-# bmad-report — Reference
+# report — Reference
 
 Layouts below are in English; write the report in `report.language`. Headings may be
 translated; the order stays. `{…}` = fill from facts. Leave out a section that has nothing

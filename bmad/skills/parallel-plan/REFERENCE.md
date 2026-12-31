@@ -141,7 +141,7 @@ A story is **wave-eligible** only if:
 - every id in its `depends_on` resolves to a known story.
 
 If a story is `ready-for-dev` but has **no declared scope**, it is excluded and reported as a
-planning blocker for `bmad-epics-and-stories` to fix (scope refinement). The
+planning blocker for `epics-and-stories` to fix (scope refinement). The
 planner must never invent file paths to make a story schedulable.
 
 ---
@@ -193,7 +193,7 @@ planner must never invent file paths to make a story schedulable.
 ## Nightly CI (spec — the dev tool writes the workflow)
 
 When `testing.nightly_ci: true`, the plan adds a DevOps work item with this spec (route it
-through `bmad-devops` work items / `bmad-epics-and-stories`; never write the CI file here):
+through `devops` work items / `epics-and-stories`; never write the CI file here):
 
 | Item | Spec |
 |---|---|
@@ -205,6 +205,6 @@ through `bmad-devops` work items / `bmad-epics-and-stories`; never write the CI 
 | Gate | **none** — warning only; never blocks merges or the integration branch |
 | Retention | keep 7 days of runs so the morning triage can compare with the previous night (flaky detection) |
 
-Morning triage (bmad-night, read-only): `gh run list --workflow <name> --branch <integration> --limit 2`,
+Morning triage (night, read-only): `gh run list --workflow <name> --branch <integration> --limit 2`,
 `gh run view <id> --log-failed`, then `skills/night/scripts/test-signal-map.py --paths …`.
 

@@ -9,6 +9,9 @@ set -u
 
 OUT="${1:-bmad-output}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# the project root (or no argument with another folder name) is accepted too
+. "$SCRIPT_DIR/../../../scripts/lib-locate.sh"
+OUT="$(bmad_out_folder "$OUT")"
 
 # Colors (degrade gracefully if not a TTY)
 if [ -t 1 ]; then
@@ -47,6 +50,7 @@ if [ ! -d "$OUT" ]; then
   echo -e "Inferred phase: ${YELLOW}uninitialized${NC}"
   echo -e "Track: ${GRAY}unknown${NC}"
   echo ""
+  echo "OUT=${OUT}"
   echo "PHASE=uninitialized"
   echo "TRACK=unknown"
   exit 0
@@ -125,6 +129,11 @@ echo ""
 # --- Clarification questions (bmad:cq) ---
 CQ_OPEN=0; CQ_PROV=0
 CQ_LOG="$OUT/cq-log.md"
+# cq-log.md decides, not the boxes in the stories: a box left unticked after the decision (or a
+# parked CQ) must not send the user back to bmad:cq. Without Python the box count above stands.
+CQ_PARKED=0; CQ_PARKED_STORIES=0; CQ_STALE=0
+CQ_KEYS="$(bash "$SCRIPT_DIR/../../../scripts/py.sh" "$SCRIPT_DIR/../../cq/scripts/cq_sync.py" "$OUT" --keys 2>/dev/null | grep -E '^CQ_[A-Z_]+=[0-9A-Za-z.,_-]*$')"
+[ -n "$CQ_KEYS" ] && eval "$CQ_KEYS"
 if [ -f "$CQ_LOG" ]; then
   eval "$(sh "$SCRIPT_DIR/../../cq/scripts/cq-count.sh" "$CQ_LOG" 2>/dev/null | grep -E '^(OPEN|PROVISIONAL)=[0-9]+$')"
   CQ_OPEN=${OPEN:-0}; CQ_PROV=${PROVISIONAL:-0}
@@ -271,7 +280,14 @@ echo "HAS_STORIES=$([ $HAS_STORIES -eq 0 ] && echo 1 || echo 0)"
 echo "STORY_COUNT=${STORY_COUNT}"
 echo "READY_COUNT=${READY_COUNT}"
 echo "BEYOND_COUNT=${BEYOND_COUNT}"
+RN=""
+[ "${READY_COUNT}" -gt 0 ] && RN=$(bash "$(cd "$(dirname "$0")/../../.." && pwd)/scripts/py.sh" "$(cd "$(dirname "$0")" && pwd)/ready_now.py" "$OUT" 2>/dev/null)
+case "$RN" in *READY_NEW=*DEV_OPEN=*) printf '%s\n' "$RN" ;; *) printf 'READY_NEW=0\nREADY_HELD=0\nREADY_WORKED=0\nDEV_OPEN=0\n' ;; esac
 echo "CQ_OPEN=${CQ_OPEN}"
 echo "CQ_PROVISIONAL=${CQ_PROV}"
 echo "CQ_BLOCKED_COUNT=${CQ_BLOCKED_COUNT}"
 echo "CQ_BLOCKED_IDS=${CQ_BLOCKED_IDS}"
+echo "CQ_PARKED=${CQ_PARKED}"
+echo "CQ_PARKED_STORIES=${CQ_PARKED_STORIES}"
+echo "CQ_STALE=${CQ_STALE}"
+echo "OUT=${OUT}"

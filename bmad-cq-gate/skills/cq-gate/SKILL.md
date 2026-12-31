@@ -11,17 +11,19 @@ description: "Dev-time gate: decide Open CQs (clarification questions) BEFORE wr
 2. For every **Open** CQ that lists this story (or no story = global):
    - Show the **decision card**: the question in one line, every option (A / B / C) with
      pros, cons and reversal cost, then **AI recommendation**: the best option against the
-     plan, why, and what it assumes. (Format: the planning plugin's `bmad-cq` REFERENCE.md.)
+     plan, why, and what it assumes. (Format: the planning plugin's `cq` REFERENCE.md.)
    - **Ask the user** to pick: one question per CQ (AskUserQuestion when available;
      recommended option first, labelled "(Recommended)"). Batch up to 4 CQs per card. Ask
      nothing else: record it as **Provisional**, unless the user says it is final. You write
      the assumption and a concrete review trigger.
-   - Never pick for the user, even if they are away — wait.
+   - Never pick for the user, even if they are away — wait. Exception: the user said to decide
+     for them ("chốt hết", "duyệt hết", "you decide", or `cq.preflight: all`): then take every
+     recommended option at once, record it as `Decided by: user (delegated)`, and go on coding.
    - A decided CQ (Provisional or Confirmed) is final. Never ask to confirm it again.
-3. Record each decision exactly as the `bmad-cq` Decide step does: CQ block + History,
+3. Record each decision exactly as the `cq` Decide step does: CQ block + History,
    overview row, `decision-log.md` entry, story `## Clarifications (CQ)` → resolved,
    citations `[Source: cq-log.md#CQ-NNN (provisional)]` in dependent ACs/Dev Notes.
-   (If the planning plugin is installed, follow its `bmad-cq` skill.)
+   (If the planning plugin is installed, follow its `cq` skill.)
 4. Then implement. For code that depends on a Provisional CQ with reversal cost ≥ Medium,
    add a comment `CQ-NNN provisional`; for High, isolate behind config / interface / flag.
    If `config.yaml` has `publish.mention_bmad: false` (or `brownfield.publish: export`),

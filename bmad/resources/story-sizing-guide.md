@@ -121,7 +121,7 @@ Status transitions past `ready-for-dev` are owned by external dev tooling. This 
 - Story context-object contract: `skills/epics-and-stories/REFERENCE.md`
 - Split heuristics in depth: `skills/epics-and-stories/REFERENCE.md §2`
 - Scope-conflict checker: `${CLAUDE_PLUGIN_ROOT:-$HOME/.copilot/plugins/bmad}/scripts/scope-conflict-check.sh`
-- Sprint sequencing (wave assignment): `skills/bmad-sprint-planning/SKILL.md`
+- Sprint sequencing (wave assignment): `skills/sprint-planning/SKILL.md`
 
 ---
 

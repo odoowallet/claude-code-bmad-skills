@@ -127,7 +127,7 @@ When no track is chosen, suggest one based on scope signals in the SPEC:
 
 Always confirm with the user: "Based on scope, I'd suggest [track] — does that fit your situation?"
 
-The track field in the SPEC header is informational. The binding track decision is recorded in `decision-log.md` and confirmed when `bmad-init` is run (or the orchestrator opens the workspace).
+The track field in the SPEC header is informational. The binding track decision is recorded in `decision-log.md` and confirmed when `init` is run (or the orchestrator opens the workspace).
 
 ---
 

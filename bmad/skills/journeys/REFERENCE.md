@@ -1,4 +1,4 @@
-# bmad-journeys — Reference
+# journeys — Reference
 
 ## 1. Needs: what must be true before a journey can run
 
@@ -45,7 +45,7 @@ Merge needs that several journeys share; keep one row per need per journey (the 
 | An outside system | `outside: <system> sandbox` or `outside: stub` | a test account / stub to arrange; none known → CQ |
 | Nothing found | `CQ-NNN` | an open question; the journey is not ready |
 
-### Makers from the setup map (`bmad-setup-map`)
+### Makers from the setup map (`setup-map`)
 
 `system-setup.md` writes makers in its own grammar. Translate them; never copy them as they are
 (`journeys_check.py` warns on a maker outside the journeys grammar).
@@ -119,7 +119,7 @@ Guards beyond the step's own files:
 
 ## 4. Guide fields: Say, Repeat, Pronunciation
 
-`/dev-runner-tour --guide` turns the journeys into a user guide (one page per step, a clip, a voice
+`/tour --guide` turns the journeys into a user guide (one page per step, a clip, a voice
 line, the data to enter). Three optional fields feed it; `journeys_check.py` reads them too.
 
 - **Say** (5th column of the step table): the voice-over of the step, approved with the journeys.

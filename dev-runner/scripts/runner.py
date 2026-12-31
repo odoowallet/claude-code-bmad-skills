@@ -68,6 +68,8 @@ plugin (handoff-manifest.json, schema >= 1.5) and keeps the run state in
   runner.py scope ID             files the branch changed outside the story's Owned Scope
   runner.py tests ID|final       what to test after a merge / at the end, with commands (a wave with no
                                  conflict zone is recorded as a clean merge)
+  runner.py lessons [--wave N]    run notes and in-flight lessons: what each closed wave's notes hold, and the
+                                 lessons the next briefs carry (the planning side writes lessons-in-flight.md)
   runner.py tested ID pass|fail --command CMD [--test T]
                                  record the tests run after a merge (or after its fix); fail also marks
                                  the story test-failed. The PR description and the report count them
@@ -125,12 +127,15 @@ plugin (handoff-manifest.json, schema >= 1.5) and keeps the run state in
   runner.py land                 merge the PR (finish: merged + auto_merge: true; approved or no review
                                  required, checks green, no open thread, head = what we pushed)
   runner.py status [--line]      progress table or one line
+  runner.py pause                the user wants the run to hold: nothing new starts; init (continue) goes on
+  runner.py keep-going           Stop hook: an approved run goes on until its stop card (dev_runner.keep_going)
   runner.py report               write the end-of-run report; print its path
 
 Exit codes: 0 ok, 1 usage / missing input, 3 merge conflict.
 """
 import datetime
 import glob
+import hashlib
 import json
 import os
 import re
@@ -138,6 +143,7 @@ import shlex
 import subprocess
 import sys
 import time
+from collections import Counter, defaultdict
 
 ROOT = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
 RUNNING = ("running", "review", "fixing", "resolving")
@@ -290,6 +296,23 @@ def is_merged(b, into):
 
 
 # ---------------------------------------------------------------- commands
+WAITS = "waits for planning: "
+
+
+def unplanned_deps(s, stories):
+    """Dependencies that are not in this batch and whose story is still being planned."""
+    have, out = {short(k) for k in stories}, []
+    for d in map(short, s["deps"]):
+        if d in have:
+            continue
+        for f in glob.glob(os.path.join(glob.escape(os.path.join(ROOT, OUT_REL)), "**", d + ".*.story.md"), recursive=True):
+            m = re.search(r"^\*\*Status:\*\*\s*([\w-]+)", open(f, encoding="utf-8", errors="replace").read(), re.I | re.M)
+            if m and m.group(1).lower() in ("backlog", "draft", "blocked", "ready-for-dev"):
+                out.append(d)
+                break
+    return out
+
+
 def cmd_init(_args):
     if not os.path.isfile(MANIFEST):
         print(f"missing {OUT_REL}/handoff-manifest.json — in the planning session run "
@@ -325,6 +348,7 @@ def cmd_init(_args):
             "journeys": story_journeys(s),
             "verify": story_verify(s),
             "invariants": story_invariants(s),
+            "events": prev.get("events", []),
         }
         if st["status"] != "merged" and is_merged(st["branch"], integ):
             st["status"] = "merged"
@@ -334,6 +358,12 @@ def cmd_init(_args):
             st["status"] = "review" if ahead else "queued"
             st["note"] = "resumed after a restart"
         stories[sid] = st
+    for s in stories.values():
+        if s["status"] == "parked" and s["note"].startswith(WAITS):
+            s["status"], s["note"] = "queued", ""
+        miss = unplanned_deps(s, stories) if s["status"] == "queued" else []
+        if miss:
+            s["status"], s["note"] = "parked", WAITS + ", ".join(miss)
     # stories added to the manifest after the user's approval wait for their own OK
     approved_ids = old.get("approved_ids") or (list(olds) if old.get("approved") else [])
     pending = [sid for sid in stories if old.get("approved") and sid not in approved_ids
@@ -356,6 +386,7 @@ def cmd_init(_args):
         "finish": old.get("finish", {}), "prs": old.get("prs", {}), "pr_settings": old.get("pr_settings", {}),
         "walkthrough": old.get("walkthrough", {"status": "pending", "notes": []}), "evidence": old.get("evidence", {}),
         "approved_ids": approved_ids, "pending": pending,
+        "lessons": lessons_policy(m), "waves_noted": old.get("waves_noted", []),
         "security": {"level": (m.get("securityPolicy") or {}).get("level") or cfg("security", "level", "standard"),
                      "depCheck": (m.get("securityPolicy") or {}).get("depCheck") or cfg("security", "dep_check", "auto"),
                      "secrets": old.get("security", {}).get("secrets", {}),
@@ -623,6 +654,10 @@ def cmd_plan(_args):
             row.append(f"{s['short']}[{s['status']}]" + (f"(needs {deps})" if deps else "") + (" !" + s["risk"] if s["risk"] in ("critical", "high") else ""))
         print(f"  Wave {w}: " + "  ".join(row))
     print(f"Models: implement {im.get('model')}/{im.get('effort')} · review {rv.get('model')}/{rv.get('effort')}")
+    lp = lp_of(st)
+    print("Lessons: " + ("wave notes when a wave closes" + (" → bmad:retrospective Wave in the background → how-to lessons in "
+                                                             f"the later briefs (max {lp.get('maxLines')})" if lp.get("draw") else "")
+                         if lp.get("waveNotes", True) else "off"))
     needs = target_needs(st, merged_only=False)
     if needs:
         print("Test targets (the approval covers these commands; one that cannot run here is listed in the PR as "
@@ -696,6 +731,7 @@ def cmd_approve(args):
             st["commands"][k] = args[args.index(f"--{k}") + 1]
     take_pr_flags(st, args)
     st["approved"] = True
+    st.pop("paused", None)
     st["approved_ids"] = list(st["stories"])
     added, st["pending"] = st.get("pending") or [], []
     save(st)
@@ -706,8 +742,24 @@ def cmd_approve(args):
     return 0
 
 
+def startable(st):
+    """Story ids that can start now: queued, approved, dependencies merged, up to the free slots."""
+    ss = st["stories"]
+    if handoff_pending():
+        return []
+    free = max(0, st["maxParallel"] - sum(1 for s in ss.values() if s["status"] in RUNNING))
+    pend = set(st.get("pending") or [])
+    ready = [sid for sid, s in sorted(ss.items(), key=lambda kv: (kv[1]["wave"] or 0, kv[1]["short"]))
+             if s["status"] == "queued" and sid not in pend and deps_ok(st, s)]
+    return ready[:free]
+
+
 def cmd_next(_args):
     st = load()
+    if st.get("paused"):
+        print("[]")
+        print("paused by the user: /dev-runner:continue goes on", file=sys.stderr)
+        return 0
     if not st["approved"]:
         print("[]")
         print("not approved yet", file=sys.stderr)
@@ -721,20 +773,179 @@ def cmd_next(_args):
               f"story here. Finish the {in_flight(st)} piece(s) of work in flight (review, merge, tests, their fixes), "
               "then `runner.py next-step` shows the hand-over card", file=sys.stderr)
         return 0
-    free = max(0, st["maxParallel"] - busy)
     pend = set(st.get("pending") or [])
-    ready = [sid for sid, s in sorted(ss.items(), key=lambda kv: (kv[1]["wave"] or 0, kv[1]["short"]))
-             if s["status"] == "queued" and sid not in pend and deps_ok(st, s)]
     if pend:
         print(f"{len(pend)} new stor(ies) wait for the user's OK (`runner.py plan` lists them)", file=sys.stderr)
     out = [{"id": sid, "short": ss[sid]["short"], "branch": ss[sid]["branch"], "wave": ss[sid]["wave"],
-            "storyFile": ss[sid]["file"]} for sid in ready[:free]]
+            "storyFile": ss[sid]["file"]} for sid in startable(st)]
     print(json.dumps(out, ensure_ascii=False))
     left = [s for s in ss.values() if s["status"] in ("queued",) + RUNNING]
     if not out and not busy:
         print("queue empty — `runner.py next-step` says what comes next (final tests, report, PR)" if not left else
               "nothing can start: the remaining stories wait on parked / failed ones — finish with the report",
               file=sys.stderr)
+    return 0
+
+
+# ---------------------------------------------------------------- lessons during the run
+TERMINAL = ("merged", "parked", "failed", "cancelled")
+
+
+def lessons_policy(m):
+    """runPolicy.lessons (handoff 1.11). An older manifest: wave notes on, no lesson step (its
+    planning side cannot draw them yet)."""
+    lp = (m.get("runPolicy") or {}).get("lessons")
+    if isinstance(lp, dict):
+        return {"waveNotes": lp.get("waveNotes", True) is not False, "notesDir": lp.get("notesDir") or "run-notes",
+                "inFlight": lp.get("inFlight") or "lessons-in-flight.md", "maxLines": int(lp.get("maxLines") or 10),
+                "draw": lp.get("draw", True) is not False}
+    return {"waveNotes": True, "notesDir": "run-notes", "inFlight": "lessons-in-flight.md", "maxLines": 10, "draw": False}
+
+
+def add_event(s, kind, text, **extra):
+    """A fact a wave's lessons are drawn from, kept when it happens: the next review round
+    overwrites the reviewer's report and an aborted merge leaves no trace."""
+    s.setdefault("events", []).append({"kind": kind, "text": (text or "")[:500], "at": now(), **extra})
+    del s["events"][:-40]
+
+
+def review_findings(path, limit=8):
+    """The numbered findings of a reviewer report (`1. file:line — what — fix`)."""
+    out = []
+    for ln in read_text(path).splitlines():
+        mm = re.match(r"^\s*(\d+)[.)]\s+(.+)$", ln)
+        if mm:
+            out.append(mm.group(2).strip()[:300])
+    return out[:limit]
+
+
+def lp_of(st):
+    return st.get("lessons") or lessons_policy({})
+
+
+def wave_done(st, wave):
+    """Every story of the wave merged (and its conflict-zone tests recorded, when the wave has a zone),
+    parked or failed."""
+    ws = [s for s in st["stories"].values() if s.get("wave") == wave]
+    if not ws:
+        return False
+    zone = (st.get("testPolicy", {}).get("zones") or {}).get(str(wave))
+    for s in ws:
+        if s["status"] not in TERMINAL:
+            return False
+        if s["status"] == "merged" and zone and not s.get("tests"):
+            return False
+    return True
+
+
+def wave_notes(st, wave):
+    """<output>/run-notes/wave-N.json: the facts of one closed wave, for the planning side's Wave retro."""
+    lp = lp_of(st)
+    stories, conflicts = [], {}
+    all_conf = defaultdict(set)
+    for sid, s in st["stories"].items():
+        for e in s.get("events", []):
+            if e["kind"] == "conflict":
+                for f in e.get("files", []):
+                    all_conf[f].add(s.get("wave"))
+        if s.get("wave") != wave:
+            continue
+        stories.append({"id": sid, "short": s["short"], "title": s["title"], "file": s["file"], "status": s["status"],
+                        "note": s.get("note", ""), "scope": s.get("scope", []), "reviewRounds": s.get("rounds", 0),
+                        "resolves": s.get("resolves", 0),
+                        "tests": [{k: t.get(k) for k in ("result", "test", "command")} for t in s.get("tests", [])],
+                        "events": s.get("events", [])})
+        for e in s.get("events", []):
+            if e["kind"] == "conflict":
+                for f in e.get("files", []):
+                    conflicts.setdefault(f, []).append(s["short"])
+    kinds = Counter(e["kind"] for x in stories for e in x["events"])
+    data = {"schemaVersion": 1, "project": st.get("project", ""), "run": st["integration"], "wave": wave,
+            "closedAt": now(), "stories": stories, "conflictFiles": conflicts,
+            "repeatConflictFiles": sorted(f for f, w in all_conf.items() if len(w) >= 2),
+            "counts": {"stories": len(stories), "merged": sum(x["status"] == "merged" for x in stories),
+                       "parked": sum(x["status"] in ("parked", "failed") for x in stories),
+                       "reviewBlocking": kinds.get("review-blocking", 0), "conflicts": kinds.get("conflict", 0),
+                       "testFailures": kinds.get("test-failed", 0), "fixes": kinds.get("fix", 0),
+                       "outsideScope": kinds.get("outside-scope", 0), "planningIds": kinds.get("planning-ids", 0)},
+            "inFlightActive": len(in_flight_rows(st))}
+    d = os.path.join(OUT, lp.get("notesDir") or "run-notes")
+    os.makedirs(d, exist_ok=True)
+    path = os.path.join(d, f"wave-{wave}.json")
+    json.dump(data, open(path, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
+    return path, data
+
+
+def wave_check(st, wave):
+    """Once a wave is closed: write its run notes (once) and print the lesson step for the orchestrator."""
+    lp = lp_of(st)
+    if wave is None or not lp.get("waveNotes", True) or wave in st.get("waves_noted", []) or not wave_done(st, wave):
+        return
+    path, data = wave_notes(st, wave)
+    st.setdefault("waves_noted", []).append(wave)
+    save(st)
+    c = data["counts"]
+    relp = os.path.relpath(path, ROOT)
+    print(f"WAVE {wave} CLOSED — run notes {relp}: {c['merged']}/{c['stories']} merged, {c['reviewBlocking']} blocking "
+          f"review(s), {c['conflicts']} conflict(s), {c['testFailures']} test failure(s), {c['parked']} parked"
+          + (f"; files in conflicts of 2+ waves: {', '.join(data['repeatConflictFiles'][:5])}" if data["repeatConflictFiles"] else ""))
+    quiet = not any(c[k] for k in ("reviewBlocking", "conflicts", "testFailures", "parked", "outsideScope", "planningIds", "fixes"))
+    if lp.get("draw") and not quiet:
+        print("Then: draw this wave's lessons in the background, without waiting: spawn subagent_type "
+              "\"general-purpose\", model sonnet, run_in_background true, prompt: \"Use the bmad:retrospective skill, "
+              f"intent Wave, on {relp}. Write only what that intent writes. Reply in at most 3 lines.\" "
+              "Then go on with the loop.")
+    elif lp.get("draw"):
+        print("  nothing went wrong in this wave: no lesson step")
+
+
+def in_flight_rows(st):
+    """[(paths, text)] of the `- [how-to]` lines under `## Active` in lessons-in-flight.md."""
+    text = read_text(os.path.join(OUT, lp_of(st).get("inFlight") or "lessons-in-flight.md"))
+    m = re.search(r"^##\s*Active\s*$([\s\S]*?)(?=^##\s|\Z)", text, re.M | re.I)
+    rows = []
+    for ln in (m.group(1).splitlines() if m else []):
+        mm = re.match(r"^\s*[-*]\s*\[how-to\]\s*(?:\(paths?:\s*([^)]*)\))?\s*(.+)$", ln, re.I)
+        if not mm:
+            continue
+        paths = [p.strip().strip("`") for p in (mm.group(1) or "").split(",") if p.strip().strip("`")]
+        body = re.sub(r"\s+[—–-]+\s*L-\d{3}\b.*$", "", mm.group(2)).strip()
+        body = re.sub(r"\s*\bL-\d{3}\b", "", body).strip()      # ids never reach a brief, so never code
+        if body:
+            rows.append((paths, body))
+    return rows
+
+
+def lessons_for(st, s):
+    """The in-flight lessons a story's brief carries: those whose paths touch its Owned Scope first,
+    then the general ones; lessons for other paths are left out."""
+    def stem(p):
+        return re.sub(r"(/\*\*?)?/?\*?$", "", p.strip().rstrip("/"))
+    scope = [stem(p) for p in s.get("scope", [])]
+    hit, general = [], []
+    for paths, body in in_flight_rows(st):
+        if not paths:
+            general.append(body)
+        elif any(a.startswith(b) or b.startswith(a) for a in map(stem, paths) for b in scope if a and b):
+            hit.append(body)
+    return (hit + general)[:max(1, lp_of(st).get("maxLines") or 10)]
+
+
+def cmd_lessons(args):
+    st = load()
+    lp = lp_of(st)
+    print(f"wave notes: {'on' if lp.get('waveNotes', True) else 'off'} · lesson step: "
+          + ("on (bmad:retrospective Wave)" if lp.get("draw") else "off (handoff schema < 1.11)")
+          + f" · in-flight file: {OUT_REL}/{lp.get('inFlight')} · max {lp.get('maxLines')} line(s) per brief")
+    print(f"closed waves with notes: {', '.join(map(str, st.get('waves_noted', []))) or 'none yet'}")
+    rows = in_flight_rows(st)
+    print(f"active how-to lessons: {len(rows)}")
+    for paths, body in rows[:20]:
+        print(f"  - {body}" + (f"  (paths: {', '.join(paths)})" if paths else ""))
+    if "--wave" in args:
+        w = args[args.index("--wave") + 1]
+        p = os.path.join(OUT, lp.get("notesDir") or "run-notes", f"wave-{w}.json")
+        print(read_text(p) or f"no notes for wave {w}")
     return 0
 
 
@@ -820,6 +1031,11 @@ Reply format: branch, commit SHA, files changed, test command + result, anything
                  "\nbreak, named after the rule: never put the INV-… id in code, test names or comments); if the"
                  "\nstory cannot be done without breaking one, stop with NEEDS-DECISION:\n"
                  + invariant_lines(s))
+    les = lessons_for(st, s)
+    if les:
+        text += ("\n\nLESSONS FROM EARLIER WAVES OF THIS RUN — reviews, fixes and conflicts of stories already merged"
+                 "\nfound these; follow them. They never override the story's ACs; if one contradicts the story,"
+                 "\nfollow the story and say so in your report:\n" + "\n".join(f"- {x}" for x in les))
     if sensitive(st, s):
         text += "\n\n" + ("""SECURITY — this story is sensitive. Implement and test every security AC in the story, and:
 - check authorization on every new endpoint / action server-side: another user's id must be refused;
@@ -850,6 +1066,14 @@ def invariant_review(s):
             + invariant_lines(s) + "\n")
 
 
+def lessons_review(st, s):
+    les = lessons_for(st, s)
+    if not les:
+        return ""
+    return ("Lessons from earlier waves of this run: a change that repeats one of these mistakes is BLOCKING:\n"
+            + "\n".join(f"- {x}" for x in les) + "\n")
+
+
 def review_brief(st, sid, s):
     rv = st["models"]["review"]
     changed = git("diff", "--name-only", f"{st['integration']}...{s['branch']}").stdout.split()
@@ -863,7 +1087,7 @@ Branch: {s['branch']} — diff: `git diff {st['integration']}...{s['branch']}` (
 Focus: {'conflict resolution (both sides kept, no markers)' if kind == 'resolve' else 'the story'}{' + SECURITY PASS (story is sensitive)' if sensitive(st, s) else ''}
 Files outside the Owned Scope: {', '.join(outside) or 'none'}
 Secret scan lines to confirm are not real secrets: {'; '.join(checks) or 'none'}
-{invariant_review(s)}{target_review(st, s)}Reply format: PASS or BLOCKING, then numbered findings `file:line — what — fix`."""
+{invariant_review(s)}{target_review(st, s)}{lessons_review(st, s)}Reply format: PASS or BLOCKING, then numbered findings `file:line — what — fix`."""
     emit_brief(s["short"], "reviewer", text)
     print(f"(model {rv.get('model')}, effort {rv.get('effort')})")
     return 0
@@ -899,8 +1123,14 @@ def cmd_set(args, status=None):
         s["note"] = args[args.index("--note") + 1]
     if status == "fixing":
         s["rounds"] += 1
+        found = review_findings(os.path.join(REPORTS, f"{s['short']}-reviewer.md"))
+        add_event(s, "review-blocking", "; ".join(found) or s.get("note", ""), round=s["rounds"], findings=found)
+    elif status in ("parked", "failed"):
+        add_event(s, status, s.get("note", ""))
     save(st)
     sprint_status(sid, status)
+    if status in TERMINAL:
+        wave_check(st, s.get("wave"))
     print(f"{s['short']} → {status}" + (f" ({s['note']})" if s.get("note") and "--note" in args else ""))
     return cmd_status(["--line"])
 
@@ -928,6 +1158,7 @@ def cmd_merge(args):
         st.setdefault("security", {}).setdefault("secrets", {})[s["short"]] = {"high": high, "medium": med, "at": now()}
         if high:
             s["status"], s["note"] = "parked", "possible secret: " + "; ".join(high[:3])
+            add_event(s, "secret", s["note"])
             save(st)
             sprint_status(sid, "parked")
             print(f"SECRET — {s['short']} parked before merge: " + "; ".join(high[:5])
@@ -937,6 +1168,8 @@ def cmd_merge(args):
         save(st)
     ids = [] if "--skip-ids" in args else id_leaks_diff(f"{st['integration']}...{s['branch']}")
     if ids:
+        add_event(s, "planning-ids", "; ".join(ids[:5]), count=len(ids))
+        save(st)
         print(f"PLANNING IDS — {s['short']} not merged: " + "; ".join(ids[:8])
               + (f" (+{len(ids) - 8} more)" if len(ids) > 8 else "")
               + ". Send the story's developer back (SendMessage) to write these in plain words, commit, then merge again. "
@@ -956,6 +1189,7 @@ def cmd_merge(args):
             return 1
         git("merge", "--abort", cwd=d)
         note = "merge conflict" + (": " + ", ".join(files[:5]) if files else "")
+        add_event(s, "conflict", note, files=files[:20])
         if s.get("resolves", 0) < fix_attempts():
             s["status"], s["note"] = "conflict", note
             save(st)
@@ -978,7 +1212,9 @@ def cmd_merge(args):
     sprint_status(sid, "merged")
     print(f"merged {s['short']} into {st['integration']} at {s['sha']}"
           + ("" if s["pr"] else " (no PR notes in the developer report: `runner.py pr-draft` will mark the gap)"))
-    return cmd_tests([sid])
+    rc = cmd_tests([sid])
+    wave_check(load(), s.get("wave"))
+    return rc
 
 
 def cmd_scope(args):
@@ -989,6 +1225,9 @@ def cmd_scope(args):
     scope = [p.rstrip("/") for p in s["scope"]]
     outside = [f for f in changed if not any(f == p or f.startswith(p + "/") for p in scope)
                and not f.startswith(OUT_REL + "/")]
+    if outside and not any(e["kind"] == "outside-scope" and e.get("files") == outside[:20] for e in s.get("events", [])):
+        add_event(s, "outside-scope", ", ".join(outside[:10]), files=outside[:20])
+        save(st)
     print(json.dumps({"changed": len(changed), "outside_scope": outside}, ensure_ascii=False))
     return 0
 
@@ -1065,10 +1304,13 @@ def cmd_tested(args):
     record_test(st, sid, result, opt("--command"), opt("--test"))
     if result == "fail":
         s["status"], s["note"] = "test-failed", opt("--test") or opt("--command")
+        add_event(s, "test-failed", opt("--test") or opt("--command"))
     save(st)
     if result == "fail":
         sprint_status(sid, "test-failed")
     print(f"{s['short']}: tests {result} on {s['tests'][-1]['sha']}")
+    if result == "pass":
+        wave_check(st, s.get("wave"))
     return 0
 
 
@@ -1687,6 +1929,8 @@ def cmd_report(_args):
             f"- tours: `{OUT_REL}/evidence/tours/index.md`" if run_journeys(st) else "- tours: none (no journey touched)"]
            + [f"- [{n['kind']}] {n['text']}" for n in (st.get('walkthrough') or {}).get('notes', [])])
           if walk_needed(st) else ["- not needed (no screen or journey changed)"]), "",
+        "## Lessons during the run", "",
+        *lesson_report_lines(st), "",
         "## Decisions", "",
         "_A record of the planning decisions this work relies on. Provisional ones are final; "
         "nothing to confirm. Change one only by reversing it in the planning tab._", "",
@@ -1710,6 +1954,24 @@ def cmd_report(_args):
     open(path, "w", encoding="utf-8").write(text)
     print(os.path.relpath(path, ROOT))
     return 0
+
+
+def lesson_report_lines(st):
+    lp = lp_of(st)
+    if not lp.get("waveNotes", True):
+        return ["- off (runPolicy.lessons.waveNotes: false)"]
+    rows = in_flight_rows(st)
+    notes = st.get("waves_noted", [])
+    out = [f"- wave notes: {', '.join(f'wave {w}' for w in notes) or 'none'} (`{OUT_REL}/{lp.get('notesDir')}/`)",
+           f"- active how-to lessons (each later brief carried those matching its Owned Scope): {len(rows)}" + ("" if lp.get("draw") else " (no lesson step: handoff schema < 1.11)")]
+    out += [f"  - {b}" for _, b in rows[:10]]
+    rep_txt = read_text(os.path.join(OUT, lp.get("inFlight") or "lessons-in-flight.md"))
+    m = re.search(r"^##\s*Repeats\s*$([\s\S]*?)(?=^##\s|\Z)", rep_txt, re.M | re.I)
+    reps = [ln.strip() for ln in (m.group(1).splitlines() if m else []) if ln.strip().startswith(("-", "*"))]
+    if reps:
+        out.append("- repeated across waves (for the epic retrospective):")
+        out += ["  " + re.sub(r"\s+", " ", re.sub(r"L-[0-9]{3}[,;:]?", "", x)).strip() for x in reps[:10]]
+    return out
 
 
 TODO = "<!-- TODO"
@@ -2064,6 +2326,9 @@ def cmd_merge_fix(args):
                 it.update({"status": "fixed", "sha": fx["sha"]})
     if fx.get("story"):
         sid = find(st, fx["story"])
+        pn = fx.get("pr") or {}
+        add_event(st["stories"][sid], "fix", f"{label}: " + (pn.get("cause") or pn.get("fix") or "no cause in the fixer's notes"),
+                  cause=pn.get("cause", ""), fix=pn.get("fix", ""))
         if st["stories"][sid]["status"] == "test-failed":
             st["stories"][sid]["status"] = "merged"
             st["stories"][sid]["note"] = f"fixed by {fx['branch']}"
@@ -2915,6 +3180,9 @@ STEP_TEXT = {
     "handoff": "hand the run over: this tab's conversation is large and nothing is in flight now. Tell the user in "
                "ONE line to open a new tab, choose Auto and type /dev-runner:continue (the run state is in files, "
                "nothing is lost). Start nothing more in this tab",
+    "paused": "the user paused the run; /dev-runner:continue goes on",
+    "nothing-merged": "no story could be merged, and the rest waits on the parked / failed ones: show what each one "
+                      "needs, with your recommendation, in one table. Once answered: R set ID queued, and go on",
     "conflicts": "resolve each conflict: R resolve ID + resolver agent",
     "fix-tests": "a final test failed: R fix + fixer agent, merge-fix, run it again",
     "done-report": "the run is done: the user pushes and opens the PR (dev_runner.finish: report)",
@@ -2962,6 +3230,8 @@ def next_step(st, online=True):
                if s["status"] in ("parked", "failed", "test-failed")]
     if not st.get("approved"):
         return "approve", False, done, missing
+    if st.get("paused"):
+        return "paused", False, done, missing
     if st.get("pending"):
         return "approve-new", False, done, missing
     if handoff_pending() and not in_flight(st) and not fin.get("merged_at"):
@@ -2972,6 +3242,8 @@ def next_step(st, online=True):
         return "waves", True, done, missing
     if any(s["status"] == "conflict" for s in ss.values()):
         return "conflicts", True, done, missing
+    if ss and not merged:
+        return "nothing-merged", False, done, missing   # final tests and a PR of nothing make no sense
     for key, _text in FINISH_STEPS:
         v = fin.get(key)
         if key == "evidence" and not v and ((not ui_stories(st) and not run_journeys(st)) or cfg("evidence", "ui", "auto") == "off"):
@@ -3724,6 +3996,114 @@ and per tour: steps reached / the step it stopped at and why.""")
     return 0
 
 
+def live_work(data):
+    """How many agents / background commands of this tab still work; None when the host does not say.
+
+    Claude Code: `background_tasks` in the Stop payload. Copilot CLI: its events.jsonl transcript.
+    """
+    tasks = data.get("background_tasks")
+    if isinstance(tasks, list):
+        return sum(1 for t in tasks if not isinstance(t, dict)
+                   or str(t.get("status", "running")).lower() in ("running", "pending", "in_progress"))
+    tp = data.get("transcript_path") or ""
+    if os.path.basename(tp) != "events.jsonl" or not os.path.isfile(tp):
+        return None
+    agents, shells = set(), set()
+    with open(tp, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            try:
+                e = json.loads(line)
+            except ValueError:
+                continue
+            d, t, aid = e.get("data") or {}, e.get("type", ""), e.get("agentId")
+            kind = d.get("kind") if isinstance(d.get("kind"), dict) else {}
+            if t in ("session.start", "session.resume"):
+                agents, shells = set(), set()      # nothing outlives the process that ran it
+            elif t in ("subagent.completed", "subagent.failed"):
+                agents.discard(aid)
+            elif kind.get("type") == "agent_idle":
+                agents.discard(kind.get("agentId"))
+            elif kind.get("type") == "shell_completed":
+                shells.discard(str(kind.get("shellId")))
+            elif aid and t in ("subagent.started", "assistant.turn_start", "tool.execution_start"):
+                agents.add(aid)                    # also an agent woken again with a message
+            elif t == "tool.execution_complete":
+                m = re.search(r"<shellId: (\w+)([^>]*)>", str((d.get("result") or {}).get("content", "")))
+                if m:
+                    (shells.discard if re.search(r"complet|exit|stopp", m.group(2)) else shells.add)(m.group(1))
+    return len(agents) + len(shells)
+
+
+def cmd_keep_going(_args):
+    """Stop hook: an approved run goes on until its stop card, instead of waiting for a nudge.
+
+    Blocks the stop only in the tab that drives the run (lease.json), when the next step is one the run
+    does by itself AND nothing is working that would wake the tab. The same state twice in a row = stuck:
+    it lets the tab stop. dev_runner.keep_going: false turns it off; `runner.py pause` holds one run.
+    """
+    try:
+        data = json.loads(sys.stdin.read() or "{}")
+    except ValueError:
+        return 0
+    if not CFG or not os.path.isfile(STATE) or cfg("dev_runner", "keep_going", "true").lower() in ("false", "off"):
+        return 0
+    try:
+        lease = json.load(open(os.path.join(STATE_DIR, "lease.json"), encoding="utf-8"))
+    except (OSError, ValueError):
+        return 0
+    if not data.get("session_id") or lease.get("session") != data["session_id"]:
+        return 0
+    st = load()
+    if not st.get("approved") or st.get("paused"):
+        return 0
+    ready = [st["stories"][s]["short"] for s in startable(st)]
+    code, auto, _done, _missing = next_step(st, online=False)
+    if not ready:
+        if not auto or code == "ci-running":
+            return 0
+        live = live_work(data)
+        if live or (live is None and in_flight(st)):
+            return 0            # an agent or a command works, and its end wakes this tab
+        if any(os.path.realpath(str(j.get("cwd") or "/")).startswith(ROOT + os.sep) for j in tr_mod().jobs()):
+            return 0
+    mark = os.path.join(STATE_DIR, "keep-going.json")
+    same = {k: v for k, v in st.items() if k != "updated"}
+    print_ = hashlib.sha1(json.dumps([code, ready, same], sort_keys=True).encode()).hexdigest()
+    try:
+        old = json.load(open(mark, encoding="utf-8"))
+    except (OSError, ValueError):
+        old = {}
+    tries = old.get("tries", 0) + 1 if old.get("state") == print_ else 1
+    if tries > (1 if code == "publish-ok" else 2):
+        return 0
+    try:
+        json.dump({"state": print_, "tries": tries}, open(mark, "w", encoding="utf-8"))
+    except OSError:
+        return 0                # cannot count the tries: never risk an endless loop
+    idle = [s["short"] for s in st["stories"].values() if s["status"] in RUNNING]
+    if ready:
+        do = "slots are free and these stories can start: %s. `runner.py next`, then start each of them" % ", ".join(ready)
+    elif code == "waves" and idle:
+        do = ("no agent is working, but these stories are marked in flight: %s. Read each one's last agent report / branch "
+              "and do its next action (send to review, send findings back, merge, or park it)" % ", ".join(idle))
+    else:
+        do = "next step `%s`: run `runner.py next-step` and do it" % code
+    print(json.dumps({"decision": "block", "reason": (
+        "dev-runner: the approved run is not finished, so do not end the turn with a status report. Now: " + do + ". "
+        "Ask the user nothing; park what needs them and go on with the rest (skills/run/SKILL.md, \"Run to the end\"). "
+        "Exceptions: the user just asked to stop (`runner.py pause`), denied the push, or a hand-over card is due: then stop.")},
+        ensure_ascii=False))
+    return 0
+
+
+def cmd_pause(_args):
+    st = load()
+    st["paused"] = now()
+    save(st)
+    print("paused: nothing new starts and the tab may stop. /dev-runner:continue goes on")
+    return 0
+
+
 def cmd_hint(_args):
     """SessionStart: one line when a run is unfinished or allow_all is on; silent otherwise."""
     if talk_lang():
@@ -3775,14 +4155,14 @@ def main(argv):
         return 0 if argv else 1
     cmds = {"init": cmd_init, "plan": cmd_plan, "approve": cmd_approve, "next": cmd_next,
             "brief": cmd_brief, "start": lambda a: cmd_set(a, "running"), "set": cmd_set,
-            "merge": cmd_merge, "scope": cmd_scope, "tests": cmd_tests, "tested": cmd_tested, "status": cmd_status,
+            "merge": cmd_merge, "scope": cmd_scope, "tests": cmd_tests, "tested": cmd_tested, "status": cmd_status, "keep-going": cmd_keep_going, "pause": cmd_pause,
             "report": cmd_report, "hint": cmd_hint, "resolve": cmd_resolve, "sync": cmd_sync,
             "fix": cmd_fix, "merge-fix": cmd_merge_fix, "fix-set": cmd_fix_set, "bugs": cmd_bugs,
             "cleanup": cmd_cleanup, "secrets": cmd_secrets, "deps": cmd_deps, "pr": cmd_pr,
             "pr-set": cmd_pr_set, "pr-replies": cmd_pr_replies, "allow-all": cmd_allow_all,
             "evidence": cmd_evidence, "fix-review": cmd_fix_review, "finish-set": cmd_finish_set,
             "publish": cmd_publish, "pr-draft": cmd_pr_draft, "pr-state": cmd_pr_state, "pr-wait": cmd_pr_wait, "land": cmd_land,
-            "next-step": cmd_next_step, "tour": cmd_tour, "test": cmd_test, "test-env": cmd_test_env, "pr-config": cmd_pr_config, "walkthrough": cmd_walkthrough}
+            "next-step": cmd_next_step, "lessons": cmd_lessons, "tour": cmd_tour, "test": cmd_test, "test-env": cmd_test_env, "pr-config": cmd_pr_config, "walkthrough": cmd_walkthrough}
     if argv[0] not in cmds:
         print(__doc__)
         return 1

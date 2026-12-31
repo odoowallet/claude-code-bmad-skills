@@ -4,16 +4,131 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method** by the BMAD Code Organization (v6.x up to
 0.48.1; v6.12 with selected v7.2 ideas from 0.49.0); each release notes the upstream line it follows.
 
+## [0.55.0] — 2026-12-31
+
+### Changed: the short way to code
+- **Partial handoff.** The router waited until every story was ready, so one open CQ held back all the
+  complete ones. Complete stories now go to `handoff` at once and planning goes on beside the dev
+  run. New `skills/help/scripts/ready_now.py` leaves out stories behind an unplanned one, with an
+  undecided CQ, or with ticked tasks (built, status outdated).
+- **`/next go`** runs every planning step up to the handoff on the recommendations, without
+  questions in between (`resources/decision-flow.md` §8). It plans only the feature named, and an
+  existing spec is sharded straight into stories.
+- **`/next` runs the step** instead of asking "run it?" each time.
+- `audit.max_rounds` defaults to **2** (was 3); `audit_round.py --go` allows one. Existing
+  projects keep the value in their `config.yaml`.
+- `init` sizes the track on the work planned now, not on the repository.
+
+Tracks BMAD Method **v6.12** (unchanged).
+
+### Changed: decide once, then move (Claude Code, Antigravity, Copilot)
+- New `resources/decision-flow.md`, followed by `cq`, `next`, `readiness-check`,
+  `epics-and-stories` and the validate loop: one table for everything open, a
+  recommendation for each, "chốt hết" / "approve all" = yes to all of them, no second confirmation.
+- `cq` gains **Decide all** and **Sync**. A CQ whose audit failed twice is **parked**
+  (`- **Parked:** …`): it holds its own stories only.
+- A gate the user accepts with open findings is recorded as a D-ID and stops blocking later steps.
+  Its verdict is never rewritten.
+- `cq`, `handoff`, `help` and `night` descriptions shortened to under 1024 characters: the Antigravity and Copilot builds cut the
+  old one, and its trigger phrases were lost.
+
+### Fixed: loops
+- The router counted unticked `- [ ] CQ-NNN` boxes in stories even when `cq-log.md` had the decision, so it led back
+  to `cq` with nothing to decide. New `skills/cq/scripts/cq_sync.py` compares both and repairs
+  the boxes. `CQ-?` placeholders, which nothing counted before, now block their story.
+- The router said `init` for a project that was set up when it was given the project root, or
+  when the output folder has another name. It now finds the planning folder.
+- Enterprise: a missing `devops-plan.md` / `threat-model.md` is a note once stories are
+  `ready-for-dev`, not the next step forever.
+
+### Changed: one set of commands
+- Copilot uses the Claude Code names: `/prd`, `/run` (they were `/bmad:bmad-prd`,
+  `/dev-runner:dev-runner-run`). `bmad next` typed without a slash works on every host. Antigravity has no
+  plugin namespace and keeps `/bmad-prd`.
+
+## [0.54.0] — 2026-12-28
+
+Tracks BMAD Method **v6.12** (unchanged).
+
+### Added: lessons while the dev tool runs (`retrospective` Wave)
+- New intent **Wave**. It reads the dev tool's `run-notes/wave-<n>.json`, written when a wave
+  closes, and draws sourced L-IDs (`observed`) without stopping the run:
+  - **how-to** lessons (no AC, scope or decision change) go to `lessons-in-flight.md` under
+    `## Active`, with the paths they apply to;
+  - **plan changes** become CQs under `## Needs the user`, and are never applied;
+  - one-offs are recorded only;
+  - a lesson broken again moves to `## Repeats`;
+  - a file in conflicts of 2+ waves is noted for `refactor` Prep.
+- The epic retro (Create step 7b) reads the run notes, closes every in-flight lesson with its
+  outcome, and counts repeats toward promotion. Only the epic retro promotes.
+- New template `lessons-in-flight.template.md`; REFERENCE.md documents the run-notes events,
+  what counts as a lesson, the file's line shapes, and a checklist item.
+- Handoff manifest **1.11**: optional `runPolicy.lessons` (`waveNotes`, `draw`, `notesDir`,
+  `inFlight`, `maxLines`), from the new `config.yaml` → `retrospective:` (`wave_lessons: true`,
+  `in_flight_max: 10`). Schema, template, SKILL and REFERENCE are updated; older dev tools
+  ignore the field.
+- README, skill catalog, method mapping and the Vietnamese guide (section 7, "Rút kinh nghiệm
+  ngay trong lúc chạy").
+
+## [0.53.0] — 2026-12-28
+
+Tracks BMAD Method **v6.12** (unchanged).
+
+### Added: `refactor` — analyze the source, plan the restructure
+- New skill that reads the code (read-only) and plans how to reorganize it, as stories that
+  change no behavior. Intents: **Scan**, **Target**, **Prep**, **Verify**, **Validate**.
+- New read-only scanner `skills/refactor/scripts/refactor_check.py`:
+  - `scan` reads source files and `git log`, and lists candidates with an evidence grade:
+    - R1 large file, R2 long function, R3 god file;
+    - R4 import cycle (file, module, Odoo addon); a module cycle names its weakest edge, the
+      cheapest place to cut;
+    - R5 duplicated block (all copies in one finding), R6 layer-rule violation;
+    - R7 churn hotspot, R8 change coupling across modules, R9 misplaced file;
+    - R11 Odoo addon importing another addon it does not depend on.
+  - Imports are resolved for Python, JS / TS (each app's `tsconfig` paths), Go (`go.mod`) and
+    Dart (`pubspec.yaml`). A monorepo's apps are found by their manifests, and modules are
+    named inside each app.
+  - It also records modules (files, lines, fan-in, fan-out, instability), every file's
+    public names, a Mermaid module graph and the modules without tests.
+  - `diff` compares two scans:
+    - FAIL: a new cycle or layer violation, a public name lost outside the Move map and
+      Approved API changes, or a `remove` shim still present;
+    - WARN: a targeted finding still reported, or a shim callers still import.
+  - `compare` reads the dev tool's `baseline.json` / `after.json` (tests, characterization
+    outputs, interfaces). A test that moved is matched through the Move map. Failures already
+    present at baseline are listed, never blamed.
+- `refactor/refactor-plan.md`:
+  - goal, current structure and graded RF-NN findings;
+  - 2–3 target-structure options; the user picks one (strategic D-ID, an ADR when
+    `architecture.md` exists);
+  - machine-read Layer rules, Move map and Approved API changes;
+  - a safety net, and stories in expand → migrate → contract waves. Shims keep callers
+    working, so the migrate stories run in parallel. The contract wave adds a boundary guard
+    in CI.
+- Every refactor story carries a behavior contract as LOCKED ACs. It never mixes in a feature
+  or a fix. The batch runs on its own integration branch (`integration/refactor-<date>`).
+- **Prep** plans only the refactors an upcoming epic needs, as foundation stories in that
+  epic's wave 1.
+- Wiring:
+  - `config.yaml` → `refactor:` (paths, exclude, module depth, thresholds, legacy);
+  - `help` map and next-steps; the `story-author` rules for refactor stories;
+  - `parallel-plan`: refactor batches, and a pointer to Prep when one decoupling
+    story is not enough;
+  - `night` (Scan / Prep / Verify are night-safe; the target, API changes and
+    deletions are parked);
+  - brownfield protect mode (legacy zone only with `refactor.legacy: true` and a decided CQ);
+  - README, the skill catalog and the Vietnamese guides (section 7g).
+
 ## [0.52.0] — 2026-12-27
 
 Tracks BMAD Method **v6.12** (unchanged).
 
-### Added: `bmad-ux` draws on a stronger model the user picks
+### Added: `ux` draws on a stronger model the user picks
 - New planning subagent `ux-designer` draws the design directions, the prototype screens and
   the UX board, renders and screenshots them, looks at the shots and fixes what is off (at most
   three rounds), then reports in ≤ 20 lines. It never talks to the user, picks a direction or
   records the review verdict.
-- New card 3 in `bmad-ux`, "who draws?", lists the models with a recommendation: Opus for
+- New card 3 in `ux`, "who draws?", lists the models with a recommendation: Opus for
   Create, Expand, a new direction or flow, or more than 3 screens; Sonnet for an Update of at
   most 3 screens with no new direction or tokens; Fable on request (strongest, most costly).
   Haiku is never offered.
@@ -30,7 +145,7 @@ Tracks BMAD Method **v6.12** (unchanged).
 
 Tracks BMAD Method **v6.12** (unchanged).
 
-### Fixed: what a trial of `bmad-ux` on a real project found
+### Fixed: what a trial of `ux` on a real project found
 - Setup flows were always labelled "master data" ("Dữ liệu nền"), so a daily flow such as
   opening the day looked like master data. They are now labelled "Setup" / "Chuẩn bị".
 - A board that draws only a slice of a large project warned about every journey left out.
@@ -59,7 +174,7 @@ Tracks BMAD Method **v6.12** (unchanged).
 
 Tracks BMAD Method **v6.12** (unchanged).
 
-### Changed: `bmad-ux` makes UX right, logical and good-looking before any story
+### Changed: `ux` makes UX right, logical and good-looking before any story
 The old skill went from the PRD straight to tokens and grey ASCII / box wireframes, studied
 nothing first, never looked at what it drew, and grouped screens by module in an 8,000-line
 document nobody could review. The dev side builds what it sees, so grey or ugly prototypes
@@ -94,7 +209,7 @@ became ugly apps. Now:
   content hash, so any later edit marks it stale.
 - **Stories follow the board**: `story-author` cites the screen and state, adds a "looks like
   screen S-05 on the UX board" AC and plans a screenshot comparison against `ux/shots/…`.
-  `bmad-readiness-check` runs `ux_board.py check` and flags UI stories built on an unreviewed or
+  `readiness-check` runs `ux_board.py check` and flags UI stories built on an unreviewed or
   stale board.
 - `EXPERIENCE.md` is now a short contract (flow map, rules per flow, screen catalogue, edge
   cases); the screens live on the board. `wireframe.template.html` is gone; the
@@ -177,17 +292,17 @@ Tracks BMAD Method **v6.12** (unchanged).
   backslashes before its text checks, never lets a shell write target a story,
   sprint-status.yaml, handoff, `audit/` or a glob, and write-protects the night ledgers. On
   Antigravity / Copilot the gate stays shut (a hook there cannot tell the auditor apart).
-- **`bmad-status` shows progress in % and what looks stuck** (`scripts/activity.py`): the dev
+- **`status` shows progress in % and what looks stuck** (`scripts/activity.py`): the dev
   run as stories merged / total (%), per wave, and ≈ time left at the current pace
   (count-based); the night run as queue items finished / total (%) from `night/progress.md`
   (items now carry their queue number, `#<n>`), the item in progress, the share of the night
   used. ⚠ lines: a story marked running with no live dev-runner agent on it (matched by story
   id in the agent's task or brief), the tab driving the run idle 20+ min with no agent alive,
   a night with nothing written for 30+ min, one night item 90+ min, a night past its time but
-  still open. `--json` carries both. Each ⚠ says what to do (`/dev-runner-continue`, go back
+  still open. `--json` carries both. Each ⚠ says what to do (`/continue`, go back
   to the night's tab).
 - **A fifth audit closed:** the night "nothing written for 30+ min" warning never fired (the
-  tab running `/bmad-status` counted as activity; now only the output folder counts);
+  tab running `/status` counted as activity; now only the output folder counts);
   `progress.md` carried earlier nights into tonight's % (a new night moves it aside); the
   stop tripwire could loop on denied tries (permission answers and ready-log are not progress);
   paths compared case-folded on macOS too; a WebFetch host with `\` or other odd characters
@@ -214,7 +329,7 @@ Tracks BMAD Method **v6.12** (unchanged).
   (`→ Provisional / Confirmed`, or "decided"), and "to be decided" does not count.
 - **Fixed: `update-status.sh story` dropped the indent of the `status:` line** in
   sprint-status.yaml, which broke the YAML; it now keeps the indent.
-- **`bmad-night`**: with `all`, rungs 1–3 of the Night Ladder become decide + record (no A/B
+- **`night`**: with `all`, rungs 1–3 of the Night Ladder become decide + record (no A/B
   forks, no proposed D-IDs, no parked briefs except against an accepted decision). The morning
   report links the decision report and lists the facts to check and the audits not passed.
 
@@ -235,7 +350,7 @@ is a ground-up rebuild; the plugin keeps its own contracts and takes the plannin
 - **`scripts/trace_check.py`** (v7.2 idea, read-only, via `py.sh`): every live FR is covered by a
   story, every FR-/NFR-/INV- id a story names exists, every `[Source: …]` file exists, every `INV-N` is
   declared; warnings for an NFR nothing addresses, an FR no epic maps, an invariant no story binds.
-  `bmad-epics-and-stories` runs it before `ready-for-dev` and in Validate; `bmad-readiness-check` uses
+  `epics-and-stories` runs it before `ready-for-dev` and in Validate; `readiness-check` uses
   its counts (errors are blockers). Exit 2 when there is no PRD / tech-spec.
 - **Invariants `INV-N`**: `## Invariants` in the PRD template, technical invariants in architecture,
   `**Invariants:**` per epic, and a new `## Invariants & Boundaries` story section (bound rules + "Must
@@ -301,7 +416,7 @@ Tracks BMAD Method v6.x (no upstream change).
   6 missing `evidence.*` keys to `config.template.yaml`, and `Say` / `Repeat step N` / `Pronunciation`
   to `journeys/templates/fanout-brief.md`; improved Vietnamese header/field parsing and alphanumeric
   sub-step diagnostics in `journeys_check.py`.
-- **Routing & Antigravity:** updated `bmad-help` (`recommend-next.sh`, `detect-state.sh`) for the
+- **Routing & Antigravity:** updated `help` (`recommend-next.sh`, `detect-state.sh`) for the
   existing-code tour flow and depth-2 UI repos; shortened `bpm` & `journeys` descriptions under 1,024
   chars so all EN/VI trigger phrases survive Antigravity build; updated Vietnamese docs.
 
@@ -314,32 +429,32 @@ Tracks BMAD Method v6.x (no upstream change).
   roles and the journey steps each one acts in, then per flow / journey its BP / LC / INT maps, its
   steps (linked to the user guide, `guide.html#slug/n`, when it exists) and the setup items it needs
   with their makers, with links both ways. It lists the mismatches it finds: a flow with no map or
-  no journey, a map no journey uses, a Need with no maker, the BA notes per flow. `bmad-bpm` runs it
+  no journey, a map no journey uses, a Need with no maker, the BA notes per flow. `bpm` runs it
   at the end of Create / Update.
-- `bmad-bpm` **BA compare** intent + `skills/bpm/scripts/ba_overlay.py`: notes on the BA documents
+- `bpm` **BA compare** intent + `skills/bpm/scripts/ba_overlay.py`: notes on the BA documents
   without editing them (`ba-compare/ba-notes.json` → `ba-compare/index.html`). Each note quotes the
   BA text, says what the code does (file:line), its kind (missing / extra / differs: rule, number,
   order, role / matches) and severity (money, compliance, permissions first), and **why** only from
   a recorded source (commit, story, D-ID, CQ, comment, issue); none → "no recorded reason found".
   Important differences become CQs; who is right stays with the user. Quotes that no longer match
   are listed as moved or changed.
-- `bmad-bpm` viewer: `bpmn-viewer.html` draws the maps itself as SVG swimlanes (no CDN, works from
+- `bpm` viewer: `bpmn-viewer.html` draws the maps itself as SVG swimlanes (no CDN, works from
   file://). Boxes are sized from their text, labels wrap, edge labels get their own place, loops go
   around lanes; the `.bpmn` gets the same layout, so Camunda shows it too. `bpm_check.py` reports
   any two boxes that overlap. The bpmn-js view stays as an option.
-- `bmad-journeys`: steps double as a user guide. One person, one screen, one action per step; a
+- `journeys`: steps double as a user guide. One person, one screen, one action per step; a
   step done for many records is written once with a `**Repeat step N:**` table; a **Say** column
   (5th) holds the guide's voice-over line; `## Pronunciation` fixes how abbreviations are read; a
   seed shortcut is never written as a step's result; the Start line says how to switch the app's
   language. `journeys_check.py` flags steps that are too long or name 3+ people, and steps leaning
   on the seed; it ignores Repeat tables when counting steps.
-- `bmad-setup-map`: L0 records the app's UI languages and how to switch them; L1 marks the items
+- `setup-map`: L0 records the app's UI languages and how to switch them; L1 marks the items
   with no screen (the **bootstrap** a user guide starts from) and offers `evidence.bootstrap`,
   `evidence.ui_language`, `evidence.ui_locale`.
 
 ## [0.47.0] — 2026-12-11
 
-### Added: `bmad-setup-map` — what must be set up first, and the flows named
+### Added: `setup-map` — what must be set up first, and the flows named
 On an existing app, the first step before BPMN maps, journeys and tours (read-only).
 - `system-setup.md`: what must exist before anyone can use the app, in seven layers and in order:
   L0 how it starts (start command, URL, services, env variable **names**; a real `.env` is never
@@ -361,10 +476,10 @@ On an existing app, the first step before BPMN maps, journeys and tours (read-on
   values, code-like flow names, links to BP / J ids, share of inferred names).
 
 ### Added: reading broken code (`resources/reading-broken-code.md`)
-Shared by `bmad-setup-map`, `bmad-bpm` and `bmad-journeys` From code: never fix, never stop.
+Shared by `setup-map`, `bpm` and `journeys` From code: never fix, never stop.
 - A step that is unfinished, points at missing code or cannot be traced is written with
   `[Broken: <why> · path:line]` and the work goes on; the file's Status gets `(partial)`.
-- `## Code findings`: what looked wrong while reading (record only; `bmad-investigate` for the
+- `## Code findings`: what looked wrong while reading (record only; `investigate` for the
   ones the user picks). Added to the BP process template and both setup-map templates.
 - A reading budget per flow (~40 files / 3,000 lines; per module in setup-map), part files under
   `.local/setup-parts/`, `.local/bpm-parts/`, `.local/journeys-parts/`
@@ -401,48 +516,48 @@ Shared by `bmad-setup-map`, `bmad-bpm` and `bmad-journeys` From code: never fix,
 ### Fixed (journeys)
 - `journeys_check.py` (and `setup_check.py`): a journey ends at any `## ` heading, so
   `## Code findings` / `## Open questions` rows are not read as steps.
-- `bmad-journeys`: the "How the rest of the plan uses journeys" heading, lost in 0.46.0, is back;
+- `journeys`: the "How the rest of the plan uses journeys" heading, lost in 0.46.0, is back;
   the fan-out merge copies the parts' Code findings into `journeys.md`.
 
 ### Changed
-- `bmad-journeys` From code: reads `flow-catalog.md` and `system-setup.md` first; main journeys
+- `journeys` From code: reads `flow-catalog.md` and `system-setup.md` first; main journeys
   come from the critical / important flows with the same names; personas from the L3 roles; a
   need's maker is looked up in the setup map first and translated (REFERENCE §1 "Makers from the
   setup map"); each Needs-setup entry becomes a cited Need row (so `journeys_check.py` sees it and
   a tour of one journey films `J-00` first); `J-00` follows the setup order and holds only the
   screen items those Needs point to, and writes `J-00 step N` back into the map. The fan-out brief
   names the setup map.
-- `bmad-bpm` Create: the process list starts from the flow catalog (same names, lanes from roles,
+- `bpm` Create: the process list starts from the flow catalog (same names, lanes from roles,
   gateways cite the setting behind them) and writes BP ids back; with no catalog it names the
-  processes and a later `bmad-setup-map` keeps those names.
-- `bmad-document-project` hand-off, `bmad-help` (router note, workflow map, entry points) point to
-  `bmad-setup-map` on existing code.
+  processes and a later `setup-map` keeps those names.
+- `document-project` hand-off, `help` (router note, workflow map, entry points) point to
+  `setup-map` on existing code.
 
 ### Changed: the next-step line says what to do, what comes out, and what to type
 - `hooks/scripts/suggest-next.sh` reads `skills/help/next-steps.tsv` (one plain line per skill,
   English and Vietnamese: what the step does and the file it produces) and shows
   "<what it does> · why now · type /<skill>". The Vietnamese line says what the step does and
-  what to type; the reason is shown by `/bmad-next`.
+  what to type; the reason is shown by `/next`.
 - An output folder with notes only (brainstorm, research, audits) and no `config.yaml` /
-  `project-context.md` is not a BMAD project yet: `/bmad-init` is offered once as optional (in
+  `project-context.md` is not a BMAD project yet: `/init` is offered once as optional (in
   English and Vietnamese), then the hook stays quiet, and replies no longer end with a
   next-step line.
 - A folder with `config.yaml` but no `project-context.md` (init stopped half-way) says "finish
-  /bmad-init". A project with no track yet says "confirm the project size" instead of a broken
+  /init". A project with no track yet says "confirm the project size" instead of a broken
   `/(confirm …)` command. Control characters are stripped before the JSON line, and the line is
   no longer cut by bytes (which could split a Vietnamese letter).
-- `bmad-next` shows the same three parts (what / why now / what to type) from the same table.
+- `next` shows the same three parts (what / why now / what to type) from the same table.
 
 ## [0.46.1] — 2026-12-10
 
 - `config.yaml` template: `evidence.secrets` (`show` default: tour reports keep the login, passwords
   and OTPs as typed, local / dev data; `mask` hides them).
-- `bmad-journeys`: branches are filmed as sub-flow tours by dev-runner 0.24.0, so each must read
+- `journeys`: branches are filmed as sub-flow tours by dev-runner 0.24.0, so each must read
   "at step N, condition → what the user sees".
 
 ## [0.46.0] — 2026-12-08
 
-### Added: `bmad-journeys` fan-out for large projects, and the merge script
+### Added: `journeys` fan-out for large projects, and the merge script
 - **Large projects: fan out, then merge.** The shared frame (Personas with one name per person,
   the demo location, the main-journey titles) is written in `journeys.md` first; one read-only
   subagent per 1–2 journeys gets `templates/fanout-brief.md` and writes a part under
@@ -460,14 +575,14 @@ Shared by `bmad-setup-map`, `bmad-bpm` and `bmad-journeys` From code: never fix,
 
 ## [0.45.1] — 2026-12-08
 
-### Fixed: `bmad-journeys` setup journey numbering and CQ makers
+### Fixed: `journeys` setup journey numbering and CQ makers
 - A second setup journey takes the next free number (`J-08`), never a letter suffix: `J-00b`
   read as branch b of J-00 and was not parsed as a journey.
 - `journeys_check.py` recognises prefixed CQ ids (`CQ-J01`) as open-question makers.
 
 ## [0.45.0] — 2026-12-08
 
-### Added: `bmad-bpm` From doc — maps from a flow analysis someone already wrote
+### Added: `bpm` From doc — maps from a flow analysis someone already wrote
 - New intent for when the flows are already analysed outside BMAD (an HTML page with lanes and
   rules, Markdown per flow, a JSON data file, an SOP). The source is copied unchanged into
   `<output>/sources/<slug>/` (with `SOURCE.md`) on the user's OK; each flow becomes a BP with
@@ -477,10 +592,10 @@ Shared by `bmad-setup-map`, `bmad-bpm` and `bmad-journeys` From code: never fix,
   table compares "as documented" with "as built".
 - `REFERENCE.md` §7 maps document elements to BPMN; `index.md` template gains **Source
   documents** and **Rules for every process**; `bpm_check.py` accepts `as-documented`.
-- `bmad-journeys` reads these maps: a flow analysis document goes through `bmad-bpm` From doc
+- `journeys` reads these maps: a flow analysis document goes through `bpm` From doc
   first, so journeys, PRD and stories share one set of maps.
 
-### Added: `bmad-journeys` Needs and setup journeys — what must be true first
+### Added: `journeys` Needs and setup journeys — what must be true first
 - Every journey gets a **Needs** table: what must be true before step 1, in five kinds every
   domain has (`people`, `records`, `state`, `outside`, `time`), each with its **maker** and a
   source. Needs are derived, not asked: on existing code, the new read-only
@@ -497,14 +612,14 @@ Shared by `bmad-setup-map`, `bmad-bpm` and `bmad-journeys` From code: never fix,
 - `journeys_check.py`: a need with no maker on a critical journey, a maker journey or step that
   does not exist, or a needs cycle → FAIL; a `seed` maker with no seed command, a missing
   Needs table or source → CONCERNS.
-- `bmad-epics-and-stories` orders setup journey steps first and has the seed story make every
-  `seed` need; `bmad-architecture` fills Demo & test data from them; `bmad-bpm` From doc treats
+- `epics-and-stories` orders setup journey steps first and has the seed story make every
+  `seed` need; `architecture` fills Demo & test data from them; `bpm` From doc treats
   groundwork flows as the makers.
 
 ## [0.44.0] — 2026-12-08
 
 ### Changed: D2 is the main diagram for lifecycles, integrations and the landscape
-- `bmad-bpm` LC / INT maps and the `index.md` landscape are drawn in **D2** (cleaner layout
+- `bpm` LC / INT maps and the `index.md` landscape are drawn in **D2** (cleaner layout
   than Mermaid): state diagrams, `sequence_diagram` with numbered messages, success / failure
   groups. A **Mermaid fallback** with the same states and numbers stays below each D2 block,
   because GitHub, IDE previews and pages opened from `file://` show only Mermaid.
@@ -515,24 +630,24 @@ Shared by `bmad-setup-map`, `bmad-bpm` and `bmad-journeys` From code: never fix,
   `file://` the viewer shows the Mermaid version with a note. Download gives `.bpmn` / `.svg`.
 - `bpm_check.py`: LC / INT need a ```` ```d2 ```` block, and D2 and Mermaid must carry the same
   transitions (`T#`) / the same number of messages.
-- `bmad-adopt-sdd` Export puts the D2 diagrams (from the cleaned text) in the exported viewer.
+- `adopt-sdd` Export puts the D2 diagrams (from the cleaned text) in the exported viewer.
 - Existing Mermaid-only LC / INT maps: say "convert to D2" / "chuyển sang D2".
 
 ## [0.43.0] — 2026-12-07
 
 ### Added: journeys from the code — see the main flow of an existing app
-- `bmad-journeys` **From code**: on an app with no PRD it finds the main flows read-only (BPMN
-  maps from `bmad-bpm`, routes, menus, existing E2E specs) and the demo data in seeds /
+- `journeys` **From code**: on an app with no PRD it finds the main flows read-only (BPMN
+  maps from `bpm`, routes, menus, existing E2E specs) and the demo data in seeds /
   fixtures, cites each screen to the code, and writes them as journeys marked
   `Status: as-built` for the user to confirm. Unclear steps become CQs.
-- Then `/dev-runner-tour` (dev-runner 0.18.0) films them on the running app: a video with a
+- Then `/tour` (dev-runner 0.18.0) films them on the running app: a video with a
   caption per step, a screenshot per step and a checklist.
 - `config.yaml`: `evidence.video` (`tour` · `always` · `off`).
-- `bmad-help` points existing-code projects at this path.
+- `help` points existing-code projects at this path.
 
 ## [0.42.0] — 2026-12-07
 
-### Changed: `bmad-bpm` draws business processes as BPMN 2.0
+### Changed: `bpm` draws business processes as BPMN 2.0
 - BP maps are now BPMN: each `BP-NNN-<slug>.md` ends with a `## BPMN model` (JSON: lanes,
   external participants, typed tasks, gateways with labeled branches, boundary / timer /
   message events, message flows). `scripts/bpmn_build.py` turns it into
@@ -576,7 +691,7 @@ Shared by `bmad-setup-map`, `bmad-bpm` and `bmad-journeys` From code: never fix,
 
 ### Added: test targets, planned per acceptance criterion (handoff schema 1.9)
 - `testing.targets` in config.yaml: where ACs that need more than the normal tests are verified
-  (for example headless → web → emulator → device), cheapest first. `bmad-epics-and-stories`
+  (for example headless → web → emulator → device), cheapest first. `epics-and-stories`
   proposes them once and writes them on your OK.
 - Stories get a Testing › **Verify on** line; the handoff emits `testPolicy.targets` and
   `verifyOn`. Planning only: nothing is run.
@@ -591,7 +706,7 @@ Shared by `bmad-setup-map`, `bmad-bpm` and `bmad-journeys` From code: never fix,
 ## [0.39.0] — 2026-12-04
 
 ### Added: a guided flow for "Design from elsewhere" (Figma, a web page, screenshots)
-- **Step by step, by choice.** `bmad-ux` card 1 → *Design from elsewhere* now asks: what do you
+- **Step by step, by choice.** `ux` card 1 → *Design from elsewhere* now asks: what do you
   have (Figma, a web page, images, or a mix) → give it (paste the link, give a file or folder
   path, or attach the images) → it reads the source → shows the **screen coverage** → asks once.
 - **Reading.** Figma through the Figma tools when the connector is authorized (frames, variables for
@@ -605,13 +720,13 @@ Shared by `bmad-setup-map`, `bmad-bpm` and `bmad-journeys` From code: never fix,
 - **Stories follow the source.** The story author cites `DS-n` and the frame in Dev Notes, adds an AC
   "matches the source frame …" and plans a screenshot comparison against the source image. A `missing`
   screen gets no UI story.
-- **Gate.** `bmad-readiness-check`: a `missing` screen is CONCERNS (FAIL when a story builds it); an
+- **Gate.** `readiness-check`: a `missing` screen is CONCERNS (FAIL when a story builds it); an
   unreachable `DS-n` is CONCERNS.
 - Detail in `skills/ux/REFERENCE.md` (Design from elsewhere — step by step).
 
 ## [0.38.0] — 2026-12-04
 
-### Added: `bmad-ux` asks the source and the depth first
+### Added: `ux` asks the source and the depth first
 - **Card 1, the source of the UI**: existing UI in the code (runs Adopt), a design from
   elsewhere (Figma, screenshots, a mockup: registered as a Design source and not redrawn), or
   nothing yet. The recommendation is detected from the repo and the user's words.
@@ -619,7 +734,7 @@ Shared by `bmad-setup-map`, `bmad-bpm` and `bmad-journeys` From code: never fix,
   - Sketch: `EXPERIENCE.md` only, with short journeys, a simple ASCII wireframe per key screen
     (Default / Empty / Error) and the main branches. No `DESIGN.md`, no tokens, no WCAG run. It
     ends with a go / no-go card recorded as a strategic decision; nothing suggests
-    `bmad-epics-and-stories` before a Go.
+    `epics-and-stories` before a Go.
   - Full: both documents, as before.
   - Sketch is recommended while there is no approved PRD or no `go` decision; Full once there
     is one. **Expand** upgrades a Sketch with a Go to Full.
@@ -636,15 +751,15 @@ Shared by `bmad-setup-map`, `bmad-bpm` and `bmad-journeys` From code: never fix,
 ### Changed: a provisional decision is final; deciding shows options and the AI recommendation
 - **No re-confirmation.** A CQ decided Provisionally (by the user, or by the AI in
   `cq.preflight: auto`) stands. Nothing asks the user to confirm it again:
-  - `bmad-help`, the retrospective and night runs no longer nudge a Review. They name a
+  - `help`, the retrospective and night runs no longer nudge a Review. They name a
     Provisional CQ only when new evidence contradicts its assumption, as a possible Reverse.
-  - `bmad-readiness-check` no longer flags review triggers before the first release. Only
+  - `readiness-check` no longer flags review triggers before the first release. Only
     Provisional + High cost without an isolation note stays a concern.
   - The morning report moves AI-decided CQs out of *APPROVE THESE* into a new record section,
     *DECIDED BY AI OVERNIGHT*.
   - Review runs only when the user asks; "chốt hẳn" makes a decision Confirmed.
 - **Recorded in reports.** The auto-decide table is a record (CQ · options · choice · why ·
-  reversal cost · review trigger). `bmad-report` adds a Decisions part to epic summaries and PR
+  reversal cost · review trigger). `report` adds a Decisions part to epic summaries and PR
   descriptions: question, choice, who chose, why, other options. Plain mode drops the ids.
 - **Decision card.** Decide shows every option with pros, cons and reversal cost, then the
   AI's recommended best option, why, and its assumption. The user picks one in an
@@ -656,7 +771,7 @@ Shared by `bmad-setup-map`, `bmad-bpm` and `bmad-journeys` From code: never fix,
 ### Added: see what is running
 The tab itself is the orchestrator. In the VS Code extension its background agents are nearly
 invisible, so the tab looked done while agents were still writing files.
-- **`bmad-status`** (new skill) and `scripts/activity.py` read Claude Code's session logs for
+- **`status`** (new skill) and `scripts/activity.py` read Claude Code's session logs for
   this project and change nothing. They list:
   - the Claude tabs active recently, each with its last request and busy / idle;
   - per tab, the subagents: task, type, model, background or not, start time, last action,
@@ -665,7 +780,7 @@ invisible, so the tab looked done while agents were still writing files.
 
   The command works from any tab. When the log format cannot be read, it says so.
 - **Stop line**: when the tab still has background agents running, a line names them (task,
-  start time, last action) and points to `/bmad-status`. It follows
+  start time, last action) and points to `/status`. It follows
   `languages.communication`.
 - **Session rule**: the orchestrator says one line before it spawns subagents (how many, what,
   background or not) and one line when each finishes. It never ends a turn silently while
@@ -676,7 +791,7 @@ invisible, so the tab looked done while agents were still writing files.
 ## [0.35.0] — 2026-12-03
 
 ### Added: user journeys, from the idea to the developer's walkthrough
-- **`bmad-journeys`** (new skill) writes `journeys.md`: 3–7 end-to-end journeys with personas,
+- **`journeys`** (new skill) writes `journeys.md`: 3–7 end-to-end journeys with personas,
   concrete data, steps (does → sees → screen), branches and "done when", approved by the user
   as the acceptance script. `journeys_check.py` reports step and E2E coverage.
 - Stories:
@@ -692,9 +807,9 @@ invisible, so the tab looked done while agents were still writing files.
   accounts, reset, fixed clock).
 - Config: `evidence.seed`, `dev_runner.walkthrough` (dev-runner 0.7.0 tours and walkthrough
   gate), `help.skip_journeys`.
-- `bmad-help` routes to `bmad-journeys` after the PRD / tech-spec, and the workflow map
+- `help` routes to `journeys` after the PRD / tech-spec, and the workflow map
   shows it.
-- `bmad-report` adds a Journeys part (tour steps, ticks, walkthrough notes).
+- `report` adds a Journeys part (tour steps, ticks, walkthrough notes).
 - The process guide, role guide and user guide add the journey step and the walkthrough.
 
 ## [0.34.1] — 2026-12-03
@@ -719,7 +834,7 @@ invisible, so the tab looked done while agents were still writing files.
 
 ### Fixed
 - Config template: `dev_runner.allow_all` is now empty by default, so it follows the machine-wide
-  setting (`~/.claude/dev-runner.yaml`). Before, `bmad-init` wrote `false`, and that explicit value
+  setting (`~/.claude/dev-runner.yaml`). Before, `init` wrote `false`, and that explicit value
   overrode a machine-wide `true`. Every planning tool call (analysis, PRD, stories) then asked for
   permission. Older configs keep `false` until it is blanked; dev-runner 0.5.2 points it out at
   session start.
@@ -738,11 +853,11 @@ invisible, so the tab looked done while agents were still writing files.
   - story-author derives the screens from the Owned Scope (routes from the UI inventory /
     `current-ui.md`) and the ACs, the states from EXPERIENCE.md, and the reference screen
     from `current-ui.md`; in multi-app repos it prefixes the app.
-  - `bmad-readiness-check` raises CONCERNS for a UI-touching story without it.
+  - `readiness-check` raises CONCERNS for a UI-touching story without it.
 - Config `evidence:`: `ui` and `before` (auto | off). The overrides `start`, `url` and `login`
   are commented out; detection is the default.
 - Handoff manifest **schema 1.8**: `evidencePolicy`, plus `uiAffected` on each story.
-- `bmad-report` adds a "Screens" part from `<output>/evidence/index.md`: before and after
+- `report` adds a "Screens" part from `<output>/evidence/index.md`: before and after
   per screen and state, attached by hand.
 - Guides: UI evidence in the standard process (step 3, dev run, pre-PR checklist,
   situations), the role guide (QA, UX) and the user guide.
@@ -757,13 +872,13 @@ invisible, so the tab looked done while agents were still writing files.
     `document_output`.
   - The Stop line follows the language. Vietnamese gets its own wording for the next step,
     "handoff complete" and "dev run in progress". Other languages get the short form
-    `BMAD next: /<skill> (/bmad-next)` instead of English reasons.
+    `BMAD next: /<skill> (/next)` instead of English reasons.
 
 ## [0.32.1] — 2026-12-03
 
 ### Changed
 - Config template `dev_runner:` gains `sync_from` and `post_pr_replies`, for dev-runner 0.4.0
-  (sync from a chosen branch, `/dev-runner-pr-fix`).
+  (sync from a chosen branch, `/pr-fix`).
 
 ## [0.32.0] — 2026-12-03
 
@@ -773,7 +888,7 @@ invisible, so the tab looked done while agents were still writing files.
     permissions, money, personal data, external input, upload, admin, public API, and secrets
     / crypto.
   - A sensitive story gets security ACs and a `Security tests` line; story-author fills them.
-  - `bmad-readiness-check`: a sensitive story without a security AC or test → FAIL; a missing
+  - `readiness-check`: a sensitive story without a security AC or test → FAIL; a missing
     Security line → CONCERNS; a story that looks sensitive but is marked standard → CONCERNS.
 - Config `security:`:
   - `level` standard | strict;
@@ -818,19 +933,19 @@ invisible, so the tab looked done while agents were still writing files.
 
 ### Added
 - **New companion plugin `dev-runner` (0.1.0)** in the marketplace runs the handoff:
-  - `/dev-runner-run`: one approval, then a rolling queue of developer agents (sonnet /
+  - `/run`: one approval, then a rolling queue of developer agents (sonnet /
     medium, one worktree per story) and opus / medium reviewers, with local `--no-ff` merges
     into the integration branch;
   - tests: conflict-zone tests after each merge, E2E per `testPolicy.e2e` and the full suite
     once at the end;
   - stories that need a decision, conflict on merge, or fail review twice are parked;
   - an end-of-run report; it never pushes;
-  - `/dev-runner-continue` resumes; `/dev-runner-status` shows the table;
+  - `/continue` resumes; `/status` shows the table;
   - opt-in `dev_runner.allow_all` permission hook: approves everything except a safety floor
     (push, reset --hard, deploy, sudo, rm -r outside the project, edits outside it) and logs
     every decision to `<output>/.local/dev-run/permission-log.jsonl`.
-- `bmad` points to it: the router hint, `/bmad-next`, the handoff summary and the
-  `dev-run-prompt.md` header say "type `/dev-runner-run`" (pasting the prompt still works).
+- `bmad` points to it: the router hint, `/next`, the handoff summary and the
+  `dev-run-prompt.md` header say "type `/run`" (pasting the prompt still works).
   Config template gains the `dev_runner:` section. The Vietnamese guide gains "Chạy dev bằng
   plugin dev-runner".
 
@@ -878,7 +993,7 @@ invisible, so the tab looked done while agents were still writing files.
   `preflight.py` now detects the extension (`CLAUDE_CODE_ENTRYPOINT=claude-vscode`), reports
   the mode from user settings only, and words its advice as "pick Auto / Edit automatically in
   the mode indicator under the prompt box" (or `claudeCode.initialPermissionMode`).
-- `dev-run-prompt.md`, the router hint, `bmad-next`, `bmad-night`, `bmad-preflight` and the
+- `dev-run-prompt.md`, the router hint, `next`, `night`, `preflight` and the
   Vietnamese guide now give both ways to start in Auto mode: terminal flag and VS Code picker.
   The guide no longer claims Shift+Tab works in VS Code.
 
@@ -908,32 +1023,32 @@ Tracks upstream **BMAD Method v6.x**.
   startWhen, mergeBy, integrationBranch, maxParallel, onAskFirst, push). Handoff REFERENCE
   §3.3 "Rolling runner".
 - The parallelization plan header shows the run mode and the model policy.
-- **`bmad-preflight --for dev` checks more** (read-only):
+- **`preflight --for dev` checks more** (read-only):
   - a runner command whose next wave waits for a human merge into the epic / main branch;
   - hook scripts that match `rm|mv` without word boundaries and block words like
     "permissions";
   - allow rules pinned to a scratchpad or an old plugin-version path;
   - `git rev-parse / merge-base / rev-list` added to the proposed dev rules.
-- **`dev-run-prompt.md`** (from `bmad-handoff`): the exact text to paste into a new dev
+- **`dev-run-prompt.md`** (from `handoff`): the exact text to paste into a new dev
   session so it runs every wave back to back, filled from `runPolicy`, `modelPolicy` and
   `testPolicy`. Plain language, no planning-tool name. The user no longer has to know what to
   say to the dev tool.
-  - `bmad-handoff` triggers on "run the waves", "continue the run", "chạy nhiều wave",
+  - `handoff` triggers on "run the waves", "continue the run", "chạy nhiều wave",
     "chạy song song", "bắt đầu code thế nào", "nói gì để chạy dev".
-  - The router suggests `bmad-handoff` when stories are ready but no run prompt exists. With
+  - The router suggests `handoff` when stories are ready but no run prompt exists. With
     the prompt it says "open a new dev session and paste …", and during a run "say
     'continue the run' or paste it again".
-  - The next-step line, `/bmad-next` and the workflow map show the same instruction.
+  - The next-step line, `/next` and the workflow map show the same instruction.
 
 ### Fixed
 - `detect-state.sh` reported no parallel plan when `parallelization-plan.md` existed without
   `waves.json` (`ls` fails if any listed path is missing), so the router kept suggesting
-  `bmad-parallel-plan`.
+  `parallel-plan`.
 - `preflight --for dev` with an old `delivery.dev_model: opus` (no `review_model`) told the
   user to move dev agents to opus. It now checks against the current policy (implement
   sonnet/medium, review opus/medium) and says the config is outdated.
 - Removed examples taken from one specific project (app names, colours, counts, routes,
-  story ids) from the `current-ui` template, `bmad-ux`, `story-author`, `hotspot-check.py`,
+  story ids) from the `current-ui` template, `ux`, `story-author`, `hotspot-check.py`,
   the report reference and the guide. Examples are generic now.
 
 ## [0.28.0] — 2026-12-02
@@ -941,10 +1056,10 @@ Tracks upstream **BMAD Method v6.x**.
 Tracks upstream **BMAD Method v6.x**.
 
 ### Added
-- **`/bmad-next`**: one command for "what now?".
-  - It shows the next step from the bmad-help router with its reason and notes, asks one
+- **`/next`**: one command for "what now?".
+  - It shows the next step from the help router with its reason and notes, asks one
     question (run it / show the map / not now), and on yes runs that skill.
-  - `/bmad-next map` shows the whole workflow.
+  - `/next map` shows the whole workflow.
   - It never runs a step without the user's yes.
 - **Reviewed ticks in the workflow map** (`help.require_review: true`, default). A reviewable
   document is ✓ only when its latest review PASSed and nothing changed since.
@@ -961,7 +1076,7 @@ Tracks upstream **BMAD Method v6.x**.
 Tracks upstream **BMAD Method v6.x**.
 
 ### Added
-- **Workflow map in `bmad-help`** (`workflow_map.py [--write]`, read-only). It shows the
+- **Workflow map in `help`** (`workflow_map.py [--write]`, read-only). It shows the
   whole workflow for the project's track, not just one next step:
   - **Steps:**
     - start: init, document-project, bpm and adopt-sdd when they apply, product brief;
@@ -982,7 +1097,7 @@ Tracks upstream **BMAD Method v6.x**.
   BA's role (decides business CQs, confirms process maps, receives reports).
 
 ### Fixed
-- `bmad-help`:
+- `help`:
   - a split parent no longer keeps an epic "not done", so retrospective and consolidation
     become due;
   - `waiting_for` counts only stories whose story file is not finished; sprint-status may
@@ -1002,7 +1117,7 @@ Tracks upstream **BMAD Method v6.x**.
     `{model, effort}`). `modelHint` now defaults to `sonnet`.
   - Handoff tells the user that a fork inherits the main session's model, so implementation
     should use a named dev agent whose frontmatter sets `model` and `effort`.
-- **`bmad-preflight --for dev`** (read-only) reports:
+- **`preflight --for dev`** (read-only) reports:
   - dev / review agents in `.claude/agents/` whose `model` / `effort` differ from the policy;
   - commands or skills that pick models per story by risk, or override `model:` on the
     agent call;
@@ -1016,7 +1131,7 @@ Tracks upstream **BMAD Method v6.x**.
 Tracks upstream **BMAD Method v6.x**.
 
 ### Added
-- **`hotspot-check.py`** (`bmad-parallel-plan`, read-only) finds what makes "parallel"
+- **`hotspot-check.py`** (`parallel-plan`, read-only) finds what makes "parallel"
   stories run one by one:
   - files in the Owned Scope of ≥ `parallel.hotspot_min` (3) stories, each with a
     decoupling pattern for its kind (append-only list, registration entry point, i18n
@@ -1025,14 +1140,14 @@ Tracks upstream **BMAD Method v6.x**.
 
   It simulates the waves now and after one small foundation story that removes the
   hotspots (for example 7 waves → 3).
-  `--summary` gives one line for `bmad-help`.
-- `bmad-parallel-plan` runs it before sorting and shows the before/after instead of
-  serialising silently; the fix goes through `bmad-correct-course`. `bmad-epics-and-stories`
+  `--summary` gives one line for `help`.
+- `parallel-plan` runs it before sorting and shows the before/after instead of
+  serialising silently; the fix goes through `correct-course`. `epics-and-stories`
   runs it after the size check. `epic-scoper` now says: decouple shared files with a
   foundation story, never chain stories for a shared file, and every "Blocked by" names
   what is produced and read.
-- `bmad-help`:
-  - suggests `bmad-parallel-plan` when ≥3 stories are ready and no
+- `help`:
+  - suggests `parallel-plan` when ≥3 stories are ready and no
     `parallelization-plan.md` exists;
   - notes hotspots and the waves they cost;
   - notes stories waiting on outside items (`waiting_for` in `sprint-status.yaml`);
@@ -1044,7 +1159,7 @@ Tracks upstream **BMAD Method v6.x**.
 Tracks upstream **BMAD Method v6.x**.
 
 ### Added
-- **`bmad-ux` Adopt**: new UX now matches the existing UI instead of inventing a new look.
+- **`ux` Adopt**: new UX now matches the existing UI instead of inventing a new look.
   - **`ui_inventory.py`** (read-only) finds every frontend app and reports, with
     `file:line` sources:
     - the stack (framework, Tailwind v3 config or v4 `@theme`, CSS Modules, UI libraries);
@@ -1064,7 +1179,7 @@ Tracks upstream **BMAD Method v6.x**.
   - **`story-author`:** UI stories cite `current-ui.md`, carry an AC naming the components
     and reference screen, and plan a screenshot comparison.
   - **Validate** checks new screens against the inventory.
-  - **`bmad-help`** detects a frontend without `current-ui.md`. It routes UX to Adopt and adds
+  - **`help`** detects a frontend without `current-ui.md`. It routes UX to Adopt and adds
     a note on architecture and story steps.
 - Guide: `docs/huong-dan-su-dung.md` §7e.
 
@@ -1073,7 +1188,7 @@ Tracks upstream **BMAD Method v6.x**.
 Tracks upstream **BMAD Method v6.x**.
 
 ### Added
-- **`bmad-report`** writes evidence-based, paste-ready reports: story / task comment, epic
+- **`report`** writes evidence-based, paste-ready reports: story / task comment, epic
   summary, wave / branch note, PR description and release notes.
   - Facts come only from the story, the dev tool's Dev Agent Record, read-only git (commits,
     files, out-of-scope changes, migrations) and a test report (JUnit XML or `go test -json`).
@@ -1094,10 +1209,10 @@ Tracks upstream **BMAD Method v6.x**.
     title or body still holds a temporary key. This works whether or not
     `publish.mention_bmad` is set.
 - Wiring:
-  - `bmad-help` suggests a report when a story is done without one (`REPORT_DUE`);
-  - `bmad-parallel-plan`'s final-PR checklist adds keys resolved, scan clean, and the PR
-    description from `bmad-report`;
-  - `bmad-night` may draft reports (REFERENCE §3 8a);
+  - `help` suggests a report when a story is done without one (`REPORT_DUE`);
+  - `parallel-plan`'s final-PR checklist adds keys resolved, scan clean, and the PR
+    description from `report`;
+  - `night` may draft reports (REFERENCE §3 8a);
   - `story-author` writes the Ticket line;
   - config gains `report:` and `tickets:`.
 - Guide: `docs/huong-dan-su-dung.md` §7d.
@@ -1111,14 +1226,14 @@ Tracks upstream **BMAD Method v6.x**.
   screens, 10 Owned Scope paths, 7 ACs and ~4,000 words per story. New
   `scripts/story_size_check.py` flags any story above them as SPLIT. It counts routes named
   in the story and claims like "30 routes", and skips split parents and done stories.
-  - `bmad-epics-and-stories` runs it next to the scope-conflict check. A flagged story
+  - `epics-and-stories` runs it next to the scope-conflict check. A flagged story
     cannot become `ready-for-dev`. Validate checks it.
   - `story-author`, the sizing guide and REFERENCE carry the new split signals.
   - Why: one dev agent applying a change to 30 routes ran for 90 minutes and 437k tokens.
 - **Testing › Dev run line** in every story: one command per shell call (no `&&` / `;` / `|`,
   `git -C`), focused tests with summary output, read only Owned Scope and cited files, and
   a final report of ≤20 lines. This keeps dev-agent context small and lets allow rules match.
-- **`bmad-preflight --for dev`**:
+- **`preflight --for dev`**:
   - adds read-only git rules;
   - warns that `acceptEdits` still prompts on Bash (unattended dev should use allow rules
     or `--permission-mode auto`) and that allow rules never match chained commands;
@@ -1127,13 +1242,13 @@ Tracks upstream **BMAD Method v6.x**.
 - **Next-step nudge that is actually visible.** The Stop hook used to print to stdout, which
   neither the user nor Claude sees. It also had its own crude routing: it required a
   product brief and ignored track, CQs and stories. `suggest-next.sh` now:
-  - asks bmad-help's router (`recommend-next.sh`), the single source of truth;
+  - asks help's router (`recommend-next.sh`), the single source of truth;
   - **Stop:** shows the user one `BMAD next: /bmad:<skill> — why` line as a `systemMessage`;
   - **UserPromptSubmit (`--context`):** gives Claude the same line, so a reply that finishes
     a planning step ends with "next step: …" in the user's language.
   - is configured with `help.nudge: always | on-change | off` and stays silent while a night
     charter is open.
-- `bmad-help` routing fixes:
+- `help` routing fixes:
   - UX is suggested only before architecture and stories exist;
   - `DESIGN.md` / `EXPERIENCE.md` count as UX done;
   - `help.skip_ux: true` turns UX off;
@@ -1168,12 +1283,12 @@ Tracks upstream **BMAD Method v6.x**.
   - read-only `git` and `gh`.
   Everything else prompts as before. Deny and ask rules, the night floor and the publish
   guard still win. Turn it off with `permissions.auto_allow_planning: false`.
-- **`bmad-preflight`** (`preflight.py --for planning|parallel|night|dev [--mode] [--write]`):
+- **`preflight`** (`preflight.py --for planning|parallel|night|dev [--mode] [--write]`):
   - reads user, project and local settings plus the config;
   - reports the mode, the hook, missing allow rules, and deny rules that block planning;
   - proposes a `.claude/settings.local.json` snippet and merges it only on the user's yes.
-  `bmad-night` (preflight), the parallel fan-out in `bmad-epics-and-stories`, and
-  `bmad-handoff` (dev profile) call it. It never proposes bypassPermissions.
+  `night` (preflight), the parallel fan-out in `epics-and-stories`, and
+  `handoff` (dev profile) call it. It never proposes bypassPermissions.
 - Guide: `docs/huong-dan-su-dung.md` §6d.
 
 ## [0.20.0] — 2026-12-01
@@ -1181,7 +1296,7 @@ Tracks upstream **BMAD Method v6.x**.
 Tracks upstream **BMAD Method v6.x**.
 
 ### Added
-- **`bmad-consolidate`**: plans the cleanup of migrations and tests that pile up over sprints.
+- **`consolidate`**: plans the cleanup of migrations and tests that pile up over sprints.
   Four intents:
   - **Scan** → `consolidation/consolidation-plan.md` + `scan.json`. The read-only
     `consolidate_check.py scan` reports, with an evidence grade:
@@ -1206,11 +1321,11 @@ Tracks upstream **BMAD Method v6.x**.
     pre-existing.
 - `config.yaml` → `consolidate:` (`every_epics`, `migration_dirs`, `test_dirs`,
   `migration_threshold`, `table_change_threshold`, `prerelease_squash`, `legacy`).
-- `bmad-help` suggests a Scan once `consolidate.every_epics` epics are done and not yet in
+- `help` suggests a Scan once `consolidate.every_epics` epics are done and not yet in
   a consolidation plan (`**Epics covered:**`).
 - `story-author` notes when a migration touches a table another unreleased story of the
   same batch changes, and copies the verification contract into consolidation stories.
-- `bmad-parallel-plan` adds the Pre-release collapse to the final-PR checklist and plans
+- `parallel-plan` adds the Pre-release collapse to the final-PR checklist and plans
   consolidation batches separately from feature waves.
 - Brownfield: the legacy zone is in scope only with `consolidate.legacy: true` and a decided CQ.
 - Night mode: Scan and Verify are night-safe (read-only, write only
@@ -1231,8 +1346,8 @@ Tracks upstream **BMAD Method v6.x**.
     commit that mentions BMAD, new or pushed branch names containing `bmad` (deleting one is
     fine), and `gh pr|issue|release create|edit|comment` text that mentions it.
   - `session-start` prints the rule. `story-author` adds a publishing rule line to Dev
-    Notes and suggests plain branch, migration and test names. `bmad-init` asks once and
-    sets it up. `bmad-parallel-plan` replaces a configured branch name containing `bmad`.
+    Notes and suggests plain branch, migration and test names. `init` asks once and
+    sets it up. `parallel-plan` replaces a configured branch name containing `bmad`.
   - Docs export strips `bmad:` skill names and output-folder paths, and refuses to write a
     file that still mentions BMAD. Export markers are now `<!-- sync:k… -->`; old
     `<!-- bmad:k… -->` pairs are still read.
@@ -1247,7 +1362,7 @@ Tracks upstream **BMAD Method v6.x**.
 Tracks upstream **BMAD Method v6.x**.
 
 ### Added
-- **`bmad-cybersec`**: security planning after `bmad-threat-model`. It adapts the
+- **`cybersec`**: security planning after `threat-model`. It adapts the
   planning-relevant parts of BMAD-CYBERSEC (MIT) and leaves out all of its execution
   features. It has three intents:
   - **Review** → `security/security-review.md`:
@@ -1273,9 +1388,9 @@ Tracks upstream **BMAD Method v6.x**.
 - Wiring:
   - `story-author` copies ABU into ACs and planned security tests, and OBL evidence into
     Dev Notes; a critical ABU sets `Risk: critical`.
-  - `bmad-epics-and-stories` lists `threat-model.md` and `security/` as inputs.
-  - `bmad-readiness-check` fails on a P0 SREC/OBL with no SWI or a critical ABU with no story.
-  - `bmad-help` suggests `bmad-cybersec` on Enterprise before stories.
+  - `epics-and-stories` lists `threat-model.md` and `security/` as inputs.
+  - `readiness-check` fails on a P0 SREC/OBL with no SWI or a critical ABU with no story.
+  - `help` suggests `cybersec` on Enterprise before stories.
   - Export mode copies `security/*.md` to `<export_docs_dir>/security/`.
 
 ## [0.18.1] — 2026-11-30
@@ -1297,8 +1412,8 @@ Tracks upstream **BMAD Method v6.x**.
   project with `pixi.toml` or `[tool.pixi]`, even one without BMAD set up. It tells
   Claude to state and plan every install as `pixi add <pkg>` in the project and every
   command as `pixi run …`, never pip, uv, npm -g, brew, apt or a separate install. The
-  `story-author` subagent and `bmad-devops` follow the same rule in stories and
-  deployment plans. The publish-guard hook, `bmad-help`'s
+  `story-author` subagent and `devops` follow the same rule in stories and
+  deployment plans. The publish-guard hook, `help`'s
   detect-state and `night-charter.sh` use the same wrapper.
 - **Night floor:** `pixi` (run / exec / add / install) is now denied overnight, like the
   other runners. Before this fix, `pixi run pytest` slipped through.
@@ -1309,9 +1424,9 @@ Tracks upstream **BMAD Method v6.x**.
 
 ### Changed — BREAKING (shorter commands)
 - The plugin is now named **`bmad`** (was `bmad-planning-orchestrator`) and skills drop the
-  `bmad-` prefix: `/bmad-prd`, `/bmad-help`, `/bmad-cq`, `/bmad-night`, `/bmad-adopt-sdd`…
-  (was `/bmad-planning-orchestrator:bmad-prd`). Subagents: `bmad-story-author`,
-  `bmad-epic-scoper`, `bmad-readiness-auditor`.
+  `bmad-` prefix: `/prd`, `/help`, `/cq`, `/night`, `/adopt-sdd`…
+  (was `/bmad-planning-orchestrator:bmad-prd`). Subagents: `story-author`,
+  `epic-scoper`, `readiness-auditor`.
 - Skill folders moved: `skills/bmad-<name>/` → `skills/<name>/`. Install with
   `/plugin install bmad@bmad-method-harness`; an existing install must be uninstalled
   (`bmad-planning-orchestrator@bmad-method-harness`) and reinstalled. Planning workspaces

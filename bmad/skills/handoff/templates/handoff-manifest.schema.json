@@ -15,7 +15,7 @@
   "properties": {
     "schemaVersion": {
       "type": "string",
-      "description": "Semantic version of this manifest schema. Current stable: '1.10'. Consumers should reject manifests with a higher major version than they support.",
+      "description": "Semantic version of this manifest schema. Current stable: '1.11'. Consumers should reject manifests with a higher major version than they support.",
       "pattern": "^\\d+\\.\\d+(\\.\\d+)?$",
       "examples": [
         "1.0"
@@ -375,6 +375,18 @@
         "push": {
           "type": "boolean",
           "description": "false: the dev tool never pushes, opens PRs or merges outside the integration branch during the run."
+        },
+        "lessons": {
+          "type": "object",
+          "description": "Optional (added in 1.11). Lessons while the run goes on, from retrospective.* in config.yaml. When every story of a wave is merged, parked or failed, the dev tool writes <outputFolder>/<notesDir>/wave-<n>.json (blocking review findings, conflicts, test failures, fix causes, parked stories) and, with draw: true, starts the planning tool's Wave retro in the background. That writes the how-to lessons into <outputFolder>/<inFlight>; each later developer and reviewer brief carries the ones matching its Owned Scope (at most maxLines). Lessons never change a story, an AC or the plan.",
+          "additionalProperties": false,
+          "properties": {
+            "waveNotes": {"type": "boolean", "description": "Write the wave's run notes when it closes."},
+            "draw": {"type": "boolean", "description": "Start the Wave retro in the background when a wave with something to learn closes."},
+            "notesDir": {"type": "string", "description": "Folder under the output folder for wave-<n>.json; default run-notes."},
+            "inFlight": {"type": "string", "description": "File under the output folder with the in-flight lessons; default lessons-in-flight.md."},
+            "maxLines": {"type": "integer", "minimum": 1, "description": "Most lessons one brief carries; default 10."}
+          }
         }
       }
     }

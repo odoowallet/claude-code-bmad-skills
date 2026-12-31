@@ -1,6 +1,6 @@
 # BMAD UX — Reference
 
-Extended reference for the `bmad-ux` skill: the steps in detail (§1–§10), then the pattern
+Extended reference for the `ux` skill: the steps in detail (§1–§10), then the pattern
 library, breakpoints, state matrix and WCAG notes. Keep SKILL.md under ~5K tokens; read this
 file for the step you are on.
 
@@ -13,14 +13,14 @@ flow that needs data nobody can create is a hole in the product, so the board ma
 "needs first" visible.
 
 **Where flows come from** (in this order)
-1. `journeys.md` (`bmad-journeys`): setup journeys (`Kind: setup`, usually `J-00`) and main
+1. `journeys.md` (`journeys`): setup journeys (`Kind: setup`, usually `J-00`) and main
    journeys, each with a **Needs** table whose **Made by** names a maker (`J-00 step 3`,
    `seed`, `outside: …`, `CQ-NNN`).
-2. `system-setup.md` + `flow-catalog.md` (`bmad-setup-map`, existing code): the setup order
+2. `system-setup.md` + `flow-catalog.md` (`setup-map`, existing code): the setup order
    (first admin, organization, roles × permissions, users, settings, master data) and the
    flows named in the users' words.
-3. `business-processes/*.md` (`bmad-bpm`), the PRD's journeys, the domain documents the user gave.
-None of them? Run `bmad-journeys` (or `bmad-setup-map` on existing code) first, or draft a flow
+3. `business-processes/*.md` (`bpm`), the PRD's journeys, the domain documents the user gave.
+None of them? Run `journeys` (or `setup-map` on existing code) first, or draft a flow
 list from the PRD and confirm it with the user before drawing anything.
 
 **Stages.** Group flows into 3–6 stages in the order of a working day or process, setup first:
@@ -164,6 +164,13 @@ come only from tokens, so one token change restyles every screen.
   (wraps every state in `screens/_shell-<name>.html` at `{{content}}`; `{{title}}` = screen
   name), `nav` (marks `data-nav="<nav>"` active in the shell).
 - Real copy and the journeys' sample data (names, amounts, dates), never lorem ipsum.
+- **Simplicity & ease of use**: keep the main path uncluttered with one clear primary action,
+  sensible defaults, and plain language. Keep high-frequency actions visible with the fewest
+  clicks/touches; tuck rare or advanced options behind progressive disclosure.
+- **Flexibility & easy customization**: enforce **system-level** customizability by default
+  (modular kit blocks, shared shells, semantic tokens — no hardcoded styles); add **end-user**
+  customization UI only when the PRD or domain requires it. Binding sources (`match exactly`)
+  stay faithful to the source; log simplification ideas as CQs.
 - Every state the flows reach; Sketch: Default + Empty + Error.
 - No raw `#hex`, `rgb()` or px font sizes in `style` attributes (check warns); widths in px are fine.
 - No JavaScript, no external requests, no images from the web; links are not needed (the board
@@ -310,6 +317,7 @@ binding screen beside its source image. The report lists the shot files read.
 | G7 | Accessibility | `check` has no contrast error; status never by colour alone; touch targets ≥ 44px on touch screens; focus visible on inputs | a contrast error; colour-only status |
 | G8 | Presentation | the board reads in order (overview → flows → screens); names match EXPERIENCE.md and journeys.md; open CQs listed | the board and EXPERIENCE.md disagree on flows or screens |
 | G9 | References used | `ux-research.md` has the sources with roles, 3–5 named references (with a URL or the source id) with take / avoid (unless `help.ux_references: off`), with a current UI the heuristic table, and §6 the shots the author read | no research at all behind a Full board; references with no name or link |
+| G10 | Simplicity & customizability | main flows keep frequent actions directly reachable with one clear primary action, sensible defaults, and progressive disclosure for rare options; screens use modular kit blocks, shared shells, and semantic tokens (no unrequested end-user customization UI). On `binding` screens, G3 takes precedence and simplification ideas are logged as CQs | cluttered default screens, frequent actions buried behind extra clicks, unrequested settings/customization chrome outside FRs, or rigid/hardcoded styles that block token-level theming (except where mandated by a `binding` source under G3) |
 
 Verdict: PASS = no FAIL and at most minor notes; CONCERNS = no FAIL, some majors with a fix;
 FAIL = any FAIL row. CONCERNS the user accepts are recorded with `ux_board.py review --accept
@@ -508,4 +516,4 @@ change to an existing screen) is a D-ID: `bash "${CLAUDE_PLUGIN_ROOT:-$HOME/.cop
 (`decision`, step `refs`) and in DESIGN.md / EXPERIENCE.md. See
 `${CLAUDE_PLUGIN_ROOT:-$HOME/.copilot/plugins/bmad}/resources/decision-traceability.md`.
 
-*Part of the BMAD Planning & Orchestrator plugin. Extended reference for the `bmad-ux` skill.*
+*Part of the BMAD Planning & Orchestrator plugin. Extended reference for the `ux` skill.*

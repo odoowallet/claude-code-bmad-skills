@@ -166,7 +166,7 @@ chosen patterns, gotchas, helper modules created, naming conventions settled. Su
 relevant ones into the new story's **Learnings** section so each story compounds context
 rather than rediscovering it. Keep it to what is actionable for THIS story.
 
-Also read `{outputFolder}/lessons-learned.md` (written by `bmad-retrospective`) and the
+Also read `{outputFolder}/lessons-learned.md` (written by `retrospective`) and the
 latest `retrospectives/epic-*-retro.md` feed-forward table: carry every L-ID it assigns to
 this story, cited as `(L-NNN)`. Lessons with status `retired` are skipped.
 
@@ -189,7 +189,7 @@ waves, or ownership. Score each factor 1–3 and sum (5–15):
 Tiers: **5–7 standard** · **8–11 elevated** · **12–15 critical**. A critical story is shown to
 the user with its plan before it can become `ready-for-dev` (log the approval as a D-ID), and
 its Testing section should name the extra verification it needs (independent review, security
-check, migration rehearsal). `bmad-handoff` exports the score as `risk`. Adapted from the
+check, migration rehearsal). `handoff` exports the score as `risk`. Adapted from the
 bmad-swarm risk router.
 
 ---

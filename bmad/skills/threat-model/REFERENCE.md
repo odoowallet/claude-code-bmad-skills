@@ -1,4 +1,4 @@
-# bmad-threat-model — Reference
+# threat-model — Reference
 
 Detail behind `SKILL.md`. Planning only: everything here is applied to the **designed**
 system described in the planning documents, never to code.
@@ -80,7 +80,7 @@ Score the threat **before** mitigation (inherent risk). Do not mix scales in one
 | Response | Use when | Must record |
 |----------|----------|-------------|
 | **Mitigate** | a control reduces likelihood or impact | control, owning architecture component, NFR-###, SWI-NN |
-| **Avoid** | the design itself should change | route to `bmad-architecture` Update + ADR; THR keeps its ID, response points to the ADR |
+| **Avoid** | the design itself should change | route to `architecture` Update + ADR; THR keeps its ID, response points to the ADR |
 | **Transfer** | a named third party carries it (PSP for card data, IdP for passwords) | provider, contract/standard relied on, remaining obligations as SWI |
 | **Accept** | cost of control > risk, and the **user** agrees | accepted by, rationale, compensating controls, review trigger, D-ID |
 
@@ -101,7 +101,7 @@ Rules:
 | NFR | NFR-### it realizes |
 | Suggested wave | foundation (early) / with feature / hardening |
 
-`bmad-epics-and-stories` either creates a story per SWI or folds the SWI into the story that
+`epics-and-stories` either creates a story per SWI or folds the SWI into the story that
 owns the component, citing `[Source: threat-model.md#SWI-NN]`.
 
 ## 7. Validate checklist
@@ -121,7 +121,7 @@ owns the component, citing `[Source: threat-model.md#SWI-NN]`.
 
 ## 8. Readiness integration
 
-`bmad-readiness-check` should treat:
+`readiness-check` should treat:
 - Enterprise track with no `threat-model.md` → **FAIL**; BMad Method with sensitive-data FRs and none → **CONCERNS**.
 - A Critical/High THR not covered by an SWI, Avoid/Transfer, or accepted residual risk → **FAIL**.
 - An SWI not traced to any story (`threat-model.md#SWI-NN` not cited in a story) → **CONCERNS**.

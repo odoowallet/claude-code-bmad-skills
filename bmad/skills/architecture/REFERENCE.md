@@ -1,6 +1,6 @@
 # BMAD Architecture — Reference
 
-Detailed material for the `bmad-architecture` skill. Keep SKILL.md lean; consult this when designing.
+Detailed material for the `architecture` skill. Keep SKILL.md lean; consult this when designing.
 
 ---
 

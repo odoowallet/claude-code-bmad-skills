@@ -1,4 +1,4 @@
-# bmad-setup-map — Reference
+# setup-map — Reference
 
 ## 1. The seven layers
 
@@ -30,7 +30,7 @@ appendix at the end of the file.
 
 | Made by | Means | Becomes |
 |---|---|---|
-| `screen: app:/route` | a person sets it on a screen | a step of the setup journey `J-00` when a flow needs it (its **Needs setup**); `bmad-journeys` then adds `· J-00 step N` |
+| `screen: app:/route` | a person sets it on a screen | a step of the setup journey `J-00` when a flow needs it (its **Needs setup**); `journeys` then adds `· J-00 step N` |
 | `seed (<command or file>)` | the seed / fixture creates it | the journeys' Demo data line, `evidence.seed` |
 | `env: NAME` | an environment variable | the L0 env table; the person who runs the app sets it |
 | `cli: <command>` | a command someone runs once | L0 / L1; the tour plan shows it |
@@ -43,7 +43,7 @@ appendix at the end of the file.
 **Needs setup decides J-00.** A screen item goes into the setup journey only when a flow lists
 it under Needs setup. Each entry carries its own why, like a Need: `S-02 (guard:
 src/sales/guard.ts:40)` from a guard in the code, or `S-02 [Inference]` when the flow plainly
-cannot run without it (the user confirms the catalog). `bmad-journeys` turns every entry into a
+cannot run without it (the user confirms the catalog). `journeys` turns every entry into a
 Need row of the journey with that source, so the journeys' rule still holds (needs are derived
 and cited, never copied from a list), `journeys_check.py` sees them, and a tour of that one
 journey films `J-00` first. A setting that only changes behavior (`Required: no`) stays out

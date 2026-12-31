@@ -102,7 +102,7 @@ if [ "$MODE" = "--context" ]; then
   echo "${LINE}"
   [ -n "$NOTE" ] && echo "Notes: ${NOTE}"
   case "$SKILL" in "("*) CMD="/bmad:next" ;; *) CMD="/${SKILL}" ;; esac
-  echo "(bmad:help router. When your reply finishes or changes a planning step, end it with one line in the user's language: the next step and why, e.g. \"Bước tiếp theo: ${CMD} — …\" (or type /bmad:next to run it). Skip it for unrelated questions.)"
+  echo "(bmad:help router. When your reply finishes or changes a planning step, end it with one line in the user's language: the next step and why, e.g. \"Bước tiếp theo: ${CMD} — …\" (or type /bmad:next to run it). Skip it for unrelated questions. \"bmad <x>\" typed without a slash = that skill. \"chốt hết\" / \"duyệt hết\" / \"approve all\" / \"you decide\" = yes to every recommendation: decide and record now with bmad:cq Decide all, ask nothing again.)"
   exit 0
 fi
 
