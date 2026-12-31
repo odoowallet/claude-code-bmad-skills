@@ -152,8 +152,76 @@ def minutes(since):
     return int((time.time() - since) // 60)
 
 
+UNITS = [  # one line per finished unit: (what, pattern with the word and the name)
+    ("packages", re.compile(r"^(ok|FAIL|\?)[ \t]+([\w.~-]+(?:/[\w.~-]+)*)[ \t]+(?:[\d.]+s|\(cached\)|\[)", re.M)),
+    ("test files", re.compile(r"^\s*(PASS|FAIL)\s+(\S+\.(?:[jt]sx?|mjs|cjs))\b", re.M)),
+]
+
+
+def finished_units(log):
+    """(what, {name: passed}) for the units a log says are finished; Go packages first."""
+    try:
+        text = open(log, encoding="utf-8", errors="replace").read()
+    except OSError:
+        return "", {}
+    for what, rx in UNITS:
+        out = {}
+        for word, name in rx.findall(text):
+            out[name] = out.get(name, True) and word != "FAIL"
+        if out:
+            return what, out
+    return "", {}
+
+
+def split_state(log):
+    """The big Go packages running as several processes (go_split.py) right now."""
+    out = []
+    for f in glob.glob(glob.escape(log + ".progress") + "/*.json"):
+        try:
+            out.append(json.load(open(f, encoding="utf-8")))
+        except (OSError, ValueError):
+            pass
+    return out
+
+
+def progress(j):
+    """How far a running job is, in one line, from its log; '' when the log does not say."""
+    log = j.get("log") or ""
+    what, units = finished_units(log)
+    targets = j.get("targets") or []
+    parts, inside = [], {}
+    for s in split_state(log):
+        folder = s.get("dir", "").replace("\\", "/")
+        name = next((t for t in targets if (folder + "/").endswith("/" + t.split("/", 1)[-1] + "/")),
+                    "/".join(folder.split("/")[-2:]))
+        inside[name] = (f"{s['done']}/{s['total']} tests" if "done" in s else
+                        f"{s['total']} tests, {s['running']} of {s['processes']} processes running") \
+            + (f", {s['failed']} failed" if s.get("failed") else "")
+    if targets and (what == "packages" or not units):
+        done = [t for t in targets if t in units]
+        parts.append(f"{len(done)}/{len(targets)} packages or files done")
+    elif units:
+        # the whole suite: nobody lists it up front, so the longest of the last logs is the measure
+        older = [f for f in glob.glob(os.path.join(os.path.dirname(log), f"{j.get('kind', '')}-*.log"))
+                 if os.path.abspath(f) != os.path.abspath(log)]
+        older = sorted(older, key=os.path.getmtime)[-3:]
+        before = max([len(u) for w, u in map(finished_units, older) if w == what] or [0])
+        parts.append(f"{len(units)}" + (f" of about {before}" if before > len(units) else "") + f" {what} done")
+    if parts:
+        bad = [n for n, ok in units.items() if not ok]
+        parts.append(f"{len(bad)} failed" + (": " + ", ".join(bad[:5]) + (" …" if len(bad) > 5 else "") if bad else ""))
+    if targets and parts:
+        left = [t for t in targets if t not in units]
+        if left:
+            parts.append("left: " + ", ".join(t + (f" ({inside.pop(t)})" if t in inside else "") for t in left[:6])
+                         + (f" (+{len(left) - 6} more)" if len(left) > 6 else ""))
+    parts += [f"in {n}: {t}" for n, t in inside.items()]
+    return " · ".join(parts)
+
+
 def describe(j):
     quiet = ""
+    far = progress(j) if j["state"] in ("running", "orphan") else ""
     if j["state"] == "running":
         try:
             idle = minutes(os.path.getmtime(j["log"]))
@@ -161,7 +229,8 @@ def describe(j):
         except OSError:
             pass
     return (f"{j['state']:8} {minutes(j['since']):4} min · {j['label']} · {j['cwd']}{quiet}\n"
-            f"         log {j['log']}" + (f" · process group {j['pgid']}" if j["state"] == "orphan" else ""))
+            + (f"         progress: {far}\n" if far else "")
+            + f"         log {j['log']}" + (f" · process group {j['pgid']}" if j["state"] == "orphan" else ""))
 
 
 def fail_lines(log, limit=15):
@@ -284,9 +353,10 @@ def execute(command, cwd, log, job, timeout_min, stall_min, say, env=None):
 
 
 def run(command, cwd, kind, label, log, slots=1, timeout_min=360, stall_min=20, force=False, say=print,
-        prepare=None, key_extra="", meta=None, env=None):
+        prepare=None, key_extra="", meta=None, env=None, targets=None):
     """0 pass (run or reused), 1 fail, 124 timeout. prepare: see take_slot; meta (a dict) gets the
-    lane and the isolated values the run used. env: extra variables for the command."""
+    lane and the isolated values the run used. env: extra variables for the command.
+    targets: the packages / files the command runs, when known (for the progress line)."""
     log, cwd = os.path.abspath(log), os.path.abspath(cwd)
     meta = {} if meta is None else meta
     repo = git(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir") or os.path.realpath(cwd)
@@ -295,7 +365,7 @@ def run(command, cwd, kind, label, log, slots=1, timeout_min=360, stall_min=20, 
                        .encode()).hexdigest()[:16]
     result = path("results", key + ".json")
     job = {"pid": os.getpid(), "pgid": 0, "state": "waiting", "since": time.time(), "kind": kind,
-           "label": label, "cwd": cwd, "log": log}
+           "label": label, "cwd": cwd, "log": log, "targets": list(targets or [])}
     put_job(job)
     waited_since = time.time()
     try:
@@ -327,8 +397,13 @@ def run(command, cwd, kind, label, log, slots=1, timeout_min=360, stall_min=20, 
                     say("! " + w)
                 say(f"running: {label} · {command}\nin {cwd}\nlog {log}"
                     + (f"\nlane {lane}: " + " ".join(info["isolated"]) if info.get("isolated") else ""))
+                far = log + ".progress"
+                if (env or {}).get("DEV_RUNNER_GO_SPLIT"):
+                    os.makedirs(far, exist_ok=True)
+                    env = {**env, "DEV_RUNNER_GO_PROGRESS": far}
                 rc = execute(command, cwd, log, job, timeout_min, stall_min, say,
                              env={**(env or {}), **(info.get("env") or {})} or None)
+                shutil.rmtree(far, ignore_errors=True)
                 took = minutes(job["since"])
                 # every outcome is kept: a pass is reused later, any outcome by the runs that waited for it
                 if head and clean_head(cwd) == head:

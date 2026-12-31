@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -465,6 +466,48 @@ class FasterTests(Project):
         self.assertEqual(self.test("failed")[0], 0)
         log = get(glob.glob(os.path.join(self.root, self.out, ".local/dev-run/test-logs/failed-*"))[0])
         self.assertIn("-timeout=40m a/big", log)
+
+    def progress(self, log, **job):
+        code = "import sys, json; sys.path.insert(0, sys.argv[1]); import testrun; print(testrun.progress(json.loads(sys.argv[2])))"
+        path = put(self.root, "logs/full-3.log", log)
+        r = self.run_(sys.executable, "-c", code, os.path.dirname(RUNNER), json.dumps(dict(job, log=path, kind="full")))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.strip()
+
+    def test_progress_line(self):
+        log = "ok  \tm/a\t1.2s\nFAIL\nFAIL\tm/b\t3.0s\n"
+        self.assertEqual(self.progress(log, targets=["m/a", "m/b", "m/cmd/app"]),
+                         "2/3 packages or files done · 1 failed: m/b · left: m/cmd/app")
+        put(self.root, "logs/full-3.log.progress/9.json", json.dumps(
+            {"dir": "/x/cmd/app", "done": 5, "total": 9, "failed": 1, "processes": 4, "running": 4}))
+        self.assertIn("left: m/cmd/app (5/9 tests, 1 failed)", self.progress(log, targets=["m/a", "m/b", "m/cmd/app"]))
+        put(self.root, "logs/full-2.log", "".join("ok  \tm/p%d\t(cached)\n" % i for i in range(7)))
+        self.assertEqual(self.progress(log), "2 of about 7 packages done · 1 failed: m/b · in cmd/app: 5/9 tests, 1 failed")
+        self.assertEqual(self.progress("compiling\n", targets=["m/a"]).split(" · ")[0], "0/1 packages or files done")
+
+    @unittest.skipUnless(GO and os.name != "nt", "needs go")
+    def test_status_counts_inside_a_split_package(self):
+        put(self.root, "wt/go.mod", "module toy\n\ngo 1.21\n")
+        put(self.root, "wt/big/big_test.go", 'package big\n\nimport ("os"; "testing"; "time")\n\n' + "".join(
+            "func TestA%d(t *testing.T) {%s}\n" % (i, ' for { if _, e := os.Stat("../../go"); e == nil { return }; '
+            "time.Sleep(50 * time.Millisecond) } " if i > 5 else "") for i in range(8)))
+        self.config(['test_go_split: "big=2"', "test_failed: \"GOCACHE='%s' '%s' test -json {targets}\"" % (
+            os.path.join(tempfile.gettempdir(), "go-split-test-cache"), GO)])
+        self.save("FAIL\ttoy/big\t1.0s\n")
+        env = dict(os.environ, CLAUDE_PROJECT_DIR=self.root, HOME=self.root, DEV_RUNNER_HOME=self.root + "/.dr")
+        p = subprocess.Popen([sys.executable, RUNNER, "test", "failed"], cwd=self.root, env=env,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        out = ""
+        for _ in range(60):
+            out = self.test("status")[1]
+            if "6/8 tests" in out:
+                break
+            time.sleep(0.5)
+        put(self.root, "go", "")
+        end = p.communicate(timeout=60)[0]
+        self.assertIn("progress: 0/1 packages or files done · 0 failed · left: toy/big (6/8 tests)", out)
+        self.assertEqual(p.returncode, 0, end)
+        self.assertEqual(glob.glob(os.path.join(self.root, self.out, ".local/dev-run/test-logs/*.progress")), [])
 
     @unittest.skipUnless(GO and os.name != "nt", "needs go")
     def test_split_package_runs_every_test_once(self):

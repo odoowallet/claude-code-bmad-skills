@@ -1,5 +1,11 @@
 # Changelog — dev-runner
 
+## [0.31.0] — 2026-12-31
+
+### Added
+- `R test status`, `R test wait` and `/dev-runner:status` say how far a running test is:
+  `progress: 32/35 packages or files done · 0 failed · left: app/cmd/app (1204/1834 tests), …`.
+
 ## [0.30.0] — 2026-12-31
 
 ### Added: big Go packages finish, and faster

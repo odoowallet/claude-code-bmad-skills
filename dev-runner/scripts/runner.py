@@ -92,7 +92,7 @@ plugin (handoff-manifest.json, schema >= 1.5) and keeps the run state in
                                  Verify on ACs need; one with no command or a failing check is recorded
                                  as unverified (listed in the PR, never a failure, never replaced by a
                                  cheaper target)
-  runner.py test status          what is running or waiting on this machine
+  runner.py test status          what is running or waiting on this machine, and how far it is
   runner.py test-env [show|detect|set T|set-cleanup C|cleanup]
                                  isolated test environments: dev_runner.test_env is KEY=value pairs with
                                  {run} (this run's name), {lane} (the slot) and {port:N} (N + lane ×
@@ -1913,7 +1913,7 @@ def run_failed(args):
                      timeout_min=number("test_timeout_minutes", 360), stall_min=number("test_stall_minutes", 20),
                      force=True, say=lambda m: print(m, flush=True),
                      prepare=lane_prepare(st, d) if tpl_env else None, key_extra=tpl_env, meta=meta,
-                     env=go_env(names))
+                     env=go_env(names), targets=names)
     if rc:
         say_time_limits(out)
     cur = load()
