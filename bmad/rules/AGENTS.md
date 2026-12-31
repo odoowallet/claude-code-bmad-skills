@@ -12,9 +12,9 @@ The skills and agents of this plugin were written for Claude Code. They still us
 - Read / Glob / Grep → `read_file`, or a read-only `run_command` (ls, find, grep). Edit / MultiEdit → `edit_file`. Write → `write_file`. Bash → `run_command`. WebSearch / WebFetch → `search_web`.
 - AskUserQuestion → `ask_question` with the same options, all open questions in one go, the recommended option marked. TodoWrite → `manage_task`.
 - Agent / Task tool with `subagent_type: "X"` → `invoke_subagent`, TypeName = X renamed as above, Prompt = the prompt. "Spawn N agents in one message" → one `invoke_subagent` call with N entries. `run_in_background: true` → the same call; then wait for their messages instead of polling. SendMessage to a running agent → `send_message`.
-- `model: sonnet / opus / haiku` and `effort` → each agent already has its model (sonnet → flash, opus → pro, haiku → flash_lite). Never pick a model yourself; ignore effort.
-- A model card (e.g. bmad:ux "who draws?": Opus / Sonnet / Fable) → skip it: the subagent (`bmad-ux-designer`, pro) draws on its own model. Tell the user once that the model is set in that agent's file.
-- "Run this tab / the orchestrator on sonnet" → the conversation's model picker: Flash. Say it once; never switch it yourself.
+- **Models.** `sonnet`, `opus`, `haiku`, `fable` are role names of the plan, not models here. sonnet = plan / implement, opus = review. Each agent file has a tier (`flash` / `pro`), the only values allowed there. The real model behind a tier changes, and `pro` can be little better than `flash`. So on `invoke_subagent` pass `Model` = the choice under `antigravity` in `~/.claude/dev-runner/host-models.json` when it exists (the user's explicit choice). Refused, or the conversation is on a Claude model → reviews `inherit`, the rest the agent's tier. Ignore `effort`. Never write a model id into an agent file: the loader skips that agent.
+- A model card (`bmad-handoff`, `bmad-ux` "who draws?") → offer only models of the host: saved ones, or the live list and recommendation of `host_models.py check` (bmad plugin, free).
+- "Run this tab / the orchestrator on sonnet" → the conversation's model picker: Gemini 4 Neon (Medium) or Hydrogen (High). Say it once; never switch it yourself.
 - "Never write a wait loop (`until … sleep`)" applies to `run_command` too: wait with `runner.py test wait --minutes N`, or for the subagent's message.
 - A skill marked `context: fork` → run it inside a subagent and relay its result.
 
@@ -31,7 +31,7 @@ The skills and agents of this plugin were written for Claude Code. They still us
 - Something that stays stuck is parked with its own stories; the other stories go on.
 
 **bmad specifics.**
-- Validate / review steps go to the `bmad-readiness-auditor` subagent (model pro); `bmad-story-author` and `bmad-epic-scoper` run on flash. `bmad-readiness-check` runs the whole gate inside `bmad-readiness-auditor`.
+- Validate / review steps go to the `bmad-readiness-auditor` subagent (role review); `bmad-story-author` and `bmad-epic-scoper` have the role implement (see Models). `bmad-readiness-check` runs the whole gate inside `bmad-readiness-auditor`.
 - `bmad-preflight` reads Claude Code settings. Here, instead of writing `.claude/settings.local.json`, tell the user which Antigravity permission preset to pick (Auto for planning and parallel runs) and which `command(...)` rules to allow. It still never turns on a bypass mode.
 - `bmad-night`: keep the Antigravity window and this conversation open overnight. The Stop hook keeps the night going exactly as in Claude Code.
 - This plugin plans and orchestrates; it never writes application code, runs tests, builds or reviews an implemented diff. The handoff to the dev side is `handoff-manifest.json` (dev-runner).

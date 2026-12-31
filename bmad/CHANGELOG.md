@@ -4,6 +4,17 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method** by the BMAD Code Organization (v6.x up to
 0.48.1; v6.12 with selected v7.2 ideas from 0.49.0); each release notes the upstream line it follows.
 
+## [0.56.0] — 2026-12-31
+
+### Fixed: models on Copilot and Antigravity
+- `sonnet` / `opus` do not exist there, so agents failed or reviews silently ran on the small model Auto had
+  picked. New `scripts/host_models.py` (`show`, `check`, `set`) reads the live model list of the account
+  (Copilot: over `copilot --acp`; Antigravity: `agy models`; no model is called), takes the newest model of the
+  preferred lines, and saves the choice per machine. No model version is hardcoded; a choice of the user stays. `bmad-handoff` step 5b and `bmad-preflight` use it.
+- The manifest keeps the role names, so one plan runs on every host. No schema change.
+- An account limited to Copilot Auto gets no model card and one audit round. The script also names the active
+  `gh` account, because Copilot CLI uses it when it has no login of its own.
+
 ## [0.55.0] — 2026-12-31
 
 ### Changed: the short way to code
