@@ -31,7 +31,8 @@ sees in these screens, so an ugly or wrong screen ships an ugly or wrong app.
 1. The brief: intent (Create / Update / Expand), depth (Sketch / Full), the exact list of
    directions, flows, screens and states to draw or change, and any user feedback to apply.
 2. `ux-research.md`: flows and their order, domain rules, sources with their role
-   (**match exactly** = binding, **reference only**), references, UI evaluation, style profile.
+   (**match exactly** = binding, **colours only** = its palette with our layout, **reference only**; a source with a
+   `variant`: that option alone, never a colour of the others), references, UI evaluation, style profile.
 3. `journeys.md` for real copy and sample data (names, amounts, dates).
 4. `${CLAUDE_PLUGIN_ROOT}/skills/ux/REFERENCE.md` §5 (directions), §6 (screens and kit), §7
    (board.json), §8 (the board), §9 (what the reviewer checks).

@@ -62,11 +62,33 @@ FR / D-ID references. Branches hang under the step that triggers them, with a ki
 Rules
 - Ask per source which role it plays; recommend binding for an approved design and for the
   current UI of a brownfield project, reference for "screens I like".
+- **Several options in one source.** After reading a source and before any token is written, count its
+  alternatives: palettes or themes side by side, frames named A / B / "Option 2", a colour switcher in a page.
+  - One palette with many colours (primary, neutrals, success, error…) is ONE option: take it whole,
+    ask nothing.
+  - Two or more: one AskUserQuestion with an option each, `<name> — primary #…, background #…, accent #…`.
+    The host allows 4 options: with more, print the numbered list first and offer the 3 closest to the
+    brief plus "another number". The user already named one ("option 2", "the green one") → no question;
+    no such option there → say what there is and ask.
+  - Light and dark of the same palette are modes, not alternatives: take light, and dark too when the app
+    has it or the user asks.
+  - Record the pick as the source's `variant` (name + codes) and in the D-ID. The others are not used, not
+    even for one accent. At night: take the source's own default / first one, marked Provisional.
+- **Colours only** (`role: "colors"`; "just the colours", "keep the layout", "chỉ lấy màu, giữ bố cục"): the source
+  binds the palette and nothing else.
+  - Map its colours to the kit's colour tokens by job (primary, surface, text, border, status), not by order.
+    Type, spacing, radius, shadow, layout, components and copy keep their values.
+  - Success / warning / error keep their meaning; the source has none → keep ours, tuned to the new background.
+  - A pair fails contrast in `check` → use the nearest shade that passes and tell the user both codes.
+  - On an existing board: change `style.tokens` and the colours in DESIGN.md, `render`, `shots`. Do not
+    redraw screens; touch a screen file only to replace a hardcoded colour by its token. Card 3 is skipped.
+  - Without another source for the layout, a new project still picks a direction (step 6): all directions
+    then share this palette.
 - Figma connector not authorized: say so in one line (authorize it in the claude.ai connector
   settings, then retry) and offer the fallback: export frames as PNG into
   `<output>/design-sources/` or attach them.
 - Record each source in `ux-research.md` §2 and in `board.json` `sources` (`id` `DS-n`, kind,
-  role, title, link or image, what we take).
+  role, `variant` when it held several, title, link or image, what we take).
 - **Coverage**: list the screens the flows need and match each to a source frame. Status per
   screen: `from-source` (rebuilt from a source), `drawn` (no source: drawn in the chosen style),
   `missing` (not decided yet: the readiness gate flags it), `approved` (the user approved it on
@@ -217,7 +239,7 @@ DESIGN.md §2 and note it in the screen's `notes`.
   "schemaVersion": 1, "project": "…", "lang": "vi|en", "depth": "sketch|full",
   "version": "1.0", "date": "YYYY-MM-DD", "summary": "one paragraph",
   "sources": [{"id": "DS-1", "kind": "figma|image|web|current-ui|domain|other",
-               "role": "binding|reference", "title": "…", "link": "…", "image": "../design-sources/x.png",
+               "role": "binding|colors|reference", "variant": "Option 2, green #…", "title": "…", "link": "…", "image": "../design-sources/x.png",
                "takes": "what we take"}],
   "style": {"direction": "B", "summary": "…", "tokens": {"--color-primary": "#…"}, "touch": {}},
   "directions": [{"id": "A", "name": "…", "idea": "…", "tokens": {}, "pros": [], "cons": [], "basedOn": ["DS-2"]}],

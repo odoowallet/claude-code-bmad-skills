@@ -665,5 +665,32 @@ class Look(Project):
         self.assertIn("2 screen(s)", self.r("ui", "plan")[1])
 
 
+class ColourSource(Project):
+    """A design source may give its colours only, and names the option that was picked."""
+
+    def test_role_and_variant(self):
+        sample = os.path.join(BMAD, "skills/ux/templates/board-sample")
+        shutil.copytree(sample, os.path.join(self.root, self.out, "ux"))
+        path = os.path.join(self.root, self.out, "ux/board.json")
+        board = json.loads(get(path))
+        n = len(board["sources"])
+        board["sources"].append({"id": "DS-90", "kind": "figma", "role": "colors", "title": "Palettes", "variant": "Option 2, green"})
+        script = os.path.join(BMAD, "skills/ux/scripts/ux_board.py")
+
+        def run(cmd):
+            put(self.root, self.out + "/ux/board.json", json.dumps(board))
+            r = self.run_(sys.executable, script, cmd)
+            self.assertNotIn("Traceback", r.stderr)
+            return r.stdout + r.stderr
+        self.assertNotIn("DS-90", run("check"))
+        run("render")
+        html = get(os.path.join(self.root, self.out, "ux/ux-board.html"))
+        self.assertIn("Option 2, green", html)
+        self.assertIn("r-colors", html)
+        board["screens"][0]["source"] = {"id": "DS-90"}
+        self.assertIn("gives colours only", run("check"))
+        self.assertEqual(len(board["sources"]), n + 1)
+
+
 if __name__ == "__main__":
     unittest.main()
