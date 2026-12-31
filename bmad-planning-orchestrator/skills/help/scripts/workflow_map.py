@@ -242,8 +242,8 @@ def build(out, s):
                 + (f" · {beyond - done_n} in progress" if beyond > done_n else "") + (" · " + " · ".join(issues) if issues else ""))
     else:
         add(G3, "stories", "○")
-    cq = f"{s.get('CQ_OPEN', 0)} open, {s.get('CQ_PROVISIONAL', 0)} provisional"
-    add(G3, "cq", "⚠" if i(s, "CQ_OPEN") else "✓" if has(out, "cq-log.md") else "–", cq if has(out, "cq-log.md") else "no questions logged")
+    cq = f"{s.get('CQ_OPEN', 0)} open ({s.get('CQ_PARKED', 0)} parked), {s.get('CQ_PROVISIONAL', 0)} provisional"
+    add(G3, "cq", "⚠" if i(s, "CQ_OPEN") > i(s, "CQ_PARKED") else "✓" if has(out, "cq-log.md") else "–", cq if has(out, "cq-log.md") else "no questions logged")
     add(G4, "readiness-check", "✓" if has(out, "readiness-report*.md", "audit/readiness*.md") else "○", "gate before dev")
     add(G4, "sprint-planning", "✓" if has(out, "sprint-status.yaml") else "○")
     hot = i(s, "HOTSPOT_SAVES")
@@ -300,8 +300,8 @@ def actions(s, big):
     nxt = s.get("NEXT_SKILL") or ""
     if nxt and not nxt.startswith("("):
         acts.append((nxt, s.get("NEXT_WHY", "")))
-    if i(s, "CQ_OPEN") or i(s, "WAITING_COUNT"):
-        acts.append(("bmad:cq", f"decide {s.get('CQ_OPEN', 0)} open CQ(s) / unblock {s.get('WAITING_COUNT', 0)} waiting stor(ies) — Provisional is enough; or a TMP ticket key"))
+    if i(s, "CQ_OPEN") > i(s, "CQ_PARKED") or i(s, "WAITING_COUNT"):
+        acts.append(("bmad:cq", f"decide {i(s, 'CQ_OPEN') - i(s, 'CQ_PARKED')} open CQ(s) / unblock {s.get('WAITING_COUNT', 0)} waiting stor(ies) — Provisional is enough; or a TMP ticket key"))
     if big or i(s, "HOTSPOT_SAVES"):
         parts = []
         if big:
@@ -355,10 +355,11 @@ def main():
     write = "--write" in a
     a = [x for x in a if x != "--write"]
     out = a[0] if a else "bmad-output"
+    s = state(out)
+    out = s.get("OUT") or out  # the project root was passed, or the folder has another name
     if not os.path.isdir(os.path.join(ROOT, out)):
         print(f"workflow-map: no {out}/ here — start with bmad:init")
         return 2
-    s = state(out)
     T, steps, big = build(out, s)
     UNREVIEWED.extend(n for _, n, m, _ in steps if m == "◐" and n in REVIEW_KEYS)
     acts = actions(s, big)

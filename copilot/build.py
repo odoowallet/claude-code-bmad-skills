@@ -20,7 +20,7 @@ The Claude Code plugins stay the single source of truth. This script copies each
                                   Claude Code names, tools, models, paths and UI here
   every *.md (not templates)   -> ${CLAUDE_PLUGIN_ROOT} gets a default
                                   ($HOME/.copilot/plugins/<plugin>); <plugin>:<name>
-                                  skill / agent references -> <prefix><name>
+                                  skill / agent references stay as in Claude Code
   (new) .github/plugin/marketplace.json
                                -> marketplace manifest at <out> for VS Code
                                   chat.plugins.marketplaces
@@ -40,10 +40,13 @@ import sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HERE = os.path.join(REPO, "copilot")
 
-# source dir, plugin name, skill / agent name prefix on Copilot, extra rules file
+# source dir, plugin name, skill / agent name prefix on Copilot, extra rules file.
+# No prefix: Copilot (CLI and VS Code) puts the plugin name in front itself, so skill `prd` of
+# plugin `bmad` is /bmad:prd, the same command as in Claude Code. A prefix here would make it
+# /bmad:bmad-prd.
 PLUGINS = [
-    ("bmad-planning-orchestrator", "bmad", "bmad-", "bmad.md"),
-    ("dev-runner", "dev-runner", "dev-runner-", "dev-runner.md"),
+    ("bmad-planning-orchestrator", "bmad", "", "bmad.md"),
+    ("dev-runner", "dev-runner", "", "dev-runner.md"),
     ("bmad-cq-gate", "bmad-cq-gate", "", None),
     ("pixi-env", "pixi-env", "", None),
 ]
@@ -224,7 +227,7 @@ def build_skills(dest, prefix, rewrite, root_expr):
         if fm.get("context") == "fork":
             note += (
                 "> **VS Code Copilot:** this skill runs in a forked context in Claude Code. Here, "
-                "delegate it to a subagent (reviews go to the `bmad-readiness-auditor` custom agent) "
+                "delegate it to a subagent (reviews go to the `bmad:readiness-auditor` custom agent) "
                 "and relay its verdict.\n\n"
             )
         new_path = path

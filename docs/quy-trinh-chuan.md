@@ -30,7 +30,7 @@ Cùng một bộ plugin chạy trên bốn nơi. Quy trình giống nhau, chỉ 
 |---|---|---|---|---|
 | **Cài** | `/plugins` → *Marketplaces* → thêm `odoowallet/claude-code-bmad-skills` → *Plugins* → cài `bmad`, `dev-runner` (**Install for you**) | `/plugin marketplace add odoowallet/claude-code-bmad-skills` → `/plugin install bmad@bmad-method-harness` → `/plugin install dev-runner@bmad-method-harness` | `git clone --branch antigravity --single-branch https://github.com/odoowallet/claude-code-bmad-skills.git bmad-antigravity` → `cd bmad-antigravity` → `./install.sh` → mở lại Antigravity | `settings.json`: `"chat.plugins.enabled": true`, `"chat.plugins.marketplaces": ["odoowallet/claude-code-bmad-skills#copilot"]` → *Chat: Open Customizations → Plugins* → cài `bmad`, `dev-runner` |
 | **Cập nhật** | *Marketplaces* → cập nhật **trước**, rồi *Plugins* → cập nhật từng plugin → mở tab mới | `/plugin marketplace update bmad-method-harness` → `/plugin update <plugin>@bmad-method-harness` | `git pull` → `./install.sh` | cập nhật trong *Plugins* (hoặc `git pull` → `./install.sh` nếu cài bằng clone) |
-| **Tên lệnh** | `/bmad:prd`, `/dev-runner:run` | `/bmad:prd`, `/dev-runner:run` | `/bmad-prd`, `/dev-runner-run` | `/bmad-prd`, `/dev-runner-run` |
+| **Tên lệnh** | `/bmad:prd`, `/dev-runner:run` | `/bmad:prd`, `/dev-runner:run` | `/bmad-prd`, `/dev-runner-run` | `/bmad:prd`, `/dev-runner:run` |
 | **Quyền khi chạy dev** | nút chế độ dưới ô chat → **Auto** | `claude --permission-mode auto` hoặc Shift+Tab | preset trong ô nhập → **Auto** | Copilot Chat ở chế độ **Agent**; tự duyệt lệnh terminal bằng `chat.tools.terminal.autoApprove` nếu muốn |
 | **Model** | lập kế hoạch và code: sonnet · mọi review: opus | như bên trái | sonnet → **Flash**, opus → **Pro** (agent tự có model) | chọn trong model picker: Sonnet-tier để lập kế hoạch và code, Opus-tier cho review |
 | **Khác biệt** | — | — | không có hook PreCompact và cảnh báo context của dev-runner; dev-runner tự tạo worktree cho developer | như Antigravity; custom agent nằm trong `com.github.copilot/agents/` |
@@ -39,7 +39,7 @@ Tùy chọn trên mọi nơi: `bmad-cq-gate` (bắt chốt câu hỏi mở trư�
 
 **Kiểm tra:** mở tab / cuộc trò chuyện mới, gõ `/bmad` và `/dev-runner`. Phải thấy danh sách lệnh của cả hai.
 
-> Trong tài liệu này lệnh viết theo kiểu Claude Code (`bmad:prd`). Trên Antigravity và Copilot đổi dấu `:` thành `-` (`bmad-prd`). Mọi script và hook chạy giống nhau ở cả bốn nơi, kể cả Windows (qua Git Bash).
+> Trong tài liệu này lệnh viết theo kiểu Claude Code (`bmad:prd`). Copilot dùng y hệt. Chỉ Antigravity đổi dấu `:` thành `-` (`bmad-prd`), vì nó không có tên plugin đứng trước skill. Gõ không có dấu gạch chéo, ví dụ `bmad prd`, thì nơi nào cũng hiểu. Mọi script và hook chạy giống nhau ở cả bốn nơi, kể cả Windows (qua Git Bash).
 
 ## 2. Thiết lập dự án (mỗi dự án, một lần)
 
@@ -62,7 +62,7 @@ Tùy chọn trên mọi nơi: `bmad-cq-gate` (bắt chốt câu hỏi mở trư�
      ac_style: gwt                # gwt = Given / When / Then với số liệu thật (mặc định)
                                   # ears = "WHEN … shall …" cho phần API / backend nhiều
    audit:
-     max_rounds: 3                # tối đa 3 lần soát cho một tài liệu mỗi ngày (xem mục 5)
+     max_rounds: 2                # tối đa 2 lần soát cho một tài liệu mỗi ngày (xem mục 5)
    testing:
      e2e:
        scope: affected            # chỉ E2E bị ảnh hưởng
@@ -164,7 +164,7 @@ Bước tốn nhất là **soát lại** bằng model mạnh (opus / Pro). Mọi
 
 | Vòng lặp | Giới hạn | Khi chạm giới hạn |
 |---|---|---|
-| Sửa tài liệu → soát lại (Validate) | `audit.max_rounds` = **3** lần soát / tài liệu / ngày (đêm: 2). Lần 1 soát toàn bộ; lần 2–3 **chỉ soát các mục còn mở** và chỗ vừa sửa | Dừng, đưa danh sách còn mở cho bạn: sửa tay, chấp nhận, hoặc yêu cầu soát mới từ đầu |
+| Sửa tài liệu → soát lại (Validate) | `audit.max_rounds` = **2** lần soát / tài liệu / ngày. Lần 1 soát toàn bộ; lần 2 **chỉ soát các mục còn mở** và chỗ vừa sửa | Dừng, đưa danh sách còn mở cho bạn: sửa tay, chấp nhận, hoặc yêu cầu soát mới từ đầu |
 | Chỉ còn CONCERNS (lưu ý, không phải lỗi) | không soát lại để "xóa" CONCERNS | Bạn chấp nhận hoặc chỉ định cần sửa gì |
 | Một lỗi sửa rồi vẫn quay lại | không thử cách cũ lần nữa | Thành câu hỏi `bmad:cq` cho người quyết |
 | Kiểm tra tự động (truy vết, phạm vi file, cỡ story, hành trình) | chạy được sau mỗi lần sửa (rẻ); lỗi còn sau **2** lần sửa | Thành CQ, story ở lại `backlog` |
@@ -259,10 +259,11 @@ Không có tiến trình điều phối chạy ngầm. **Chính tab bạn đang 
 
 ## 11. Bảng lệnh nhanh
 
-| Claude Code | Antigravity / Copilot | Tab | Dùng khi |
+| Claude Code / Copilot | Antigravity | Tab | Dùng khi |
 |---|---|---|---|
 | `/bmad:init` | `/bmad-init` | kế hoạch | Bắt đầu dự án |
 | `/bmad:next` | `/bmad-next` | kế hoạch | Không biết bước tiếp |
+| `/bmad:next go` | `/bmad-next go` | kế hoạch | Muốn code nhanh: chạy hết các bước kế hoạch theo khuyến nghị, không hỏi giữa chừng, dừng khi code được |
 | `/bmad:prd` · `/bmad:tech-spec` | `/bmad-prd` · `/bmad-tech-spec` | kế hoạch | Viết yêu cầu |
 | `/bmad:journeys` | `/bmad-journeys` | kế hoạch | Hành trình người dùng (cả "from code") |
 | `/bmad:ux` | `/bmad-ux` | kế hoạch | Thiết kế giao diện theo luồng nghiệp vụ, ra UX board: Sketch hoặc Full |

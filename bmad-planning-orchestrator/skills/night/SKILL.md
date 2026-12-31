@@ -1,24 +1,18 @@
 ---
 name: night
 description: |
-  NIGHT MODE for planning — let the session keep PLANNING unattended (overnight, over
-  lunch, for N hours) behind a fail-closed floor, then hand the user a ranked morning
-  queue. Overnight it may draft and refine planning artifacts only (stories, audits,
-  elicitation, research, claim checks, CQ / advisory prep) inside the output folder;
-  it never writes code, runs tests, builds, installs, deploys, or makes git writes, never
-  moves a story to ready-for-dev unless the user pre-approved it at Sleep (night_ready.py gate); Open CQs are auto-decided Provisionally first (cq.preflight),
-  with `cq.preflight: all` every choice is decided, recorded and audited, and otherwise new choices follow the Night Ladder: reversible choices are
-  FORKED, low-stakes one-way choices become PROPOSED decisions, high-stakes ones are PARKED.
-  Off by default (`night.enabled` in config.yaml).
+  NIGHT MODE for planning: keeps PLANNING unattended (overnight, over lunch, for N hours) behind
+  a fail-closed floor, then hands the user a ranked morning queue. It drafts and refines planning
+  artifacts only; it never writes code, runs tests, builds, installs, deploys or makes git
+  writes, and marks a story ready-for-dev only if the user pre-approved it at Sleep. Off by
+  default (`night.enabled`).
 
-  Use when the user says "/sleep", "sleep until 7am", "run overnight", "work while I'm
-  away", "keep planning for 8 hours", "night mode", "unattended planning", "/wake",
-  "I'm back", "morning report", "what happened overnight", "chạy đêm", "chạy qua đêm",
-  "làm trong lúc tôi ngủ", "đi ngủ đây, cứ làm tiếp", "báo cáo buổi sáng",
-  "tối qua làm được gì".
+  Use when the user says "/sleep", "sleep until 7am", "run overnight", "work while I'm away",
+  "keep planning for 8 hours", "night mode", "unattended planning", "/wake", "I'm back",
+  "morning report", "what happened overnight", "chạy đêm", "chạy qua đêm", "làm trong lúc tôi
+  ngủ", "đi ngủ đây, cứ làm tiếp", "báo cáo buổi sáng", "tối qua làm được gì".
 
-  Intents: Sleep (open the charter and run the night), Wake (close + morning report),
-  Report (regenerate the morning report), Status. Plans only — NEVER writes code.
+  Intents: Sleep (open the charter and run the night), Wake (close + report), Report, Status.
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, TodoWrite, WebSearch, WebFetch, Agent
 effort: medium
 ---

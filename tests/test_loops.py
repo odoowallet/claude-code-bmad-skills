@@ -1,0 +1,329 @@
+#!/usr/bin/env python3
+"""Regression tests for the places where a session used to go round in circles.
+
+  bash bmad-planning-orchestrator/scripts/py.sh tests/test_loops.py
+
+Uses temporary projects only.
+"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BMAD = os.path.join(REPO, "bmad-planning-orchestrator")
+ROUTER = os.path.join(BMAD, "skills", "help", "scripts", "recommend-next.sh")
+SYNC = os.path.join(BMAD, "skills", "cq", "scripts", "cq_sync.py")
+RUNNER = os.path.join(REPO, "dev-runner", "scripts", "runner.py")
+
+
+def put(root, rel, text):
+    p = os.path.join(root, rel)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, "w", encoding="utf-8", newline="") as f:
+        f.write(text)
+    return p
+
+
+def get(p):
+    with open(p, encoding="utf-8", newline="") as f:
+        return f.read()
+
+
+class Project(unittest.TestCase):
+    out = "bmad-output"
+
+    def setUp(self):
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        self.root = os.path.realpath(t.name)
+        put(self.root, self.out + "/config.yaml", 'bmad_version: "6.x"\nproject:\n  track: "enterprise"\n'
+            'paths:\n  output_folder: "%s"\n' % self.out)
+        for f in ("project-context", "prd", "epics", "architecture", "journeys", "ux-design"):
+            put(self.root, "%s/%s.md" % (self.out, f), "# x\n- **Track:** enterprise\n")
+        put(self.root, self.out + "/decision-log.md", "### D-001 · 2026-01-01 — Track selected: enterprise\n")
+
+    def run_(self, *args, **kw):
+        env = dict(os.environ, CLAUDE_PROJECT_DIR=self.root, HOME=self.root, DEV_RUNNER_HOME=self.root + "/.dr")
+        env.pop("BMAD_CONFIG", None)
+        return subprocess.run(args, cwd=kw.pop("cwd", self.root), env=env, capture_output=True, text=True, **kw)
+
+    def next(self, *args, **kw):
+        out = self.run_("bash", ROUTER, *args, **kw).stdout
+        return out.split("NEXT_SKILL=")[1].strip(), out
+
+    def story(self, sid, box="", status="backlog"):
+        return put(self.root, "%s/stories/%s.x.story.md" % (self.out, sid),
+                   "# S\n**Status:** %s\n\n## Clarifications (CQ)\n%s\n" % (status, box))
+
+    def handed(self, *ids):
+        put(self.root, self.out + "/handoff-manifest.json", json.dumps({"stories": [{"id": i + ".x"} for i in ids]}))
+        put(self.root, self.out + "/dev-run-prompt.md", "go")
+
+    def log(self, *cqs):
+        text = "| ID | Title | Status | Affected stories |\n|---|---|---|---|\n"
+        text += "".join("| %s | t | Open | 1.1 |\n" % c[0] for c in cqs)
+        text += "<!--\n## CQ-NNN: t\n- **Status:** Open\n-->\n"
+        for cid, status, extra in cqs:
+            text += "\n## %s: Title %s\n\n- **Status:** %s\n%s" % (cid, cid, status, extra)
+        return put(self.root, self.out + "/cq-log.md", text)
+
+    def sync(self, *a):
+        r = self.run_(sys.executable, SYNC, self.out, *a)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout
+
+
+class Router(Project):
+    def test_project_root_is_not_uninitialized(self):
+        self.assertEqual(self.next(self.root)[0], self.next()[0])
+        self.assertNotEqual(self.next(self.root)[0], "bmad:init")
+
+    def test_decided_cq_with_open_box_does_not_block(self):
+        self.story("1.1", "- [ ] CQ-001 — t (Open)")
+        self.log(("CQ-001", "Provisional", "- **Decided by:** user\n"))
+        self.story("1.2", status="ready-for-dev")
+        self.handed("1.2")
+        skill, out = self.next()
+        self.assertEqual(skill, "bmad:epics-and-stories")
+        self.assertIn("outdated", out)
+
+    def test_open_and_unraised_cq_block(self):
+        self.story("1.1", "- [ ] CQ-001 — t (Open)")
+        self.story("1.2", "- [ ] CQ-? — unknown (needs raising)")
+        self.story("1.3", status="ready-for-dev")
+        self.log(("CQ-001", "Open", ""))
+        self.handed("1.3")
+        skill, out = self.next()
+        self.assertEqual(skill, "bmad:cq")
+        self.assertIn("1 handed-off", out)
+        self.assertIn("(1.1,1.2)", out)
+
+    def test_parked_cq_holds_only_its_story(self):
+        self.story("1.1", "- [ ] CQ-001 — t (Open)")
+        self.story("1.2", status="ready-for-dev")
+        self.log(("CQ-001", "Open", "- **Parked:** 2026-01-02 — audit failed twice; needs: API owner\n"))
+        skill, out = self.next()
+        self.assertEqual(skill, "bmad:handoff")
+        self.assertIn("parked CQ", out)
+
+    def test_enterprise_devops_is_a_note_once_stories_are_ready(self):
+        self.story("1.1")
+        self.assertEqual(self.next()[0], "bmad:devops")
+        self.story("1.1", status="ready-for-dev")
+        skill, out = self.next()
+        self.assertEqual(skill, "bmad:handoff")
+        self.assertIn("bmad:devops", out)
+
+
+    def ready(self, sid, blocked="none", extra=""):
+        p = self.story(sid, status="ready-for-dev")
+        with open(p, "a", encoding="utf-8") as f:
+            f.write("\n## Tasks\n%s\n## Dependency Maps\n\n- **Blocked by:** %s\n" % (extra or "- [ ] do it (AC: #1)\n", blocked))
+
+    def test_complete_stories_do_not_wait_for_the_rest(self):
+        self.log(("CQ-001", "Open", ""))
+        self.story("2.1", "- [ ] CQ-001 — t (Open)")
+        self.ready("1.1")
+        self.ready("1.2", "1.1 — reads v2.1 of its schema")
+        self.assertEqual(self.next()[0], "bmad:handoff")
+        self.ready("1.3")
+        self.assertEqual(self.next()[0], "bmad:parallel-plan")
+        put(self.root, self.out + "/waves.json", "{}")
+        skill, out = self.next()
+        self.assertEqual(skill, "bmad:handoff")
+        self.assertIn("open CQ: 2.1", out)
+        self.handed("1.1", "1.2", "1.3")                        # the dev side has work: go on planning
+        self.assertEqual(self.next()[0], "bmad:cq")
+        self.ready("1.4")
+        self.assertIn("1 more are marked ready-for-dev", self.next()[1])
+        for sid in ("1.1", "1.2", "1.3"):
+            self.story(sid, status="done")
+        self.assertEqual(self.next()[0], "bmad:handoff")        # it ran dry: hand over the next batch
+
+    def test_never_hands_off_held_or_built_stories(self):
+        self.story("2.1")
+        self.ready("1.1", "`2.1` — needs its table")
+        self.ready("1.2", "1.1 — behind a held one")
+        self.ready("1.3", extra="- [x] do it (AC: #1)\n")
+        skill, out = self.next()
+        self.assertNotIn(skill, ("bmad:handoff", "bmad:parallel-plan"))
+        self.assertIn("1.1,1.2", out)
+        self.assertIn("probably built already", out)
+
+
+class OtherFolder(Router):
+    out = "planning"
+
+
+class Sync(Project):
+    def test_fix_ticks_only_decided_boxes(self):
+        s = self.story("1.1", "- [ ] CQ-001 — a (Open)\r\n- [ ] CQ-002 — b (Open)\r\n- [ ] CQ-003 — c")
+        log = self.log(("CQ-001", "Provisional", "- **Decided by:** user\n"), ("CQ-002", "Open", ""),
+                       ("CQ-003", "Provisional", "- **Decided by:** AI (auto-preflight)\n- **Audit:** FAIL · x\n"))
+        out = self.sync("--fix")
+        t = get(s)
+        self.assertIn("- [x] CQ-001 — a (Provisional)\r\n", t)
+        self.assertIn("- [ ] CQ-002 — b (Open)\r\n", t)
+        self.assertIn("- [ ] CQ-003 — c", t)
+        self.assertIn("AUDIT: 1", out)
+        self.assertIn("| CQ-001 | t | Provisional | 1.1 |", get(log))
+        self.assertIn("| CQ-002 | t | Open | 1.1 |", get(log))
+        self.assertIn("STALE: 0", self.sync())
+
+    def test_open_list_leaves_parked_out(self):
+        log = self.log(("CQ-001", "Open", "- **Parked:** x\n"), ("CQ-002", "Open", ""), ("CQ-003", "Confirmed", ""))
+        r = self.run_("sh", os.path.join(BMAD, "skills/cq/scripts/cq-count.sh"), log, "--open")
+        self.assertEqual(r.stdout, "CQ-002\tTitle CQ-002\n")
+
+
+class KeepGoing(Project):
+    def state(self, stories, approved=True, session="tab", **extra):
+        st = {"project": "p", "integration": "integration/next", "base": "main", "main": "main", "maxParallel": 2,
+              "approved": approved, "finish": {}, "fixes": {}, "commands": {}, "stories": {
+                  k: {"short": k, "status": v, "wave": 1, "deps": d, "note": "", "ui": [], "journeys": []}
+                  for k, (v, d) in stories.items()}}
+        st.update(extra)
+        put(self.root, self.out + "/.local/dev-run/state.json", json.dumps(st))
+        put(self.root, self.out + "/.local/dev-run/lease.json", json.dumps({"session": session, "beat": 0}))
+
+    def stop(self, **data):
+        r = self.run_(sys.executable, RUNNER, "keep-going", input=json.dumps(dict({"session_id": "tab"}, **data)))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)["reason"] if r.stdout.strip() else ""
+
+    def transcript(self, *events):
+        return put(self.root, "t/events.jsonl", "".join(json.dumps(e) + "\n" for e in events))
+
+    def test_free_slot_starts_even_while_agents_work(self):
+        self.state({"1.1": ("running", []), "1.2": ("queued", []), "1.3": ("queued", ["1.1"])})
+        self.assertIn("can start: 1.2.", self.stop(background_tasks=[{"status": "running"}]))
+
+    def test_waits_for_working_agents_only(self):
+        self.state({"1.1": ("review", [])})
+        self.assertEqual(self.stop(background_tasks=[{"status": "running"}]), "")
+        self.assertEqual(self.stop(), "")                       # host does not say: the state counts
+        self.assertIn("1.1", self.stop(background_tasks=[]))
+
+    def test_copilot_transcript(self):
+        self.state({"1.1": ("running", [])})
+        start = {"type": "subagent.started", "agentId": "a", "data": {}}
+        idle = {"type": "system.notification", "data": {"kind": {"type": "agent_idle", "agentId": "a"}}}
+        woken = {"type": "assistant.turn_start", "agentId": "a", "data": {}}
+        shell = {"type": "tool.execution_complete", "data": {"result": {"content": "x\n<shellId: 7>"}}}
+        ended = {"type": "system.notification", "data": {"kind": {"type": "shell_completed", "shellId": "7"}}}
+        self.assertEqual(self.stop(transcript_path=self.transcript(start)), "")
+        self.assertEqual(self.stop(transcript_path=self.transcript(start, idle, woken)), "")
+        self.assertEqual(self.stop(transcript_path=self.transcript(start, idle, shell)), "")
+        self.assertIn("no agent is working", self.stop(transcript_path=self.transcript(start, idle, shell, ended)))
+
+    def test_goes_on_to_the_final_tests(self):
+        self.state({"1.1": ("merged", []), "1.2": ("parked", [])})
+        self.assertIn("`tests`", self.stop(background_tasks=[]))
+
+    def test_gives_up_when_stuck(self):
+        self.state({"1.1": ("queued", [])})
+        self.assertTrue(self.stop())
+        self.assertTrue(self.stop())
+        self.assertEqual(self.stop(), "")
+
+    def test_leaves_everyone_else_alone(self):
+        q = {"1.1": ("queued", [])}
+        self.state(q, session="other")
+        self.assertEqual(self.stop(), "")
+        self.state(q, approved=False)
+        self.assertEqual(self.stop(), "")
+        self.state(q)
+        self.run_(sys.executable, RUNNER, "pause")
+        self.assertEqual(self.stop(), "")
+        self.state({"1.1": ("parked", [])})
+        self.assertEqual(self.stop(), "")
+        self.assertIn("nothing-merged (stop", self.run_(sys.executable, RUNNER, "next-step", "--offline").stdout)
+
+
+class PartialHandoff(Project):
+    def test_runner_parks_a_story_behind_an_unplanned_one(self):
+        self.story("2.1")
+        for c in (["git", "init", "-q", "-b", "main"], ["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit",
+                  "-q", "--allow-empty", "-m", "x"]):
+            self.run_(*c)
+        man = {"schemaVersion": "1.11", "projectName": "p", "stories": [
+            {"id": "1.1.a", "title": "a", "dependencies": ["2.1"], "ownedScope": ["a"], "wave": 1},
+            {"id": "1.2.b", "title": "b", "dependencies": ["0.9"], "ownedScope": ["b"], "wave": 1}]}
+
+        def init():
+            put(self.root, self.out + "/handoff-manifest.json", json.dumps(man))
+            r = self.run_(sys.executable, RUNNER, "init")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            st = json.loads(get(os.path.join(self.root, self.out, ".local/dev-run/state.json")))["stories"]
+            return {k: (v["status"], v["note"]) for k, v in st.items()}
+        st = init()
+        self.assertEqual(st["1.1.a"], ("parked", "waits for planning: 2.1"))
+        self.assertEqual(st["1.2.b"][0], "queued")
+        man["stories"].append({"id": "2.1.x", "title": "x", "dependencies": [], "ownedScope": ["c"], "wave": 1})
+        self.assertEqual(init()["1.1.a"][0], "queued")
+
+
+class Audits(Project):
+    def test_rounds(self):
+        script = os.path.join(BMAD, "scripts", "audit_round.py")
+
+        def ask(*a):
+            return self.run_(sys.executable, script, "--artifact", "prd", *a).stdout
+        rep = [l for l in ask().splitlines() if l.startswith("REPORT=")][0][7:]
+        put(self.root, os.path.relpath(os.path.join(self.root, rep), self.root), "**Verdict:** FAIL\n")
+        self.assertIn("ACTION=stop", ask("--go"))
+        self.assertIn("ACTION=audit", ask())
+        rep = [l for l in ask().splitlines() if l.startswith("REPORT=")][0][7:]
+        put(self.root, os.path.relpath(os.path.join(self.root, rep), self.root), "**Verdict:** FAIL\n")
+        self.assertIn("ACTION=stop", ask())
+
+
+class Hosts(Project):
+    """The same Stop hook through the built Copilot and Antigravity editions."""
+    state = KeepGoing.state
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.tmp.cleanup)
+        for host in ("copilot", "antigravity"):
+            subprocess.run([sys.executable, os.path.join(REPO, host, "build.py"), "--out", os.path.join(cls.tmp.name, host)],
+                           check=True, capture_output=True)
+
+    def hook(self, host, event, cli=False, **data):
+        script = os.path.join(self.tmp.name, host, "dev-runner/hooks", {"antigravity": "agy"}.get(host, host), "run.sh")
+        env = {k: v for k, v in os.environ.items() if k not in ("COPILOT_CLI", "CLAUDE_PROJECT_DIR", "BMAD_CONFIG")}
+        env.update(HOME=self.root, DEV_RUNNER_HOME=self.root + "/.dr")
+        if cli:
+            env["COPILOT_CLI"] = "1"
+        r = subprocess.run(["bash", script, event], input=json.dumps(data), env=env, cwd=self.root,
+                           capture_output=True, text=True, check=True)
+        return json.loads(r.stdout)
+
+    def waiting(self):
+        self.state({"1.1": ("queued", [])}, session="old-tab")
+
+    def test_copilot(self):
+        for cli, tool in ((True, "bash"), (False, "run_in_terminal")):
+            self.waiting()
+            me = {"session_id": "new", "cwd": self.root, "cli": cli}
+            self.assertNotIn("block", json.dumps(self.hook("copilot", "Stop", **me)))
+            self.hook("copilot", "PostToolUse", tool_name=tool, tool_input={"command": "bash py.sh runner.py start 1.1"}, **me)
+            out = self.hook("copilot", "Stop", **me)
+            self.assertEqual((out if cli else out["hookSpecificOutput"])["decision"], "block", out)
+
+    def test_antigravity(self):
+        self.waiting()
+        me = {"conversationId": "new", "workspacePaths": [self.root]}
+        self.assertEqual(self.hook("antigravity", "Stop", **me)["decision"], "stop")
+        self.hook("antigravity", "PostToolUse", toolCall={
+            "name": "run_command", "args": {"CommandLine": "bash py.sh runner.py start 1.1", "Cwd": self.root}}, **me)
+        self.assertEqual(self.hook("antigravity", "Stop", **me)["decision"], "continue")
+        self.assertEqual(self.hook("antigravity", "Stop", terminationReason="USER_CANCELED", **me)["decision"], "stop")
+
+
+if __name__ == "__main__":
+    unittest.main()

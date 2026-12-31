@@ -4,6 +4,48 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method** by the BMAD Code Organization (v6.x up to
 0.48.1; v6.12 with selected v7.2 ideas from 0.49.0); each release notes the upstream line it follows.
 
+## [0.55.0] — 2026-12-31
+
+### Changed: the short way to code
+- **Partial handoff.** The router waited until every story was ready, so one open CQ held back all the
+  complete ones. Complete stories now go to `bmad:handoff` at once and planning goes on beside the dev
+  run. New `skills/help/scripts/ready_now.py` leaves out stories behind an unplanned one, with an
+  undecided CQ, or with ticked tasks (built, status outdated).
+- **`/bmad:next go`** runs every planning step up to the handoff on the recommendations, without
+  questions in between (`resources/decision-flow.md` §8). It plans only the feature named, and an
+  existing spec is sharded straight into stories.
+- **`/bmad:next` runs the step** instead of asking "run it?" each time.
+- `audit.max_rounds` defaults to **2** (was 3); `audit_round.py --go` allows one. Existing
+  projects keep the value in their `config.yaml`.
+- `bmad:init` sizes the track on the work planned now, not on the repository.
+
+Tracks BMAD Method **v6.12** (unchanged).
+
+### Changed: decide once, then move (Claude Code, Antigravity, Copilot)
+- New `resources/decision-flow.md`, followed by `bmad:cq`, `bmad:next`, `bmad:readiness-check`,
+  `bmad:epics-and-stories` and the validate loop: one table for everything open, a
+  recommendation for each, "chốt hết" / "approve all" = yes to all of them, no second confirmation.
+- `bmad:cq` gains **Decide all** and **Sync**. A CQ whose audit failed twice is **parked**
+  (`- **Parked:** …`): it holds its own stories only.
+- A gate the user accepts with open findings is recorded as a D-ID and stops blocking later steps.
+  Its verdict is never rewritten.
+- `bmad:cq`, `bmad:handoff`, `bmad:help` and `bmad:night` descriptions shortened to under 1024 characters: the Antigravity and Copilot builds cut the
+  old one, and its trigger phrases were lost.
+
+### Fixed: loops
+- The router counted unticked `- [ ] CQ-NNN` boxes in stories even when `cq-log.md` had the decision, so it led back
+  to `bmad:cq` with nothing to decide. New `skills/cq/scripts/cq_sync.py` compares both and repairs
+  the boxes. `CQ-?` placeholders, which nothing counted before, now block their story.
+- The router said `bmad:init` for a project that was set up when it was given the project root, or
+  when the output folder has another name. It now finds the planning folder.
+- Enterprise: a missing `devops-plan.md` / `threat-model.md` is a note once stories are
+  `ready-for-dev`, not the next step forever.
+
+### Changed: one set of commands
+- Copilot uses the Claude Code names: `/bmad:prd`, `/dev-runner:run` (they were `/bmad:bmad-prd`,
+  `/dev-runner:dev-runner-run`). `bmad next` typed without a slash works on every host. Antigravity has no
+  plugin namespace and keeps `/bmad-prd`.
+
 ## [0.54.0] — 2026-12-28
 
 Tracks BMAD Method **v6.12** (unchanged).

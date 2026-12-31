@@ -18,7 +18,7 @@ Usage (through the wrapper, never a bare python call):
 Prints key=value lines (or one JSON object with --json):
   ACTION=audit | stop
   ROUND=<n>          the round this audit would be (1 = full audit)
-  MAX=<n>            audit.max_rounds from config.yaml (default 3); 2 while a night charter is open
+  MAX=<n>            audit.max_rounds from config.yaml (default 2); 2 while a night charter is open
   MODE=full | delta  delta = check only the previous report's FAIL / CONCERNS items + regressions
   PREVIOUS=<path>    the last report (delta rounds)
   PREVIOUS_VERDICT=PASS | CONCERNS | FAIL | unknown
@@ -87,6 +87,7 @@ def main():
     ap.add_argument("--artifact", required=True)
     ap.add_argument("--output")
     ap.add_argument("--fresh", action="store_true")
+    ap.add_argument("--go", action="store_true", help="straight to code: one audit, no re-check")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
     if not NAME.match(a.artifact):
@@ -99,12 +100,14 @@ def main():
     base = "validate-%s-%s" % (a.artifact, today)
 
     try:
-        cap = max(1, int(cfg_val(out, "audit", "max_rounds") or 3))
+        cap = max(1, int(cfg_val(out, "audit", "max_rounds") or 2))
     except ValueError:
-        cap = 3
+        cap = 2
     unattended = night_open(out)
     if unattended:
         cap = min(cap, 2)
+    if a.go:
+        cap = 1
 
     # this pass: reports after the newest fresh start (-fN), or all of today's
     files = glob.glob(os.path.join(glob.escape(audit), glob.escape(base) + "*.md"))

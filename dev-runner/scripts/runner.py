@@ -127,12 +127,15 @@ plugin (handoff-manifest.json, schema >= 1.5) and keeps the run state in
   runner.py land                 merge the PR (finish: merged + auto_merge: true; approved or no review
                                  required, checks green, no open thread, head = what we pushed)
   runner.py status [--line]      progress table or one line
+  runner.py pause                the user wants the run to hold: nothing new starts; init (continue) goes on
+  runner.py keep-going           Stop hook: an approved run goes on until its stop card (dev_runner.keep_going)
   runner.py report               write the end-of-run report; print its path
 
 Exit codes: 0 ok, 1 usage / missing input, 3 merge conflict.
 """
 import datetime
 import glob
+import hashlib
 import json
 import os
 import re
@@ -293,6 +296,23 @@ def is_merged(b, into):
 
 
 # ---------------------------------------------------------------- commands
+WAITS = "waits for planning: "
+
+
+def unplanned_deps(s, stories):
+    """Dependencies that are not in this batch and whose story is still being planned."""
+    have, out = {short(k) for k in stories}, []
+    for d in map(short, s["deps"]):
+        if d in have:
+            continue
+        for f in glob.glob(os.path.join(glob.escape(os.path.join(ROOT, OUT_REL)), "**", d + ".*.story.md"), recursive=True):
+            m = re.search(r"^\*\*Status:\*\*\s*([\w-]+)", open(f, encoding="utf-8", errors="replace").read(), re.I | re.M)
+            if m and m.group(1).lower() in ("backlog", "draft", "blocked", "ready-for-dev"):
+                out.append(d)
+                break
+    return out
+
+
 def cmd_init(_args):
     if not os.path.isfile(MANIFEST):
         print(f"missing {OUT_REL}/handoff-manifest.json — in the planning session run "
@@ -338,6 +358,12 @@ def cmd_init(_args):
             st["status"] = "review" if ahead else "queued"
             st["note"] = "resumed after a restart"
         stories[sid] = st
+    for s in stories.values():
+        if s["status"] == "parked" and s["note"].startswith(WAITS):
+            s["status"], s["note"] = "queued", ""
+        miss = unplanned_deps(s, stories) if s["status"] == "queued" else []
+        if miss:
+            s["status"], s["note"] = "parked", WAITS + ", ".join(miss)
     # stories added to the manifest after the user's approval wait for their own OK
     approved_ids = old.get("approved_ids") or (list(olds) if old.get("approved") else [])
     pending = [sid for sid in stories if old.get("approved") and sid not in approved_ids
@@ -705,6 +731,7 @@ def cmd_approve(args):
             st["commands"][k] = args[args.index(f"--{k}") + 1]
     take_pr_flags(st, args)
     st["approved"] = True
+    st.pop("paused", None)
     st["approved_ids"] = list(st["stories"])
     added, st["pending"] = st.get("pending") or [], []
     save(st)
@@ -715,8 +742,24 @@ def cmd_approve(args):
     return 0
 
 
+def startable(st):
+    """Story ids that can start now: queued, approved, dependencies merged, up to the free slots."""
+    ss = st["stories"]
+    if handoff_pending():
+        return []
+    free = max(0, st["maxParallel"] - sum(1 for s in ss.values() if s["status"] in RUNNING))
+    pend = set(st.get("pending") or [])
+    ready = [sid for sid, s in sorted(ss.items(), key=lambda kv: (kv[1]["wave"] or 0, kv[1]["short"]))
+             if s["status"] == "queued" and sid not in pend and deps_ok(st, s)]
+    return ready[:free]
+
+
 def cmd_next(_args):
     st = load()
+    if st.get("paused"):
+        print("[]")
+        print("paused by the user: /dev-runner:continue goes on", file=sys.stderr)
+        return 0
     if not st["approved"]:
         print("[]")
         print("not approved yet", file=sys.stderr)
@@ -730,14 +773,11 @@ def cmd_next(_args):
               f"story here. Finish the {in_flight(st)} piece(s) of work in flight (review, merge, tests, their fixes), "
               "then `runner.py next-step` shows the hand-over card", file=sys.stderr)
         return 0
-    free = max(0, st["maxParallel"] - busy)
     pend = set(st.get("pending") or [])
-    ready = [sid for sid, s in sorted(ss.items(), key=lambda kv: (kv[1]["wave"] or 0, kv[1]["short"]))
-             if s["status"] == "queued" and sid not in pend and deps_ok(st, s)]
     if pend:
         print(f"{len(pend)} new stor(ies) wait for the user's OK (`runner.py plan` lists them)", file=sys.stderr)
     out = [{"id": sid, "short": ss[sid]["short"], "branch": ss[sid]["branch"], "wave": ss[sid]["wave"],
-            "storyFile": ss[sid]["file"]} for sid in ready[:free]]
+            "storyFile": ss[sid]["file"]} for sid in startable(st)]
     print(json.dumps(out, ensure_ascii=False))
     left = [s for s in ss.values() if s["status"] in ("queued",) + RUNNING]
     if not out and not busy:
@@ -3140,6 +3180,9 @@ STEP_TEXT = {
     "handoff": "hand the run over: this tab's conversation is large and nothing is in flight now. Tell the user in "
                "ONE line to open a new tab, choose Auto and type /dev-runner:continue (the run state is in files, "
                "nothing is lost). Start nothing more in this tab",
+    "paused": "the user paused the run; /dev-runner:continue goes on",
+    "nothing-merged": "no story could be merged, and the rest waits on the parked / failed ones: show what each one "
+                      "needs, with your recommendation, in one table. Once answered: R set ID queued, and go on",
     "conflicts": "resolve each conflict: R resolve ID + resolver agent",
     "fix-tests": "a final test failed: R fix + fixer agent, merge-fix, run it again",
     "done-report": "the run is done: the user pushes and opens the PR (dev_runner.finish: report)",
@@ -3187,6 +3230,8 @@ def next_step(st, online=True):
                if s["status"] in ("parked", "failed", "test-failed")]
     if not st.get("approved"):
         return "approve", False, done, missing
+    if st.get("paused"):
+        return "paused", False, done, missing
     if st.get("pending"):
         return "approve-new", False, done, missing
     if handoff_pending() and not in_flight(st) and not fin.get("merged_at"):
@@ -3197,6 +3242,8 @@ def next_step(st, online=True):
         return "waves", True, done, missing
     if any(s["status"] == "conflict" for s in ss.values()):
         return "conflicts", True, done, missing
+    if ss and not merged:
+        return "nothing-merged", False, done, missing   # final tests and a PR of nothing make no sense
     for key, _text in FINISH_STEPS:
         v = fin.get(key)
         if key == "evidence" and not v and ((not ui_stories(st) and not run_journeys(st)) or cfg("evidence", "ui", "auto") == "off"):
@@ -3949,6 +3996,114 @@ and per tour: steps reached / the step it stopped at and why.""")
     return 0
 
 
+def live_work(data):
+    """How many agents / background commands of this tab still work; None when the host does not say.
+
+    Claude Code: `background_tasks` in the Stop payload. Copilot CLI: its events.jsonl transcript.
+    """
+    tasks = data.get("background_tasks")
+    if isinstance(tasks, list):
+        return sum(1 for t in tasks if not isinstance(t, dict)
+                   or str(t.get("status", "running")).lower() in ("running", "pending", "in_progress"))
+    tp = data.get("transcript_path") or ""
+    if os.path.basename(tp) != "events.jsonl" or not os.path.isfile(tp):
+        return None
+    agents, shells = set(), set()
+    with open(tp, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            try:
+                e = json.loads(line)
+            except ValueError:
+                continue
+            d, t, aid = e.get("data") or {}, e.get("type", ""), e.get("agentId")
+            kind = d.get("kind") if isinstance(d.get("kind"), dict) else {}
+            if t in ("session.start", "session.resume"):
+                agents, shells = set(), set()      # nothing outlives the process that ran it
+            elif t in ("subagent.completed", "subagent.failed"):
+                agents.discard(aid)
+            elif kind.get("type") == "agent_idle":
+                agents.discard(kind.get("agentId"))
+            elif kind.get("type") == "shell_completed":
+                shells.discard(str(kind.get("shellId")))
+            elif aid and t in ("subagent.started", "assistant.turn_start", "tool.execution_start"):
+                agents.add(aid)                    # also an agent woken again with a message
+            elif t == "tool.execution_complete":
+                m = re.search(r"<shellId: (\w+)([^>]*)>", str((d.get("result") or {}).get("content", "")))
+                if m:
+                    (shells.discard if re.search(r"complet|exit|stopp", m.group(2)) else shells.add)(m.group(1))
+    return len(agents) + len(shells)
+
+
+def cmd_keep_going(_args):
+    """Stop hook: an approved run goes on until its stop card, instead of waiting for a nudge.
+
+    Blocks the stop only in the tab that drives the run (lease.json), when the next step is one the run
+    does by itself AND nothing is working that would wake the tab. The same state twice in a row = stuck:
+    it lets the tab stop. dev_runner.keep_going: false turns it off; `runner.py pause` holds one run.
+    """
+    try:
+        data = json.loads(sys.stdin.read() or "{}")
+    except ValueError:
+        return 0
+    if not CFG or not os.path.isfile(STATE) or cfg("dev_runner", "keep_going", "true").lower() in ("false", "off"):
+        return 0
+    try:
+        lease = json.load(open(os.path.join(STATE_DIR, "lease.json"), encoding="utf-8"))
+    except (OSError, ValueError):
+        return 0
+    if not data.get("session_id") or lease.get("session") != data["session_id"]:
+        return 0
+    st = load()
+    if not st.get("approved") or st.get("paused"):
+        return 0
+    ready = [st["stories"][s]["short"] for s in startable(st)]
+    code, auto, _done, _missing = next_step(st, online=False)
+    if not ready:
+        if not auto or code == "ci-running":
+            return 0
+        live = live_work(data)
+        if live or (live is None and in_flight(st)):
+            return 0            # an agent or a command works, and its end wakes this tab
+        if any(os.path.realpath(str(j.get("cwd") or "/")).startswith(ROOT + os.sep) for j in tr_mod().jobs()):
+            return 0
+    mark = os.path.join(STATE_DIR, "keep-going.json")
+    same = {k: v for k, v in st.items() if k != "updated"}
+    print_ = hashlib.sha1(json.dumps([code, ready, same], sort_keys=True).encode()).hexdigest()
+    try:
+        old = json.load(open(mark, encoding="utf-8"))
+    except (OSError, ValueError):
+        old = {}
+    tries = old.get("tries", 0) + 1 if old.get("state") == print_ else 1
+    if tries > (1 if code == "publish-ok" else 2):
+        return 0
+    try:
+        json.dump({"state": print_, "tries": tries}, open(mark, "w", encoding="utf-8"))
+    except OSError:
+        return 0                # cannot count the tries: never risk an endless loop
+    idle = [s["short"] for s in st["stories"].values() if s["status"] in RUNNING]
+    if ready:
+        do = "slots are free and these stories can start: %s. `runner.py next`, then start each of them" % ", ".join(ready)
+    elif code == "waves" and idle:
+        do = ("no agent is working, but these stories are marked in flight: %s. Read each one's last agent report / branch "
+              "and do its next action (send to review, send findings back, merge, or park it)" % ", ".join(idle))
+    else:
+        do = "next step `%s`: run `runner.py next-step` and do it" % code
+    print(json.dumps({"decision": "block", "reason": (
+        "dev-runner: the approved run is not finished, so do not end the turn with a status report. Now: " + do + ". "
+        "Ask the user nothing; park what needs them and go on with the rest (skills/run/SKILL.md, \"Run to the end\"). "
+        "Exceptions: the user just asked to stop (`runner.py pause`), denied the push, or a hand-over card is due: then stop.")},
+        ensure_ascii=False))
+    return 0
+
+
+def cmd_pause(_args):
+    st = load()
+    st["paused"] = now()
+    save(st)
+    print("paused: nothing new starts and the tab may stop. /dev-runner:continue goes on")
+    return 0
+
+
 def cmd_hint(_args):
     """SessionStart: one line when a run is unfinished or allow_all is on; silent otherwise."""
     if talk_lang():
@@ -4000,7 +4155,7 @@ def main(argv):
         return 0 if argv else 1
     cmds = {"init": cmd_init, "plan": cmd_plan, "approve": cmd_approve, "next": cmd_next,
             "brief": cmd_brief, "start": lambda a: cmd_set(a, "running"), "set": cmd_set,
-            "merge": cmd_merge, "scope": cmd_scope, "tests": cmd_tests, "tested": cmd_tested, "status": cmd_status,
+            "merge": cmd_merge, "scope": cmd_scope, "tests": cmd_tests, "tested": cmd_tested, "status": cmd_status, "keep-going": cmd_keep_going, "pause": cmd_pause,
             "report": cmd_report, "hint": cmd_hint, "resolve": cmd_resolve, "sync": cmd_sync,
             "fix": cmd_fix, "merge-fix": cmd_merge_fix, "fix-set": cmd_fix_set, "bugs": cmd_bugs,
             "cleanup": cmd_cleanup, "secrets": cmd_secrets, "deps": cmd_deps, "pr": cmd_pr,

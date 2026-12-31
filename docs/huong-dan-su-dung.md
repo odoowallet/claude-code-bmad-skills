@@ -31,9 +31,9 @@ Plugin chạy được ở bốn nơi, cùng skill và cùng hook:
 | Claude Code CLI | lệnh `/plugin …` bên dưới | `/bmad:prd` | sonnet lập kế hoạch, opus soát |
 | Claude Code trên VS Code | `/plugins` → *Manage plugins* | `/bmad:prd` | như trên |
 | Google Antigravity | `git clone --branch antigravity --single-branch https://github.com/odoowallet/claude-code-bmad-skills.git bmad-antigravity` → `./install.sh` | `/bmad-prd` | Flash lập kế hoạch, Pro soát |
-| GitHub Copilot (VS Code) | `settings.json`: `"chat.plugins.enabled": true`, `"chat.plugins.marketplaces": ["odoowallet/claude-code-bmad-skills#copilot"]` → *Chat: Open Customizations* → *Plugins* | `/bmad-prd` | Sonnet-tier lập kế hoạch, Opus-tier soát |
+| GitHub Copilot (VS Code) | `settings.json`: `"chat.plugins.enabled": true`, `"chat.plugins.marketplaces": ["odoowallet/claude-code-bmad-skills#copilot"]` → *Chat: Open Customizations* → *Plugins* | `/bmad:prd` | Sonnet-tier lập kế hoạch, Opus-tier soát |
 
-Trên Antigravity và Copilot, tên skill dùng dấu gạch ngang (`bmad-prd`) thay cho dấu hai chấm. Các bước dưới đây viết theo Claude Code.
+Chỉ trên Antigravity, tên skill dùng dấu gạch ngang (`bmad-prd`) thay cho dấu hai chấm. Gõ `bmad prd` (không có `/`) thì nơi nào cũng hiểu. Các bước dưới đây viết theo Claude Code.
 
 Chạy trong Claude Code:
 
@@ -447,7 +447,7 @@ Tên file: `{epic}.{story}.{slug}.story.md`, ví dụ `2.1.stripe-integration.st
 Mọi chế độ **Validate** và cổng kiểm tra đều do agent soát chạy model mạnh (opus / Pro / Opus-tier), nên mỗi lần soát tốn đáng kể. Trước mỗi lần soát, skill chạy `scripts/audit_round.py`, đếm số báo cáo soát đã có trên đĩa cho tài liệu đó trong ngày:
 
 - Lần 1 soát toàn bộ. Lần 2 và 3 **chỉ soát các mục còn mở** và đoạn vừa sửa, đánh dấu FIXED / OPEN / REPEAT.
-- Tối đa `audit.max_rounds` lần (mặc định **3**; khi đang chạy đêm: 2). Đạt PASS thì dừng ngay.
+- Tối đa `audit.max_rounds` lần (mặc định **2**, cả ban đêm; chế độ `/bmad:next go`: 1). Đạt PASS thì dừng ngay.
 - Chỉ còn CONCERNS thì không soát lại nữa: bạn chấp nhận hoặc chỉ ra cần sửa gì.
 - Một lỗi sửa rồi vẫn quay lại (REPEAT) thành câu hỏi `bmad:cq` cho bạn quyết.
 - Muốn soát mới từ đầu, nói *"soát lại từ đầu"* (`--fresh`).
@@ -456,7 +456,7 @@ Vì bộ đếm nằm trong file, nó hoạt động giống nhau trên Claude C
 
 ```yaml
 audit:
-  max_rounds: 3
+  max_rounds: 2
 ```
 
 ### Mở trong thư mục con hoặc git worktree

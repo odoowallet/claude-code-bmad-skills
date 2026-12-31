@@ -33,7 +33,8 @@ fi
   echo "Do this now: for each CQ, show its decision card (options + the AI's recommended best option"
   echo "and why) and ASK the user to pick (AskUserQuestion if available, recommended first). Record"
   echo "it as Provisional (final, never re-confirmed); write the assumption and review trigger yourself."
-  echo "Never decide for the user. Record it with the bmad:cq workflow (status, decision-log, story"
+  echo "Ask about all of them at once. Never decide for the user, unless they already said to take the"
+  echo "recommendations (\"chốt hết\", \"you decide\", cq.preflight: all): then do that now. Record it with the bmad:cq workflow (status, decision-log, story"
   echo "citations), then retry this edit. Mark code that depends on a Provisional CQ with ${mark}."
 } >&2
 exit 2

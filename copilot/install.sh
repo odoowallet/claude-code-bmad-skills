@@ -40,4 +40,4 @@ for i in "${!installed[@]}"; do
 done
 echo '  }'
 echo ""
-echo "Reload VS Code, open Copilot Chat in Agent mode, and type /bmad-help."
+echo "Reload VS Code, open Copilot Chat in Agent mode, and type /bmad:help."

@@ -125,6 +125,14 @@ bmad-planning-orchestrator/
 - **pixi projects install only through pixi.** Whatever a skill, story or plan says to
   install is `pixi add <pkg>` in the project (`--pypi` only if not on conda-forge), and
   commands run as `pixi run …`. Never pip, uv, npm -g, brew, apt or a separate install.
+- **Never send the user round in circles.** `resources/decision-flow.md` is the rule for every
+  skill that asks or gates: a finite list, each question once with a recommendation, "decide it
+  all" is honoured, an accepted gate gets a D-ID and stops blocking, stuck = parked. `cq-log.md`
+  is the truth about a CQ; story checkboxes are a view that `skills/cq/scripts/cq_sync.py --fix`
+  repairs. In `dev-runner`, an approved run goes to its stop card by itself (Stop hook
+  `runner.py keep-going`; `runner.py pause` holds it).
+- **One command set.** `/bmad:prd`, `/dev-runner:run` on Claude Code and Copilot; only
+  Antigravity (no plugin namespace) uses `/bmad-prd`. `bmad prd` without the slash works on all.
 - **Night mode is still planning.** `bmad:night` + its hooks must never allow code,
   tests, builds, git writes, `ready-for-dev` (except stories the user pre-approved in the
   charter at Sleep, through the `night_ready.py` gate only), or deciding for the user overnight beyond what
@@ -161,9 +169,13 @@ python3 -m json.tool bmad-planning-orchestrator/.claude-plugin/plugin.json >/dev
 
 # Test the plugin locally without installing
 claude --plugin-dir ./bmad-planning-orchestrator
+
+# Regression tests: loops (CQ sync, router, keep-going) and the Copilot hook adapter
+bash bmad-planning-orchestrator/scripts/py.sh tests/test_loops.py
+bash bmad-planning-orchestrator/scripts/py.sh copilot/test_hook_adapter.py
 ```
 
-There is no compiler/linter/test-runner for the repo itself. "Does it work" =
+There is no compiler/linter for the repo itself. "Does it work" =
 manifests parse, `validate-skill.sh` passes on every `SKILL.md`, scripts are
 executable, templates keep their `{{placeholders}}`, and **no scope leaks**.
 

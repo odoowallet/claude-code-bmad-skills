@@ -1,25 +1,16 @@
 ---
 name: handoff
 description: |
-  Emits a dev-tool-agnostic handoff manifest from ready-for-dev stories so an external
-  dev plugin or runner can pick up and execute the work.
+  Emits handoff-manifest.json (ready-for-dev stories with file, owned scope, wave, dependencies,
+  AC summary, schemaVersion) and dev-run-prompt.md, the exact text that starts the dev session,
+  so an external dev plugin or runner can execute the plan. PLANS only: never writes code.
 
-  Use when the user says "generate a handoff", "create handoff manifest", "export stories
-  for dev", "hand off to dev tool", "produce handoff manifest", "ready to hand off",
-  "prepare handoff for external tool", "export ready-for-dev stories", or "create the
-  handoff package". Also trigger when the user asks "what stories are ready for dev?" and
-  wants an exportable artifact rather than a status report, or asks how to START or
-  CONTINUE the dev run: "run the waves", "run all waves", "run the stories in parallel",
-  "how do I start dev", "what do I tell the dev tool", "continue the run", "chạy nhiều wave",
-  "chạy hết các wave", "chạy song song", "bắt đầu code thế nào", "nói gì để chạy dev",
-  "chạy tiếp các wave".
-
-  Produces: handoff-manifest.json listing all ready-for-dev stories with id, story file
-  path, status, owned file/module scope, wave/parallel_set, dependencies,
-  acceptance-criteria summary, locked-sections note, and a schemaVersion field; plus
-  dev-run-prompt.md, the exact text the user pastes into the dev session to run every wave.
-  See REFERENCE.md (bundled) for the full manifest schema and adapter notes for
-  git-worktree parallel development and autonomous dependency-graph orchestrators.
+  Use when the user says "generate a handoff", "create handoff manifest", "export stories for
+  dev", "hand off to dev tool", "ready to hand off", "create the handoff package", asks "what
+  stories are ready for dev?" and wants an artifact, or asks how to START or CONTINUE the dev
+  run: "run the waves", "run all waves", "run the stories in parallel", "how do I start dev",
+  "what do I tell the dev tool", "continue the run", "chạy nhiều wave", "chạy hết các wave",
+  "chạy song song", "bắt đầu code thế nào", "nói gì để chạy dev", "chạy tiếp các wave".
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, TodoWrite, AskUserQuestion
 effort: medium
 ---
@@ -65,6 +56,13 @@ Read the `**Status:**` header field of each story file (in the story header bloc
 If none are found, report which statuses were seen and stop — do not produce an
 empty manifest.
 
+**Partial handoff is normal.** Other stories may still be in planning. Run
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/help/scripts/ready_now.py" <output>`
+and leave out the `READY_HELD_IDS` (waiting for a story still being planned, or an open CQ) and the
+`READY_WORKED_IDS` (tasks already ticked: probably built, status outdated); name both in the report.
+In a project that already has merged work, look each new id up in `git log --oneline` (read-only) first:
+a story whose code commit or merge is there goes to the same "probably built" list, not into the manifest. When a manifest exists, keep its stories the dev tool has not finished and add the new ones.
+
 ### 4. Extract per-story fields
 
 For each qualifying story file, extract:
@@ -101,7 +99,7 @@ Before writing the manifest, read the current defaults from `config.yaml`
 (`delivery.dev_model` / `dev_effort`, default `sonnet` / `medium`; `delivery.review_model` /
 `review_effort`, default `opus` / `medium`).
 
-Unless running unattended (`bmad:night`), ask the user with one `AskUserQuestion` card to
+Unless running unattended (`bmad:night`) or straight to code (`decision-flow.md` §8: keep the current models), ask the user with one `AskUserQuestion` card to
 confirm the **implement** (coding) and **review** models for this handoff:
 - **Keep current models (Recommended)** — implement `<dev_model>` · review `<review_model>`
 - **Change implement model** — pick a different coding model (`sonnet`, `opus`, `haiku`; on
