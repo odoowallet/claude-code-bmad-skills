@@ -259,6 +259,9 @@ dev_runner:
   # test_guard: on            # during a run: deny a hand-typed whole-suite run (use runner.py test full)
                               #   and background commands with no description; off to disable
                               #   (failing Go packages / pytest ids / spec files), e.g. "cd be && go test -count=1 {targets}"
+  test_go_timeout: ""         # Go stops a test package after 10 minutes unless told otherwise; e.g. "40m" for a big one
+  test_go_split: ""           # run a big Go package as several processes, e.g. "cmd/app=4 internal/orders=2"; only
+                              #   when its tests can run side by side (own database each, no fixed port or file)
   test_env: ""                # one run = one epic: give each run its own test data so epics running at the
                               #   same time never collide (recommended whenever tests use a database);
                               #   isolated test environments, so several test runs can share the machine:

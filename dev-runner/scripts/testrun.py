@@ -172,6 +172,27 @@ def fail_lines(log, limit=15):
     return found[:limit] + ([f"… {len(found) - limit} more in the log"] if len(found) > limit else [])
 
 
+def go_time_limits(log):
+    """[(package, limit)] that Go's own time limit stopped (`-timeout`, 10m when nobody sets it). The tests
+    after that point never ran, and the test named in the panic only happened to be running. Packages
+    print side by side in some logs, so a package is matched by how long it took, not by the next line."""
+    try:
+        text = open(log, encoding="utf-8", errors="replace").read()
+    except OSError:
+        return []
+    limits = {}
+    for m in re.finditer(r"^panic: test timed out after (\S+)", text, re.M):
+        sec = sum(float(v) * {"h": 3600, "m": 60, "s": 1, "ms": 0.001}[u]
+                  for v, u in re.findall(r"([\d.]+)(ms|h|m|s)", m.group(1)))
+        limits[sec] = re.sub(r"(?<=[hm])0[ms]", "", m.group(1))
+    out = {}
+    for m in re.finditer(r"^FAIL\s+(\S+)\s+([\d.]+)s\s*$", text, re.M):
+        hit = [sec for sec in limits if float(m.group(2)) >= sec]
+        if hit:
+            out[m.group(1)] = limits[max(hit)]
+    return sorted(out.items())
+
+
 def take_slot(slots, job, say, prepare=None):
     """(lock, lane, info). The lane is the slot number, so two runs at once never share one.
     prepare(lane, others) gives this run's isolated environment for that lane, or (None, why)
@@ -263,9 +284,9 @@ def execute(command, cwd, log, job, timeout_min, stall_min, say, env=None):
 
 
 def run(command, cwd, kind, label, log, slots=1, timeout_min=360, stall_min=20, force=False, say=print,
-        prepare=None, key_extra="", meta=None):
+        prepare=None, key_extra="", meta=None, env=None):
     """0 pass (run or reused), 1 fail, 124 timeout. prepare: see take_slot; meta (a dict) gets the
-    lane and the isolated values the run used."""
+    lane and the isolated values the run used. env: extra variables for the command."""
     log, cwd = os.path.abspath(log), os.path.abspath(cwd)
     meta = {} if meta is None else meta
     repo = git(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir") or os.path.realpath(cwd)
@@ -306,7 +327,8 @@ def run(command, cwd, kind, label, log, slots=1, timeout_min=360, stall_min=20, 
                     say("! " + w)
                 say(f"running: {label} · {command}\nin {cwd}\nlog {log}"
                     + (f"\nlane {lane}: " + " ".join(info["isolated"]) if info.get("isolated") else ""))
-                rc = execute(command, cwd, log, job, timeout_min, stall_min, say, env=info.get("env"))
+                rc = execute(command, cwd, log, job, timeout_min, stall_min, say,
+                             env={**(env or {}), **(info.get("env") or {})} or None)
                 took = minutes(job["since"])
                 # every outcome is kept: a pass is reused later, any outcome by the runs that waited for it
                 if head and clean_head(cwd) == head:

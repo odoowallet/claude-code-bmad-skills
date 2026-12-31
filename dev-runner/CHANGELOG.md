@@ -1,5 +1,19 @@
 # Changelog — dev-runner
 
+## [0.30.0] — 2026-12-31
+
+### Added: big Go packages finish, and faster
+- `dev_runner.test_go_split: "cmd/app=4"`: `R test full|failed` runs that package's tests in 4
+  processes, each test once. Only for tests that can run side by side.
+- `dev_runner.test_go_timeout: "40m"`: replaces Go's own limit of 10 minutes per package.
+
+### Fixed
+- `R test failed`, called again, ran everything the full suite had failed, even what the last re-run
+  had passed. It now runs what still fails, and nothing when all of it passes on the same commit
+  (`--all` = the whole list).
+- A package stopped by Go's time limit was reported like a failing test, so fixers went after
+  whichever test was running. `R test` now says `TIME LIMIT` and what to set.
+
 ## [0.29.0] — 2026-12-31
 
 ### Fixed

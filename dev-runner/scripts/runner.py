@@ -84,6 +84,7 @@ plugin (handoff-manifest.json, schema >= 1.5) and keeps the run state in
                                  jest / vitest / Playwright spec files) with dev_runner.test_failed (a command
                                  with {targets}); minutes instead of hours after a fix. The full suite still
                                  runs once before the PR
+                                 A second call re-runs what failed in the first one; --all = the whole list again
   runner.py test wait [--minutes N]
                                  wait (capped, default 30) until this machine's long test run ends, then print
                                  its result; the only way to wait for a test: never a shell `until/while … sleep` loop
@@ -1702,6 +1703,38 @@ def target_lines(st, missing):
     return ran, unverified
 
 
+def go_env(targets=None):
+    """GOFLAGS for a Go test run: dev_runner.test_go_timeout (Go stops a package after 10m by itself; a
+    `-timeout` in the project's own command still wins) and dev_runner.test_go_split ("cmd/app=4"), which
+    runs a big package as several processes (go_split.py). Go keeps no test cache under -exec, so a
+    re-run without such a package does not get it."""
+    spec = " ".join(t for t in cfg("dev_runner", "test_go_split").replace(",", " ").split()
+                    if re.match(r"^[\w./-]+=\d+$", t))
+    pk = [t.rpartition("=")[0].strip("/") for t in spec.split()]
+    limit = cfg("dev_runner", "test_go_timeout")
+    flags = [os.environ.get("GOFLAGS", "")] + ([f"-timeout={limit}"] if re.match(r"^(\d+[hms])+$", limit) else [])
+    if not spec or (targets is not None and not any(("/" + t).endswith("/" + p) for t in targets for p in pk)):
+        return {"GOFLAGS": " ".join(flags).strip()} if flags[1:] else {}
+    tool = os.path.join(os.path.dirname(os.path.abspath(__file__)), "go_split.py")
+    flag = f"""'-exec="{sys.executable}" "{tool}"'"""
+    return {"DEV_RUNNER_GO_SPLIT": spec, "GOFLAGS": " ".join(flags + [flag]).strip()}
+
+
+def say_time_limits(log):
+    """Tell a time limit from a failing test: the same command again only spends the same minutes."""
+    hit = tr_mod().go_time_limits(log)
+    if not hit:
+        return
+    n = max(2, min(4, (os.cpu_count() or 4) // 2))
+    print("! TIME LIMIT, not a failing test: " + ", ".join(f"{p} was stopped by Go after {lim}" for p, lim in hit)
+          + ".\n  The rest of its tests never ran; the test named in the panic only happened to be running. Do not send"
+            "\n  a fixer after that test and do not run the same command again. Propose to the user, once, for config.yaml:"
+            "\n  - `dev_runner.test_go_timeout: \"40m\"`: room to finish (a `-timeout` in the project's command wins);"
+            f"\n  - `dev_runner.test_go_split: \"<package folder>={n}\"`: `R test full|failed` runs that"
+            f"\n    package as {n} processes. Only when its tests can run side by side (each its own database, no fixed"
+            "\n    port or shared file). The limit counts for each process.")
+
+
 def cmd_test(args):
     testrun = tr_mod()
     kind = args[0] if args else ""
@@ -1777,7 +1810,10 @@ def cmd_test(args):
                          timeout_min=number("test_timeout_minutes", 360),
                          stall_min=number("test_stall_minutes", 20), force="--force" in args,
                          say=lambda m: print(m, flush=True),
-                         prepare=lane_prepare(st, d) if tpl else None, key_extra=tpl, meta=meta)
+                         prepare=lane_prepare(st, d) if tpl else None, key_extra=tpl, meta=meta,
+                         env=go_env())
+        if rc:
+            say_time_limits(log)
         cur = load()   # a long run: other commands may have saved the state meanwhile
         cur.setdefault("finish", {}).setdefault("test_results", {})[name] = {
             "result": "pass" if rc == 0 else ("timeout" if rc == 124 else "fail"),
@@ -1826,6 +1862,22 @@ def run_failed(args):
     kind = pick[0]
     log = os.path.join(ROOT, res[kind]["log"])
     targets = failed_targets(log)
+    last = res.get("failed") or {}
+    if last.get("from") == res[kind]["log"] and "--all" not in args:
+        # the earlier re-run already sorted these: what it passed waits for the full suite before the PR
+        if last["result"] == "pass":
+            if last["sha"] == git("rev-parse", "--short", "HEAD", cwd=st["worktree"]).stdout.strip() \
+                    and tr_mod().clean_head(st["worktree"]):
+                print(f"PASS (not run again): all that failed in the last {kind} run passes on {last['sha']} "
+                      f"(log {last['log']}). Next: `runner.py test {kind}` once, before the PR")
+                return 0
+        else:
+            left = failed_targets(os.path.join(ROOT, last["log"]))
+            known = set(last.get("targets") or [])
+            if left and {t for _, t in left} <= known and len(left) < len(targets):
+                print(f"{len(targets)} failed in the last {kind} run, {len(left)} of them still failed in the re-run of "
+                      f"{last['at']}: running those (`--all` = the whole list)")
+                targets, log = left, os.path.join(ROOT, last["log"])
     if not targets:
         print(f"nothing failed is listed in {res[kind]['log']} (result {res[kind]['result']}); "
               "a timeout or a crash shows no test name: read the log's end")
@@ -1860,12 +1912,15 @@ def run_failed(args):
                      slots=max(1, int(number("test_parallel", 1))) if tpl_env else 1,
                      timeout_min=number("test_timeout_minutes", 360), stall_min=number("test_stall_minutes", 20),
                      force=True, say=lambda m: print(m, flush=True),
-                     prepare=lane_prepare(st, d) if tpl_env else None, key_extra=tpl_env, meta=meta)
+                     prepare=lane_prepare(st, d) if tpl_env else None, key_extra=tpl_env, meta=meta,
+                     env=go_env(names))
+    if rc:
+        say_time_limits(out)
     cur = load()
     cur.setdefault("finish", {}).setdefault("test_results", {})["failed"] = {
         "result": "pass" if rc == 0 else ("timeout" if rc == 124 else "fail"),
         "sha": git("rev-parse", "--short", "HEAD", cwd=d).stdout.strip(), "command": cmd_line, "at": now(),
-        "log": os.path.relpath(out, ROOT), "of": kind, "targets": names}
+        "log": os.path.relpath(out, ROOT), "of": kind, "from": res[kind]["log"], "targets": names}
     save(cur)
     print(("PASS" if rc == 0 else "FAIL") + f": the {len(names)} that failed — the full suite still runs once before the PR")
     return rc

@@ -4,6 +4,11 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method** by the BMAD Code Organization (v6.x up to
 0.48.1; v6.12 with selected v7.2 ideas from 0.49.0); each release notes the upstream line it follows.
 
+## [0.56.1] — 2026-12-31
+
+### Added
+- `config.yaml` template: `dev_runner.test_go_timeout` and `dev_runner.test_go_split` (dev-runner 0.30.0).
+
 ## [0.56.0] — 2026-12-31
 
 ### Fixed: models on Copilot and Antigravity

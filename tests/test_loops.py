@@ -5,8 +5,10 @@
 
 Uses temporary projects only.
 """
+import glob
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -395,6 +397,110 @@ class Models(Project):
 
     def test_claude_code_is_unchanged(self):
         self.assertEqual(self.line("review", "opus", "claude"), "model opus, effort medium")
+
+
+GO = shutil.which("go") or next((g for g in (os.path.expanduser("~/.pixi/envs/go/bin/go"),) if os.path.isfile(g)), "")
+
+
+class FasterTests(Project):
+    """`runner.py test failed` narrows down, a Go time limit is named as one, a big Go package is split."""
+
+    def setUp(self):
+        super().setUp()
+        self.wt = os.path.join(self.root, "wt")
+        os.makedirs(self.wt)
+        for c in (["init", "-q", "-b", "main"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q",
+                  "--allow-empty", "-m", "x"]):
+            subprocess.run(["git", "-C", self.wt, *c], check=True)
+
+    def config(self, lines):
+        put(self.root, self.out + "/config.yaml", 'project:\n  track: "x"\npaths:\n  output_folder: "%s"\n'
+            "dev_runner:\n%s" % (self.out, "".join("  " + x + "\n" for x in lines)))
+
+    def save(self, log, **commands):
+        put(self.root, "full.log", log)
+        put(self.root, self.out + "/.local/dev-run/state.json", json.dumps({
+            "project": "p", "integration": "integration/next", "main": "main", "worktree": self.wt, "wave_cap": 1,
+            "approved": True, "fixes": {}, "commands": commands, "stories": {}, "testPolicy": {},
+            "finish": {"test_results": {"full": {"result": "fail", "sha": "abc", "log": "full.log", "at": "x"}}}}))
+
+    def test(self, *args):
+        r = self.run_(sys.executable, RUNNER, "test", *args)
+        return r.returncode, r.stdout + r.stderr
+
+    def test_failed_runs_only_what_still_fails(self):
+        self.config(['test_failed: "bash ../t.sh {targets}"'])
+        self.save("FAIL\ta/one\t1.0s\nFAIL\ta/two\t1.0s\nFAIL\ta/three\t1.0s\n")
+        put(self.root, "t.sh", 'echo "$@" >> ../ran\necho "ok  \ta/one\t1.0s"\n'
+            'if [ ! -f ../green ]; then printf "FAIL\\ta/two\\t1.0s\\n"; exit 1; fi\n')
+        ran = lambda: get(os.path.join(self.root, "ran")).splitlines()
+        self.assertEqual(self.test("failed")[0], 1)
+        self.assertEqual(self.test("failed")[0], 1)
+        self.assertEqual(ran(), ["a/one a/two a/three", "a/two"])
+        self.assertEqual(self.test("failed", "--all")[0], 1)
+        self.assertEqual(ran()[-1], "a/one a/two a/three")
+        put(self.root, "green", "")
+        self.assertEqual(self.test("failed")[0], 0)
+        self.assertEqual(ran()[-1], "a/two")
+        code, out = self.test("failed")                       # same commit, all green: nothing to run again
+        self.assertEqual((code, len(ran())), (0, 4))
+        self.assertIn("not run again", out)
+        subprocess.run(["git", "-C", self.wt, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q",
+                        "--allow-empty", "-m", "y"], check=True)
+        self.test("failed")                                   # a new commit: the whole list again
+        self.assertEqual(ran()[-1], "a/one a/two a/three")
+
+    def test_time_limit_is_not_a_failing_test(self):
+        self.config(['test_failed: "cat ../t.log; false {targets}"'])
+        self.save("FAIL\ta/big\t601.0s\n")
+        put(self.root, "t.log", "panic: test timed out after 10m0s\n\trunning tests:\n\t\tTestX (1s)\n"
+            "FAIL\ta/small\t3.1s\nFAIL\ta/big\t601.015s\n")
+        out = self.test("failed")[1]
+        self.assertIn("TIME LIMIT, not a failing test: a/big was stopped by Go after 10m.", out)
+        self.assertNotIn("a/small was stopped", out)
+
+    def test_go_timeout_setting(self):
+        self.config(['test_go_timeout: "40m"', 'test_failed: "echo flags=$GOFLAGS {targets}"'])
+        self.save("FAIL\ta/big\t601.0s\n")
+        self.assertEqual(self.test("failed")[0], 0)
+        log = get(glob.glob(os.path.join(self.root, self.out, ".local/dev-run/test-logs/failed-*"))[0])
+        self.assertIn("-timeout=40m a/big", log)
+
+    @unittest.skipUnless(GO and os.name != "nt", "needs go")
+    def test_split_package_runs_every_test_once(self):
+        put(self.root, "wt/go.mod", "module toy\n\ngo 1.21\n")
+        names = ["TestA%d" % i for i in range(12)]
+        body = "".join('func %s(t *testing.T) { hit("%s"); if os.Getenv("BAD") == "%s" { t.Fatal("no") } }\n' % (n, n, n)
+                       for n in names)
+        put(self.root, "wt/big/big_test.go", 'package big\n\nimport ("fmt"; "os"; "testing")\n\n'
+            "func hit(n string) { f, _ := os.OpenFile(os.Getenv(\"HITS\"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); "
+            'fmt.Fprintln(f, n, os.Getpid()); f.Close() }\n\n' + body)
+        put(self.root, "wt/small/s_test.go", 'package small\n\nimport "testing"\n\nfunc TestS(t *testing.T) {}\n')
+        hits = os.path.join(self.root, "hits")
+        for json_flag in ("", "-json "):
+            for bad in ("", "TestA7"):
+                self.config(['test_go_split: "big=3"', 'test_go_timeout: "5m"'])
+                self.save("", full="HITS='%s' BAD='%s' GOCACHE='%s' '%s' test %s./..." % (
+                    hits, bad, os.path.join(tempfile.gettempdir(), "go-split-test-cache"), GO, json_flag))
+                open(hits, "w").close()
+                code, out = self.test("full", "--force")
+                log = get(max(glob.glob(os.path.join(self.root, self.out, ".local/dev-run/test-logs/full-*")),
+                              key=os.path.getmtime))
+                rows = [x.split() for x in get(hits).splitlines()]
+                self.assertEqual(sorted(r[0] for r in rows), sorted(names), out + log)
+                self.assertEqual(len({r[1] for r in rows}), 3)
+                self.assertEqual(code, 1 if bad else 0, out + log)
+                self.assertIn("toy/small", log)
+                if bad:
+                    self.assertIn("--- FAIL: TestA7", log)
+                if json_flag:
+                    ev = [json.loads(x) for x in log.splitlines() if x.startswith("{")]
+                    done = {e["Test"]: e["Action"] for e in ev if e.get("Test") and e["Action"] in ("pass", "fail")}
+                    self.assertEqual({k for k, v in done.items() if v == "fail"}, {bad} - {""})
+                    self.assertEqual(len(done), 13)
+                    end = [e["Action"] for e in ev if e["Package"] == "toy/big" and not e.get("Test")
+                           and e["Action"] in ("pass", "fail")]
+                    self.assertEqual(end, ["fail" if bad else "pass"])
 
 
 if __name__ == "__main__":
