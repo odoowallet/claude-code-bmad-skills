@@ -152,7 +152,17 @@ Interrupted? Open a new session and type `/dev-runner:continue`. Merged stories 
 | `/dev-runner:bugs` | bug hunt over the batch, then fix the findings you pick |
 | `/dev-runner:ui [S-05 …]` | screens already built, design made or changed later: picture the app, compare with the UX board, fix the differences you pick |
 | `/dev-runner:fix <description>` | reproduce, root-cause and fix one bug you report |
+| `/dev-runner:fix-list <folder or file>` | a whole list of bug reports (QA folder, one big `.md`): read all, look at each in the code, one question, fix the real bugs in parallel |
 | `/dev-runner:tour [J-01 …]` | film the journeys on the running app with demo data: video with a caption per step, screenshots, a checklist |
+
+## A folder of bug reports
+
+`/dev-runner:fix-list ~/Documents/qa-bugs` takes a folder with one file per bug, one big file with a heading per
+bug, or both (the same bug is counted once). Opus agents read each report against the code and the plan,
+and sort it: a real bug, a missing feature (goes to planning), a rule somebody must decide, already right, or data
+only. Bugs with one cause become one fix. You answer one question; then the bugs are fixed in parallel (no two fixes on one
+file), each with a failing test first, an opus review and a local merge. The table is in `<output>/reports/bugs-<list>.md`.
+When the run's PR is already merged, the fixes go to a new branch `bugfix/<list>` for you to push.
 
 ## Does it look like the design?
 

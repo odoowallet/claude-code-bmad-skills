@@ -4,6 +4,12 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method** by the BMAD Code Organization (v6.x up to
 0.48.1; v6.12 with selected v7.2 ideas from 0.49.0); each release notes the upstream line it follows.
 
+## [0.59.1] — 2027-01-02
+
+### Changed
+- `bmad:investigate` given a folder or a file with several bug reports no longer asks which one to start with: it names
+  `/dev-runner:fix-list <path>` (dev-runner 0.34.0), which sorts them all. Missing features come back through `/bmad:correct-course`.
+
 ## [0.59.0] — 2027-01-01
 
 ### Changed: writing stories ends with stories the dev tool can take

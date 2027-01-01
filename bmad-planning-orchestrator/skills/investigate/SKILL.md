@@ -80,6 +80,14 @@ Ask which intent applies if ambiguous.
 
 Use TodoWrite to track progress through these steps.
 
+### Step 0 — One bug or a list?
+
+The user gave a folder or a file with **several** bug reports: do not ask which one to start with and do
+not write a case file per bug. `/dev-runner:fix-list <path>` (dev-runner plugin) reads them all, tells real
+bugs from missing features and open questions, and fixes the approved ones. Name that command and stop
+here. What it finds to be a missing feature comes back to planning through `/bmad:correct-course`.
+Without dev-runner installed: investigate the bugs grouped by component, one case file per group.
+
 ### Step 1 — Clarify the Symptom
 
 Before investigating, confirm exactly what is observable. Ask (or infer from context):

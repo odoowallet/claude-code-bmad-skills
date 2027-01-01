@@ -1,5 +1,19 @@
 # Changelog — dev-runner
 
+## [0.34.0] — 2027-01-02
+
+### Added: a whole folder of bug reports
+Given a QA folder with 111 bugs, a session asked which one to start with, fixed that one in the planning checkout
+without a branch or a commit, and stopped. The change is in no commit, and it went against a rule the code follows on purpose.
+- `/dev-runner:fix-list <folder or file>`: one file per bug, one big file with a heading per bug, or both (counted once).
+  `/dev-runner:fix` hands over to it when it gets more than one bug.
+- New agent `bug-triage` (review model, read-only): a bug, a missing feature, a question, already right, or data only, from the
+  code and the plan. Reports with one cause become one fix. Incomplete results are refused and asked for again.
+- `runner.py bug-list read | triage | plan | ok | answer | next` and `fix --bugs`: one approval, then fixes in parallel that never share
+  a file with another fix or a running story. Reading and triage need no run. The table is `<output>/reports/bugs-<list>.md`.
+- The run's PR is already merged → the fixes go to a new branch `bugfix/<list>`, which the user pushes.
+- `R next-step` and the keep-going hook know an approved list (`bug-list`). Reading the folder again looks only at new and changed reports.
+
 ## [0.33.0] — 2027-01-02
 
 ### Added
