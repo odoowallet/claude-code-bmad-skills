@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Research Sources Reference — BMAD Planning & Orchestrator
 # Source-type strategy guide for market, competitive, technical, and domain research.
-# Usage: bash ${CLAUDE_PLUGIN_ROOT}/skills/research/scripts/research-sources.sh [type]
+# Usage: bash ${CLAUDE_PLUGIN_ROOT}/skills/planning-research/scripts/research-sources.sh [type]
 #   type: market | competitive | technical | domain | all (default: all)
 
 set -euo pipefail
@@ -229,7 +229,7 @@ Step 4: Triangulate — verify claims across 2+ independent sources
 
 Step 5: Synthesize into research-report.md
   → Use the template at:
-     ${CLAUDE_PLUGIN_ROOT}/skills/research/templates/research-report.template.md
+     ${CLAUDE_PLUGIN_ROOT}/skills/planning-research/templates/research-report.template.md
   → Write to: bmad-output/research-report.md
 
 =============================================================================

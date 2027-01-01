@@ -60,7 +60,7 @@ bmad-planning-orchestrator/
 - **Phases:** Analysis → Planning → Solutioning → Implementation-handoff. The
   plugin owns everything up to and including story creation
   (`bmad:epics-and-stories`) and the orchestration seam (`bmad:sprint-planning`,
-  `bmad:parallel-plan`, `bmad:handoff`). `bmad:readiness-check` is the literal
+  `bmad:parallel-plan`, `bmad:dev-handoff`). `bmad:readiness-check` is the literal
   "Planning Ends Here" gate.
 - **Parallel-safety is an upstream planning product** (the project's whole
   thesis): `bmad:architecture` prevents *semantic* conflicts; story **Owned

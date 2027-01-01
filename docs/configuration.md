@@ -124,7 +124,7 @@ PRD and `architecture.md` are not required. Stories are compiled directly from t
 bmad:init (Quick Flow)
   → bmad:tech-spec
     → bmad:epics-and-stories
-      → bmad:handoff
+      → bmad:dev-handoff
 ```
 
 ### BMad Method
@@ -149,7 +149,7 @@ bmad:init (BMad Method)
             → bmad:epics-and-stories
               → bmad:sprint-planning
                 → bmad:parallel-plan (optional)
-                  → bmad:handoff
+                  → bmad:dev-handoff
 ```
 
 ### Enterprise
@@ -175,7 +175,7 @@ bmad:init (Enterprise)
                 → bmad:epics-and-stories
                   → bmad:sprint-planning
                     → bmad:parallel-plan
-                      → bmad:handoff
+                      → bmad:dev-handoff
 ```
 
 ### Promoting Between Tracks

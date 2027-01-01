@@ -151,7 +151,7 @@ formats. Run Export after decisions change and **before handoff**.
 
 - `bmad:help` routes here when SDD markers drift from story status (`SDD_DRIFT`).
 - In adopt mode, `bmad:readiness-check`, sprint planning, `bmad:parallel-plan`,
-  `bmad:handoff`, and `bmad:night` cover adopted stories like any other story.
+  `bmad:dev-handoff`, and `bmad:night` cover adopted stories like any other story.
 - `bmad:retrospective` may cite SDD tasks through their stories.
 
 Details, convention recipes (spec-kit, Kiro, OpenSpec, Taskmaster), and edge cases:

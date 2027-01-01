@@ -98,7 +98,7 @@ Use TodoWrite with these steps.
    waves; no in-flight feature story may own a path in the batch (check
    `scripts/scope-conflict-check.sh`; a collision is a CQ: freeze, wait or re-scope). Test
    policy in REFERENCE.md §8. Route `bmad:epics-and-stories` → `bmad:sprint-planning` →
-   `bmad:parallel-plan` → `bmad:handoff`.
+   `bmad:parallel-plan` → `bmad:dev-handoff`.
 
 ### Prep (preparatory refactoring for an upcoming epic)
 "Make the change easy, then make the easy change" (Kent Beck). For the next epic's stories (or its PRD

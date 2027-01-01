@@ -1,11 +1,11 @@
 ---
-name: handoff
+name: dev-handoff
 description: |
   Emits handoff-manifest.json (ready-for-dev stories with file, owned scope, wave, dependencies,
   AC summary, schemaVersion) and dev-run-prompt.md, the exact text that starts the dev session,
   so an external dev plugin or runner can execute the plan. PLANS only: never writes code.
 
-  Use when the user says "generate a handoff", "create handoff manifest", "export stories for
+  Use when the user says "bmad handoff" (the old name), "generate a handoff", "create handoff manifest", "export stories for
   dev", "hand off to dev tool", "ready to hand off", "create the handoff package", asks "what
   stories are ready for dev?" and wants an artifact, or asks how to START or CONTINUE the dev
   run: "run the waves", "run all waves", "run the stories in parallel", "how do I start dev",
@@ -99,7 +99,7 @@ Before writing the manifest, read the current defaults from `config.yaml`
 (`delivery.dev_model` / `dev_effort`, default `sonnet` / `medium`; `delivery.review_model` /
 `review_effort`, default `opus` / `medium`).
 
-Unless running unattended (`bmad:night`) or straight to code (`decision-flow.md` §8: keep the current models), ask the user with one `AskUserQuestion` card to
+Unless running unattended (`bmad:night`) or straight to code (`decision-flow.md` §8, or called by `bmad:parallel-plan` One go: keep the current models), ask the user with one `AskUserQuestion` card to
 confirm the **implement** (coding) and **review** models for this handoff:
 - **Keep current models (Recommended)** — implement `<dev_model>` · review `<review_model>`
 - **Change implement model** — pick a different coding model (`sonnet`, `opus`, `haiku`)
@@ -116,7 +116,7 @@ the script's line about the GitHub account (a paid plan is often on another logi
 If the user changes either model, ask once whether to also save it to `config.yaml` as the
 project default, then write the chosen pair into `modelPolicy` (`implement` and `review`) and
 `modelHint` in `handoff-manifest.json` and `dev-run-prompt.md`. Any later model change before
-or during a dev run must re-run `bmad:handoff` first so `handoff-manifest.json` stays the
+or during a dev run must re-run `bmad:dev-handoff` first so `handoff-manifest.json` stays the
 single source of truth before switching models.
 
 ### 6. Write the manifest
@@ -124,7 +124,7 @@ single source of truth before switching models.
 Write to `{outputFolder}/handoff-manifest.json`.
 
 Use the schema from
-`${CLAUDE_PLUGIN_ROOT}/skills/handoff/templates/handoff-manifest.schema.json`
+`${CLAUDE_PLUGIN_ROOT}/skills/dev-handoff/templates/handoff-manifest.schema.json`
 as the structural contract. Populate `schemaVersion: "1.11"`, `testPolicy` (from `testing:` in `config.yaml` and each wave's `conflict_zone` in `waves.json`; `finalPrRequirements` = `testing.final_pr_requirements` plus "full test suite";
 per wave `ownTests` (stories marked `run_own_tests_at_merge`) and `beforeWave`;
 `finalPrScope`, `nightlyCi`; `e2e` (1.6) from `waves.json` `test_policy.e2e`: `scope`, `when`,
@@ -151,7 +151,7 @@ Sort stories by `wave` ascending, then by `id` ascending within each wave.
 ### 6b. Write the run prompt
 
 The user should never have to work out what to say to the dev tool. Fill
-`${CLAUDE_PLUGIN_ROOT}/skills/handoff/templates/dev-run-prompt.template.md` from the manifest
+`${CLAUDE_PLUGIN_ROOT}/skills/dev-handoff/templates/dev-run-prompt.template.md` from the manifest
 and write `{outputFolder}/dev-run-prompt.md`:
 - `scope`: the epic(s) or "the backlog"; `base_branch` / `main_branch`: the project's main
   branch; `integration_branch`, `max_parallel`, models and efforts from `runPolicy` and
@@ -251,7 +251,7 @@ their dev tool:
   at `medium` effort);
 - the policy is the same for every story — a risky story gets a stricter review checklist,
   not a bigger dev model;
-- to change the coding or review model later, re-run `bmad:handoff` first so
+- to change the coding or review model later, re-run `bmad:dev-handoff` first so
   `handoff-manifest.json` is updated before switching models on the dev side;
 - a **fork** always inherits the main session's model, so implementation should use a named
   dev agent whose frontmatter sets `model` and `effort`, or the main session must itself run

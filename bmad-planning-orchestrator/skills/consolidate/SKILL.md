@@ -89,7 +89,7 @@ Use TodoWrite with these steps.
    batch: full suite at baseline, each story runs the tests in its own Owned Scope, full
    suite + `after.json` + Verify at the final PR. Write this into the plan and the stories.
 8. Log decisions; route to `bmad:epics-and-stories` → `bmad:sprint-planning` →
-   `bmad:parallel-plan` → `bmad:handoff`.
+   `bmad:parallel-plan` → `bmad:dev-handoff`.
 
 ### Pre-release (collapse a batch's own migrations)
 Before the final PR of an integration batch (`testing.integration_branch`, per epic or

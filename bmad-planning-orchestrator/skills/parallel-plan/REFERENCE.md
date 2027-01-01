@@ -27,7 +27,7 @@ treated as semantically conflicting even if their file scopes are disjoint.
 
 | Class | Direction | Source | Effect |
 |-------|-----------|--------|--------|
-| **Ordering — epic** | directed | epic order; stories within one epic are usually sequential | story B `depends_on` the prior story in its epic unless the story explicitly marks itself epic-parallel |
+| **Ordering — epic** | directed | the story has no "Blocked by" line, so its order is unknown | it is chained behind the prior story of its epic |
 | **Ordering — explicit** | directed | a story's `Dependency Maps` / `depends_on` list | B cannot start until A is done |
 | **File scope** | undirected | Owned File/Module Scope intersection | A and B may not share a wave; resolved lower-id-first |
 | **Semantic** | undirected | both touch a shared module from §1 | A and B may not share a wave |
@@ -37,14 +37,12 @@ prerequisites). **Undirected edges** constrain *who else can be in the same wave
 exclusion within a wave) — they do not by themselves force an ordering, so the planner
 breaks the tie deterministically by ascending story id.
 
-### Epics parallel, stories sequential
+### Order inside and across epics
 
-The default BMAD heuristic: **stories within an epic are usually sequential** (they build on
-each other), while **epics often run in parallel** (they target different components). The
-graph builder encodes this by chaining stories inside an epic via ordering edges, and by
-*not* adding cross-epic ordering edges unless an explicit `depends_on` says so. A story may
-opt out of its intra-epic chain by declaring `epic_parallel: true` (or by having no
-preceding sibling).
+The declared dependencies decide: a story with a "Blocked by" line (`none` counts) gets only those
+edges, so independent stories of one epic share a wave when their scopes are disjoint. A story
+**without** the line is chained behind the previous story of its epic. Across epics there are no
+ordering edges unless a "Blocked by" line names one.
 
 ---
 

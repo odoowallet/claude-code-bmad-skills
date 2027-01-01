@@ -43,7 +43,7 @@ Analysis  ──►  Planning  ──►  Solutioning  ──►  Implementation
 | Step | Artifact | Skill | Status |
 |------|----------|-------|--------|
 | Project context | project-context.md | bmad:init | required |
-| Analysis | product-brief.md / research | bmad:product-brief / bmad:research | optional |
+| Analysis | product-brief.md / research | bmad:product-brief / bmad:planning-research | optional |
 | PRD | prd.md | bmad:prd | required |
 | UX | ux-design.md | bmad:ux | required IF UI, else skip |
 | Architecture | architecture.md | bmad:architecture | required |
@@ -111,14 +111,14 @@ what the user has, then hand over to the normal flow (`bmad:help` routes each st
 
 | The user has | Start with | Produces |
 |--------------|------------|----------|
-| Only an idea | `bmad:init` → optional `bmad:brainstorm`, `bmad:research`, `bmad:product-brief` or `bmad:prfaq` | a clear product framing: problem, users, goals |
+| Only an idea | `bmad:init` → optional `bmad:brainstorm`, `bmad:planning-research`, `bmad:product-brief` or `bmad:prfaq` | a clear product framing: problem, users, goals |
 | Messy material (notes, transcripts, emails, chat) | `bmad:spec` | `SPEC.md`: Problem, Capabilities, Constraints, Non-Goals, Success Metrics |
 | An existing PRD / BRD | `bmad:prd` (Update / Validate) | a normalised PRD with FR / NFR ids; gaps become CQs |
 | A BA's documents (BRD, use cases, user stories, process descriptions) | `bmad:spec` or `bmad:prd` from them, then `bmad:bpm` | a PRD citing the BA's documents, plus process maps for the BA to confirm |
 | Spec-kit / SDD specs, plans, tasks | `bmad:adopt-sdd` | the existing specs brought into one plan, read-only |
 | Running code | `bmad:document-project` → `bmad:setup-map` → `bmad:bpm` → `bmad:ux` Adopt (UI) | the system, its setup order, the flows named, processes and UI as built |
 | Running code that is hard to change, or many stories colliding on the same files | `bmad:document-project` → `bmad:refactor` (Scan → Target; Prep before one epic) | a refactor plan and stories that change no behavior, in parallel-safe waves |
-| Screens already coded, and a new or changed design (Figma, artifact, images) | `/bmad:ux <link>` (Update: redraws the board) → `/dev-runner:ui --changed` (dev tab); new behaviour, or the PR is merged → `/bmad:correct-course` → `/bmad:handoff` → `/dev-runner:run` | the built screens match the board |
+| Screens already coded, and a new or changed design (Figma, artifact, images) | `/bmad:ux <link>` (Update: redraws the board) → `/dev-runner:ui --changed` (dev tab); new behaviour, or the PR is merged → `/bmad:correct-course` → `/bmad:dev-handoff` → `/dev-runner:run` | the built screens match the board |
 | Running code, and the wish to watch the main flows run | `bmad:document-project` → `bmad:setup-map` → `bmad:journeys` From code → `/dev-runner:tour` (dev tab) | the setup journey and the main flows, filmed step by step with a video |
 
 Then the flow is:
@@ -127,7 +127,7 @@ Then the flow is:
 3. `bmad:architecture`, plus `bmad:devops`, `bmad:threat-model` and `bmad:cybersec` on Enterprise;
 4. `bmad:epics-and-stories`;
 5. `bmad:readiness-check`;
-6. `bmad:sprint-planning` → `bmad:parallel-plan` → `bmad:handoff`;
+6. `bmad:sprint-planning` → `bmad:parallel-plan` → `bmad:dev-handoff`;
 7. after the dev tool codes: `bmad:report` → `bmad:retrospective` → `bmad:consolidate`, and
    `bmad:refactor` when the structure itself slows the work.
 

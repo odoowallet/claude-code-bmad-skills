@@ -45,7 +45,7 @@ with `--changed`. **The run's PR is already merged** → do not fix on its old b
    page shell), then per screen. Ask ONE question: which to fix (default: all). "sửa hết" / "fix all",
    or a user who already asked to apply the design = all, no question.
 5. **Fix.** Fixes need a dev run (an integration branch). Without one, stop here: the list goes into
-   stories through `/bmad:correct-course`, then `/bmad:handoff` and `/dev-runner:run`.
+   stories through `/bmad:correct-course`, then `/bmad:dev-handoff` and `/dev-runner:run`.
    - Shared causes first, as ONE fix, merged before the others start; it often clears half the list:
      `R fix ui-shared --screens S-05,S-07 --bug "<what differs, one line>"`. List every screen it touches,
      12 at most.

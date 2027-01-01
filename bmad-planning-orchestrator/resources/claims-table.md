@@ -68,7 +68,7 @@ against the pinned commit. It only reads git history; it flags and never gates.
 
 | Skill | Use |
 |-------|-----|
-| `bmad:research` | Every key finding the plan depends on gets a C-ID (`cited` with its source). |
+| `bmad:planning-research` | Every key finding the plan depends on gets a C-ID (`cited` with its source). |
 | `bmad:document-project` | Surprising facts about the existing code are `checked` with a commit. |
 | `bmad:architecture` / `bmad:tech-spec` | Facts the design rests on (limits, behavior of external systems). |
 | `bmad:elicit` (Evidence Demand) | Unverified claims found in a section become `assumed` C-IDs. |

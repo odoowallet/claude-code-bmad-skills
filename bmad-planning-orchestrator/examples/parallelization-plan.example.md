@@ -288,7 +288,7 @@ and the merge sequence above. The story files in `bmad-output/stories/` are the
 authoritative context objects. Their **Acceptance Criteria, Dev Notes, and Testing
 sections are LOCKED** — the dev tool implements against them but must not edit them.
 
-The `handoff-manifest.json` produced by `bmad:handoff` carries all of this in
+The `handoff-manifest.json` produced by `bmad:dev-handoff` carries all of this in
 machine-readable form (wave, ownedScope, dependencies, AC summary, lockedSectionsNote)
 for any downstream runner that prefers structured input over Markdown.
 

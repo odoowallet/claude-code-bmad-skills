@@ -1,11 +1,11 @@
 ---
-name: research
+name: planning-research
 description: |
   Conducts market, competitive, domain, and technical research using live web sources,
   producing a cited research-report.md to inform BMAD planning decisions.
 
   Use when the user says:
-  - "research [topic/market/technology]"
+  - "bmad research" (the old name) or "research [topic/market/technology]"
   - "competitive analysis" or "who are the competitors"
   - "market size" or "market landscape"
   - "technical research" or "evaluate [technology/framework]"
@@ -49,7 +49,7 @@ scope constraints.
 Use the source-type strategy guide to pick sources by research type:
 
 ```
-${CLAUDE_PLUGIN_ROOT}/skills/research/scripts/research-sources.sh
+${CLAUDE_PLUGIN_ROOT}/skills/planning-research/scripts/research-sources.sh
 ```
 
 Run it (Bash) to print the guide, then sketch a query plan:
@@ -115,7 +115,7 @@ If mode is Validate:
 Use the template:
 
 ```
-${CLAUDE_PLUGIN_ROOT}/skills/research/templates/research-report.template.md
+${CLAUDE_PLUGIN_ROOT}/skills/planning-research/templates/research-report.template.md
 ```
 
 Fill all sections. Sections irrelevant to the research type may be omitted (mark as

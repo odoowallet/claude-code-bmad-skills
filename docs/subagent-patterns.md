@@ -196,7 +196,7 @@ Every story compiled by `bmad:epics-and-stories` declares an explicit `Owned Fil
 
 `bmad:parallel-plan` builds a dependency DAG from three conflict classes:
 
-- **Ordering edges** — epic order and per-story Blocked-by dependencies
+- **Ordering edges** — per-story Blocked-by dependencies (epic order only when a story has none written)
 - **File-scope edges** — stories whose Owned File/Module Scopes intersect cannot share a wave
 - **Semantic edges** — stories that both touch a shared cross-cutting module (auth, config, DB schema, shared types) cannot share a wave
 
@@ -285,13 +285,13 @@ The 20 plugin skills that fan out or coordinate planning work:
 
 **Orchestration spine:** `bmad:help`, `bmad:init`
 
-**Analysis:** `bmad:brainstorm`, `bmad:research`, `bmad:product-brief`, `bmad:prfaq`, `bmad:spec`
+**Analysis:** `bmad:brainstorm`, `bmad:planning-research`, `bmad:product-brief`, `bmad:prfaq`, `bmad:spec`
 
 **Planning:** `bmad:prd`, `bmad:tech-spec`
 
 **Solutioning:** `bmad:ux`, `bmad:architecture`, `bmad:epics-and-stories`, `bmad:readiness-check`
 
-**Orchestration and handoff:** `bmad:sprint-planning`, `bmad:parallel-plan`, `bmad:handoff`
+**Orchestration and handoff:** `bmad:sprint-planning`, `bmad:parallel-plan`, `bmad:dev-handoff`
 
 **Cross-phase and meta:** `bmad:correct-course`, `bmad:investigate`, `bmad:document-project`, `bmad:builder`
 

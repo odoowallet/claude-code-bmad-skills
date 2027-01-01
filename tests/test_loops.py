@@ -109,7 +109,7 @@ class Router(Project):
         self.story("1.2", status="ready-for-dev")
         self.log(("CQ-001", "Open", "- **Parked:** 2026-01-02 — audit failed twice; needs: API owner\n"))
         skill, out = self.next()
-        self.assertEqual(skill, "bmad:handoff")
+        self.assertEqual(skill, "bmad:dev-handoff")
         self.assertIn("parked CQ", out)
 
     def test_enterprise_devops_is_a_note_once_stories_are_ready(self):
@@ -117,7 +117,7 @@ class Router(Project):
         self.assertEqual(self.next()[0], "bmad:devops")
         self.story("1.1", status="ready-for-dev")
         skill, out = self.next()
-        self.assertEqual(skill, "bmad:handoff")
+        self.assertEqual(skill, "bmad:dev-handoff")
         self.assertIn("bmad:devops", out)
 
 
@@ -131,12 +131,12 @@ class Router(Project):
         self.story("2.1", "- [ ] CQ-001 — t (Open)")
         self.ready("1.1")
         self.ready("1.2", "1.1 — reads v2.1 of its schema")
-        self.assertEqual(self.next()[0], "bmad:handoff")
+        self.assertEqual(self.next()[0], "bmad:dev-handoff")
         self.ready("1.3")
         self.assertEqual(self.next()[0], "bmad:parallel-plan")
         put(self.root, self.out + "/waves.json", "{}")
         skill, out = self.next()
-        self.assertEqual(skill, "bmad:handoff")
+        self.assertEqual(skill, "bmad:dev-handoff")
         self.assertIn("open CQ: 2.1", out)
         self.handed("1.1", "1.2", "1.3")                        # the dev side has work: go on planning
         self.assertEqual(self.next()[0], "bmad:cq")
@@ -144,7 +144,7 @@ class Router(Project):
         self.assertIn("1 more are marked ready-for-dev", self.next()[1])
         for sid in ("1.1", "1.2", "1.3"):
             self.story(sid, status="done")
-        self.assertEqual(self.next()[0], "bmad:handoff")        # it ran dry: hand over the next batch
+        self.assertEqual(self.next()[0], "bmad:dev-handoff")        # it ran dry: hand over the next batch
 
     def test_never_hands_off_held_or_built_stories(self):
         self.story("2.1")
@@ -152,7 +152,7 @@ class Router(Project):
         self.ready("1.2", "1.1 — behind a held one")
         self.ready("1.3", extra="- [x] do it (AC: #1)\n")
         skill, out = self.next()
-        self.assertNotIn(skill, ("bmad:handoff", "bmad:parallel-plan"))
+        self.assertNotIn(skill, ("bmad:dev-handoff", "bmad:parallel-plan"))
         self.assertIn("1.1,1.2", out)
         self.assertIn("probably built already", out)
 
@@ -267,6 +267,74 @@ class PartialHandoff(Project):
         self.assertEqual(st["1.2.b"][0], "queued")
         man["stories"].append({"id": "2.1.x", "title": "x", "dependencies": [], "ownedScope": ["c"], "wave": 1})
         self.assertEqual(init()["1.1.a"][0], "queued")
+
+
+class Board(Project):
+    def board(self, *a):
+        r = self.run_(sys.executable, os.path.join(BMAD, "scripts", "board.py"), *a)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout
+
+    def test_every_story_is_in_one_column(self):
+        put(self.root, self.out + "/epics.md", "## Epic 1: A\n| ID | Slug | Status |\n|---|---|---|\n"
+            + "".join("| 1.%d | s | backlog |\n" % i for i in range(1, 10)) + "## Notes\n| 9.9 | version | x |\n")
+        self.story("1.1", status="ready-for-dev")                            # merged in git, status late
+        self.story("1.2", status="ready-for-dev")                            # running
+        self.story("1.3", status="ready-for-dev")                            # parked
+        self.story("1.4", status="ready-for-dev")                            # handed off
+        self.story("1.5", status="ready-for-dev")                            # ready
+        self.story("1.6", "- [ ] CQ-001 (Open)")                             # undecided
+        self.story("1.7", "- **Blocked by:** 1.6 — x", "ready-for-dev")      # waiting
+        self.story("1.8", "- [ ] CQ-002 (Open)")                             # decided, box stale: a draft
+        self.log(("CQ-001", "Open", ""), ("CQ-002", "Confirmed", ""))
+        self.handed("1.1", "1.2", "1.3", "1.4")
+        put(self.root, self.out + "/.local/dev-run/state.json", json.dumps({"stories": {
+            "1.2.x": {"status": "running"}, "1.3.x": {"status": "parked", "note": "needs a key"},
+            "1.4.x": {"status": "queued"}}}))
+        put(self.root, self.out + "/waves.json", json.dumps({"waves": [{"wave": 1, "stories": [{"id": "1.1"}, {"id": "1.2"}]}]}))
+        for c in (["git", "init", "-q", "-b", "main"], ["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit",
+                  "-q", "--allow-empty", "-m", "merge story 1.1 (wave 1)"]):
+            self.run_(*c)
+        out = self.board()
+        self.assertIn("| **all** | 9 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |", out)
+        for s in ("**running** (1): 1.2", "**stuck** (1): 1.3 (needs a key)", "**queued** (1): 1.4", "**ready** (1): 1.5",
+                  "**waiting** (1): 1.7 (after 1.6)", "**undecided** (1): 1.6 (CQ-001)", "**unfinished** (1): 1.8",
+                  "**unwritten** (1): 1.9", "counted as done): 1.1", "| 1 | 2 | 1 | 1 |", "| no wave yet | 7 |"):
+            self.assertIn(s, out)
+        self.assertNotIn("9.9", out)
+        self.assertIn("| **all** | 2 | 1 | 1 |", self.board(self.out, "--stories", "1.5,1.6"))
+        self.assertIn("No stories", self.board("--epics", "7"))
+
+
+class Waves(Project):
+    def test_batch_to_waves(self):
+        def s(sid, dep, scope, status="ready-for-dev"):
+            put(self.root, "%s/stories/%s.x.story.md" % (self.out, sid), "# S\n**Status:** %s\n\n## Dependency Maps\n\n%s\n"
+                "## Owned File/Module Scope\n\n- `%s`\n" % (status, dep, scope))
+        s("1.1", "- **Blocked by:** none", "a", "done")
+        s("1.2", "- **Blocked by:** none", "b")
+        s("1.3", "- **Blocked by:** 1.2 — reads 1.4 of the API", "c")
+        s("1.4", "- **Blocked by:** none", "d")
+        s("1.5", "", "e")
+        s("2.1", "- **Blocked by:** none", "f")
+        s("3.1", "- **Blocked by:** none", "g")
+        put(self.root, self.out + "/batches.md", "| Batch | Name | Stories |\n|---|---|---|\n| 2 | Day | epic 1 |\n| 3 | Night | 2.1 |\n")
+        put(self.root, self.out + "/sprint-status.yaml", 'stories:\n  - id: "1.1.x"\n    status: done\n')
+        board, d = os.path.join(BMAD, "scripts", "board.py"), os.path.join(BMAD, "skills", "parallel-plan", "scripts")
+        ids = self.run_(sys.executable, board, self.out, "--batch", "2", "--ids", "ready,queued").stdout.strip()
+        self.assertEqual(ids, "1.2,1.3,1.4,1.5")
+        self.assertIn("| 3 Night | 1 |", self.run_(sys.executable, board, self.out, "--batch", "2-3").stdout)
+        self.assertEqual(self.run_(sys.executable, board, self.out, "--batch", "9").returncode, 2)
+
+        def waves(*a):
+            g = self.run_(sys.executable, d + "/build-dependency-graph.py", "--status", self.out + "/sprint-status.yaml",
+                          "--stories", self.out + "/stories", "--out", "g.json", *a)
+            self.assertEqual(g.returncode, 0, g.stderr)
+            w = self.run_(sys.executable, d + "/plan-parallel-waves.py", "--graph", "g.json", "--out", "w.json")
+            self.assertEqual(w.returncode, 0, w.stderr)
+            return [[x["id"] for x in v["stories"]] for v in json.loads(get(self.root + "/w.json"))["waves"]]
+        self.assertEqual(waves("--only", ids), [["1.2", "1.4"], ["1.3", "1.5"]])
+        self.assertNotIn("1.1", sum(waves(), []))
 
 
 class Audits(Project):

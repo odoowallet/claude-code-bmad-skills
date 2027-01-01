@@ -22,7 +22,7 @@ This file maps every skill in the BMAD Planning & Orchestrator plugin to its ups
 | `bmad:spec` | Sofia `bmad-agent-po` (v7; was `bmad-spec`) | Pre-planning kernel | Five-field distiller (Problem, Capabilities, Constraints, Non-Goals, Success Metrics); accepts any messy input; feeds PRD or tech-spec |
 | `bmad:prfaq` | Mary `bmad-agent-analyst`, `prfaq` template (v7; was `bmad-prfaq`) | Pre-planning / Analysis | Amazon Working-Backwards press release + internal and external FAQs; stress-tests concept before PRD |
 | `bmad:product-brief` | Mary `bmad-agent-analyst`, `brief` template (v7; was `bmad-product-brief`) | Phase 1: Analysis | Guided discovery conversation; produces `product-brief.md`; persona Mary (Business Analyst) |
-| `bmad:research` | `bmad-deep-recon` (v6.11+; was the market / domain / technical research trio) | Phase 1: Analysis | Live web research (market, competitive, technical, domain); cited `research-report.md` |
+| `bmad:planning-research` | `bmad-deep-recon` (v6.11+; was the market / domain / technical research trio) | Phase 1: Analysis | Live web research (market, competitive, technical, domain); cited `research-report.md` |
 | `bmad:brainstorm` | `bmad-brainstorming` | Phase 1: Analysis | Structured ideation (SCAMPER, SWOT, 5 Whys, Six Thinking Hats, etc.); `brainstorming-report.md` |
 | `bmad:document-project` | `bmad-project-context` (v6.11+; was `bmad-document-project`) | Phase 1: Analysis (brownfield) | READ-ONLY codebase scan; produces `project-documentation.md` as brownfield planning ground truth, including existing spec / plan / task conventions (brownfield zone rules are an extension of this plugin) |
 | `bmad:prd` | John `bmad-agent-pm`, `prd` / `prd-epic` templates (v7; was `bmad-prd`) | Phase 2: Planning | PRD facilitator (John the PM); FR-###, NFR-###, MoSCoW, RICE, epics outline; `prd.md` |
@@ -36,7 +36,7 @@ This file maps every skill in the BMAD Planning & Orchestrator plugin to its ups
 | `bmad:epics-and-stories` | Sofia `bmad-agent-po`, slice + ticket (v7; was `bmad-create-epics-and-stories`) | Phase 4: Implementation handoff | Shards PRD + architecture into `epics.md` + per-story context objects; compiled self-contained ~8K-token story files; the last planning artifact |
 | `bmad:sprint-planning` | Sofia `bmad-agent-po`, board (v7; was `bmad-sprint-planning`; v7's ticket tree replaces `sprint-status.yaml`, the plugin keeps it) | Phase 4: Orchestration handoff | Sequences stories by dependency; assigns parallel waves; emits `sprint-status.yaml`; no velocity, no points |
 | `bmad:parallel-plan` | *(extension: no upstream skill; waves and Owned Scope are this plugin's)* | Phase 4: Orchestration handoff | Builds dependency DAG; topologically sorts into conflict-free concurrent waves; emits `parallelization-plan.md` with worktree branch names and merge order |
-| `bmad:handoff` | *(extension: no upstream skill; nearest is v7's `implementation_handoff` in `bmad-build`)* | Phase 4: Implementation handoff | Emits `handoff-manifest.json` for dev-tool-agnostic consumption; the final plugin artifact |
+| `bmad:dev-handoff` | *(extension: no upstream skill; nearest is v7's `implementation_handoff` in `bmad-build`)* | Phase 4: Implementation handoff | Emits `handoff-manifest.json` for dev-tool-agnostic consumption; the final plugin artifact |
 | `bmad:correct-course` | Sofia `bmad-agent-po`, replan (v7; was `bmad-correct-course`) | Cross-phase correction | Mid-stream scope / architecture change handler; minimum-blast-radius re-shard; routes to epics-and-stories, sprint-planning, or parallel-plan as needed |
 | `bmad:investigate` | *(extension since v6.10: upstream retired `bmad-investigate`)* | Cross-phase triage | Forensic bug triage; graded evidence (A/B/C); hypothesis ranking; produces investigation case file + optional fix story |
 | `bmad:cq` | *(extension — no direct upstream skill)* | Cross-phase decision desk | Clarification questions with **Provisional** decisions for teams with no Lead/BA; extends upstream's decision log + `bmad-correct-course` (Raise / Decide / Review / Reverse / Status) |
@@ -62,7 +62,7 @@ This file maps every skill in the BMAD Planning & Orchestrator plugin to its ups
 
 ```
 Phase 1: Analysis (optional)
-  bmad:product-brief, bmad:research, bmad:brainstorm,
+  bmad:product-brief, bmad:planning-research, bmad:brainstorm,
   bmad:document-project, bmad:setup-map, bmad:bpm, bmad:adopt-sdd (brownfield), bmad:prfaq, bmad:spec
 
 Phase 2: Planning (required)
@@ -77,7 +77,7 @@ Phase 3: Solutioning (track-dependent)
 Phase 4: Implementation handoff (required)
   bmad:epics-and-stories → bmad:sprint-planning
                          → bmad:parallel-plan (optional)
-                         → bmad:handoff
+                         → bmad:dev-handoff
 
 Cross-phase (any point):
   bmad:init, bmad:help, bmad:next, bmad:correct-course,

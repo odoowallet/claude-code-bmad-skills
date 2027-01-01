@@ -2,18 +2,13 @@
 name: parallel-plan
 description: |
   Turns a sequential, ready-for-dev story backlog into conflict-free CONCURRENT WAVES.
-  Builds a dependency DAG from epic order, per-story dependency maps, and Owned File/Module
-  Scope overlaps, then topologically sorts it into parallel waves of mutually disjoint,
-  dependency-satisfied stories (capped by maxParallel), and emits a parallelization-plan.md
-  with per-story git-worktree branch names and an ordered merge sequence.
-  Use when the user says "plan parallel work", "which stories can run in parallel",
-  "parallelize the backlog", "build the wave plan", "parallelization plan",
-  "conflict-free workstreams", "what can we run concurrently", "split into worktrees",
-  "dependency graph for the stories", "merge order", or "how do I fan this backlog out
-  to multiple dev agents". Run AFTER stories are ready-for-dev (scrum-master) and an
-  architecture exists. This skill PLANS parallelism only — it does NOT run agents, spawn
-  worktrees, write code, run tests, or perform git operations.
-allowed-tools: Read, Write, Edit, Bash, Glob, Grep, TodoWrite
+  Sorts stories by their dependencies and Owned File/Module Scope into waves capped by maxParallel
+  (parallelization-plan.md with branch names and merge order).
+  ONE GO: counts what is missing, decides it, finishes the stories, plans the waves and hands off.
+  Use when the user says "plan parallel", "parallelize the backlog", "build the wave plan",
+  "what can run in parallel", "merge order", "lên plan parallel", "chia wave", "chốt đợt 2",
+  "chốt đợt 2-12", "làm một mạch ra plan". PLANS only: never writes code, runs tests or git.
+allowed-tools: Read, Write, Edit, Bash, Glob, Grep, TodoWrite, Skill, Agent, AskUserQuestion
 effort: medium
 ---
 
@@ -27,11 +22,38 @@ skill produces a *plan*. Your external dev tools execute it.
 
 ## Scope (read first)
 
-- This skill **plans** concurrency. It NEVER spawns worktrees, runs dev agents, writes
+- This skill **plans** concurrency. It NEVER creates worktrees, runs dev agents, writes
   application code, runs tests, lints, or runs `git`.
 - Inputs are planning artifacts. The only output is `parallelization-plan.md` (plus an
   optional `dependency-graph.json` / `waves.json` for traceability).
 - Branch names and merge order are *recommendations* the dev tool/human carries out.
+
+## One go (Create and Update)
+
+Asking for the plan is the yes to everything it needs. In ONE turn, ask nothing and end with a
+handoff the user starts with `/dev-runner:run`. Follow `${CLAUDE_PLUGIN_ROOT}/resources/decision-flow.md` §8.
+`BOARD` = `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/board.py" <output>`.
+
+1. **Scope.** The batch ("đợt"), epics or stories the user named. A batch is a row of `<output>/batches.md`:
+   `| 2 | name | 2.1, 2.4, epic 5 |`. Missing → write the rows from the user's table and the plan. Its list
+   is then fixed: new work goes to a later batch. Nothing named → the first batch with work left; no batches
+   → everything not done, and above ~40 stories cut that into batches by epic first. Say the scope in one line.
+2. **Count.** Run `BOARD` with `--batch N` / `--epics` / `--stories`; show its table once. `done` is done:
+   never re-plan, re-check or reopen it. `check` stories stay out and are listed.
+3. **Close the gaps, one pass each:** `undecided` → `bmad:cq` Decide all (`cq.preflight: ask` → one table, one
+   answer); `unfinished` and `unwritten` → `bmad:epics-and-stories`, independent ones through parallel
+   `story-author` agents. A story that still fails its checks is **left out** with its reason and stays `backlog`.
+   Never hold the others back for it.
+4. **Plan** the ids printed by `BOARD … --ids ready,queued,running,stuck`: pass them as `--only` to
+   `build-dependency-graph.py`, then the four steps below. Hotspots: keep the current edges, name the cost.
+5. **Hand off** with `bmad:dev-handoff`, no model card, only these ids. Integration branch of a batch:
+   `integration/batch-N`. While the manifest still has unmerged stories, keep those and their branch.
+6. **Several batches ("2-12")** go in order. Hand off the first one and say that coding can start; then do
+   steps 2-3 for the next ones. One batch = one run = one PR, so the next is handed off when that run is
+   merged: "plan parallel" again, and it only needs steps 4-5.
+7. **End** with `BOARD` for the scope: handed off, left out and why, decisions made (one line each),
+   then the one thing to type: `/dev-runner:run` in a new session. Nothing to hand off at all → name the exact
+   missing facts and who has them. Never end with "shall I continue?".
 
 ## Inputs
 
@@ -46,7 +68,7 @@ Only stories at status `ready-for-dev` (or later) are eligible for a wave.
 
 ## The four steps
 
-**Step 0 — CQ preflight (automatic).** Before anything else, read `cq.preflight` in
+**Step 0 — CQ preflight (automatic; One go did it).** Before anything else, read `cq.preflight` in
 `config.yaml` (missing = `auto`) and run `bmad:cq` **Auto-decide**: every Open CQ is decided
 Provisionally on the best option (`ask` → decide each with the user; `off` → skip). CQs a
 floor keeps Open (contradicts an accepted D-ID / user statement, or needs facts only the
@@ -64,8 +86,8 @@ user has) are asked now. Show the result table, then continue — stories unbloc
 
 3. **Build the dependency DAG, then topologically sort into waves.** Edges come from three
    conflict classes (see REFERENCE.md):
-   - **Ordering edges** — epic order (stories within an epic are usually sequential) and
-     each story's explicit Dependency Maps (`depends_on`).
+   - **Ordering edges** — each story's "Blocked by" line. Only a story without that line is
+     chained behind the previous one of its epic.
    - **File-scope edges** — any two stories whose Owned File/Module Scopes intersect must
      not share a wave (an undirected conflict, resolved by lower story id first).
    - **Semantic edges** — both touch a shared/cross-cutting module from step 1.
@@ -82,7 +104,7 @@ user has) are asked now. Show the result table, then continue — stories unbloc
    collision edges. The change goes through `bmad:correct-course`, since stories change.
    When one small story cannot decouple the hotspot (a god file, an import cycle), point
    to `bmad:refactor` Prep.
-   The user decides; until then, plan with the current edges and say what it costs.
+   Plan with the current edges meanwhile and say what it costs.
 
 4. **Emit `parallelization-plan.md`.** For each wave, list the ready-for-dev stories; give
    each an isolated `git-worktree` branch name and its disjoint file scope. Then give the
@@ -111,6 +133,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/paralle
   --stories  "<output>/stories" \
   --architecture "<output>/architecture.md" \
   --epics    2 \
+  --only     2.1,2.2,2.4 \
   --out      "<output>/dependency-graph.json"
 
 # 2) Topologically sort into capped waves

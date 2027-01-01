@@ -34,7 +34,7 @@ This project changed shape in two ways:
 | Old | New |
 |-----|-----|
 | `/workflow-init`, `/workflow-status` | `bmad:init`, `bmad:help` |
-| `/product-brief`, `/brainstorm`, `/research` | `bmad:product-brief`, `bmad:brainstorm`, `bmad:research` |
+| `/product-brief`, `/brainstorm`, `/research` | `bmad:product-brief`, `bmad:brainstorm`, `bmad:planning-research` |
 | `/prd`, `/tech-spec` | `bmad:prd` *(Create/Update/Validate)*, `bmad:tech-spec` |
 | `/architecture`, `/solutioning-gate-check` | `bmad:architecture`, `bmad:readiness-check` |
 | `/create-ux-design` | `bmad:ux` (UX board + `EXPERIENCE.md`, Full adds `DESIGN.md`) |
@@ -48,7 +48,7 @@ This project changed shape in two ways:
 
 - `bmad:spec` (five-field `SPEC.md` kernel), `bmad:prfaq` (Working Backwards),
   `bmad:investigate` (forensic triage), `bmad:document-project` (brownfield scan).
-- `bmad:parallel-plan` + `bmad:handoff` — dependency-ordered parallel **waves**
+- `bmad:parallel-plan` + `bmad:dev-handoff` — dependency-ordered parallel **waves**
   and a tool-agnostic `handoff-manifest.json` for external dev runners.
 - A persistent `decision-log.md` and a `project-context.md` "constitution."
 

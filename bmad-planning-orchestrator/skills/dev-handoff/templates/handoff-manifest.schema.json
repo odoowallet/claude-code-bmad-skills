@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/bmad-code-org/BMAD-METHOD/schemas/handoff-manifest/1.0/schema.json",
   "title": "BMAD Handoff Manifest",
-  "description": "Dev-tool-agnostic manifest emitted by the bmad:handoff skill. Lists all ready-for-dev stories with the metadata a downstream dev tool or orchestrator needs to schedule and execute them. schemaVersion is a stable versioned interface — consumers must check it before processing.",
+  "description": "Dev-tool-agnostic manifest emitted by the bmad:dev-handoff skill. Lists all ready-for-dev stories with the metadata a downstream dev tool or orchestrator needs to schedule and execute them. schemaVersion is a stable versioned interface — consumers must check it before processing.",
   "type": "object",
   "required": [
     "schemaVersion",
@@ -24,7 +24,7 @@
     "generatedAt": {
       "type": "string",
       "format": "date-time",
-      "description": "ISO-8601 UTC timestamp of when this manifest was written by the bmad:handoff skill."
+      "description": "ISO-8601 UTC timestamp of when this manifest was written by the bmad:dev-handoff skill."
     },
     "projectName": {
       "type": "string",

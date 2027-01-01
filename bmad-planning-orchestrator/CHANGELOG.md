@@ -4,6 +4,31 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method** by the BMAD Code Organization (v6.x up to
 0.48.1; v6.12 with selected v7.2 ideas from 0.49.0); each release notes the upstream line it follows.
 
+## [0.58.0] — 2027-01-01
+
+### Changed: two skills renamed
+- `bmad:handoff` → **`bmad:dev-handoff`**, `bmad:research` → **`bmad:planning-research`**, on every host. GitHub Copilot
+  lists plugin skills by their bare name, so a project's own `handoff` or `research` skill hid ours and the
+  command did not work. "bmad handoff" and "bmad research" in words still reach the new skills.
+- `handoff-manifest.json`, `dev-run-prompt.md` and `research-report.md` keep their names and format.
+- Copilot edition: when a project skill hides a plugin skill, the agent reads the plugin's own `SKILL.md`.
+
+### Changed: "plan parallel" goes all the way
+- `bmad:parallel-plan` in one go: counts what is missing, decides the open CQs, finishes the stories, plans the
+  waves and hands off. Then only `/dev-runner:run` is left. A story that cannot be completed is left out with its reason.
+- **Batches.** `batches.md` fixes which stories belong to batch 2, 3, …; "chốt đợt 2-12" takes them in order, one
+  run and one PR per batch. `board.py --batch 2-4`; `build-dependency-graph.py --only <ids>`.
+
+### Fixed: waves
+- The planner did not read `- **Blocked by:** …` as the story template writes it, and chained all stories of an
+  epic one after another. It now uses the declared dependencies; only a story without that line is chained.
+- Ids with a slug in `sprint-status.yaml` were not matched, so finished stories could be planned again.
+
+### Added: `/bmad:status` shows the board
+- New `scripts/board.py` (read-only): every story in one column (done, running, stuck, handed off, ready, waiting,
+  undecided, unfinished, not written), per epic and per wave, with the open CQs and the next command for each group.
+- A merged story counts as done (dev run state or a `merge story X.Y` commit) even when its status was not updated.
+
 ## [0.57.0] — 2026-12-31
 
 ### Added: `bmad:ux`, which colours to take

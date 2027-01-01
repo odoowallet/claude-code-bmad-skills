@@ -96,7 +96,7 @@ The person sees only a task's name and its running time, so both must make sense
 
 - Run `R init`. It reads `<output>/handoff-manifest.json`, resumes any earlier run, and
   prints the plan. Missing manifest → tell the user to run `bmad:parallel-plan` then
-  `bmad:handoff` in the planning session, and stop.
+  `bmad:dev-handoff` in the planning session, and stop.
 - **One run = one epic, and only that epic.** Other epics or tasks may run at the same time in
   other tabs or checkouts. This run works only on its own stories, its integration branch, its
   worktrees and its own test data. Never touch another run's branch, worktree, database or
@@ -132,14 +132,14 @@ was found).
   **review** models shown from `handoff-manifest.json` (`modelPolicy`), or say if they want to
   change them.
 - On Copilot / Antigravity show the `Models on …` line of the plan instead: those are the models this
-  account can use. Nothing saved or a wrong one → `/bmad:handoff` step 5b sets it.
+  account can use. Nothing saved or a wrong one → `/bmad:dev-handoff` step 5b sets it.
 - **If the user wants to change either model, do NOT switch models directly or override them
-  silently.** Stop before `R approve`, tell the user to re-run `/bmad:handoff` first to update
+  silently.** Stop before `R approve`, tell the user to re-run `/bmad:dev-handoff` first to update
   `modelPolicy` in `handoff-manifest.json` (and `dev-run-prompt.md`), and then run `R init`
   again so the dev run picks up the new models cleanly.
 - **If the user requests a model change mid-run** (e.g. quota exhaustion), never cut off an
   in-flight agent: finish or park every running story first so nothing is in flight, re-run
-  `/bmad:handoff` to update `handoff-manifest.json`, and then continue with `/dev-runner:continue`
+  `/bmad:dev-handoff` to update `handoff-manifest.json`, and then continue with `/dev-runner:continue`
   using the new model policy.
 
 A `?` or a wrong value: ask in the same message and record the answer with
