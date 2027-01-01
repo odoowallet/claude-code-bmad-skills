@@ -1,22 +1,37 @@
 ---
 name: status
 description: |
-  Shows what is running right now in this project: every Claude tab (session) active
-  recently, and per tab its subagents with their task, type, model, background or not,
-  start time, last action, and whether each is running, finished or went quiet; the
-  dev-runner run in % (stories merged / total, per wave, time left at the current pace) and
-  the night run in % (queue items finished / total, share of the night used), each with the
-  stories / items that look stuck. The tab itself is the orchestrator, and in the VS Code extension its
-  background agents are nearly invisible, so this is how to see them, from any tab. Use when
-  the user says "/bmad:status", "what is running", "is anything running", "which agents",
-  "who is orchestrating", "is it stuck", "đang chạy gì", "có gì đang chạy không",
-  "agent nào đang chạy", "ai điều phối", "có bị treo không", "tiến trình", "tiến độ",
-  "bao nhiêu %", "chạy tới đâu rồi", "progress", "how far along". Read-only.
+  Two views of the work. BOARD: every story in one column (done, running, stuck, handed off, ready,
+  waiting, undecided, unfinished, not written), per epic and per wave, with the open questions and
+  what to do next. RUNNING: every active Claude tab and its subagents (task, state, last action),
+  the dev-runner run and the night run in %, and what looks stuck. Use when the user says
+  "/bmad:status", "board", "which waves have not run", "which stories are ready", "what is not
+  decided yet", "thống kê", "thống kê wave", "cái nào chưa chạy", "cái nào sẵn sàng", "cái nào chưa
+  chốt", "còn bao nhiêu story", "what is running", "which agents", "is it stuck", "đang chạy gì",
+  "agent nào đang chạy", "ai điều phối", "có bị treo không", "tiến độ", "bao nhiêu %",
+  "chạy tới đâu rồi", "progress", "how far along". Read-only.
 allowed-tools: Bash, Read
 effort: medium
 ---
 
-# BMAD Status — what is running right now
+# BMAD Status — the board, and what is running right now
+
+Questions about **stories or waves** (ready, not run, not decided, how many left) → Board.
+Questions about **agents or tabs** (running, stuck) → Running. Plain `/bmad:status` → Board first,
+then the running part in at most 3 lines.
+
+## Board
+
+1. Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/board.py"`.
+   Add `--epics 2,3` or `--stories 2.1,2.4` when the user names a part. When their batches
+   ("đợt 2") are in `<output>/batches.md`, pass `--batch 2` (or `2-12`); no such file → show the whole
+   board and say that `bmad:parallel-plan` writes the batches down.
+2. Show its tables in `languages.communication` with the column names translated, then the story ids
+   per column, the questions to decide, and **Next**. Copy the numbers; never count by hand or from memory.
+3. Stop there: one answer, no question back and no planning. The user picks from **Next**.
+   A merged story counts as done even when its status file is late. Do not reopen it.
+
+## Running
 
 **Who orchestrates:** nothing runs in the background on its own. The Claude tab you talk to
 is the orchestrator. It spawns subagents (`story-author`, `epic-scoper`, `readiness-auditor`,
@@ -24,7 +39,7 @@ dev-runner's `developer`, `reviewer` and others) and collects their results. A s
 in the background keeps working after the tab's turn ends. The tab then looks done when it
 is not.
 
-## Do
+### Do
 
 1. Run
    `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/activity.py"`.

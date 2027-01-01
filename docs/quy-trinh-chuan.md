@@ -32,7 +32,7 @@ Cùng một bộ plugin chạy trên bốn nơi. Quy trình giống nhau, chỉ 
 | **Cập nhật** | *Marketplaces* → cập nhật **trước**, rồi *Plugins* → cập nhật từng plugin → mở tab mới | `/plugin marketplace update bmad-method-harness` → `/plugin update <plugin>@bmad-method-harness` | `git pull` → `./install.sh` | cập nhật trong *Plugins* (hoặc `git pull` → `./install.sh` nếu cài bằng clone) |
 | **Tên lệnh** | `/bmad:prd`, `/dev-runner:run` | `/bmad:prd`, `/dev-runner:run` | `/bmad-prd`, `/dev-runner-run` | `/bmad:prd`, `/dev-runner:run` |
 | **Quyền khi chạy dev** | nút chế độ dưới ô chat → **Auto** | `claude --permission-mode auto` hoặc Shift+Tab | preset trong ô nhập → **Auto** | Copilot Chat ở chế độ **Agent**; tự duyệt lệnh terminal bằng `chat.tools.terminal.autoApprove` nếu muốn |
-| **Model** | lập kế hoạch và code: sonnet · mọi review: opus | như bên trái | theo tài khoản: `bmad handoff` dò và gợi ý. Mặc định code **Gemini 4 Hydrogen**, review **Gemini 4 Carbon** | theo tài khoản: `bmad handoff` dò và gợi ý. Mặc định code **Claude Sonnet 5.6**, review **Claude Opus 5.6**; tài khoản chỉ có Auto thì mọi agent chạy bằng Auto |
+| **Model** | lập kế hoạch và code: sonnet · mọi review: opus | như bên trái | theo tài khoản: `bmad dev-handoff` dò và gợi ý. Mặc định code **Gemini 4 Hydrogen**, review **Gemini 4 Carbon** | theo tài khoản: `bmad dev-handoff` dò và gợi ý. Mặc định code **Claude Sonnet 5.6**, review **Claude Opus 5.6**; tài khoản chỉ có Auto thì mọi agent chạy bằng Auto |
 | **Khác biệt** | — | — | không có hook PreCompact và cảnh báo context của dev-runner; dev-runner tự tạo worktree cho developer | như Antigravity; custom agent nằm trong `com.github.copilot/agents/` |
 
 Tùy chọn trên mọi nơi: `bmad-cq-gate` (bắt chốt câu hỏi mở trước khi sửa code), `pixi-env` (dự án dùng pixi).
@@ -102,7 +102,7 @@ Không nhớ bước nào thì gõ **`bmad:next`**: nó chỉ đúng một bư�
 | 3b | **Giao diện** (khi có giao diện) | `bmad:ux` hỏi bạn có nguồn gì (code · Figma · ảnh · web · tài liệu nghiệp vụ; mỗi nguồn "theo đúng" hay "chỉ tham khảo") và làm tới đâu (**Sketch** hoặc **Full**: thêm hướng thiết kế + `DESIGN.md`). Tham khảo sản phẩm tương tự trước khi vẽ, rồi ra UX board theo luồng nghiệp vụ (dữ liệu nền trước, luồng chính sau), tự xem ảnh và qua cổng duyệt opus | PO / lead mở `ux/ux-board.html`, đi theo bản đồ nghiệp vụ và từng luồng, chọn Go / Go kèm sửa / No-go. Chưa Go thì chưa chia story |
 | 4 | Chia story | `bmad:epics-and-stories`. Mỗi story có phạm vi file (**Owned Scope**), AC **có số liệu thật** (kiểu Given / When / Then, hoặc EARS nếu `ac_style: ears`), mục **Invariants & Boundaries** (luật `INV-N` story phải giữ + hành vi bên cạnh không được đổi), cách test, dòng Journey, E2E, UI affected, Security. Trước khi đặt `ready-for-dev`, plugin chạy **kiểm tra truy vết** (`trace_check.py`): FR nào chưa có story, mã nào không tồn tại, trích dẫn `[Source: …]` nào trỏ tới file không có | lead duyệt |
 | 5 | Cổng kiểm tra | `bmad:readiness-check` phải **PASS** mới được code. **FAIL** khi: còn FR chưa có story, story nhạy cảm thiếu AC bảo mật, hành trình `critical` còn bước chưa có story hoặc chưa có E2E | — |
-| 6 | Xếp wave + bàn giao | `bmad:sprint-planning` → `bmad:parallel-plan` → `bmad:handoff` (ra `handoff-manifest.json` và `dev-run-prompt.md`) | — |
+| 6 | Xếp wave + bàn giao | `bmad:sprint-planning` → `bmad:parallel-plan` → `bmad:dev-handoff` (ra `handoff-manifest.json` và `dev-run-prompt.md`) | — |
 
 Câu hỏi chưa rõ thì **không đoán**: `bmad:cq` nêu câu hỏi kèm phương án và khuyến nghị, người có quyền chốt (tạm hoặc chính thức).
 
@@ -208,7 +208,7 @@ Không có tiến trình điều phối chạy ngầm. **Chính tab bạn đang 
 4. **Mọi thứ truy vết được.** Yêu cầu `FR-NNN` → story → code; luật `INV-N` → story → review. Kiểm tra truy vết phải sạch trước `ready-for-dev`.
 5. **Duyệt một lần.** Sau "ok", không ai can thiệp giữa các wave. Việc cần quyết được gác lại chứ không dừng cả lượt.
 6. **Push có kiểm soát.** Chỉ push nhánh tích hợp của lượt chạy sau lần OK duy nhất, không force push, không deploy. Merge PR cuối là việc của người, trừ khi nhóm bật `auto_merge`.
-7. **Model cố định:** lập kế hoạch và code dùng sonnet, mọi review dùng opus (Copilot, Antigravity: theo gợi ý của `bmad handoff`). Không đổi model vì story "khó". **Một lượt chạy = một epic**, có database test riêng.
+7. **Model cố định:** lập kế hoạch và code dùng sonnet, mọi review dùng opus (Copilot, Antigravity: theo gợi ý của `bmad dev-handoff`). Không đổi model vì story "khó". **Một lượt chạy = một epic**, có database test riêng.
 8. **Vòng lặp có giới hạn.** Soát lại tối đa `audit.max_rounds` lần, sửa tự động tối đa `fix_attempts` lần; quá thì trả về cho người quyết (mục 5).
 9. **Test theo kế hoạch:** sau mỗi merge chỉ chạy test vùng xung đột; E2E bị ảnh hưởng chạy khi hết epic; full test chạy ở PR cuối.
 10. **Sửa lỗi đúng gốc.** Không sửa test cho xanh, không bỏ qua test.
@@ -221,7 +221,7 @@ Không có tiến trình điều phối chạy ngầm. **Chính tab bạn đang 
 | Tình huống | Làm gì |
 |---|---|
 | Không biết làm gì tiếp | Tab kế hoạch: `bmad:next`. Tab dev: `dev-runner:status` |
-| Thêm task giữa chừng | Tab kế hoạch: *"thêm story cho epic N: …"* → `bmad:parallel-plan` → `bmad:handoff`. Tab dev: `dev-runner:continue`, rồi "ok" cho riêng story mới |
+| Thêm task giữa chừng | Tab kế hoạch: *"thêm story cho epic N: …"* → `bmad:parallel-plan` → `bmad:dev-handoff`. Tab dev: `dev-runner:continue`, rồi "ok" cho riêng story mới |
 | Yêu cầu thay đổi | `bmad:correct-course`, rồi như dòng trên |
 | Muốn xem giao diện trước khi quyết làm | `bmad:ux`, chọn **Sketch** → mở UX board (`ux/ux-board.html`) → Go / No-go. Go thì nâng lên Full |
 | Kiểm tra truy vết báo `uncovered FR-007` | Thêm hoặc mở rộng một story cho FR đó, hoặc đánh dấu FR là WON'T trong PRD (nếu không làm nữa) |
@@ -270,7 +270,7 @@ Không có tiến trình điều phối chạy ngầm. **Chính tab bạn đang 
 | `/bmad:epics-and-stories` | `/bmad-epics-and-stories` | kế hoạch | Chia story (kèm kiểm tra truy vết) |
 | `/bmad:readiness-check` | `/bmad-readiness-check` | kế hoạch | Cổng trước khi code |
 | `/bmad:cq` | `/bmad-cq` | kế hoạch | Có câu hỏi cần chốt |
-| `/bmad:handoff` | `/bmad-handoff` | kế hoạch | Đã xếp wave, sẵn sàng giao dev |
+| `/bmad:dev-handoff` | `/bmad-dev-handoff` | kế hoạch | Đã xếp wave, sẵn sàng giao dev |
 | `/bmad:report` | `/bmad-report` | kế hoạch | Mô tả PR, comment task |
 | `/bmad:status` | `/bmad-status` | bất kỳ | Xem tab và agent đang chạy |
 | `/dev-runner:run` | `/dev-runner-run` | dev | Chạy cả epic |

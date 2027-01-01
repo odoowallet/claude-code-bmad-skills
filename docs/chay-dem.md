@@ -18,7 +18,7 @@ Tối dành 15 phút chuẩn bị, sáng dành 20–30 phút quyết định. Ph
 | Lệnh | `bmad:night` ("chạy qua đêm tới 7 giờ") | `dev-runner:run` (hoặc `dev-runner:continue`), duyệt "ok" rồi để chạy |
 | Làm gì | Viết và soát story, đào sâu yêu cầu, nghiên cứu, mô hình mối đe dọa, retro, soát tài liệu… **chỉ trong `bmad-output/`** | Code từng story, review, merge vào nhánh tích hợp trên máy, test, sửa lỗi |
 | Không bao giờ làm | Code, test, build, cài đặt, git ghi, đặt `ready-for-dev`, chốt câu hỏi thay người | Force push, deploy, merge PR (trừ khi bật `auto_merge`); push lần đầu luôn chờ bạn OK |
-| Cần có trước | `night.enabled: true` và một hàng việc (queue) | Story `ready-for-dev` + `handoff-manifest.json` (đã qua `bmad:handoff`) |
+| Cần có trước | `night.enabled: true` và một hàng việc (queue) | Story `ready-for-dev` + `handoff-manifest.json` (đã qua `bmad:dev-handoff`) |
 | Sáng ra có | `night/morning-report-<ngày>.md`: việc cần trả lời, phương án để chọn, đề xuất để duyệt | Thẻ trạng thái: story đã merge, story bị gác, test, PR, bước tiếp |
 
 **Vì sao không chạy cả hai cùng lúc trong một dự án:** khi đêm lập kế hoạch đang mở, "sàn an toàn" (night floor) chặn code, test và git ghi cho **mọi tab** của dự án đó. Một tin nhắn bạn gõ ở bất kỳ tab nào cũng **đánh thức** và kết thúc đêm. Muốn có cả hai thì làm nối tiếp: đêm nay lập kế hoạch, sáng quyết định, tối mai chạy dev.
@@ -92,13 +92,13 @@ Chọn nhanh:
    - **DECIDED BY AI OVERNIGHT**: các chốt tạm (không cần xác nhận lại; muốn đổi thì Reverse), kèm đường dẫn báo cáo quyết định, các sự thật cần bạn kiểm tra và các quyết định chưa qua audit;
    - **PARKED / TRIPWIRED**: việc bị gác và vì sao.
 2. Trả lời từng mục. Sau đó Claude đưa phương án đã chọn vào tài liệu thật, chuyển đề xuất thành quyết định, chạy kiểm tra truy vết và **chỉ lúc đó** mới cho story lên `ready-for-dev`.
-3. Đã đủ story: `bmad:readiness-check` → `bmad:sprint-planning` → `bmad:parallel-plan` → `bmad:handoff`. Tối nay có thể chạy dev.
+3. Đã đủ story: `bmad:readiness-check` → `bmad:sprint-planning` → `bmad:parallel-plan` → `bmad:dev-handoff`. Tối nay có thể chạy dev.
 
 ## 4. Đêm chạy dev (`dev-runner`)
 
 ### Buổi tối, khoảng 15 phút
 
-1. Tab lập kế hoạch đã có `handoff-manifest.json` (`bmad:handoff`).
+1. Tab lập kế hoạch đã có `handoff-manifest.json` (`bmad:dev-handoff`).
 2. Cấu hình đêm khuyến nghị trong `bmad-output/config.yaml`:
 
    ```yaml

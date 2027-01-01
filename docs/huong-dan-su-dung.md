@@ -147,7 +147,7 @@ Mọi dự án đi cùng một quy trình; chỉ **điểm vào** là khác nhau
 
 | Bạn đang có | Bắt đầu bằng | Kết quả |
 |---|---|---|
-| Chỉ có ý tưởng | `bmad:init` → (tùy chọn) `bmad:brainstorm`, `bmad:research`, `bmad:product-brief`, `bmad:prfaq` | Mô tả sản phẩm: vấn đề, người dùng, mục tiêu |
+| Chỉ có ý tưởng | `bmad:init` → (tùy chọn) `bmad:brainstorm`, `bmad:planning-research`, `bmad:product-brief`, `bmad:prfaq` | Mô tả sản phẩm: vấn đề, người dùng, mục tiêu |
 | Tài liệu lộn xộn (ghi chú, biên bản, email, chat) | `bmad:spec` | `SPEC.md` 5 mục: Vấn đề, Năng lực, Ràng buộc, Không làm, Thước đo |
 | PRD hoặc BRD có sẵn | `bmad:prd` (Update / Validate) | PRD chuẩn hóa: FR / NFR có mã; chỗ thiếu thành CQ |
 | Tài liệu của BA (BRD, use case, user story, quy trình) | `bmad:spec` hoặc `bmad:prd` từ tài liệu BA, rồi `bmad:bpm` | PRD dẫn nguồn về tài liệu BA, kèm sơ đồ quy trình để BA duyệt |
@@ -160,7 +160,7 @@ Sau điểm vào, quy trình đi tiếp như sau:
 3. Kiến trúc: `bmad:architecture`; track Enterprise thêm `bmad:devops`, `bmad:threat-model`, `bmad:cybersec`.
 4. Chia việc: `bmad:epics-and-stories`.
 5. Cổng kiểm tra: `bmad:readiness-check`.
-6. Xếp lịch và bàn giao: `bmad:sprint-planning` → `bmad:parallel-plan` → `bmad:handoff`.
+6. Xếp lịch và bàn giao: `bmad:sprint-planning` → `bmad:parallel-plan` → `bmad:dev-handoff`.
 7. Sau khi công cụ dev code xong: `bmad:report` → `bmad:retrospective` → `bmad:consolidate`; khi chính cấu trúc code làm chậm việc thì thêm `bmad:refactor` (mục 7g).
 
 Dùng xuyên suốt: `bmad:cq` cho chỗ chưa rõ, `bmad:elicit` để đào sâu phần còn mỏng, `bmad:correct-course` khi yêu cầu thay đổi.
@@ -196,7 +196,7 @@ help:
 ### Chọn model (tiết kiệm token mà vẫn giữ chất lượng)
 
 > Phần dưới viết cho Claude Code. **Copilot và Antigravity có danh sách model khác, và khác nhau theo tài khoản.**
-> Ở đó `sonnet` nghĩa là "vai code", `opus` là "vai review". `bmad handoff` dò model tài khoản bạn dùng được,
+> Ở đó `sonnet` nghĩa là "vai code", `opus` là "vai review". `bmad dev-handoff` dò model tài khoản bạn dùng được,
 > gợi ý rồi lưu cho máy này (`~/.claude/dev-runner/host-models.json`).
 >
 > | Nơi | Code | Review |
@@ -339,7 +339,7 @@ sh "${CLAUDE_PLUGIN_ROOT}/scripts/brownfield-check.sh" bmad-output
 
 - Script chỉ đọc phạm vi file mà story khai báo. Đường dẫn không thuộc vùng nào sẽ **không** bị báo.
 - Các quy tắc còn lại (không di chuyển, không đổi tên, viết theo mẫu cũ) là chỉ dẫn cho Claude, không phải cơ chế chặn. Không có gì ngăn công cụ dev sửa file lúc code. Hãy xem `git status` và `git diff` sau mỗi bước.
-- Task ghi theo kiểu cũ không được `bmad:sprint-planning`, `bmad:parallel-plan` và `bmad:handoff` theo dõi.
+- Task ghi theo kiểu cũ không được `bmad:sprint-planning`, `bmad:parallel-plan` và `bmad:dev-handoff` theo dõi.
 - Nếu `config.yaml` được tạo bằng phiên bản cũ của plugin, hãy tự thêm khối `brownfield:`.
 
 ---
@@ -349,14 +349,14 @@ sh "${CLAUDE_PLUGIN_ROOT}/scripts/brownfield-check.sh" bmad-output
 ### Quick Flow: tính năng nhỏ
 
 ```text
-bmad:init → bmad:tech-spec → bmad:epics-and-stories → bmad:sprint-planning → bmad:handoff
+bmad:init → bmad:tech-spec → bmad:epics-and-stories → bmad:sprint-planning → bmad:dev-handoff
 ```
 
 ### BMad Method: sản phẩm hoặc tính năng lớn
 
 ```text
 bmad:init
-  → (tùy chọn) bmad:brainstorm / bmad:research / bmad:product-brief
+  → (tùy chọn) bmad:brainstorm / bmad:planning-research / bmad:product-brief
   → bmad:prd
   → bmad:ux                  (chỉ khi có giao diện)
   → bmad:architecture
@@ -365,7 +365,7 @@ bmad:init
   → bmad:readiness-check     (cổng kiểm tra)
   → bmad:sprint-planning
   → bmad:parallel-plan       (khi nhiều agent code cùng lúc)
-  → bmad:handoff
+  → bmad:dev-handoff
 ```
 
 ### Enterprise
@@ -404,7 +404,7 @@ Mỗi skill tạo tài liệu thường có ba chế độ: **Create** (tạo m�
 | Cổng kiểm tra | `bmad:readiness-check` | "Đã sẵn sàng để code chưa?" | báo cáo `readiness-report-*.md` |
 | Sắp thứ tự | `bmad:sprint-planning` | "Lập sprint plan" | `sprint-status.yaml` |
 | Chạy song song | `bmad:parallel-plan` | "Story nào làm song song được?" | `parallelization-plan.md` |
-| Bàn giao | `bmad:handoff` | "Tạo file bàn giao" | `handoff-manifest.json` |
+| Bàn giao | `bmad:dev-handoff` | "Tạo file bàn giao" | `handoff-manifest.json` |
 
 ### Cấu trúc một story
 
@@ -673,7 +673,7 @@ Mẹo thêm:
 
 ## 7. Bàn giao và bắt đầu code
 
-`bmad:handoff` gom mọi story `ready-for-dev` vào `handoff-manifest.json`. File này gồm đường dẫn story, phạm vi file, đợt chạy (wave) và các phụ thuộc. Đây là sản phẩm cuối của plugin lập kế hoạch.
+`bmad:dev-handoff` gom mọi story `ready-for-dev` vào `handoff-manifest.json`. File này gồm đường dẫn story, phạm vi file, đợt chạy (wave) và các phụ thuộc. Đây là sản phẩm cuối của plugin lập kế hoạch.
 
 Sau đó bạn đưa story cho công cụ dev. Ví dụ ngay trong Claude Code:
 
@@ -695,7 +695,7 @@ Plugin chỉ **lập kế hoạch** cho các bước này. Nó không tạo work
 Không cần nhớ câu lệnh. Trong phiên lập kế hoạch, gõ `/bmad:next` hoặc nói *"chạy nhiều wave"*, *"chạy song song"*, *"bắt đầu code thế nào"*.
 
 1. Chưa có kế hoạch wave: Claude chạy `bmad:parallel-plan`.
-2. Đã có kế hoạch: `bmad:handoff` viết **`bmad-output/dev-run-prompt.md`**. Đây là đoạn văn soạn sẵn đủ luật chạy: duyệt một lần, merge tạm vào nhánh tích hợp, model, test, gác lại việc cần bạn quyết, không push.
+2. Đã có kế hoạch: `bmad:dev-handoff` viết **`bmad-output/dev-run-prompt.md`**. Đây là đoạn văn soạn sẵn đủ luật chạy: duyệt một lần, merge tạm vào nhánh tích hợp, model, test, gác lại việc cần bạn quyết, không push.
 3. Bạn mở **một phiên dev mới** ở chế độ **Auto**, rồi gõ **`/dev-runner:run`** nếu đã cài plugin `dev-runner` (mục dưới), hoặc **dán nội dung file đó**. Xong.
    - Terminal: `claude --permission-mode auto`.
    - VS Code: mở cuộc trò chuyện mới, chọn *Auto* ở nút chế độ dưới ô chat **trước khi dán**. Nếu không chọn, mỗi lệnh Bash sẽ bị hỏi quyền.
@@ -783,7 +783,7 @@ Khi mở phiên mới, nếu còn lượt chạy dở, Claude sẽ nhắc.
 | Bug | Trên nhánh tích hợp đang chạy: `/dev-runner:fix <mô tả>`. Chưa rõ nguyên nhân: `bmad:investigate` |
 | Tính năng lớn mới | Epic mới, chạy thành đợt riêng |
 
-Có story mới rồi thì chạy `bmad:parallel-plan` rồi `bmad:handoff`. Sau đó gõ `/dev-runner:continue` ở tab dev:
+Có story mới rồi thì chạy `bmad:parallel-plan` rồi `bmad:dev-handoff`. Sau đó gõ `/dev-runner:continue` ở tab dev:
 - story đã duyệt từ trước vẫn chạy tiếp, không hỏi lại;
 - story **mới thêm** được liệt kê riêng (phạm vi, phụ thuộc, wave, rủi ro) và chỉ chạy khi bạn trả lời "ok". Không duyệt thì chúng không chạy và được ghi trong báo cáo cuối.
 
@@ -882,7 +882,7 @@ testing:
 Cách plugin lập danh sách E2E:
 1. Mỗi story có dòng `**E2E affected:**` trong mục Testing, ví dụ `` `e2e/orders/list.spec.ts`, `route:/orders` ``, hoặc `none` nếu không đụng giao diện hay luồng người dùng. `story-author` tự tìm các spec đang có cho màn hình mà story sửa.
 2. `bmad:parallel-plan` gom các dòng đó thành danh sách cho cả epic và ghi vào `parallelization-plan.md` (mục **E2E run**). Story giao diện mà thiếu dòng này sẽ được báo để bổ sung.
-3. `bmad:handoff` đưa danh sách vào `testPolicy.e2e` của manifest và vào `dev-run-prompt.md`. Công cụ dev chỉ chạy đúng danh sách đó, đúng thời điểm.
+3. `bmad:dev-handoff` đưa danh sách vào `testPolicy.e2e` của manifest và vào `dev-run-prompt.md`. Công cụ dev chỉ chạy đúng danh sách đó, đúng thời điểm.
 
 Story nền (wave 1) và story rủi ro cao vẫn chạy test của chính nó, kể cả E2E, ngay khi merge (`own_tests_at_merge`). Nếu dự án hoặc SDD bắt buộc E2E ở chỗ khác (`final_pr_requirements`) thì quy định đó được ưu tiên.
 
@@ -982,7 +982,7 @@ Plugin không tự sửa, gộp hay xóa migration hoặc test. Nó cũng không
    - Wave 1: story **chụp mốc**. Công cụ dev chạy toàn bộ test một lần và ghi `baseline.json`.
    - Story **gộp migration** chạy một mình trong một wave, `Risk: high`, giữ lại migration cũ trong archive cho tới khi production ổn định.
    - Story **dọn test** chia theo khu vực, phạm vi file không chồng nhau.
-5. Chạy tiếp `bmad:epics-and-stories` → `bmad:sprint-planning` → `bmad:parallel-plan` → `bmad:handoff` như bình thường.
+5. Chạy tiếp `bmad:epics-and-stories` → `bmad:sprint-planning` → `bmad:parallel-plan` → `bmad:dev-handoff` như bình thường.
 
 ### Kiểm tra trước–sau (AC khóa trên mọi story dọn dẹp)
 
@@ -1462,7 +1462,7 @@ Vì lệnh được gọi dạng `bash …/py.sh …`, hook `pixi-env` không ch
 | `bmad:help` vẫn đề xuất `bmad:ux` | Đã sửa từ 0.22.0: chỉ gợi ý trước architecture, nhận ra `DESIGN.md` / `EXPERIENCE.md`. Dự án không có giao diện thì đặt `help.skip_ux: true` |
 | Không thấy dòng `BMAD next:` sau mỗi lượt | Cập nhật lên 0.22.0, kiểm tra `help.nudge` không phải `off` |
 | Dòng `BMAD next:` hiện quá nhiều | Đặt `help.nudge: on-change` |
-| `bmad:handoff` không tạo file | Cần ít nhất một story có `**Status:** ready-for-dev` |
+| `bmad:dev-handoff` không tạo file | Cần ít nhất một story có `**Status:** ready-for-dev` |
 | Story không được xếp vào đợt nào | Kiểm tra mục Owned File/Module Scope, không được để trống |
 | Sửa code bị `bmad-cq-gate` chặn | Chốt CQ Open liên quan (mục 6) |
 | Lệnh bị `pixi-env` chặn | Viết lại bằng `pixi run` hoặc `pixi add` |

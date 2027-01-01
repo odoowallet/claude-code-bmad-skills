@@ -60,8 +60,9 @@ The user wants to code, not to plan perfectly. One request covers every planning
 handoff. Follow `${CLAUDE_PLUGIN_ROOT}/resources/decision-flow.md` §8, then loop:
 
 1. Fix the scope: only the feature / epic / spec the user named, never the whole project. Say it in one line.
-2. Run the router, then the step it names, then the router again, in the same turn. No question between steps.
-3. Stop when `bmad:handoff` has written `dev-run-prompt.md`, or when nothing is left but parked items.
+2. Epics exist already? Run `bmad:parallel-plan` **One go** for that scope: it does all the rest. Otherwise
+   run the router, then the step it names, then the router again, in the same turn. No question between steps.
+3. Stop when `bmad:dev-handoff` has written `dev-run-prompt.md`, or when nothing is left but parked items.
 4. End with: what is ready to code (story ids), how to start it (step 4 of the workflow), the
    decisions made for the user (one line each, how to reverse), and what was parked and why.
 

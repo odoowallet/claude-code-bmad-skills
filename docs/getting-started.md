@@ -61,10 +61,10 @@ Skills are grouped by phase. `bmad:help` and `bmad:init` are the entry points.
 | Group | Skills |
 |-------|--------|
 | **Spine** | `bmad:help`, `bmad:init` |
-| **Analysis** (optional) | `bmad:brainstorm`, `bmad:research`, `bmad:product-brief`, `bmad:prfaq`, `bmad:spec` |
+| **Analysis** (optional) | `bmad:brainstorm`, `bmad:planning-research`, `bmad:product-brief`, `bmad:prfaq`, `bmad:spec` |
 | **Planning** | `bmad:prd`, `bmad:tech-spec` |
 | **Solutioning** | `bmad:ux`, `bmad:architecture`, `bmad:epics-and-stories`, `bmad:readiness-check` |
-| **Orchestration & handoff** | `bmad:sprint-planning`, `bmad:parallel-plan`, `bmad:handoff` |
+| **Orchestration & handoff** | `bmad:sprint-planning`, `bmad:parallel-plan`, `bmad:dev-handoff` |
 | **Cross-phase & meta** | `bmad:correct-course`, `bmad:investigate`, `bmad:document-project`, `bmad:builder` |
 
 `bmad:help` is the orchestration spine: at any point, invoke it and it will read your artifact state and tell you which skill to run next.
@@ -138,7 +138,7 @@ Analysis is always optional. Skip it if requirements are already clear.
 Create a product brief
 ```
 
-`bmad:product-brief` structures the opportunity: problem statement, target users, key capabilities, constraints, non-goals, and success metrics. If you want to do structured ideation or market research first, call `bmad:brainstorm` or `bmad:research` before the brief.
+`bmad:product-brief` structures the opportunity: problem statement, target users, key capabilities, constraints, non-goals, and success metrics. If you want to do structured ideation or market research first, call `bmad:brainstorm` or `bmad:planning-research` before the brief.
 
 **Output:** `bmad-output/product-brief.md`
 
@@ -230,7 +230,7 @@ Plan parallel work
 
 `bmad:parallel-plan` turns the sequential backlog into **conflict-free concurrent waves**. It builds a dependency DAG from three conflict classes:
 
-- **Ordering edges** — epic order and each story's explicit Dependency Map
+- **Ordering edges** — each story's explicit Dependency Map (epic order only when it has none written)
 - **File-scope edges** — any two stories whose Owned File/Module Scopes overlap must not share a wave
 - **Semantic edges** — stories that touch shared cross-cutting modules identified in the architecture
 
@@ -244,13 +244,13 @@ This skill **plans** concurrency. It never spawns worktrees, runs dev agents, wr
 
 ---
 
-### Step 10 — Emit the handoff manifest with `bmad:handoff`
+### Step 10 — Emit the handoff manifest with `bmad:dev-handoff`
 
 ```
 Generate the handoff manifest
 ```
 
-`bmad:handoff` scans the output folder for all stories with status `ready-for-dev` and compiles them into a single `handoff-manifest.json` — a versioned, tool-agnostic interface any dev runner can consume.
+`bmad:dev-handoff` scans the output folder for all stories with status `ready-for-dev` and compiles them into a single `handoff-manifest.json` — a versioned, tool-agnostic interface any dev runner can consume.
 
 Each story entry includes: story file path, owned scope, wave assignment, parallel set, dependency list, first-three acceptance criteria, and a locked-sections note instructing the dev tool not to modify Acceptance Criteria, Dev Notes, or Testing.
 
@@ -279,7 +279,7 @@ Continue
 ```
 bmad:init            → pick track, scaffold workspace + decision-log + project-context
   │
-  ├─ (optional) bmad:brainstorm / bmad:research / bmad:product-brief / bmad:prfaq / bmad:spec
+  ├─ (optional) bmad:brainstorm / bmad:planning-research / bmad:product-brief / bmad:prfaq / bmad:spec
   │
   ├─ bmad:prd        → prd.md + addendum.md
   │
@@ -295,7 +295,7 @@ bmad:init            → pick track, scaffold workspace + decision-log + project
   │
   ├─ bmad:parallel-plan      → parallelization-plan.md (wave assignments + merge order)
   │
-  └─ bmad:handoff            → handoff-manifest.json  ──▶  YOUR DEV TOOL
+  └─ bmad:dev-handoff            → handoff-manifest.json  ──▶  YOUR DEV TOOL
 ```
 
 For **Quick Flow**, replace `bmad:prd` + `bmad:architecture` with `bmad:tech-spec`, and skip `bmad:parallel-plan` unless you have concurrent agents.

@@ -102,7 +102,7 @@ elif [ "${ADVISORY_PAUSE:-0}" -gt 0 ]; then
 elif [ "${HAS_CTX:-0}" != "1" ]; then
   SKILL="bmad:init"
   WHY="No project-context.md — the project is not initialized. Establish project context and CONFIRM the track."
-  NOTE="Analysis (bmad:product-brief / bmad:research / bmad:brainstorm) is optional; offer it but do not require it."
+  NOTE="Analysis (bmad:product-brief / bmad:planning-research / bmad:brainstorm) is optional; offer it but do not require it."
 elif [ "$TRACK" = "unknown" ]; then
   SKILL="(confirm track with the user)"
   WHY="project-context.md exists but no track is recorded in decision-log.md. Confirm Quick Flow / BMad Method / Enterprise before routing track-specific steps."
@@ -169,7 +169,7 @@ elif [ "$SHIP" = "1" ] && [ "${READY_NEW:-0}" -ge 3 ] && [ "${HAS_PARALLEL_PLAN:
   SKILL="bmad:parallel-plan"
   WHY="${READY_NEW} stories are ready-for-dev but there is no parallelization-plan.md. Plan conflict-free waves for them so dev agents run in parallel instead of one by one."
 elif [ "$SHIP" = "1" ]; then
-  SKILL="bmad:handoff"
+  SKILL="bmad:dev-handoff"
   WHY="${READY_NEW} stor(ies) are complete and not handed off yet. Handoff writes handoff-manifest.json and dev-run-prompt.md, and coding can start."
   NOTE="With the dev-runner plugin, open a new session and type /dev-runner:run (or /dev-runner:continue when a run exists); otherwise paste ${OUT}/dev-run-prompt.md into a new dev session."
 elif [ "${CQ_BLOCKED_COUNT:-0}" -gt 0 ]; then
@@ -226,7 +226,7 @@ if [ "$SHIP" = "1" ] && [ "$LEFT" -gt 0 ]; then
   NOTE="${NOTE:+$NOTE }The other ${LEFT} stor(ies)${CQ_BLOCKED_IDS:+ (open CQ: ${CQ_BLOCKED_IDS})} can be planned while these are coded."
 elif [ "$SHIP" != "1" ] && [ "${DEV_OPEN:-0}" -gt 0 ] && [ "$LEFT" -gt 0 ]; then
   NOTE="${NOTE:+$NOTE }${DEV_OPEN} handed-off stor(ies) do not wait for this: code them now in a dev session (/dev-runner:run or /dev-runner:continue)."
-  [ "${READY_NEW:-0}" -gt 0 ] && NOTE="${NOTE} ${READY_NEW} more are marked ready-for-dev; bmad:handoff checks which are not built yet and adds those."
+  [ "${READY_NEW:-0}" -gt 0 ] && NOTE="${NOTE} ${READY_NEW} more are marked ready-for-dev; bmad:dev-handoff checks which are not built yet and adds those."
 fi
 if [ "${READY_HELD:-0}" -gt 0 ] 2>/dev/null; then
   NOTE="${NOTE:+$NOTE }Ready but waiting for a story still being planned or an open CQ: ${READY_HELD_IDS}."

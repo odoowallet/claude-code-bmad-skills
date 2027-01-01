@@ -146,7 +146,7 @@ Before diving into specific issues, try these in order:
    | `bmad:help` | Orchestration spine |
    | `bmad:init` | Orchestration spine |
    | `bmad:brainstorm` | Analysis |
-   | `bmad:research` | Analysis |
+   | `bmad:planning-research` | Analysis |
    | `bmad:product-brief` | Analysis |
    | `bmad:prfaq` | Analysis |
    | `bmad:spec` | Analysis |
@@ -158,7 +158,7 @@ Before diving into specific issues, try these in order:
    | `bmad:readiness-check` | Solutioning |
    | `bmad:sprint-planning` | Orchestration & Handoff |
    | `bmad:parallel-plan` | Orchestration & Handoff |
-   | `bmad:handoff` | Orchestration & Handoff |
+   | `bmad:dev-handoff` | Orchestration & Handoff |
    | `bmad:correct-course` | Cross-phase |
    | `bmad:investigate` | Cross-phase |
    | `bmad:document-project` | Cross-phase |
@@ -282,13 +282,13 @@ Do not skip this gate. A FAIL here costs minutes to fix in planning; the same ga
 
 ### Handoff Manifest Not Generated
 
-**Symptom:** `bmad:handoff` does not produce `handoff-manifest.json`.
+**Symptom:** `bmad:dev-handoff` does not produce `handoff-manifest.json`.
 
 **Causes & Fixes:**
 
-1. **Stories not marked `ready-for-dev`** — `bmad:handoff` only includes stories with `status: ready-for-dev`. Run `bmad:epics-and-stories` and `bmad:readiness-check` first.
+1. **Stories not marked `ready-for-dev`** — `bmad:dev-handoff` only includes stories with `status: ready-for-dev`. Run `bmad:epics-and-stories` and `bmad:readiness-check` first.
 
-2. **`bmad:parallel-plan` not run** — the manifest includes wave/parallel-set data produced by `bmad:parallel-plan`. Run it before `bmad:handoff`.
+2. **`bmad:parallel-plan` not run** — the manifest includes wave/parallel-set data produced by `bmad:parallel-plan`. Run it before `bmad:dev-handoff`.
 
 3. **Output directory missing** — confirm your configured output folder exists. By default it is `bmad-output/` in your project root.
 
@@ -392,5 +392,5 @@ Include:
 | No workspace / missing artifacts | Run `bmad:init` first |
 | Wrong track chosen | Run `bmad:correct-course` |
 | Readiness check fails | Fix flagged items upstream, then re-run the check |
-| Handoff manifest missing | Run `bmad:parallel-plan` before `bmad:handoff` |
+| Handoff manifest missing | Run `bmad:parallel-plan` before `bmad:dev-handoff` |
 | Plugin asked to write code | Out of scope — pass story files to your dev tool |

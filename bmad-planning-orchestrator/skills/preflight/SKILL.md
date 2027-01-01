@@ -95,7 +95,7 @@ does not apply anything unless asked, and never runs dev commands.
 
 - `bmad:night` preflight, with `--for night`.
 - `bmad:epics-and-stories`, with `--for parallel`, before fanning out story-author agents.
-- `bmad:handoff` offers `--for dev`, so the dev session gets its rules before parallel dev.
+- `bmad:dev-handoff` offers `--for dev`, so the dev session gets its rules before parallel dev.
 
 ## Reference
 

@@ -332,11 +332,11 @@ what that file looks like is in the companion artifact:
 
 ## Phase 3 — Orchestration: handoff manifest
 
-`bmad:handoff` scans every `ready-for-dev` story and emits `handoff-manifest.json` —
+`bmad:dev-handoff` scans every `ready-for-dev` story and emits `handoff-manifest.json` —
 the stable, versioned interface your external dev tool reads.
 
 ```
-/bmad:handoff
+/bmad:dev-handoff
 
 Discovered 14 stories at status: ready-for-dev
 Computing wave order from Dependency Maps ...

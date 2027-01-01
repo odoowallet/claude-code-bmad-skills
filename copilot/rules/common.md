@@ -8,6 +8,8 @@ The skills and agents of this plugin were written for Claude Code. They still us
 
 **Words instead of slashes.** On every host `bmad <x>` typed without a slash is `/bmad:<x>` (`bmad next`, `bmad cq`), and `dev-runner <x>` is `/dev-runner:<x>`. When <x> is no skill name, it is a normal request to answer with the fitting skill.
 
+**Same name as a project skill.** Copilot lists a plugin skill by its bare name, and a project or personal skill with that name (e.g. both have a `report`) hides it. `{{PLUGIN}} <x>` and `/{{PLUGIN}}:<x>`, from the user or inside a skill, always mean THIS plugin's skill. When the listed `<x>` has another description or a base directory outside this plugin's folder, or the skill tool refuses it, do not use it: read `skills/<x>/SKILL.md` in this plugin's folder and follow it. Do not ask the user to type the command again. A bare `/<x>` is still the project's skill.
+
 **Tools.**
 - `Read` → `read_file`. `Glob` → `file_search`. `Grep` → `grep_search`.
 - `Edit` → `replace_string_in_file`. `MultiEdit` → `multi_replace_string_in_file`. `Write` → `create_file`. `Bash` / `PowerShell` → `run_in_terminal`. `WebFetch` → `fetch_webpage`.
@@ -15,7 +17,7 @@ The skills and agents of this plugin were written for Claude Code. They still us
 - `Agent` / `Task` tool with `subagent_type: "X"` → invoke the custom agent `X` (e.g. `bmad:readiness-auditor`, `dev-runner:developer`) via `runSubagent` / agent delegation. If parallel subagent calls are supported, launch them together; otherwise run them sequentially and collect all results.
 - **Models.** `sonnet`, `opus`, `haiku`, `fable` are role names of the plan, not Copilot models: never pass them (the call fails). sonnet = plan / implement, opus = review. Pass `model` on an agent call only when `~/.claude/dev-runner/host-models.json` has one for that role under `copilot`; otherwise pass none and the agent uses this conversation's model. Ignore `effort`. Copilot's own rule to pass a model only when the user asks is met: a saved choice is the user's.
 - **"Model … is not available" / "not supported"** → repeat the call once with no model; if it fails again, use the built-in general-purpose agent with the same brief plus "follow the agent file `X`". Never park work or ask the user for this. Say it once.
-- A model card (bmad:handoff, bmad:ux "who draws?") → offer only models of the host: saved ones, or the live list and recommendation of `host_models.py check` (bmad plugin, free). Account limited to Auto → skip the card and say so in one line.
+- A model card (bmad:dev-handoff, bmad:ux "who draws?") → offer only models of the host: saved ones, or the live list and recommendation of `host_models.py check` (bmad plugin, free). Account limited to Auto → skip the card and say so in one line.
 - "Never write a wait loop (`until … sleep`)" applies to `run_in_terminal` too: wait with `runner.py test wait --minutes N`, or wait for subagents to return.
 - A skill marked `context: fork` → delegate it to a subagent (reviews go to `bmad:readiness-auditor`) and relay its verdict.
 

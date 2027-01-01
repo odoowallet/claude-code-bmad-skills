@@ -1,5 +1,10 @@
 # Changelog — dev-runner
 
+## [0.32.1] — 2027-01-01
+
+### Changed
+- Messages and skills name the planning skill by its new name, `bmad:dev-handoff` (bmad 0.58.0). The manifest is the same.
+
 ## [0.32.0] — 2026-12-31
 
 ### Added: screens that look like the design

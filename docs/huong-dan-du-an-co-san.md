@@ -230,7 +230,7 @@ Có việc mới hoặc sửa việc cũ
   → bmad:prd / bmad:architecture (Update) hoặc bmad:correct-course
   → bmad:epics-and-stories (story mới, trích SDD nếu liên quan)
   → bmad:readiness-check
-  → bmad:sprint-planning → bmad:parallel-plan → bmad:handoff
+  → bmad:sprint-planning → bmad:parallel-plan → bmad:dev-handoff
   → (dev tool code)
   → "đồng bộ trạng thái về SDD"
 ```

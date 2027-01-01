@@ -124,7 +124,7 @@ print(int(d.timestamp()))' "$ENDS" 2>/dev/null) || {
         echo "  overnight, only through \`night_ready.py\`, when ALL hold: backlog, Risk not critical, every"
         echo "  section filled, no Open CQ, AI-decided CQs $( [ "$PRE_AI" = audited ] && echo 'audited PASS' || echo 'not allowed'),"
         echo "  readiness-auditor (opus) PASS after the last change, size and trace checks clean."
-        [ "$PRE" = "ready-for-dev+handoff" ] && echo "- The handoff manifest may be written for those stories (\`bmad:handoff\`). Dev still starts only when you run it."
+        [ "$PRE" = "ready-for-dev+handoff" ] && echo "- The handoff manifest may be written for those stories (\`bmad:dev-handoff\`). Dev still starts only when you run it."
         [ "$PRE" = "ready-for-dev+handoff" ] || echo "- No handoff manifest is emitted overnight."
         echo "- Every story made ready or held is listed in \`night/ready-log.md\` and the morning report."
       fi

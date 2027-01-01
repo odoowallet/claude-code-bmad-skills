@@ -31,7 +31,7 @@ Nhóm nhỏ thì một người có thể kiêm nhiều vai, nhưng mỗi phần
 
 | Việc | Lệnh | Ra file |
 |---|---|---|
-| Tìm hiểu thị trường, nghiệp vụ | `bmad:research`, `bmad:product-brief`, `bmad:brainstorm` | `research-report.md`, `product-brief.md` |
+| Tìm hiểu thị trường, nghiệp vụ | `bmad:planning-research`, `bmad:product-brief`, `bmad:brainstorm` | `research-report.md`, `product-brief.md` |
 | Vẽ quy trình nghiệp vụ hiện có | `bmad:bpm` | sơ đồ BPMN (quy trình) + D2 (vòng đời, tích hợp; kèm bản Mermaid cho GitHub) kèm nguồn |
 | Đưa tài liệu phân tích luồng có sẵn (HTML / MD / JSON) vào kế hoạch | `bmad:bpm` From doc ("vẽ từ tài liệu phân tích") | BP `as-documented` trích nguồn tài liệu, chỗ chưa nói thành CQ; sau đó `bmad:journeys` |
 | Viết yêu cầu | `bmad:prd` (tính năng nhỏ: `bmad:tech-spec`) | `prd.md` / `tech-spec.md` |
@@ -48,7 +48,7 @@ Nhóm nhỏ thì một người có thể kiêm nhiều vai, nhưng mỗi phần
 | Hiểu code hiện có | `bmad:document-project`; có sẵn spec thì `bmad:adopt-sdd` | `project-documentation.md`, `sdd-map.md` |
 | Kiến trúc | `bmad:architecture` | `architecture.md` (ADR, Shared Surfaces) |
 | Chia story, xếp wave | `bmad:epics-and-stories` → `bmad:sprint-planning` → `bmad:parallel-plan` | story, `parallelization-plan.md` |
-| Cổng và bàn giao | `bmad:readiness-check` → `bmad:handoff` | báo cáo PASS/CONCERNS/FAIL, `handoff-manifest.json` |
+| Cổng và bàn giao | `bmad:readiness-check` → `bmad:dev-handoff` | báo cáo PASS/CONCERNS/FAIL, `handoff-manifest.json` |
 | Sau epic | `bmad:retrospective`, `bmad:consolidate` khi migration hoặc test dồn nhiều | `lessons-learned.md`, `consolidation-plan.md` |
 
 **Quyết định của bạn:** kiến trúc (ADR), phạm vi file của từng story, duyệt kế hoạch chạy, merge PR cuối.

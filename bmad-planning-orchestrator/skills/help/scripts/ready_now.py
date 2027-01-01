@@ -2,7 +2,7 @@
 """BMAD Planning & Orchestrator — which stories can go to the dev tool now, without the rest.
 
 One open question or one unfinished story must not hold back the stories that are complete.
-Prints key=value lines for detect-state.sh; bmad:handoff uses the ids. Reads planning files only.
+Prints key=value lines for detect-state.sh; bmad:dev-handoff uses the ids. Reads planning files only.
 
 Usage: bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/help/scripts/ready_now.py" [output-folder]
 

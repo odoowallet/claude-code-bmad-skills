@@ -303,7 +303,7 @@ const plan=[
  ["3","Kiến trúc","`bmad:architecture`, có mục dữ liệu mẫu · có giao diện: `bmad:ux` (Sketch xem thử, hoặc Full) · Enterprise thêm `bmad:devops`, `bmad:threat-model`"],
  ["4","Chia story","`bmad:epics-and-stories`: AC dạng ví dụ (hoặc EARS), Invariants & Boundaries, Journey, E2E, Security; kiểm tra truy vết FR → story"],
  ["5","Cổng kiểm tra","`bmad:readiness-check` phải PASS; FR chưa có story, hành trình critical thiếu story hay E2E là FAIL"],
- ["6","Bàn giao","`bmad:sprint-planning` → `bmad:parallel-plan` → `bmad:handoff`"]];
+ ["6","Bàn giao","`bmad:sprint-planning` → `bmad:parallel-plan` → `bmad:dev-handoff`"]];
 const dev=[
  ["7","Chạy dev","`/dev-runner:run`: code, review, merge, test, gỡ xung đột, sửa lỗi, bảo mật, soi bug, chụp tour"],
  ["✓","Duyệt một lần","Trả lời “ok” cho kế hoạch chạy",1],
@@ -322,7 +322,7 @@ const ex=[
   "Lập epic 1 với 4 story: 1.1 dữ liệu và dữ liệu mẫu, 1.2 ghi khoản (hành trình 1), 1.3 tổng tháng (hành trình 2), 1.4 sửa và xoá (hành trình 3). AC viết dạng ví dụ: “Given số dư 2.000.000đ, when chi 45.000đ, then số dư 1.955.000đ”.","`epics.md`, `stories/1.1…1.4.story.md`","Duyệt danh sách epic trước khi Claude viết từng story."],
  ["5","plan","Cổng kiểm tra","/bmad:readiness-check",
   "Opus soát chéo: bước nào của hành trình chưa có story, hành trình nào chưa có E2E, story nào thiếu dòng Security.","PASS, hoặc danh sách cần sửa","CONCERNS hay FAIL thì nói “sửa theo báo cáo”, rồi soát lại chỉ các mục còn mở, tối đa 3 lần; còn lại thì bạn quyết."],
- ["6","plan","Xếp wave và bàn giao","/bmad:sprint-planning\n/bmad:parallel-plan\n/bmad:handoff",
+ ["6","plan","Xếp wave và bàn giao","/bmad:sprint-planning\n/bmad:parallel-plan\n/bmad:dev-handoff",
   "Wave 1: 1.1. Wave 2: 1.2 và 1.3 chạy song song. Wave 3: 1.4. Ghi bản bàn giao cho tab dev.","`parallelization-plan.md`, `handoff-manifest.json`","Không cần quyết gì, chỉ đọc lướt."],
  ["7","dev","Mở tab dev, chạy","/dev-runner:run",
   "In kế hoạch chạy: các wave, model (code sonnet, review opus), lệnh test, cách chạy app, dòng PR (`integration/next → main`, finish: pr).","Một tin nhắn kế hoạch, chờ bạn OK","Mở tab mới, chọn chế độ Auto dưới ô chat. Kiểm lệnh test và cách chạy app, rồi trả lời “ok” (hoặc “ok, test là npm test”)."],
@@ -353,7 +353,7 @@ const ex2=[
   "Epic 1 nền tảng (vỏ Tauri, SQLite, dữ liệu mẫu, khung sidecar). Epic 2 nhận cầm. Epic 3 lãi, gia hạn, chuộc. Epic 4 quá hạn, báo cáo. Story đụng tiền hoặc CCCD có `Security: sensitive`, AC bảo mật và test bảo mật. Mỗi story chỉ sở hữu thư mục của nó.","`epics.md`, `stories/*.story.md`","Duyệt danh sách epic. Kiểm AC tiền: “Given vay 7.000.000đ, lãi 3%/tháng, ngày 15, then lãi 105.000đ”."],
  ["8","plan","Cổng kiểm tra","/bmad:readiness-check",
   "Opus soát chéo. Story tiền hoặc CCCD thiếu AC bảo mật là FAIL. Hành trình critical (nhận cầm, chuộc) thiếu story hay E2E là FAIL.","PASS, hoặc danh sách cần sửa","“sửa theo báo cáo”, soát lại chỉ các mục còn mở, tối đa 3 lần; còn lại thì bạn quyết."],
- ["9","plan","Bàn giao epic 2","/bmad:sprint-planning\n/bmad:parallel-plan\n/bmad:handoff",
+ ["9","plan","Bàn giao epic 2","/bmad:sprint-planning\n/bmad:parallel-plan\n/bmad:dev-handoff",
   "Ví dụ wave 1 của epic 2 chạy song song 3 story không đụng file nhau: 2.1 form nhận cầm (Next.js), 2.2 đọc CCCD (Python), 2.3 in biên nhận (Rust). PR của epic đi vào `develop`.","`handoff-manifest.json`","Mỗi lần chỉ bàn giao một epic."],
  ["10","dev","Chạy dev","/dev-runner:run\nok, test: pnpm test · pixi run pytest · cargo test",
   "Kế hoạch có app `web` (Next.js, `pnpm dev`, cổng 3000), model, lệnh test của từng phần, và dòng PR (`epic-2 → develop`). Story nhạy cảm được opus review riêng phần bảo mật; mỗi lần merge đều quét secret; cuối epic kiểm thư viện (pnpm, Python, Cargo).","Báo cáo, tour các hành trình nhận cầm","Chế độ Auto. Kiểm lệnh test của cả ba phần rồi “ok”."],
@@ -361,7 +361,7 @@ const ex2=[
   "Tour chụp giao diện Next.js trên trình duyệt với dữ liệu mẫu. Phần cần máy thật (máy in, camera) để bạn tự thử. Ghi chú: lỗi so với AC thì đề xuất sửa, câu hỏi nghiệp vụ thì đưa về tab kế hoạch.","Ghi chú trong báo cáo, bản sửa nếu bạn đồng ý","Chạy bản desktop, quét một CCCD mẫu, in một biên nhận thật, đi hết tour. Xong thì nói “đã đi thử xong”."],
  ["12","dev","PR vào develop","ok push\n/dev-runner:continue",
   "Push nhánh epic, mở PR vào `develop`, rồi xử lý CI đỏ và comment review.","PR của epic 2","Bấm Allow một lần. Merge trên GitHub. Với phần mềm có tiền, nên để người merge (`auto_merge: false`)."],
- ["13","plan","Epic tiếp theo","/bmad:retrospective\n/bmad:handoff",
+ ["13","plan","Epic tiếp theo","/bmad:retrospective\n/bmad:dev-handoff",
   "Rút bài học từ epic 2, rồi bàn giao epic 3. Nhánh và đích PR tự lấy theo bàn giao mới, không phải sửa config.","Bàn giao epic 3","Ở tab dev mở tab mới, gõ `/dev-runner:run` cho epic 3."]];
 const ex3=[
  ["1","plan","Hiểu code đang có","/bmad:document-project",
@@ -406,14 +406,14 @@ const roles=[
  ["QA","#ff7a1a",1,"Cùng PO viết hành trình người dùng; soát AC kiểm được; duyệt Testing, E2E, Security tests; cùng dev đi thử tour","`bmad:journeys` · `/dev-runner:tour` (video từng bước) · `testing.e2e`, `final_pr_requirements` · `/dev-runner:bugs` · `/dev-runner:fix` · `bmad:investigate` · `bmad:consolidate` (nợ test)","Chính sách E2E, test bắt buộc ở PR cuối, ký phần test"],
  ["DevOps","#1f6fb0",1,"Kế hoạch môi trường, CI/CD, secret, rollback; story hạ tầng; CI chạy full test hằng đêm","`bmad:devops` → `devops-plan.md` · `testing.nightly_ci` · `bmad:preflight --for dev`","Deploy, pipeline, cài công cụ kiểm tra thư viện. Agent không bao giờ tự deploy hay push"],
  ["Bảo mật","#c0392b",1,"Threat model, rà control ASVS, tuân thủ, abuse case; duyệt story `sensitive`","`bmad:threat-model` · `bmad:cybersec` · `security.level` · xử lý secret, lỗ hổng, S-n bị gác","Mức ASVS, rủi ro chấp nhận (có người ký), ký phần bảo mật PR cuối"],
- ["PO / BA","#4fb3e8",0,"Yêu cầu, nghiệp vụ, hành trình người dùng, câu hỏi mở","`bmad:prd` / `bmad:tech-spec` · `bmad:journeys` · `bmad:bpm` · `bmad:research` · `bmad:cq` · `bmad:correct-course`","Phạm vi, ưu tiên, duyệt hành trình (kịch bản nghiệm thu), CQ nghiệp vụ"],
- ["Tech lead","#10223a",0,"Kiến trúc, chia story, xếp wave, bàn giao, rút bài học","`bmad:architecture` · `bmad:epics-and-stories` · `bmad:parallel-plan` · `bmad:readiness-check` · `bmad:handoff` · `bmad:retrospective`","ADR, phạm vi file mỗi story, duyệt kế hoạch chạy, merge PR cuối"],
+ ["PO / BA","#4fb3e8",0,"Yêu cầu, nghiệp vụ, hành trình người dùng, câu hỏi mở","`bmad:prd` / `bmad:tech-spec` · `bmad:journeys` · `bmad:bpm` · `bmad:planning-research` · `bmad:cq` · `bmad:correct-course`","Phạm vi, ưu tiên, duyệt hành trình (kịch bản nghiệm thu), CQ nghiệp vụ"],
+ ["Tech lead","#10223a",0,"Kiến trúc, chia story, xếp wave, bàn giao, rút bài học","`bmad:architecture` · `bmad:epics-and-stories` · `bmad:parallel-plan` · `bmad:readiness-check` · `bmad:dev-handoff` · `bmad:retrospective`","ADR, phạm vi file mỗi story, duyệt kế hoạch chạy, merge PR cuối"],
  ["UX / UI","#8e44ad",0,"Kiểm kê giao diện có sẵn; tham khảo sản phẩm tương tự; dựng UX board theo luồng nghiệp vụ để cả nhóm hiểu và quyết làm hay không; thiết kế phần mới theo đó","`bmad:ux`: hỏi nguồn (code / Figma / ảnh / web / tài liệu nghiệp vụ) và mức (Sketch hoặc Full). Adopt → `current-ui.md`; Sketch → `ux-research.md` + UX board + `EXPERIENCE.md`; Full → thêm hướng thiết kế + `DESIGN.md`","Token, component mới (qua CQ); duyệt UX board và quyết Go / No-go cùng PO"],
  ["Dev","#2e7d32",0,"Chạy dev trong tab dev; tự tay đi thử các tour cuối epic; code tay thì chỉ sửa trong Owned Scope","`/dev-runner:run` · `:continue` · `:finish` · `:fix` · `:sync`","OK cho push và mở PR; xác nhận đã đi thử"]];
 document.getElementById("roles").innerHTML=roles.map(([n,c,k,what,cmd,dec])=>`<div class="role${k?" key":""}" style="--c:${c}"><h3><i></i>${esc(n)}</h3><dl><dt>Làm gì</dt><dd>${code(what)}</dd><dt>Lệnh</dt><dd>${code(cmd)}</dd><dt>Quyết định</dt><dd>${code(dec)}</dd></dl></div>`).join("");
 
 const cases=[
- ["Thêm task giữa chừng","“thêm story cho epic N: …” → `bmad:parallel-plan` → `bmad:handoff`, rồi `/dev-runner:continue` và trả lời “ok” cho story mới","kế hoạch → dev"],
+ ["Thêm task giữa chừng","“thêm story cho epic N: …” → `bmad:parallel-plan` → `bmad:dev-handoff`, rồi `/dev-runner:continue` và trả lời “ok” cho story mới","kế hoạch → dev"],
  ["Muốn xem giao diện trước khi quyết làm","`bmad:ux`, chọn Sketch: ra UX board (`ux/ux-board.html`) theo luồng nghiệp vụ để xem, rồi chốt Go / No-go. Go thì nâng lên Full","kế hoạch"],
  ["Yêu cầu thay đổi","`bmad:correct-course`, rồi như dòng trên","kế hoạch"],
  ["Có bug","Đang chạy: `/dev-runner:fix <mô tả>`. Chưa rõ nguyên nhân: `bmad:investigate`. Có tài liệu QA mô tả bug: ghi đường dẫn file vào lệnh `/dev-runner:fix`. Chi tiết: trang Sửa bug","dev / kế hoạch"],
@@ -459,7 +459,7 @@ const checks=[
 document.getElementById("check").innerHTML=checks.map((t,i)=>`<label for="c${i}"><input type="checkbox" id="c${i}"><span>${code(t)}</span></label>`).join("");
 
 const cmds=[
- ["/bmad:init","Bắt đầu dự án"],["/bmad:next","Không biết bước tiếp"],["bmad:journeys","Viết hành trình người dùng"],["bmad:ux","Thiết kế giao diện, ra UX board: Sketch hoặc Full"],["bmad:cq","Có câu hỏi cần chốt"],["bmad:handoff","Sẵn sàng giao dev"],
+ ["/bmad:init","Bắt đầu dự án"],["/bmad:next","Không biết bước tiếp"],["bmad:journeys","Viết hành trình người dùng"],["bmad:ux","Thiết kế giao diện, ra UX board: Sketch hoặc Full"],["bmad:cq","Có câu hỏi cần chốt"],["bmad:dev-handoff","Sẵn sàng giao dev"],
  ["/dev-runner:run","Chạy cả epic"],["/dev-runner:continue","Chạy tiếp, duyệt story mới"],["/dev-runner:status","Xem thẻ dừng, tiến độ, log"],["/dev-runner:finish","Từ báo cáo tới PR"],
  ["/dev-runner:sync [nhánh]","Đồng bộ main hoặc nhánh chỉ định"],["/dev-runner:pr-fix <số PR>","Sửa theo comment review"],["/dev-runner:bugs","Soi bug trước PR"],["/dev-runner:fix <mô tả>","Sửa một bug cụ thể"],["/dev-runner:tour [J-01]","Quay video hành trình chạy trên app với dữ liệu mẫu"],["bmad:journeys from code","Tìm flow chính của app đã có code"],["bmad:report","Mô tả PR, comment task"]];
 document.getElementById("cmds").innerHTML=cmds.map(([c,u])=>`<tr><td data-l="Lệnh"><code>${esc(c)}</code></td><td data-l="Dùng khi">${esc(u)}</td></tr>`).join("");

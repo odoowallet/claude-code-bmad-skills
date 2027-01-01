@@ -52,7 +52,7 @@ bmad:init (Quick Flow)
   → bmad:spec (optional kernel)
     → bmad:tech-spec
       → bmad:epics-and-stories
-        → bmad:handoff
+        → bmad:dev-handoff
 ```
 
 ### Heuristic Signals Pointing to Quick Flow
@@ -100,7 +100,7 @@ bmad:init (BMad Method)
             → bmad:epics-and-stories
               → bmad:sprint-planning
                 → bmad:parallel-plan (optional)
-                  → bmad:handoff
+                  → bmad:dev-handoff
 ```
 
 ### Heuristic Signals Pointing to BMad Method
@@ -151,7 +151,7 @@ bmad:init (Enterprise)
                 → bmad:epics-and-stories (includes Security and DevOps story streams)
                   → bmad:sprint-planning
                     → bmad:parallel-plan
-                      → bmad:handoff
+                      → bmad:dev-handoff
 ```
 
 ### Heuristic Signals Pointing to Enterprise

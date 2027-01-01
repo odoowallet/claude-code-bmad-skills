@@ -7,7 +7,7 @@ files ({epic}.{story}.{slug}.story.md), then emit a dependency DAG as JSON:
 
   - nodes          : one per wave-eligible story  {id, slug, epic, status, scope}
   - ordering_edges : directed constraints  {from, to, reason}
-        * intra-epic sequence  (stories within an epic are usually sequential)
+        * intra-epic sequence  (only for a story with no "Blocked by" line: its order is unknown)
         * explicit depends_on  (from each story's Dependency Maps section)
   - conflicts      : undirected mutual-exclusion pairs  {a, b, class, detail}
         * class "file"     : Owned File/Module Scopes intersect
@@ -151,9 +151,9 @@ def shared_from_architecture(arch_path):
 
 
 def parse_story(path):
-    """Return (scope_paths, depends_on_ids) for one story file."""
+    """Return (scope_paths, depends_on_ids, declared) for one story file; declared = it has a dependency line."""
     lines = path.read_text(encoding="utf-8").splitlines()
-    scope, deps = [], []
+    scope, deps, declared = [], [], False
 
     for i, line in enumerate(lines):
         h = SECTION_RE.match(line)
@@ -171,13 +171,16 @@ def parse_story(path):
 
         elif "dependency map" in title or title == "dependencies":
             for item in _section_body(lines, i):
-                low = item.lower()
+                low = item.lower().lstrip("*_ ")
                 if "depends_on" in low or "depends on" in low or low.startswith("blocked by"):
-                    deps += DEP_ID_RE.findall(item)
+                    declared = True
+                    # "1.1 — reads v2.0 of the API; 1.2 — ...": ids only before each reason
+                    for part in item.split(";"):
+                        deps += DEP_ID_RE.findall(re.split(r"\s[—–-]\s", part)[0])
 
     scope = list(dict.fromkeys(scope))
     deps = list(dict.fromkeys(deps))
-    return scope, deps
+    return scope, deps, declared
 
 
 # --------------------------------------------------------------------------- #
@@ -212,8 +215,11 @@ def shared_touch(scope, shared):
     return out
 
 
-def build(stories_dir, status_map, shared, epics=None):
+def build(stories_dir, status_map, shared, epics=None, only=None):
     nodes, blocked = [], []
+    chained = set()
+    # sprint-status ids may carry the slug ("1.2.login"): compare on epic.story
+    status_map = {(re.match(r"\d+\.\d+", k) or [k])[0]: v for k, v in status_map.items()}
     scope_by_id, deps_by_id, epic_members = {}, {}, {}
 
     for f in sorted(Path(stories_dir).glob("*.story.md")):
@@ -224,11 +230,17 @@ def build(stories_dir, status_map, shared, epics=None):
         if epics and epic not in epics:
             continue
         sid = f"{epic}.{story}"
+        if only is not None and sid not in only:
+            continue
         status = status_map.get(sid, "ready-for-dev")
+        if only is not None and status not in ELIGIBLE:
+            status = "ready-for-dev"              # the caller checked it (board.py --ids)
         if status not in ELIGIBLE:
             continue
 
-        scope, deps = parse_story(f)
+        scope, deps, declared = parse_story(f)
+        if not declared:
+            chained.add(sid)
         if not scope:
             blocked.append({"id": sid, "reason": "no Owned File/Module Scope declared"})
             continue
@@ -254,7 +266,8 @@ def build(stories_dir, status_map, shared, epics=None):
     for members in epic_members.values():
         members.sort()
         for (_, id_prev), (_, id_next) in zip(members, members[1:]):
-            add_edge(id_prev, id_next, "intra-epic-sequence")
+            if id_next in chained:
+                add_edge(id_prev, id_next, "intra-epic-sequence")
     for sid, deps in deps_by_id.items():
         for d in deps:
             if d in valid and d != sid:
@@ -292,6 +305,8 @@ def main(argv=None):
                     help="architecture.md: paths under a 'Shared Surfaces' heading are added to --shared")
     ap.add_argument("--epics", default=None,
                     help="Comma-separated epic numbers to plan (one batch per epic when testing.final_pr_scope=epic)")
+    ap.add_argument("--only", default=None,
+                    help="Comma-separated story ids to plan, already checked as complete (board.py --ids ...)")
     args = ap.parse_args(argv)
 
     sdir = Path(args.stories)
@@ -304,7 +319,9 @@ def main(argv=None):
     if args.architecture:
         shared += [s for s in shared_from_architecture(args.architecture) if s not in shared]
     epics = {int(e) for e in args.epics.split(",") if e.strip().isdigit()} if args.epics else None
-    nodes, ordering, conflicts, blocked = build(sdir, status_map, shared, epics)
+    nodes, ordering, conflicts, blocked = build(
+        sdir, status_map, shared, epics,
+        {i.strip() for i in args.only.split(",") if i.strip()} if args.only is not None else None)
 
     graph = {
         "max_parallel": args.max_parallel,

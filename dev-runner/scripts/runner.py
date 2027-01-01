@@ -352,7 +352,7 @@ def host_model(role, policy):
 def cmd_init(_args):
     if not os.path.isfile(MANIFEST):
         print(f"missing {OUT_REL}/handoff-manifest.json — in the planning session run "
-              "bmad:parallel-plan, then bmad:handoff")
+              "bmad:parallel-plan, then bmad:dev-handoff")
         return 1
     if handoff_pending():
         os.remove(HANDOFF)
@@ -433,7 +433,7 @@ def cmd_init(_args):
     exclude(os.path.join(OUT_REL, ".local"))
     exclude(".worktrees")
     if float(re.match(r"\d+\.\d+", ver).group(0) if re.match(r"\d+\.\d+", ver) else 0) < 1.5:
-        print(f"! handoff schema {ver} has no runPolicy: re-run bmad:handoff for the full policy; "
+        print(f"! handoff schema {ver} has no runPolicy: re-run bmad:dev-handoff for the full policy; "
               "using roll / maxParallel 3")
     return cmd_plan(None)
 

@@ -182,7 +182,7 @@ table{font-size:13px}th,td{padding:8px 6px}
         <ol class="steps">
           <li>Gõ bất kỳ tin nhắn nào: đêm kết thúc, Claude trình bày <b>hàng quyết định</b> (năm nhóm bên dưới), không phải nhật ký.</li>
           <li>Trả lời từng mục. Claude đưa phương án đã chọn vào tài liệu thật, chạy kiểm tra truy vết, và chỉ lúc đó mới cho story lên <code>ready-for-dev</code>.</li>
-          <li>Đủ story: <code>bmad:readiness-check</code> → <code>bmad:sprint-planning</code> → <code>bmad:parallel-plan</code> → <code>bmad:handoff</code>. Tối nay chạy dev được.</li>
+          <li>Đủ story: <code>bmad:readiness-check</code> → <code>bmad:sprint-planning</code> → <code>bmad:parallel-plan</code> → <code>bmad:dev-handoff</code>. Tối nay chạy dev được.</li>
         </ol>
       </div>
     </div>
@@ -221,7 +221,7 @@ audit:
         <span class="when">Buổi tối · ~15 phút</span>
         <h3>Chuẩn bị</h3>
         <ol class="steps">
-          <li>Tab lập kế hoạch đã có <code>handoff-manifest.json</code> (<code>bmad:handoff</code>).</li>
+          <li>Tab lập kế hoạch đã có <code>handoff-manifest.json</code> (<code>bmad:dev-handoff</code>).</li>
           <li>Đặt cấu hình đêm (khung bên dưới).</li>
           <li>Mở <b>tab mới</b>, chế độ <b>Auto</b> (Copilot: <b>Agent</b>), model sonnet / Flash / Sonnet-tier, gõ <span class="say">/dev-runner:run</span></li>
           <li>Đọc kế hoạch chạy: lệnh test, lệnh chạy app, database test. Trả lời <b>“ok” một lần</b>. Mọi câu hỏi phải trả lời trước khi ok, vì đêm không ai trả lời.</li>

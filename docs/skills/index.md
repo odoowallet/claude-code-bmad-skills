@@ -88,7 +88,7 @@ Analysis is always **optional** — run as many or as few of these as your proje
 | Skill | What it does | When to use it |
 |-------|-------------|----------------|
 | **bmad:brainstorm** | Structured ideation using SCAMPER, SWOT, 5 Whys, Mind Mapping, Six Thinking Hats, Reverse Brainstorming, Starbursting, and Brainwriting; produces `brainstorming-report.md` | "Brainstorm", "ideate", "explore options", "SCAMPER", "let's think through possibilities" |
-| **bmad:research** | Market, competitive, domain, and technical research using live web sources; produces a cited `research-report.md` | "Research [topic]", "competitive analysis", "market size", "evaluate [technology]", "I need research before we plan" |
+| **bmad:planning-research** | Market, competitive, domain, and technical research using live web sources; produces a cited `research-report.md` | "Research [topic]", "competitive analysis", "market size", "evaluate [technology]", "I need research before we plan" |
 | **bmad:product-brief** | Guided discovery conversation that captures problem statement, target users, core features, goals, constraints, and success metrics; produces `product-brief.md`; supports Create / Update / Validate | "Create a product brief", "run discovery", "help me define my product", "what problem are we solving?" |
 | **bmad:prfaq** | Amazon Working-Backwards press release plus internal and external FAQs that stress-test the concept before building begins; produces `prfaq.md`; supports Create / Update / Validate | "Write a PRFAQ", "working backwards", "press release", "stress-test the concept", "validate the idea before building" |
 | **bmad:spec** | Distills any messy input (brain dump, transcript, long PRD, stakeholder notes) into a tight five-field `SPEC.md` kernel: Problem, Capabilities, Constraints, Non-Goals, Success Metrics | "Create a spec", "I have a brain dump", "turn this into something structured", "help me scope this", "what are we actually solving?" |
@@ -123,7 +123,7 @@ Analysis is always **optional** — run as many or as few of these as your proje
 |-------|-------------|----------------|
 | **bmad:sprint-planning** | Emits and maintains `sprint-status.yaml` — orders stories by epic then dependency, assigns parallel-set (wave) membership, and drives the status lifecycle (backlog → ready-for-dev → in-progress → review → done); sequencing only, no velocity or burndown | "Sequence the stories", "build sprint status", "plan the waves", "assign parallel sets", "order stories by dependency", "prepare for dev handoff" |
 | **bmad:parallel-plan** | Builds a dependency DAG from epic order, per-story dependency maps, and Owned File/Module Scope overlaps; topologically sorts into conflict-free concurrent waves capped by `maxParallel`; emits `parallelization-plan.md` with per-story git-worktree branch names and ordered merge sequence | "Plan parallel work", "which stories can run in parallel", "build the wave plan", "conflict-free workstreams", "split into worktrees", "dependency graph" |
-| **bmad:handoff** | Emits tool-agnostic `handoff-manifest.json` listing all ready-for-dev stories with id, story file path, status, owned file/module scope, wave/parallel_set, dependencies, acceptance-criteria summary, locked-sections note, and schemaVersion | "Generate a handoff", "create handoff manifest", "export stories for dev", "hand off to dev tool", "prepare handoff for external tool" |
+| **bmad:dev-handoff** | Emits tool-agnostic `handoff-manifest.json` listing all ready-for-dev stories with id, story file path, status, owned file/module scope, wave/parallel_set, dependencies, acceptance-criteria summary, locked-sections note, and schemaVersion | "Generate a handoff", "create handoff manifest", "export stories for dev", "hand off to dev tool", "prepare handoff for external tool" |
 
 ---
 
@@ -165,7 +165,7 @@ A story file is marked `status: ready-for-dev` and carries everything an impleme
 
 Acceptance Criteria, Dev Notes, and Testing are **locked** — your dev tool implements against them but must not edit them.
 
-`bmad:handoff` emits `handoff-manifest.json` (stable, versioned schema) listing each ready story, its scope, its wave/parallel-set, and its dependencies so any worktree-based or autonomous runner can pick up the work.
+`bmad:dev-handoff` emits `handoff-manifest.json` (stable, versioned schema) listing each ready story, its scope, its wave/parallel-set, and its dependencies so any worktree-based or autonomous runner can pick up the work.
 
 ---
 

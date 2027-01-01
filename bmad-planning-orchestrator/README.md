@@ -118,7 +118,7 @@ you which skill to run next.
 
 **Analysis**
 - `bmad:brainstorm` — structured ideation (SCAMPER, SWOT, 5 Whys, … plus 13 more techniques and anti-bias disciplines)
-- `bmad:research` — market / domain / technical research (web-sourced, cited)
+- `bmad:planning-research` — market / domain / technical research (web-sourced, cited)
 - `bmad:product-brief` — product brief *(Create / Update / Validate)*
 - `bmad:prfaq` — Working-Backwards press release + FAQ
 - `bmad:spec` — five-field `SPEC.md` kernel (problem, capabilities, constraints, non-goals, success metrics)
@@ -139,7 +139,7 @@ you which skill to run next.
 **Orchestration & handoff**
 - `bmad:sprint-planning` — `sprint-status.yaml` roadmap (sequencing only — no points/velocity/burndown)
 - `bmad:parallel-plan` — dependency DAG → conflict-free **waves** with worktree branches + merge order
-- `bmad:handoff` — tool-agnostic `handoff-manifest.json` for external dev runners (schema 1.1 adds per-story `risk` and `decisionIds`)
+- `bmad:dev-handoff` — tool-agnostic `handoff-manifest.json` for external dev runners (schema 1.1 adds per-story `risk` and `decisionIds`)
 
 **Cross-phase & meta**
 - `bmad:correct-course` — mid-stream scope change → re-plan (never re-code)
@@ -216,7 +216,7 @@ implementer needs: source-cited Dev Notes, Acceptance Criteria, a Testing
 Scope**. Acceptance Criteria, Dev Notes, and Testing are **locked** — your dev
 tool implements against them but must not edit them.
 
-`bmad:handoff` emits `handoff-manifest.json` (a stable, versioned schema)
+`bmad:dev-handoff` emits `handoff-manifest.json` (a stable, versioned schema)
 listing each ready story, its scope, its wave/parallel-set, and its
 dependencies — so any worktree-based or autonomous runner can pick up the work.
 

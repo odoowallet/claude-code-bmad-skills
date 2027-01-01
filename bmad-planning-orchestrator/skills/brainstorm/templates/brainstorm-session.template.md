@@ -156,12 +156,12 @@ _Risks surfaced during ideation — not exhaustive; a dedicated risk analysis ma
 1. **{{IDEA_OR_TOPIC}}**
    - Open Questions: {{WHAT_NEEDS_TO_BE_RESEARCHED}}
    - Priority: High / Medium / Low
-   - Suggested Skill: bmad:research
+   - Suggested Skill: bmad:planning-research
 
 2. **{{IDEA_OR_TOPIC}}**
    - Open Questions: {{WHAT_NEEDS_TO_BE_RESEARCHED}}
    - Priority: High / Medium / Low
-   - Suggested Skill: bmad:research
+   - Suggested Skill: bmad:planning-research
 
 ---
 

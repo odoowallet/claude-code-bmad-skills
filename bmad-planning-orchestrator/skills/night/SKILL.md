@@ -98,7 +98,7 @@ Use TodoWrite with these steps.
    Confirm to the user: wake time, queue, that the floor is armed, that any message from
    them ends the night, and that the night uses the same subscription quota as day work.
 6. **Run the night.** Work the queue top-down with the normal skills
-   (`bmad:epics-and-stories`, `bmad:readiness-check`, `bmad:elicit`, `bmad:research`,
+   (`bmad:epics-and-stories`, `bmad:readiness-check`, `bmad:elicit`, `bmad:planning-research`,
    `bmad:threat-model`, `bmad:retrospective`, `bmad:consolidate` Scan / Verify, `bmad:refactor` Scan / Prep / Verify, …), fanning out subagents for independent
    items. The charter is write-protected at night: log each start / finish / fork / park
    as one line in `night/progress.md`, starting the item with its queue number `#<n>`
@@ -129,7 +129,7 @@ Use TodoWrite with these steps.
    `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/night/scripts/night_ready.py" <story> --audit <report>`.
    READY → it set the status (story + sprint-status.yaml). HELD → fix what it lists and
    re-audit, at most twice, then leave the story `backlog` with its reasons. Never set
-   `ready-for-dev` any other way (the floor blocks it). With `+handoff`, run `bmad:handoff`
+   `ready-for-dev` any other way (the floor blocks it). With `+handoff`, run `bmad:dev-handoff`
    last, for the stories the gate made ready.
 
    **Test signals first** (`testing.nightly_ci: true`): triage last night's CI failures

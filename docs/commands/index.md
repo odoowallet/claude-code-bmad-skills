@@ -39,7 +39,7 @@ The plugin **plans and orchestrates**. It never writes application code, runs te
 | Skill | Invocation | Purpose |
 |-------|-----------|---------|
 | [bmad:brainstorm](#bmad:brainstorm) | `/bmad:brainstorm` | Structured ideation |
-| [bmad:research](#bmad:research) | `/bmad:research` | Market / domain / technical research |
+| [bmad:planning-research](#bmad:planning-research) | `/bmad:planning-research` | Market / domain / technical research |
 | [bmad:product-brief](#bmad:product-brief) | `/bmad:product-brief` | Product brief (guided discovery) |
 | [bmad:prfaq](#bmad:prfaq) | `/bmad:prfaq` | Working-Backwards press release + FAQ |
 | [bmad:spec](#bmad:spec) | `/bmad:spec` | Five-field SPEC.md kernel |
@@ -66,7 +66,7 @@ The plugin **plans and orchestrates**. It never writes application code, runs te
 |-------|-----------|---------|
 | [bmad:sprint-planning](#bmad:sprint-planning) | `/bmad:sprint-planning` | Sequence stories; emit sprint-status.yaml |
 | [bmad:parallel-plan](#bmad:parallel-plan) | `/bmad:parallel-plan` | Dependency DAG → conflict-free parallel waves |
-| [bmad:handoff](#bmad:handoff) | `/bmad:handoff` | Emit handoff-manifest.json for dev tools |
+| [bmad:dev-handoff](#bmad:dev-handoff) | `/bmad:dev-handoff` | Emit handoff-manifest.json for dev tools |
 
 ### Cross-Phase & Meta
 
@@ -129,7 +129,7 @@ Structured ideation session using techniques such as SCAMPER, SWOT, 5 Whys, and 
 
 ---
 
-<h3 id="bmad:research">bmad:research</h3>
+<h3 id="bmad:planning-research">bmad:planning-research</h3>
 
 Live, web-sourced research: market, competitive, domain, and technical. Produces a cited research report. Parallel subagents cover different research dimensions concurrently.
 
@@ -257,7 +257,7 @@ Builds a dependency DAG and topologically sorts stories into conflict-free concu
 
 ---
 
-<h3 id="bmad:handoff">bmad:handoff</h3>
+<h3 id="bmad:dev-handoff">bmad:dev-handoff</h3>
 
 Emits the final plugin artifact: `handoff-manifest.json`, a stable versioned schema listing each ready story, its owned scope, its wave/parallel-set, and its dependencies. Any external dev tool or autonomous runner can consume this file directly.
 
@@ -303,13 +303,13 @@ If you used the previous slash-command interface, this table shows the equivalen
 | `/create-story` | `bmad:epics-and-stories` | Stories are now compiled context objects with Owned File/Module Scope |
 | `/dev-story` | **Not in this plugin** | Implementation is handled by external dev tools consuming `handoff-manifest.json` |
 | `/brainstorm` | `bmad:brainstorm` | Namespaced |
-| `/research` | `bmad:research` | Namespaced |
+| `/research` | `bmad:planning-research` | Namespaced |
 | `/create-agent` | `bmad:builder` | Now scoped to planning/orchestration skills only |
 | `/create-workflow` | `bmad:builder` | Consolidated into builder |
 | *(new)* | `bmad:prfaq` | Working-Backwards PR/FAQ — no prior equivalent |
 | *(new)* | `bmad:spec` | Five-field SPEC.md kernel — no prior equivalent |
 | *(new)* | `bmad:parallel-plan` | Dependency DAG + wave planning — no prior equivalent |
-| *(new)* | `bmad:handoff` | Handoff manifest for dev tools — no prior equivalent |
+| *(new)* | `bmad:dev-handoff` | Handoff manifest for dev tools — no prior equivalent |
 | *(new)* | `bmad:correct-course` | Mid-stream re-planning — no prior equivalent |
 | *(new)* | `bmad:investigate` | Forensic triage — no prior equivalent |
 | *(new)* | `bmad:document-project` | Brownfield documentation — no prior equivalent |
@@ -322,7 +322,7 @@ If you used the previous slash-command interface, this table shows the equivalen
 
 ```
 bmad:init  →  bmad:spec (optional)  →  bmad:tech-spec
-          →  bmad:epics-and-stories  →  bmad:handoff
+          →  bmad:epics-and-stories  →  bmad:dev-handoff
 ```
 
 ### BMad Method
@@ -332,7 +332,7 @@ bmad:init  →  bmad:product-brief (optional)  →  bmad:prd
           →  bmad:architecture  →  bmad:ux (if UI)
           →  bmad:readiness-check (gate)
           →  bmad:epics-and-stories  →  bmad:sprint-planning
-          →  bmad:parallel-plan (optional)  →  bmad:handoff
+          →  bmad:parallel-plan (optional)  →  bmad:dev-handoff
 ```
 
 ### Enterprise

@@ -126,7 +126,7 @@ The plugin ships **20 skills** across four groups:
 | Skill | What it does |
 |-------|--------------|
 | `bmad:brainstorm` | Structured ideation (SCAMPER, SWOT, 5 Whys, and more) |
-| `bmad:research` | Market, domain, and technical research — web-sourced and cited |
+| `bmad:planning-research` | Market, domain, and technical research — web-sourced and cited |
 | `bmad:product-brief` | Product brief — Create / Update / Validate |
 | `bmad:prfaq` | Working-Backwards press release + FAQ |
 | `bmad:spec` | Five-field `SPEC.md` kernel (problem, capabilities, constraints, non-goals, success metrics) |
@@ -153,7 +153,7 @@ The plugin ships **20 skills** across four groups:
 |-------|--------------|
 | `bmad:sprint-planning` | `sprint-status.yaml` roadmap — sequencing only, no points or velocity |
 | `bmad:parallel-plan` | Dependency DAG → conflict-free waves with worktree branches and merge order |
-| `bmad:handoff` | Tool-agnostic `handoff-manifest.json` for external dev runners |
+| `bmad:dev-handoff` | Tool-agnostic `handoff-manifest.json` for external dev runners |
 
 **Cross-phase and meta**
 
