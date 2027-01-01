@@ -42,6 +42,12 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/audit_
 - The user accepted the open findings → record the D-ID (decision-flow.md §4). The artifact is done for
   every later step, whatever its last verdict: no skill audits it again or names it as a blocker.
 
+## Many stories at once
+
+`plan_go.py start --audit` (bmad:epics-and-stories, "The audited go") runs this loop for a batch: it names the stories to
+audit with their MODE and REPORT, counts the rounds with the same files, and makes the ones that PASS `ready-for-dev`.
+There, CONCERNS of round 1 are fixed and re-checked once; what is left goes to the user in the final table.
+
 ## Stop early
 
 - Only CONCERNS left → stop and ask the user to accept them or name what to fix. Do not re-audit

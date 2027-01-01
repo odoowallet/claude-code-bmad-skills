@@ -72,20 +72,20 @@ errors=0
 warnings=0
 
 # ── Required: name ────────────────────────────────────────────────────────────
-if echo "$yaml_content" | grep -q "^name:"; then
+if grep -q "^name:" <<< "$yaml_content"; then
     name_value=$(echo "$yaml_content" | grep "^name:" | sed 's/^name: *//' | tr -d '"' | tr -d "'")
     echo -e "${GREEN}  'name' present: $name_value${NC}"
     if [[ ! "$name_value" =~ ^[a-z][a-z0-9-]*$ ]]; then
         echo -e "${YELLOW}    Warning: 'name' should be lowercase-hyphen (e.g., 'bmad-my-skill')${NC}"
-        ((warnings++))
+        warnings=$((warnings + 1))
     fi
 else
     echo -e "${RED}  'name' field missing (REQUIRED)${NC}"
-    ((errors++))
+    errors=$((errors + 1))
 fi
 
 # ── Required: description ─────────────────────────────────────────────────────
-if echo "$yaml_content" | grep -q "^description:"; then
+if grep -q "^description:" <<< "$yaml_content"; then
     # Grab the whole description block (scalar or block scalar)
     desc_block=$(awk '/^description:/{found=1; next} found && /^[a-z]/{exit} found' "$SKILL_FILE")
     desc_inline=$(echo "$yaml_content" | grep "^description:" | sed 's/^description: *//')
@@ -93,24 +93,24 @@ if echo "$yaml_content" | grep -q "^description:"; then
     echo -e "${GREEN}  'description' present${NC}"
     if [ ${#desc_combined} -lt 40 ]; then
         echo -e "${YELLOW}    Warning: description is very short. Include trigger phrases like 'Use when the user says ...'${NC}"
-        ((warnings++))
+        warnings=$((warnings + 1))
     fi
-    if ! echo "$desc_combined" | grep -qi "use when\|trigger\|when the user"; then
+    if ! grep -qi "use when\|trigger\|when the user" <<< "$desc_combined"; then
         echo -e "${YELLOW}    Warning: description should contain trigger phrases (e.g., 'Use when the user says ...')${NC}"
-        ((warnings++))
+        warnings=$((warnings + 1))
     fi
 else
     echo -e "${RED}  'description' field missing (REQUIRED)${NC}"
-    ((errors++))
+    errors=$((errors + 1))
 fi
 
 # ── Recommended: allowed-tools ────────────────────────────────────────────────
-if echo "$yaml_content" | grep -q "^allowed-tools:"; then
+if grep -q "^allowed-tools:" <<< "$yaml_content"; then
     tools_value=$(echo "$yaml_content" | grep "^allowed-tools:" | sed 's/^allowed-tools: *//')
     echo -e "${GREEN}  'allowed-tools' present: $tools_value${NC}"
 else
     echo -e "${YELLOW}  'allowed-tools' not found (recommended)${NC}"
-    ((warnings++))
+    warnings=$((warnings + 1))
 fi
 
 # ── Scope violation check ─────────────────────────────────────────────────────
@@ -173,7 +173,7 @@ filtered_content=$(awk '
 
 scope_violations=0
 for pattern in "${SCOPE_PATTERNS[@]}"; do
-    if echo "$filtered_content" | grep -qiE "$pattern" 2>/dev/null; then
+    if grep -qiE "$pattern" <<< "$filtered_content" 2>/dev/null; then
         if [ $scope_violations -eq 0 ]; then
             echo -e "${RED}  SCOPE VIOLATIONS detected (this plugin PLANS; it does not build/test/lint):${NC}"
         fi
@@ -182,8 +182,8 @@ for pattern in "${SCOPE_PATTERNS[@]}"; do
         while IFS= read -r line; do
             echo -e "${RED}      $line${NC}"
         done <<< "$matches"
-        ((scope_violations++))
-        ((errors++))
+        scope_violations=$((scope_violations + 1))
+        errors=$((errors + 1))
     fi
 done
 
@@ -195,7 +195,7 @@ fi
 file_size=$(wc -c < "$SKILL_FILE")
 if [ "$file_size" -gt 20000 ]; then
     echo -e "${YELLOW}  Warning: File is ${file_size} bytes (target <20KB / ~5K tokens). Move detail to REFERENCE.md.${NC}"
-    ((warnings++))
+    warnings=$((warnings + 1))
 else
     echo -e "${GREEN}  File size OK: ${file_size} bytes${NC}"
 fi
@@ -206,14 +206,14 @@ if grep -q "BMAD Planning & Orchestrator" "$SKILL_FILE" && grep -q "BMAD Code Or
 else
     echo -e "${YELLOW}  Warning: Attribution footer may be missing or incomplete.${NC}"
     echo "    Every SKILL.md must end with the standard attribution block."
-    ((warnings++))
+    warnings=$((warnings + 1))
 fi
 
 # ── Hardcoded path check ──────────────────────────────────────────────────────
 # Skip lines that are telling authors NOT to use hardcoded paths (negation context).
-if echo "$filtered_content" | grep -qE '~\/\.claude|\/Users\/|\/home\/' 2>/dev/null; then
+if grep -qE '~\/\.claude|\/Users\/|\/home\/' <<< "$filtered_content" 2>/dev/null; then
     echo -e "${YELLOW}  Warning: Hardcoded paths found. Use \${CLAUDE_PLUGIN_ROOT} instead of absolute paths.${NC}"
-    ((warnings++))
+    warnings=$((warnings + 1))
 fi
 
 # ── Summary ───────────────────────────────────────────────────────────────────

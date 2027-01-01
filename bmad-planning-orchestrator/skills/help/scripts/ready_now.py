@@ -49,6 +49,36 @@ def blocked_by(text):
     return {i for p in parts for i in SID.findall(re.split(r"\s[—–-]\s", p)[0])}
 
 
+def past_ready(out):
+    """{id: status} of the stories sprint-status.yaml calls in-progress, review or done."""
+    try:
+        text = open(os.path.join(out, "sprint-status.yaml"), encoding="utf-8", errors="replace").read()
+    except OSError:
+        return {}
+    ids, cur = {}, None
+    for line in text.splitlines():
+        m = re.match(r"^\s*-\s*id:\s*[\"']?([^\"'\s#]+)", line)
+        if m:
+            cur = short(m.group(1))
+        elif re.match(r"^\S", line):
+            cur = None
+        elif cur:
+            m = re.match(r"^\s+status:\s*[\"']?(in-progress|review|done)\b", line)
+            if m:
+                ids[cur] = m.group(1)
+    return ids
+
+
+def merged(out):
+    """Stories a `merge story X.Y` commit brought in, whatever their status says (board.py knows how)."""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "scripts"))
+    try:
+        import board                              # here and not above: board imports this file
+        return board.merged_in_git(out)
+    except (ImportError, OSError):
+        return set()
+
+
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else "bmad-output"
     files = []
@@ -75,6 +105,12 @@ def main():
                 worked.add(sid)
             elif set(CQ_BOX.findall(text)) - decided:
                 asks.add(sid)
+    for sid, now in list(past_ready(out).items()) + [(s, "done") for s in merged(out)]:      # an old story file often still says ready-for-dev
+        if sid not in status:
+            continue
+        status[sid] = now
+        worked.discard(sid)
+        asks.discard(sid)
     try:
         handed = {short(str(s.get("id", ""))) for s in json.load(
             open(os.path.join(out, "handoff-manifest.json"), encoding="utf-8")).get("stories", [])}

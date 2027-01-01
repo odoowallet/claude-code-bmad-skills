@@ -13,7 +13,7 @@ description: |
   "generate the story for X", "prepare stories for dev", "mark the story ready for dev",
   "validate this story", or "what stories are in this epic". Three intents: Create new
   epics/stories, Update an existing story, or Validate a draft against the contract.
-allowed-tools: Read, Write, Edit, Bash, Glob, Grep, TodoWrite
+allowed-tools: Read, Write, Edit, Bash, Glob, Grep, TodoWrite, Skill, Agent, AskUserQuestion
 effort: medium
 ---
 
@@ -33,6 +33,22 @@ builds. The last artifact it emits is a story file marked `status: ready-for-dev
 Criteria, a Testing **strategy**, and Dev Notes are planning outputs you author. Executing
 tests or writing implementation is out of scope — plan it and hand it off. If tempted to
 "implement" or "run the suite", STOP.
+
+## The audited go: stories end ready, not as drafts
+
+A draft is worth nothing to the dev tool. As soon as `epics.md` names the stories, every request to write or
+finish **more than one** of them runs through a script that holds the plan. `GO` =
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/parallel-plan/scripts/plan_go.py"`.
+
+1. A hook usually opened it ("audited go is OPEN" in your context): do its NEXT. Else **`GO start --audit <output>
+   --batch 2`** (or `--epics 3`, `--stories 2.1,2.4`): one batch or epic at a time, the whole backlog never at once.
+2. **Do NEXT, then `GO next`, and again**, in the same turn, until **FINISHED**: write up to 8 → free checks →
+   independent audit → fix → one re-check → the script itself makes those that PASS `ready-for-dev`. Nothing new is
+   written while written stories still wait for their audit. Never set the status by hand.
+3. Needs the user's fact, or breaks an accepted decision: `GO skip <id> --why "<question; recommendation>"`, go on.
+4. **FINISHED** → say first "N ready, M not ready", then one table of what needs the user. Details: REFERENCE.md §8.
+
+The user wants to stop or asks for something else → `GO end`.
 
 ## Inputs (load these first)
 
@@ -127,13 +143,13 @@ vs. completion rate. See [REFERENCE.md](REFERENCE.md) for the split heuristics.
    must exist, every `INV-N` a story binds must be declared. Fix errors before `ready-for-dev`;
    one that needs the user (an FR nobody should build yet, a missing rule) is a CQ, and an
    error still there after two fixes is a CQ too: the story stays `backlog`.
-7. **Set status** — `backlog` while drafting; flip to `ready-for-dev` only when every section
-   is complete, ACs are testable, scope is declared, the conflict and trace checks are clean, and
+7. **Set status** — the audited go does steps 5–7 for more than one story. `backlog` while drafting;
+   `ready-for-dev` only after an independent audit says PASS, every section is complete, ACs are testable, scope is declared, the conflict and trace checks are clean, and
    `## Clarifications (CQ)` lists **no Open CQ** (Provisional is fine — cite it). Open CQ →
    stay `backlog` and route to `bmad:cq` to have the user decide (all of them in one go). A gate the user
    accepted (D-ID, `resources/decision-flow.md` §4) does not hold a story back.
-8. **Log + hand off** — append decisions to `decision-log.md`; tell the user which stories are
-   `ready-for-dev` and hand off to the external dev tool. Do NOT implement.
+8. **Log + hand off** — append decisions to `decision-log.md`; tell the user how many stories are
+   `ready-for-dev`, how many are still drafts and why, then `bmad:parallel-plan`. Do NOT implement.
 
 **Test targets.** A project whose ACs can need an emulator, simulator, browser build or device
 (mobile, desktop, embedded…) plans where each is verified: see REFERENCE.md "Test targets".
@@ -143,8 +159,7 @@ vs. completion rate. See [REFERENCE.md](REFERENCE.md) for the split heuristics.
 - **Update:** locate the file by ID, edit non-locked sections freely. Changing a LOCKED
   section (AC/Dev Notes/Testing) of a story that is `ready-for-dev` or later requires explicit user
   confirmation and a decision-log entry. A `backlog` draft is planning's own: fix it, one log line.
-  **Several drafts to finish** ("hoàn thiện các story backlog") → `bmad:parallel-plan` One go, which does them
-  all and hands off; never one story per turn.
+  **Several drafts to finish** ("hoàn thiện các story backlog") → the audited go; never one story per turn.
   Re-run the scope-conflict check if Owned Scope changed.
 - **Validate:** for each story confirm all required sections exist, every Task cites an AC,
   Dev Notes carry source citations, Owned Scope is non-empty and conflict-free, the size
@@ -162,28 +177,24 @@ external dev tools MUST NOT edit them. They are the compiled, cited source of tr
 
 ## Subagent Strategy
 
-**Pattern:** parallel section/story generation — one agent per epic or per independent story.
-
-| Agent | Task | Output |
-|-------|------|--------|
-| Agent N | Compile stories for Epic N as full context objects | `bmad-output/stories/N.*.story.md` |
+**Pattern:** one `story-author` agent per story, at most 8 at a time, in the order the audited go names
+them. Auditors are other agents: nobody audits their own story.
 
 Before fanning out, run `bmad:preflight` with `--for parallel`, so no background
 agent stalls on a permission prompt. Fix any ✗ with the user first.
 
 Coordination: write shared context (PRD/architecture/track/sizing rule) to
-`bmad-output/context/sharding-context.md`; fan out one agent per epic; on return, the main
-context runs the scope-conflict check across ALL stories and resolves overlaps before any
+`bmad-output/context/sharding-context.md`; on return, the main context runs the scope-conflict check across ALL stories and resolves overlaps before any
 story is marked `ready-for-dev`.
 
 Example prompt:
 ```
-Task: Compile stories for Epic 2 (Payments) as context objects.
+Task: Compile story 2.1 (Payments, slug stripe-integration) as a context object.
 Context: read bmad-output/context/sharding-context.md.
-For each story: number AC, map every Task to an AC (AC: #N), cite Dev Notes to
+Number AC, map every Task to an AC (AC: #N), cite Dev Notes to
 prd.md/architecture.md sections, declare an explicit Owned File/Module Scope, leave
 Dev Agent Record empty. Size to one dev-day; split anything larger. NO story points.
-Output: bmad-output/stories/2.*.story.md, status: backlog.
+Output: bmad-output/stories/2.1.stripe-integration.story.md, status: backlog.
 ```
 
 ## Reference
@@ -210,7 +221,7 @@ artifact" request) is delegated to the `readiness-auditor` subagent, which runs 
 in its own context: spawn it with domain `artifact`, the artifact path(s), this skill's
 `SKILL.md` (and `REFERENCE.md` if it holds the checklist) as the checklist source, and a
 report path `{outputFolder}/audit/validate-<artifact>-<date>.md`. Present its verdict and
-findings; apply fixes only after the user agrees. Do not validate inline on the session
+findings. A `backlog` draft: fix and re-check without asking; a story that is `ready-for-dev` or later: after the user agrees. Do not validate inline on the session
 model. Before each audit run `audit_round.py` and follow `${CLAUDE_PLUGIN_ROOT}/resources/validate-loop.md`: at most `audit.max_rounds` audits (default 2), re-checks only the open items, and only-CONCERNS or a repeated finding goes to the user.
 
 ## Existing projects (brownfield)

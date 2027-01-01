@@ -82,22 +82,11 @@ def verdict_of(path):
     return m.group(1) if m else "unknown"
 
 
-def main():
-    ap = argparse.ArgumentParser(description="Validate round counter (planning only).")
-    ap.add_argument("--artifact", required=True)
-    ap.add_argument("--output")
-    ap.add_argument("--fresh", action="store_true")
-    ap.add_argument("--go", action="store_true", help="straight to code: one audit, no re-check")
-    ap.add_argument("--json", action="store_true")
-    a = ap.parse_args()
-    if not NAME.match(a.artifact):
-        print("audit_round: --artifact must be a short name (letters, digits, . _ -)", file=sys.stderr)
-        return 2
-
-    out = out_folder(a.output)
+def next_round(out, artifact, fresh=False, go=False):
+    """What the next audit of this artifact is, from the reports on disk (the keys of Usage)."""
     audit = os.path.join(out, "audit")
     today = datetime.date.today().isoformat()
-    base = "validate-%s-%s" % (a.artifact, today)
+    base = "validate-%s-%s" % (artifact, today)
 
     try:
         cap = max(1, int(cfg_val(out, "audit", "max_rounds") or 2))
@@ -106,7 +95,7 @@ def main():
     unattended = night_open(out)
     if unattended:
         cap = min(cap, 2)
-    if a.go:
+    if go:
         cap = 1
 
     # this pass: reports after the newest fresh start (-fN), or all of today's
@@ -118,7 +107,7 @@ def main():
         if m:
             reports.append((int(m.group(1) or 0), int(m.group(2) or 1), f))
     fresh_no = max((r[0] for r in reports), default=0)
-    if a.fresh:
+    if fresh:
         fresh_no = fresh_no + 1 if reports else 0
         current = []
     else:
@@ -144,8 +133,23 @@ def main():
                "re-check %d of %d: only the FAIL / CONCERNS items of %s and anything the fixes broke"
                % (rnd, cap, os.path.basename(prev)))
 
-    res = {"ACTION": action, "ROUND": rnd, "MAX": cap, "MODE": "full" if rnd == 1 else "delta",
+    return {"ACTION": action, "ROUND": rnd, "MAX": cap, "MODE": "full" if rnd == 1 else "delta",
            "PREVIOUS": prev, "PREVIOUS_VERDICT": prev_verdict, "REPORT": report, "WHY": why}
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Validate round counter (planning only).")
+    ap.add_argument("--artifact", required=True)
+    ap.add_argument("--output")
+    ap.add_argument("--fresh", action="store_true")
+    ap.add_argument("--go", action="store_true", help="straight to code: one audit, no re-check")
+    ap.add_argument("--json", action="store_true")
+    a = ap.parse_args()
+    if not NAME.match(a.artifact):
+        print("audit_round: --artifact must be a short name (letters, digits, . _ -)", file=sys.stderr)
+        return 2
+
+    res = next_round(out_folder(a.output), a.artifact, a.fresh, a.go)
     if a.json:
         print(json.dumps(res, ensure_ascii=False))
     else:

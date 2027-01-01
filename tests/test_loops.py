@@ -5,6 +5,7 @@
 
 Uses temporary projects only.
 """
+import datetime
 import glob
 import json
 import os
@@ -50,6 +51,7 @@ class Project(unittest.TestCase):
 
     def run_(self, *args, **kw):
         env = dict(os.environ, CLAUDE_PROJECT_DIR=self.root, HOME=self.root, DEV_RUNNER_HOME=self.root + "/.dr")
+        env.update(kw.pop("more", {}))
         env.pop("BMAD_CONFIG", None)
         return subprocess.run(args, cwd=kw.pop("cwd", self.root), env=env, capture_output=True, text=True, **kw)
 
@@ -530,6 +532,138 @@ class PlanGo(Project):
         self.assertEqual(self.stop(), "")
         put(self.root, self.out + "/night/.active", "x")
         self.assertEqual(self.run_(sys.executable, self.GO, "start", self.out).returncode, 2)
+
+
+class AuditedGo(Project):
+    """bmad:epics-and-stories: written is not ready; only an audit newer than the last edit is."""
+    GO, full, go, stop, status, typed = PlanGo.GO, PlanGo.full, PlanGo.go, PlanGo.stop, PlanGo.status, PlanGo.typed
+
+    def report(self, sid, verdict, rnd=1, fresh=0, age=0):
+        day = datetime.date.today().isoformat()
+        p = put(self.root, "%s/audit/validate-story-%s-%s%s%s.md" % (
+            self.out, sid, day, "-f%d" % fresh if fresh else "", "-r%d" % rnd if rnd > 1 else ""), "# A\n**Verdict:** %s\n" % verdict)
+        self.at(p, age)
+
+    def at(self, p, age):
+        p = os.path.join(self.root, p)
+        os.utime(p, (time.time() - age,) * 2)
+
+    def write(self, sid, age=0, **kw):
+        self.full(sid, **kw)
+        self.at("%s/stories/%s.x.story.md" % (self.out, sid), age)
+
+    def test_only_a_pass_makes_ready_and_begun_work_comes_first(self):
+        self.write("1.1", 100)
+        self.write("1.2", 100)
+        self.write("2.1", 100)
+        put(self.root, self.out + "/epics.md", "## Epic 1: A\n| ID | Slug | Intent | Status |\n|---|---|---|---|\n| 1.1 | a | x | backlog |\n"
+            "| 1.2 | b | x | backlog |\n| 1.3 | c | x | backlog |\n")
+        put(self.root, self.out + "/sprint-status.yaml", 'stories:\n  - id: "1.1.x"\n    status: backlog   # note\n')
+        text = self.go("start", self.out, "--audit", "--epics", "1")
+        self.assertIn("get these 2 stories audited", text)                   # 1.3 is not written before these passed
+        self.assertNotIn("1.3", text)
+        self.assertEqual(self.status("1.1"), "backlog")
+        self.report("1.1", "PASS", age=50)
+        self.report("1.2", "FAIL", age=50)
+        text = self.go("next", self.out)
+        self.assertEqual([self.status(s) for s in ("1.1", "1.2", "2.1")], ["ready-for-dev", "backlog", "backlog"])
+        self.assertIn("| 1.1 | a | x | ready-for-dev |\n| 1.2 | b | x | backlog |", get(os.path.join(self.root, self.out, "epics.md")))
+        self.assertIn("status: ready-for-dev   # note", get(os.path.join(self.root, self.out, "sprint-status.yaml")))
+        self.assertIn("fix the audit findings of these 1", text)
+        self.write("1.2", 40)
+        text = self.go("next", self.out)
+        self.assertIn("1.2: MODE=delta PREVIOUS=", text)
+        self.assertIn("-r2.md", text)
+        self.report("1.2", "CONCERNS", 2, age=30)
+        text = self.go("next", self.out)                                     # the cap: on to the next story
+        self.assertIn("1.3: write the story file", text)
+        self.go("skip", "1.3", self.out, "--why", "which bank? I recommend A")
+        text = self.go("next", self.out)
+        self.assertIn("FINISHED. Ready-for-dev (1): 1.1", text)
+        self.assertIn("NOT ready, still drafts (2)", text)
+        self.assertIn("still says CONCERNS after 2 rounds", text)
+        self.assertNotIn("dev-handoff", text)
+        self.assertEqual(self.run_(sys.executable, self.GO, "accept", "1.2", self.out, "--why", "ok").returncode, 2)
+        self.assertIn("Ready-for-dev (2): 1.1, 1.2", self.go("accept", "1.2", self.out, "--why", "D-007"))
+
+    def test_a_pass_older_than_the_edit_does_not_count(self):
+        self.report("1.1", "PASS", age=50)
+        self.write("1.1", 10)
+        self.assertIn("1.1: MODE=full REPORT=", self.go("start", self.out, "--audit"))
+        self.assertEqual(self.status("1.1"), "backlog")
+        self.report("1.1", "PASS", fresh=1)
+        self.assertIn("Ready-for-dev (1): 1.1", self.go("next", self.out))
+
+    def test_a_fail_is_not_accepted_and_holds_parallel_plan_too(self):
+        self.write("1.1", 100)
+        self.report("1.1", "FAIL", age=50)
+        self.assertIn("its audit says FAIL", self.go("start", self.out))
+        self.assertEqual(self.status("1.1"), "backlog")
+        self.assertEqual(self.run_(sys.executable, self.GO, "accept", "1.1", self.out, "--why", "D-007").returncode, 2)
+        self.write("1.1")
+        self.assertIn("hand off the 1 ready", self.go("next", self.out))
+
+    def test_a_story_fixed_after_an_earlier_go_gets_a_fresh_audit(self):
+        self.write("1.1", 100)
+        self.report("1.1", "FAIL", age=90)
+        self.report("1.1", "FAIL", 2, age=80)
+        self.assertIn("still says FAIL after 2 rounds", self.go("start", self.out, "--audit"))
+        self.write("1.1", 70)
+        self.assertIn("1.1: MODE=full", self.go("start", self.out, "--audit"))
+
+    def test_empty_agents_are_not_paid_for_forever(self):
+        self.write("1.1", 100, acs=0)
+        self.go("start", self.out, "--audit")
+        self.assertIn("NOTHING CHANGED since the last step (1 of 3", self.go("next", self.out))
+        self.assertIn("another model", self.go("next", self.out))
+        self.assertIn("nothing came back for it", self.go("next", self.out))
+
+    def test_the_agents_get_the_hosts_model(self):
+        self.write("1.1", 100)
+        home = os.path.join(self.root, "home")
+        put(self.root, "home/host-models.json", json.dumps({"copilot": {"implement": "model-a", "review": "model-b"}}))
+        text = self.go("start", self.out, "--audit", more={"BMAD_HOST": "copilot", "DEV_RUNNER_HOME": home})
+        self.assertIn("story-author = model-a, readiness-auditor = model-b", text)
+
+    def test_typing_opens_the_audited_go(self):
+        self.write("3.1", 100)
+        put(self.root, self.out + "/batches.md", "| 2 | Night | 3.1 |\n")
+        for p in ("/bmad:epics-and-stories viết story epic 3", "/bmad:epics-and-stories đợt 2", "hoàn thiện hết story đợt 2"):
+            self.assertIn("audited go is OPEN", self.typed(p), p)
+        self.assertIn("audited go is not finished", self.stop())
+        self.assertIn("One go is OPEN", self.typed("/bmad:parallel-plan đợt 2"))
+        self.assertEqual(self.status("3.1"), "ready-for-dev")                # its own rule is unchanged: no audit
+        self.assertEqual(self.typed("/bmad:epics-and-stories create stories for epic 9"), "")
+
+
+class StatusFiles(Project):
+    def test_comments_stay(self):
+        p = put(self.root, self.out + "/sprint-status.yaml", 'last_updated: "x"   # by hand\nstories:\n  - id: "1.1.a"   # c\n    status: backlog   # D-1\n'
+                '  - id: "1.10.a"\n    status: backlog\n')
+        r = self.run_("sh", os.path.join(BMAD, "scripts", "update-status.sh"), "story", "--id", "1.1", "--status", "done", "--output", self.out)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        text = get(os.path.join(self.root, self.out, "sprint-status.yaml"))
+        self.assertIn("status: done   # D-1", text)
+        self.assertIn('Z"   # by hand', text)
+        self.assertIn('"1.10.a"\n    status: backlog', text)
+
+    def test_done_in_sprint_status_is_not_ready(self):
+        self.story("1.1", status="ready-for-dev")
+        self.story("1.2", "- **Blocked by:** 1.1 — x", "ready-for-dev")
+        put(self.root, self.out + "/sprint-status.yaml", 'stories:\n  - id: "1.1.a"\n    status: done\n  - id: "1.3.a"\n    status: review   # x\n')
+        self.story("1.3", status="ready-for-dev")
+        r = self.run_(sys.executable, os.path.join(BMAD, "skills", "help", "scripts", "ready_now.py"), self.out)
+        self.assertIn("READY_NEW_IDS=1.2\n", r.stdout)
+
+    def test_a_merge_of_an_earlier_plan_does_not_count(self):
+        self.story("1.1", status="ready-for-dev")
+        self.story("1.2", status="ready-for-dev")
+        self.run_("git", "init", "-q", "-b", "main")
+        for sid, day in (("1.1", "2025-12-09"), ("1.2", "2026-01-05")):      # the plan's first decision: 2026-01-01
+            self.run_("git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "merge story %s (wave 1)" % sid,
+                      more={"GIT_COMMITTER_DATE": day + "T12:00:00"})
+        r = self.run_(sys.executable, os.path.join(BMAD, "scripts", "board.py"), self.out, "--ids", "ready")
+        self.assertEqual(r.stdout.strip(), "1.1", r.stderr)
 
 
 class Waves(Project):

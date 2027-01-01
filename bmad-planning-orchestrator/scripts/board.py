@@ -111,9 +111,14 @@ def read_batches(out):
 
 
 def merged_in_git(out):
-    r = subprocess.run(["git", "-C", os.path.dirname(os.path.abspath(out)), "log", "--all", "--format=%s", "--grep=^merge story "],
+    """Stories a `merge story X.Y` commit brought in, on any branch. Commits older than this plan's first decision
+    belong to an earlier plan of the same repository that used the same numbers."""
+    days = re.findall(r"^#{2,}\s+D-\d+\b[^\n]*?(\d{4}-\d\d-\d\d)", cq_sync.read(os.path.join(out, "decision-log.md")), re.M)
+    start = min(days) if days else ""
+    r = subprocess.run(["git", "-C", os.path.dirname(os.path.abspath(out)), "log", "--all", "--format=%cs %s", "--grep=^merge story "],
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
-    return set(re.findall(r"^merge story (" + SID + ")", r.stdout, re.M)) if r.returncode == 0 else set()
+    found = re.findall(r"^(\S+) merge story (" + SID + ")", r.stdout, re.M) if r.returncode == 0 else []
+    return {sid for day, sid in found if day >= start}
 
 
 def numbers(tokens):

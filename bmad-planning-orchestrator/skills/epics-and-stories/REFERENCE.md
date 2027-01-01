@@ -222,3 +222,33 @@ extensions and the like.
    with no test there is listed in the PR as not verified, never counted as passed.
 3. Adding platform support so that tests run more easily is a story of its own, not a side
    effect of testing.
+
+## 8. The audited go in detail
+
+Why it exists: writing a whole backlog first and checking it "later" spends the budget on drafts nobody can build, and
+the same mistake is repeated in every one of them. Finishing 8 before writing the next 8 shows the mistake once.
+
+**Order of work** (`plan_go.py` picks; the earlier line always wins):
+
+| NEXT | Who | Done when |
+|---|---|---|
+| fix audit findings | the author agent, all findings in one pass | the story file changed |
+| audit | free checks, then `readiness-auditor` (review model), up to 4 stories of one epic per agent | one report per story at its REPORT path |
+| decide open CQs | `bmad:cq` Decide all, on the recommendation | the CQ is decided and propagated |
+| complete / write | `story-author` agents, one story each, up to 8 | the file has every section |
+
+**What makes a story ready:** no structural gap, and a report `audit/validate-story-<id>-<date>….md` whose verdict is PASS
+and which is newer than the story's last edit. An edit after a PASS asks for a fresh audit, so do not polish a story that passed.
+
+**Limits.** `audit.max_rounds` (default 2) audits per story and go. Still FAIL or CONCERNS after that → left out with its
+report named. The user may accept CONCERNS: log the D-ID, then `plan_go.py accept <id> --why "D-NNN"`. A FAIL is
+never accepted: fix it, and the next go audits it afresh.
+
+**Agents that come back empty.** A weak model that writes no file fails the same way again. After one empty return, give
+the story another model (`scripts/host_models.py show`) or write it yourself. Three rounds without any change and the
+script leaves those stories out instead of paying for a fourth.
+
+**The same finding in several stories** is a gap in the sources: add it to `context/sharding-context.md` before the next
+eight are written.
+
+**Report.** "N ready, M not ready" first. A draft is never called written, done or finished.
