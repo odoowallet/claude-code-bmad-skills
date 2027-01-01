@@ -303,6 +303,21 @@ def is_merged(b, into):
         git("merge-base", "--is-ancestor", b, into).returncode == 0
 
 
+def story_merged(s, into):
+    """The story's own work is in `into`. Ancestry alone is not enough: a branch without commits is an
+    ancestor too. So a merge commit must bring in the branch's tip and name the story or its branch."""
+    b = s["branch"]
+    if not is_merged(b, into):
+        return False
+    tip = git("rev-parse", "refs/heads/" + b).stdout.strip()
+    names = re.compile(r"(?<![\w.])(?:%s)(?![\w-]|\.\d)" % "|".join(map(re.escape, (s["short"], b))))
+    for line in git("log", "--merges", "--format=%P%x09%s", f"{b}..{into}").stdout.splitlines():
+        parents, _, subject = line.partition("\t")
+        if tip in parents.split()[1:] and names.search(subject):
+            return True
+    return False
+
+
 # ---------------------------------------------------------------- commands
 WAITS = "waits for planning: "
 
@@ -311,7 +326,7 @@ def unplanned_deps(s, stories):
     """Dependencies that are not in this batch and whose story is still being planned."""
     have, out = {short(k) for k in stories}, []
     for d in map(short, s["deps"]):
-        if d in have:
+        if d in have or sprint_of(d) == "done":   # landed in an earlier run: its story file may still say ready-for-dev
             continue
         for f in glob.glob(os.path.join(glob.escape(os.path.join(ROOT, OUT_REL)), "**", d + ".*.story.md"), recursive=True):
             m = re.search(r"^\*\*Status:\*\*\s*([\w-]+)", open(f, encoding="utf-8", errors="replace").read(), re.I | re.M)
@@ -386,7 +401,7 @@ def cmd_init(_args):
             "invariants": story_invariants(s),
             "events": prev.get("events", []), "look": prev.get("look", {}),
         }
-        if st["status"] != "merged" and is_merged(st["branch"], integ):
+        if st["status"] != "merged" and story_merged(st, integ):
             st["status"] = "merged"
         elif st["status"] in RUNNING:
             # the agent is gone after a restart: commits on the branch -> review again, else start over
@@ -1404,22 +1419,44 @@ Secret scan lines to confirm are not real secrets: {'; '.join(checks) or 'none'}
     return 0
 
 
-def sprint_status(sid, status):
-    path = os.path.join(OUT, "sprint-status.yaml")
-    new = SPRINT.get(status)
-    if not new or not os.path.isfile(path):
-        return
-    lines = open(path, encoding="utf-8").read().split("\n")
+def sprint_line(lines, sid):
+    """Index of the story's `status:` line in sprint-status.yaml, or None. The manifest may say `12.1`
+    where sprint-status says `12.1.closing-permissions`, or the other way round."""
     for i, line in enumerate(lines):
-        if re.match(r"^\s*-\s*id:\s*['\"]?" + re.escape(sid) + r"['\"]?\s*$", line):
-            for j in range(i + 1, min(i + 15, len(lines))):
-                if re.match(r"^\s*-\s*id:", lines[j]):
-                    break
-                m = re.match(r"^(\s*status:\s*)(\S+)(.*)$", lines[j])
-                if m:
-                    lines[j] = m.group(1) + new + m.group(3)
-                    open(path, "w", encoding="utf-8").write("\n".join(lines))
-                    return
+        m = re.match(r"^\s*-\s*id:\s*['\"]?([^'\"\s#]+)['\"]?\s*(?:#.*)?$", line)
+        sprint_id = m.group(1) if m else ""
+        if not (sprint_id == sid or sprint_id.startswith(sid + ".")
+                or ("." in sprint_id and sid.startswith(sprint_id + "."))):   # a bare `12` is an epic
+            continue
+        for j in range(i + 1, min(i + 15, len(lines))):
+            if re.match(r"^\s*-\s*id:", lines[j]):
+                break
+            if re.match(r"^\s*status:\s*\S", lines[j]):
+                return j
+    return None
+
+
+def sprint_lines():
+    try:
+        return open(os.path.join(OUT, "sprint-status.yaml"), encoding="utf-8").read().split("\n")
+    except OSError:
+        return []
+
+
+def sprint_of(sid):
+    """The story's status in sprint-status.yaml, or ''."""
+    lines = sprint_lines()
+    j = sprint_line(lines, sid)
+    return "" if j is None else lines[j].split(":", 1)[1].split("#")[0].strip().strip("'\"")
+
+
+def sprint_status(sid, status):
+    new, lines = SPRINT.get(status), sprint_lines()
+    j = sprint_line(lines, sid) if new else None
+    if j is None:
+        return
+    lines[j] = re.sub(r"^(\s*status:\s*)\S+", lambda m: m.group(1) + new, lines[j])
+    open(os.path.join(OUT, "sprint-status.yaml"), "w", encoding="utf-8").write("\n".join(lines))
 
 
 def cmd_set(args, status=None):
@@ -1463,6 +1500,11 @@ def cmd_merge(args):
     s = st["stories"][sid]
     if not branch_exists(s["branch"]):
         print(f"branch {s['branch']} does not exist")
+        return 1
+    into = st["integration"] if branch_exists(st["integration"]) else st["base"]
+    if git("rev-list", "--count", f"{into}..{s['branch']}").stdout.strip() == "0" and not story_merged(s, into):
+        print(f"NOTHING TO MERGE — {s['short']} stays {s['status']}: {s['branch']} has no commit of its own. "
+              "Uncommitted work in its worktree? Send the developer back to commit it, then merge again")
         return 1
     if "--skip-secrets" not in args:
         high, med = scan_diff(f"{st['integration']}...{s['branch']}")

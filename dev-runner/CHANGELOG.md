@@ -1,5 +1,16 @@
 # Changelog — dev-runner
 
+## [0.32.2] — 2027-01-01
+
+### Fixed
+- A story branch without commits counted as merged, so stories that need it could start too early. `R init`
+  now looks for the merge commit that brought the story in, and `R merge` refuses an empty branch
+  (`NOTHING TO MERGE`).
+- `sprint-status.yaml` was never updated when its ids carry a slug (`12.1.closing-permissions`) and the
+  manifest's do not (`12.1`), or the other way round.
+- A dependency that is `done` in `sprint-status.yaml` no longer parks a story as "waits for planning", even
+  when its story file still says `ready-for-dev`.
+
 ## [0.32.1] — 2027-01-01
 
 ### Changed

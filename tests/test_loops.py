@@ -269,6 +269,125 @@ class PartialHandoff(Project):
         self.assertEqual(init()["1.1.a"][0], "queued")
 
 
+class RunBooks(Project):
+    """The run's books say what git says: no commit = not merged, and sprint-status follows the run."""
+
+    def setUp(self):
+        super().setUp()
+        self.git("init", "-q", "-b", "main")
+        self.git("config", "user.email", "t@example.com")
+        self.git("config", "user.name", "t")
+        put(self.root, ".gitignore", self.out + "/\n.worktrees/\n.dr/\n")
+        self.commit("start")
+        self.git("branch", "integration/next")
+
+    def git(self, *a):
+        r = self.run_("git", *a)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.strip()
+
+    def commit(self, name):
+        put(self.root, name + ".txt", name)
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", name)
+
+    def r(self, *a):
+        p = self.run_(sys.executable, RUNNER, *a)
+        return p.returncode, p.stdout + p.stderr
+
+    def plan(self, *ids, **deps):
+        put(self.root, self.out + "/handoff-manifest.json", json.dumps({
+            "schemaVersion": "1.11", "runPolicy": {"integrationBranch": "integration/next"},
+            "testPolicy": {"finalPr": "integration/next -> main"},
+            "stories": [{"id": i, "title": i, "wave": 1, "storyFilePath": "%s/stories/%s.x.story.md" % (self.out, i),
+                         "dependencies": deps.get("deps", []), "ownedScope": []} for i in ids]}))
+        for i in ids:
+            self.story(i, status="ready-for-dev")
+
+    def sprint(self, *rows):
+        put(self.root, self.out + "/sprint-status.yaml", "stories:\n" + "".join(
+            '  - id: "%s"\n    title: "t"\n    status: %s   # note\n' % r for r in rows))
+
+    def sprint_of(self, sid):
+        text = get(os.path.join(self.root, self.out, "sprint-status.yaml"))
+        return text.split('id: "%s"' % sid)[1].split("status: ")[1].split("\n")[0]
+
+    def story_state(self, sid):
+        return json.loads(get(os.path.join(self.root, self.out, ".local/dev-run/state.json")))["stories"][sid]
+
+    def init(self):
+        rc, out = self.r("init")
+        self.assertEqual(rc, 0, out)
+
+    def test_an_empty_branch_is_not_merged(self):
+        self.plan("1.1", "1.2")
+        self.git("branch", "story/1.1", "integration/next")
+        # cut from the base before the base was merged into the integration branch
+        self.commit("base-moves")
+        self.git("branch", "story/1.2")
+        self.git("switch", "-q", "integration/next")
+        self.git("merge", "-q", "--no-ff", "-m", "merge main into integration/next", "main")
+        self.init()
+        self.assertEqual([self.story_state(i)["status"] for i in ("1.1", "1.2")], ["queued", "queued"])
+
+    def test_a_stacked_empty_branch_is_not_merged(self):
+        self.plan("1.1", "1.10")
+        self.git("switch", "-q", "-c", "story/1.10", "integration/next")
+        self.commit("work")
+        self.git("branch", "story/1.1")
+        self.git("switch", "-q", "integration/next")
+        self.git("merge", "-q", "--no-ff", "-m", "merge story 1.10 (wave 1)", "story/1.10")
+        self.init()
+        self.assertEqual([self.story_state(i)["status"] for i in ("1.1", "1.10")], ["queued", "merged"])
+
+    def test_a_merged_branch_is_found_when_the_state_is_lost(self):
+        self.plan("1.1", "1.2")
+        for sid, msg in (("1.1", "merge story 1.1 (wave 1)"), ("1.2", "Merge pull request #7 from org/story/1.2")):
+            self.git("switch", "-q", "-c", "story/" + sid, "integration/next")
+            self.commit("work-" + sid)
+            self.git("switch", "-q", "integration/next")
+            self.git("merge", "-q", "--no-ff", "-m", msg, "story/" + sid)
+        self.init()
+        self.assertEqual([self.story_state(i)["status"] for i in ("1.1", "1.2")], ["merged", "merged"])
+
+    def test_merge_refuses_a_branch_without_commits(self):
+        self.plan("1.1")
+        self.init()
+        self.git("branch", "story/1.1", "integration/next")
+        rc, out = self.r("merge", "1.1")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("NOTHING TO MERGE", out)
+        self.assertEqual(self.story_state("1.1")["status"], "queued")
+
+    def test_sprint_status_follows_ids_with_a_slug(self):
+        self.plan("1.1")
+        self.sprint(("1", "backlog"), ("1.10.other", "backlog"), ("1.1.first-story", "ready-for-dev"))
+        self.init()
+        self.r("set", "1.1", "running")
+        self.assertEqual(self.sprint_of("1.1.first-story"), "in-progress   # note")
+        self.assertEqual(self.sprint_of("1.10.other"), "backlog   # note")
+
+    def test_a_merge_reaches_sprint_status(self):
+        self.plan("1.1")
+        self.sprint(("1.1.first-story", "ready-for-dev"))
+        self.init()
+        self.git("switch", "-q", "-c", "story/1.1", "integration/next")
+        self.commit("work")
+        rc, out = self.r("merge", "1.1")
+        self.assertEqual(self.story_state("1.1")["status"], "merged", out)
+        self.assertEqual(self.sprint_of("1.1.first-story"), "review   # note")
+
+    def test_a_done_dependency_does_not_wait_for_planning(self):
+        self.plan("2.1", deps=["1.1"])
+        self.story("1.1", status="ready-for-dev")
+        self.sprint(("1.1.first-story", "ready-for-dev"))
+        self.init()
+        self.assertEqual(self.story_state("2.1")["note"], "waits for planning: 1.1")
+        self.sprint(("1.1.first-story", "done"))
+        self.init()
+        self.assertEqual(self.story_state("2.1")["status"], "queued")
+
+
 class Board(Project):
     def board(self, *a):
         r = self.run_(sys.executable, os.path.join(BMAD, "scripts", "board.py"), *a)
