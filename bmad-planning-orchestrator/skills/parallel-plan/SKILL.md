@@ -38,7 +38,8 @@ plan; you do what it prints. `GO` =
    `<output>/batches.md`: `| 2 | name | 2.1, 2.4, epic 5 |`. Row missing → write it from the user's table and the
    plan; once written it is fixed. Several batches ("2-12") → the first one with work left. Nothing named → that
    too, or everything not done when there are no batches.
-2. **`GO start <output> --batch 2`** (or `--epics 3`, `--stories 2.1,2.4`). It makes every complete story
+2. **A hook usually opened the go already** ("One go is OPEN" in your context): do its NEXT. Else
+   **`GO start <output> --batch 2`** (or `--epics 3`, `--stories 2.1,2.4`). It makes every complete story
    `ready-for-dev` by itself and prints **NEXT**.
 3. **Do NEXT, then `GO next`, and again**, in the same turn, until it prints **FINISHED**. Trust it: do not re-audit,
    re-check done stories, compare branches, or hold a story for a whole-plan trace error or a size a little over

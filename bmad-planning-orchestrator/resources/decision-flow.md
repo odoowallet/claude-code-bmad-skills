@@ -66,6 +66,9 @@ and hold only the stories that truly depend on it.
 Park a CQ when its audit failed twice, when its answer would open another question about the same
 story for the **second** time, or when it waits for section 5:
 
+**"Compare it with the base code / contract / app first" is not a reason to park.** Look in the code now, or decide on the
+recommendation and make that check the story's first task. A CQ the AI parked for it is decided by the next "decide it all".
+
 - add `- **Parked:** YYYY-MM-DD — <reason>; needs: <who / what>` under its Status (it stays Open);
 - its stories stay `backlog`; everything else goes on. `bmad:next` no longer leads back to it;
 - first try the cheaper way out: narrow the story so that the question disappears, and move the rest

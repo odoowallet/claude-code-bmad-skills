@@ -4,6 +4,18 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method** by the BMAD Code Organization (v6.x up to
 0.48.1; v6.12 with selected v7.2 ideas from 0.49.0); each release notes the upstream line it follows.
 
+## [0.58.2] — 2027-01-01
+
+### Fixed: the plan still went round, because the model never started the driver
+In the same project the model read "run `plan_go.py start`", did not run it, and opened about 40 new questions which it
+parked itself with "compare with the base first". "Decide them all" then answered that none could be decided.
+- **Typing the command opens the go.** A UserPromptSubmit hook reads `/bmad:parallel-plan [đợt 2]` (also `chốt đợt 2`, and
+  `/bmad:epics-and-stories` for a batch or the backlog), runs the driver itself and ties it to that tab, so the Stop hook
+  works whatever the model does. "stop" / "dừng" closes it.
+- **A check is not a reason to park.** The go and "decide it all" decide parked questions on their recommendation too. Left
+  out: a failed audit, a conflict with an accepted D-ID, and with `cq.preflight: auto` a fact only the user has.
+- A go raises no new questions, and takes at most 15 questions per step.
+
 ## [0.58.1] — 2027-01-01
 
 ### Fixed: "plan parallel" still stopped halfway
