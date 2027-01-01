@@ -15,6 +15,7 @@ parked itself with "compare with the base first". "Decide them all" then answere
 - **A check is not a reason to park.** The go and "decide it all" decide parked questions on their recommendation too. Left
   out: a failed audit, a conflict with an accepted D-ID, and with `cq.preflight: auto` a fact only the user has.
 - A go raises no new questions, and takes at most 15 questions per step.
+- The next-step line stays quiet while a go is open: it named another step than the driver.
 
 ## [0.58.1] — 2027-01-01
 

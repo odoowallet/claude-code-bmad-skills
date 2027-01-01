@@ -382,7 +382,10 @@ class PlanGo(Project):
         self.assertEqual(self.stop("another-tab"), "")
         self.go("start", self.out, "--batch", "2")                           # the model runs start as well: the same go
         self.assertEqual(json.loads(get(state))["session"], "s1")
+        nudge = ["bash", os.path.join(BMAD, "hooks", "scripts", "suggest-next.sh"), "--context"]
+        self.assertEqual(self.run_(*nudge, input="{}").stdout, "")           # one voice: the driver's
         self.assertIn("closed", self.typed("dừng lại"))
+        self.assertNotEqual(self.run_(*nudge, input="{}").stdout, "")
         self.assertEqual(self.stop(), "")
 
     def test_a_question_parked_for_a_check_is_decided(self):
