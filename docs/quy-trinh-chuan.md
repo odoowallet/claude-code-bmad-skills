@@ -9,7 +9,7 @@ keywords: "BMAD, dev-runner, quy trình, Claude Code, VS Code, Antigravity, GitH
 
 > Bản trực quan, có hai ví dụ đi từng bước (app sổ thu chi; phần mềm tiệm cầm đồ dùng Next.js + Tauri + sidecar): mở [quy-trinh-chuan.html](quy-trinh-chuan.html) trên trình duyệt.
 
-Tài liệu này dành cho mọi người trong nhóm, kể cả người mới. Làm đúng các bước dưới đây là đủ dùng hằng ngày. Mỗi vai trò (PO/BA, Tech lead, UX, Dev, QA, DevOps, Bảo mật) làm phần nào: xem [Hướng dẫn theo vai trò](huong-dan-theo-vai-tro.md). Cần chi tiết từng lệnh: xem [Hướng dẫn sử dụng](huong-dan-su-dung.md).
+Tài liệu này dành cho mọi người trong nhóm, kể cả người mới. Làm đúng các bước dưới đây là đủ dùng hằng ngày. Mỗi vai trò (PO/BA, Tech lead, UX, Dev, QA, DevOps, Bảo mật) làm phần nào: xem [Hướng dẫn theo vai trò](huong-dan-theo-vai-tro.md). Bản ngắn: [Hướng dẫn sử dụng](huong-dan-su-dung.md). Cần chi tiết từng lệnh: [Tra cứu chi tiết](tra-cuu-chi-tiet.md).
 
 Có hai plugin chính, mỗi cái một việc:
 
@@ -102,7 +102,7 @@ Không nhớ bước nào thì gõ **`bmad:next`**: nó chỉ đúng một bư�
 | 3b | **Giao diện** (khi có giao diện) | `bmad:ux` hỏi bạn có nguồn gì (code · Figma · ảnh · web · tài liệu nghiệp vụ; mỗi nguồn "theo đúng" hay "chỉ tham khảo") và làm tới đâu (**Sketch** hoặc **Full**: thêm hướng thiết kế + `DESIGN.md`). Tham khảo sản phẩm tương tự trước khi vẽ, rồi ra UX board theo luồng nghiệp vụ (dữ liệu nền trước, luồng chính sau), tự xem ảnh và qua cổng duyệt opus | PO / lead mở `ux/ux-board.html`, đi theo bản đồ nghiệp vụ và từng luồng, chọn Go / Go kèm sửa / No-go. Chưa Go thì chưa chia story |
 | 4 | Chia story | `bmad:epics-and-stories`. Mỗi story có phạm vi file (**Owned Scope**), AC **có số liệu thật** (kiểu Given / When / Then, hoặc EARS nếu `ac_style: ears`), mục **Invariants & Boundaries** (luật `INV-N` story phải giữ + hành vi bên cạnh không được đổi), cách test, dòng Journey, E2E, UI affected, Security. Trước khi đặt `ready-for-dev`, plugin chạy **kiểm tra truy vết** (`trace_check.py`): FR nào chưa có story, mã nào không tồn tại, trích dẫn `[Source: …]` nào trỏ tới file không có | lead duyệt |
 | 5 | Cổng kiểm tra | `bmad:readiness-check` phải **PASS** mới được code. **FAIL** khi: còn FR chưa có story, story nhạy cảm thiếu AC bảo mật, hành trình `critical` còn bước chưa có story hoặc chưa có E2E | — |
-| 6 | Xếp wave + bàn giao | `bmad:sprint-planning` → `bmad:parallel-plan` → `bmad:dev-handoff` (ra `handoff-manifest.json` và `dev-run-prompt.md`) | — |
+| 6 | Xếp wave + bàn giao | `bmad:parallel-plan`, làm một mạch: chốt phần thiếu, chia wave, bàn giao (ra `handoff-manifest.json` và `dev-run-prompt.md`) | — |
 
 Câu hỏi chưa rõ thì **không đoán**: `bmad:cq` nêu câu hỏi kèm phương án và khuyến nghị, người có quyền chốt (tạm hoặc chính thức).
 
@@ -221,7 +221,7 @@ Không có tiến trình điều phối chạy ngầm. **Chính tab bạn đang 
 | Tình huống | Làm gì |
 |---|---|
 | Không biết làm gì tiếp | Tab kế hoạch: `bmad:next`. Tab dev: `dev-runner:status` |
-| Thêm task giữa chừng | Tab kế hoạch: *"thêm story cho epic N: …"* → `bmad:parallel-plan` → `bmad:dev-handoff`. Tab dev: `dev-runner:continue`, rồi "ok" cho riêng story mới |
+| Thêm task giữa chừng | Tab kế hoạch: *"thêm story cho epic N: …"* → `bmad:parallel-plan`. Tab dev: `dev-runner:continue`, rồi "ok" cho riêng story mới |
 | Yêu cầu thay đổi | `bmad:correct-course`, rồi như dòng trên |
 | Muốn xem giao diện trước khi quyết làm | `bmad:ux`, chọn **Sketch** → mở UX board (`ux/ux-board.html`) → Go / No-go. Go thì nâng lên Full |
 | Kiểm tra truy vết báo `uncovered FR-007` | Thêm hoặc mở rộng một story cho FR đó, hoặc đánh dấu FR là WON'T trong PRD (nếu không làm nữa) |

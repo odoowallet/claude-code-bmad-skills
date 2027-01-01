@@ -273,7 +273,7 @@ Thay đổi "bề mặt dùng chung" như schema DB, API, event, config hay phi�
 
 ### Muốn tái cấu trúc code cũ
 
-Ở protect mode, `bmad:refactor` không quét vùng code cũ. Muốn refactor vùng đó thì bật `refactor.legacy: true` và chốt một CQ nêu rõ các đường dẫn; mỗi file khi đó là một Legacy Touchpoint. Xem mục 7g của [Hướng dẫn sử dụng](huong-dan-su-dung.html).
+Ở protect mode, `bmad:refactor` không quét vùng code cũ. Muốn refactor vùng đó thì bật `refactor.legacy: true` và chốt một CQ nêu rõ các đường dẫn; mỗi file khi đó là một Legacy Touchpoint. Xem mục 7g của [Tra cứu chi tiết](tra-cuu-chi-tiet.html).
 
 ## 5b. Chính sách test: test xung đột trong lúc làm, test đầy đủ ở PR cuối
 

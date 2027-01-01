@@ -94,7 +94,7 @@ table{font-size:13.5px}th,td{padding:8px 6px}
   <div class="wrap">
     <h1>Áp BMAD vào dự án có sẵn code và SDD</h1>
     <p class="lead">Hướng dẫn từng bước: đưa dự án đã có code và tài liệu spec-driven (spec, plan, task) vào một kế hoạch BMAD chung, đồng bộ trạng thái về SDD, và dùng các công cụ mới của bản 0.9–0.10.</p>
-    <nav class="pages" aria-label="Các trang hướng dẫn"><a href="quy-trinh-chuan.html">Quy trình chuẩn</a><a href="huong-dan-su-dung.html">Hướng dẫn sử dụng</a><a href="huong-dan-theo-vai-tro.html">Theo vai trò</a><a href="huong-dan-du-an-co-san.html" aria-current="page">Dự án có sẵn</a><a href="huong-dan-sua-bug.html">Sửa bug</a><a href="chay-dem.html">Chạy qua đêm</a></nav>
+    <nav class="pages" aria-label="Các trang hướng dẫn"><a href="quy-trinh-chuan.html">Quy trình chuẩn</a><a href="huong-dan-su-dung.html">Hướng dẫn sử dụng</a><a href="huong-dan-theo-vai-tro.html">Theo vai trò</a><a href="huong-dan-du-an-co-san.html" aria-current="page">Dự án có sẵn</a><a href="huong-dan-sua-bug.html">Sửa bug</a><a href="chay-dem.html">Chạy qua đêm</a><a href="tra-cuu-chi-tiet.html">Tra cứu</a></nav>
   </div>
 </header>
 <div class="band"><div class="wrap layout">
@@ -217,7 +217,7 @@ table{font-size:13.5px}th,td{padding:8px 6px}
 <ol><li>Claude ưu tiên thiết kế tránh đụng vào: adapter, module mới, điểm mở rộng.</li><li>Không tránh được thì Claude mở <b>CQ</b> nêu đúng đường dẫn file và thay đổi nhỏ nhất cần làm. Bạn chốt.</li><li>File đó được ghi vào cả <i>Owned File/Module Scope</i> lẫn <i>Legacy Touchpoints</i> của story.</li></ol>
 <p>Thay đổi "bề mặt dùng chung" như schema DB, API, event, config hay phiên bản thư viện cũng cần CQ, kể cả khi không sửa file code cũ nào.</p>
 <h3 id="muon-tai-cau-truc-code-cu"><a class="anchor" href="#muon-tai-cau-truc-code-cu" aria-hidden="true">#</a>Muốn tái cấu trúc code cũ</h3>
-<p>Ở protect mode, <code>bmad:refactor</code> không quét vùng code cũ. Muốn refactor vùng đó thì bật <code>refactor.legacy: true</code> và chốt một CQ nêu rõ các đường dẫn; mỗi file khi đó là một Legacy Touchpoint. Xem mục 7g của <a href="huong-dan-su-dung.html">Hướng dẫn sử dụng</a>.</p>
+<p>Ở protect mode, <code>bmad:refactor</code> không quét vùng code cũ. Muốn refactor vùng đó thì bật <code>refactor.legacy: true</code> và chốt một CQ nêu rõ các đường dẫn; mỗi file khi đó là một Legacy Touchpoint. Xem mục 7g của <a href="tra-cuu-chi-tiet.html">Tra cứu chi tiết</a>.</p>
 </section>
 <section id="s-5b-chinh-sach-test-test-xung-dot-trong-luc-lam-test-day-du-o-pr-cuoi" data-h="5b-chinh-sach-test-test-xung-dot-trong-luc-lam-test-day-du-o-pr-cuoi"><h2 id="5b-chinh-sach-test-test-xung-dot-trong-luc-lam-test-day-du-o-pr-cuoi"><a class="anchor" href="#5b-chinh-sach-test-test-xung-dot-trong-luc-lam-test-day-du-o-pr-cuoi" aria-hidden="true">#</a>5b. Chính sách test: test xung đột trong lúc làm, test đầy đủ ở PR cuối</h2>
 <p>Plugin <b>lập kế hoạch</b> test, còn <b>dev tool chạy</b>. Mặc định trong <code>config.yaml</code>:</p>
