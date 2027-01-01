@@ -25,6 +25,9 @@ Floor (always asks):
   anything that posts to GitHub (gh pr / issue comment, review, create, merge, edit, close…;
   gh api with a write method or fields, except a GraphQL query that is not a mutation),
   edits outside the project or the temp folder, edits of .git/ and .claude/settings*.json.
+  `edit_dirs:` in ~/.claude/dev-runner.yaml (a list of absolute folders; never read from a project,
+  so a repository cannot widen its own reach) lets edits into those folders through as well, except
+  handoff-manifest.json, anything in .local/, .git/ and .claude/settings*.json there.
 Deny / ask rules in the user's settings still win over this hook.
 Windows: paths are compared case-insensitively with / separators. PowerShell commands only get
 the floor (an "ask" when they hit it); they are never auto-approved, because the checks read
@@ -168,6 +171,30 @@ def user_val(key):
     return ""
 
 
+def edit_dirs():
+    """Folders outside the project the user opened for edits: `edit_dirs:` in the machine-wide file only.
+    One path per `- ` line. Relative paths, the disk root, the home folder and its parents are ignored."""
+    out, on = [], False
+    try:
+        lines = open(USER_CFG, encoding="utf-8").read().splitlines()
+    except OSError:
+        return out
+    home = npath("~")
+    for line in lines:
+        if re.match(r"^edit_dirs:\s*(#.*)?$", line):
+            on = True
+            continue
+        m = re.match(r"^\s*-\s+(.+?)\s*$", line)
+        if on and m:
+            raw = re.sub(r"\s+#.*$", "", m.group(1)).strip().strip("\"'")
+            p = npath(raw)
+            if os.path.isabs(os.path.expanduser(raw)) and os.path.dirname(p) != p and not inside(home, p):
+                out.append(p)
+        elif line.strip() and not line.lstrip().startswith("#"):
+            on = False
+    return out
+
+
 def setting(text, key, default):
     """Project config.yaml wins when it sets the key; else the machine-wide file; else default."""
     v = cfg(text, "dev_runner", key) if text else ""
@@ -222,7 +249,17 @@ def edit_floor(path):
     p = npath(path)
     tmps = [npath(t) for t in ("/tmp", os.environ.get("TMPDIR", "/tmp"), tempfile.gettempdir())]
     if not (inside(p, ROOT_N) or any(inside(p, t) for t in tmps)):
-        return "edit outside the project"
+        base = next((d for d in edit_dirs() if inside(p, d)), "")
+        if not base:
+            return "edit outside the project"
+        low = p.lower()  # macOS and Windows file names ignore case
+        if re.search(r"/\.git(/|$)", low):
+            return "edit inside .git/"
+        if re.search(r"/\.claude/settings(\.local)?\.json$", low):
+            return "edit of Claude permission settings"
+        if re.search(r"/\.local(/|$)", low[len(base):]) or low.endswith("/handoff-manifest.json"):
+            return "edit of another run's state or handoff"
+        return ""
     rel = p[len(ROOT_N):].lstrip("/") if inside(p, ROOT_N) else p
     if rel == ".git" or rel.startswith(".git/") or "/.git/" in "/" + rel:
         return "edit inside .git/"

@@ -1,5 +1,13 @@
 # Changelog — dev-runner
 
+## [0.33.0] — 2027-01-02
+
+### Added
+- `edit_dirs:` in `~/.claude/dev-runner.yaml`: folders outside the project that allow_all may edit without
+  asking, for a plan that lives in another worktree or repository. Empty by default and read from the
+  machine-wide file only. `handoff-manifest.json`, `.local/`, `.git/` and `.claude/settings*.json` in such a
+  folder still ask, and the disk root or the home folder is ignored.
+
 ## [0.32.2] — 2027-01-01
 
 ### Fixed
