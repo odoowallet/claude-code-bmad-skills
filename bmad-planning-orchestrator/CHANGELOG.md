@@ -4,6 +4,19 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method** by the BMAD Code Organization (v6.x up to
 0.48.1; v6.12 with selected v7.2 ideas from 0.49.0); each release notes the upstream line it follows.
 
+## [0.58.1] — 2027-01-01
+
+### Fixed: "plan parallel" still stopped halfway
+In a real run (Copilot) the model finished one story per turn and reported back, so nothing was handed off.
+- New `skills/parallel-plan/scripts/plan_go.py` holds the plan instead of the prompt: it makes every complete story
+  `ready-for-dev` itself, names the one next step, hands off what is ready first, and a **Stop hook** sends the tab back to
+  work until all of the scope is handed off or left out with a reason. A story tried 3 times without a change is left out,
+  so it always ends. `plan_go.py end` stops it.
+- Complete drafts were held back for reasons that do not matter to the dev run: a size a little over the limit (now only
+  above twice), trace errors of other stories, and "LOCKED" sections of stories that are still drafts.
+- Ticked decisions in Clarifications (`- [x] D-012`) no longer count as built tasks.
+- "Blocked by: none; 2.1 already merged" names no dependency. `trace_check.py` finds citations in `context/`.
+
 ## [0.58.0] — 2027-01-01
 
 ### Changed: two skills renamed

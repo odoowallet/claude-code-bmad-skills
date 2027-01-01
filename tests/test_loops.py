@@ -306,6 +306,72 @@ class Board(Project):
         self.assertIn("No stories", self.board("--epics", "7"))
 
 
+class PlanGo(Project):
+    GO = os.path.join(BMAD, "skills", "parallel-plan", "scripts", "plan_go.py")
+
+    def full(self, sid, blocked="none", acs=3, extra="", cq="- [x] D-001 — decided"):
+        put(self.root, "%s/stories/%s.x.story.md" % (self.out, sid), "# S\n**Status:** backlog\n%s\n## Clarifications (CQ)\n%s\n\n"
+            "## Acceptance Criteria\n%s\n## Tasks / Subtasks\n- [ ] T1\n\n## Dev Notes\nx [Source: prd.md#a]\n\n## Testing\n- unit\n\n"
+            "## Dependency Maps\n- **Blocked by:** %s\n\n## Owned File/Module Scope\n- `src/%s.ts`\n"
+            % (extra, cq, "".join("%d. Given a, when b, then c.\n" % (i + 1) for i in range(acs)), blocked, sid))
+
+    def go(self, *a, **kw):
+        r = self.run_(sys.executable, self.GO, *a, **kw)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout
+
+    def stop(self, session="s1", **data):
+        out = self.go("stop-hook", input=json.dumps(dict({"session_id": session}, **data)))
+        return json.loads(out)["reason"] if out.strip() else ""
+
+    def status(self, sid):
+        return get(glob.glob(os.path.join(self.root, self.out, "stories", sid + ".*"))[0]).split("**Status:** ")[1].split("\n")[0]
+
+    def test_a_go_ends_with_a_handoff_even_when_the_model_only_stops(self):
+        self.full("1.1", acs=9)                                              # a little over the size limit: fine
+        self.full("1.2", "1.1 — reads it; 7.7 — waits for 9.9")
+        self.full("1.3", acs=15)
+        self.full("1.4", extra="Chưa rõ API; giữ backlog.")
+        self.full("1.5", cq="- [ ] CQ-001 (Open)")
+        self.full("1.6", "none; 1.4 đã gộp")
+        self.full("2.1")
+        self.log(("CQ-001", "Open", "- **Parked:** 2026-01-01 — waits for the bank\n"))
+        put(self.root, self.out + "/sprint-status.yaml", 'stories:\n  - id: "1.1.x"\n    title: "t"\n    status: backlog   # note\n')
+        out = self.go("start", self.out, "--epics", "1")
+        self.assertIn("NEXT: hand off the 3 ready stories", out)
+        self.assertEqual([self.status(s) for s in ("1.1", "1.2", "1.3", "1.4", "1.6", "2.1")],
+                         ["ready-for-dev", "ready-for-dev", "backlog", "backlog", "ready-for-dev", "backlog"])
+        self.assertIn("status: ready-for-dev   # note", get(os.path.join(self.root, self.out, "sprint-status.yaml")))
+        self.assertIn("hand off", self.stop())
+        self.assertEqual(self.stop("another-tab"), "")
+        self.assertEqual(self.stop(background_tasks=[{"status": "running"}]), "")
+        self.handed("1.1", "1.2", "1.6")
+        text = self.stop()
+        self.assertIn("1.3: 15 acceptance criteria", text)
+        self.assertIn("1.4: the story says it must stay backlog", text)
+        self.full("1.4")                                                     # the model fixes one
+        self.assertIn("hand off the 1 ready", self.stop())
+        self.handed("1.1", "1.2", "1.4", "1.6")
+        seen = [self.stop() for _ in range(6)]
+        last = [s for s in seen if s][-1]
+        self.assertIn("FINISHED. Handed off (4)", last)
+        self.assertIn("1.5: waits for parked CQ-001", last)
+        self.assertIn("1.3: 15 acceptance", last)
+        self.assertEqual(seen[-1], "")
+
+    def test_it_stays_out_of_the_way(self):
+        self.assertEqual(self.stop(), "")                                    # no go open
+        self.full("1.1", acs=0)
+        token = self.go("start", self.out).split("]")[0].strip("[")
+        other = put(self.root, "other.jsonl", "nothing here")
+        self.assertEqual(self.stop("s2", transcript_path=other), "")
+        self.assertIn("Acceptance Criteria' is missing", self.stop("s1", transcript_path=put(self.root, "mine.jsonl", token)))
+        self.go("end", self.out)
+        self.assertEqual(self.stop(), "")
+        put(self.root, self.out + "/night/.active", "x")
+        self.assertEqual(self.run_(sys.executable, self.GO, "start", self.out).returncode, 2)
+
+
 class Waves(Project):
     def test_batch_to_waves(self):
         def s(sid, dep, scope, status="ready-for-dev"):

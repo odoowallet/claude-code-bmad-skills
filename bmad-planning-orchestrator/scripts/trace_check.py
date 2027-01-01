@@ -250,7 +250,7 @@ def check_source(m, out, root, rel, reqs, errors, warns, docs_by_name):
     if "{{" in path or "://" in path:
         return
     path = re.sub(r":\d+(?:-\d+)?$", "", path.strip("`'\"").rstrip(".,;"))   # src/x.py:42 -> src/x.py
-    cands = [os.path.join(out, path), os.path.join(root, path), path]
+    cands = [os.path.join(out, path), os.path.join(root, path), path, os.path.join(out, "context", path)]
     found = any(os.path.exists(c) for c in cands) or os.path.basename(path).lower() in docs_by_name
     if not found:
         planning_doc = path.lower().endswith(PLAN_EXT) and "/" not in path.strip("./")

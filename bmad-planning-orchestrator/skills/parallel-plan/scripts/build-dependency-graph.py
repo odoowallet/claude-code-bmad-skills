@@ -174,6 +174,8 @@ def parse_story(path):
                 low = item.lower().lstrip("*_ ")
                 if "depends_on" in low or "depends on" in low or low.startswith("blocked by"):
                     declared = True
+                    if re.match(r"blocked by\W*(?:none|không(?: có)?)\b", low):
+                        continue                  # "none; 9.46 already merged"
                     # "1.1 — reads v2.0 of the API; 1.2 — ...": ids only before each reason
                     for part in item.split(";"):
                         deps += DEP_ID_RE.findall(re.split(r"\s[—–-]\s", part)[0])

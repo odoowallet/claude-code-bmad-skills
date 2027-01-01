@@ -34,9 +34,17 @@ def short(name):
     return m.group(0) if m else name
 
 
+def worked_on(text):
+    """Ticked tasks. Ticks in Clarifications (`- [x] D-012 — …`) are decisions, not work."""
+    m = re.search(r"^##+ *Tasks\b.*?$(.*?)(?=^## |\Z)", text, re.M | re.S)
+    return bool(WORKED.search(m.group(1) if m else re.sub(r"^## *Clarifications.*?(?=^## |\Z)", "", text, flags=re.M | re.S)))
+
+
 def blocked_by(text):
     """Ids on the Blocked-by line: the part before each reason ("1.1 — reads v2.0 of …; 1.2 — …")."""
     m = re.search(r"^\s*- \*\*Blocked by:\*\*(.*)$", text, re.I | re.M)
+    if m and re.match(r"\W*(?:none|không(?: có)?)\b", m.group(1), re.I):
+        return set()                              # "none; 9.46 already merged"
     parts = re.split(r";", m.group(1)) if m else []
     return {i for p in parts for i in SID.findall(re.split(r"\s[—–-]\s", p)[0])}
 
@@ -63,7 +71,7 @@ def main():
         status[sid] = m.group(1).lower() if m else ""
         deps[sid] = blocked_by(text)
         if status[sid] == "ready-for-dev":
-            if WORKED.search(text):
+            if worked_on(text):
                 worked.add(sid)
             elif set(CQ_BOX.findall(text)) - decided:
                 asks.add(sid)

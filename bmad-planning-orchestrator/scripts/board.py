@@ -116,25 +116,17 @@ def merged_in_git(out):
     return set(re.findall(r"^merge story (" + SID + ")", r.stdout, re.M)) if r.returncode == 0 else set()
 
 
-def main():
-    args, opts, rest = sys.argv[1:], {}, []
-    if "-h" in args or "--help" in args:
-        print(__doc__)
-        return 0
-    while args:
-        a = args.pop(0)
-        if a in ("--epics", "--stories", "--batch", "--ids") and args:
-            opts[a] = {x.strip() for x in args.pop(0).split(",") if x.strip()}
-        elif a.startswith("-") or rest:
-            print("usage: board.py [output-folder] [--epics 2,3] [--stories 2.1,2.4] [--batch 2-4] [--ids ready,queued]", file=sys.stderr)
-            return 2
-        else:
-            rest.append(a)
-    out = find_out(rest[0] if rest else None)
-    if not out:
-        print("no BMAD planning folder found here", file=sys.stderr)
-        return 2
+def numbers(tokens):
+    """{"2", "4-6"} -> {"2", "4", "5", "6"}"""
+    want = set()
+    for x in tokens:
+        m = re.match(r"^(\d+)-(\d+)$", x)
+        want |= {str(i) for i in range(int(m.group(1)), int(m.group(2)) + 1)} if m else {x}
+    return want
 
+
+def collect(out):
+    """One column per story: (col, why, outdated, holds, cqs, manifest stories, sprint rows, story texts)."""
     # ---- sources
     files = {}
     for d in ("stories", "implementation/stories", "."):
@@ -185,7 +177,7 @@ def main():
         elif "ready-for-dev" not in said:
             col[s] = "unfinished"
         else:
-            col[s] = "check" if ready_now.WORKED.search(text) else "ready"
+            col[s] = "check" if ready_now.worked_on(text) else "ready"
     grew = True
     while grew:                                   # behind a story that is not complete = not ready
         grew = False
@@ -194,13 +186,33 @@ def main():
                    if col.get(d) in ("waiting", "undecided", "unfinished", "unwritten")]
             if bad:
                 col[s], why[s], grew = "waiting", "after " + ", ".join(bad), True
+    return col, why, outdated, holds, cqs, man, plan, files
+
+
+def main():
+    args, opts, rest = sys.argv[1:], {}, []
+    if "-h" in args or "--help" in args:
+        print(__doc__)
+        return 0
+    while args:
+        a = args.pop(0)
+        if a in ("--epics", "--stories", "--batch", "--ids") and args:
+            opts[a] = {x.strip() for x in args.pop(0).split(",") if x.strip()}
+        elif a.startswith("-") or rest:
+            print("usage: board.py [output-folder] [--epics 2,3] [--stories 2.1,2.4] [--batch 2-4] [--ids ready,queued]", file=sys.stderr)
+            return 2
+        else:
+            rest.append(a)
+    out = find_out(rest[0] if rest else None)
+    if not out:
+        print("no BMAD planning folder found here", file=sys.stderr)
+        return 2
+
+    col, why, outdated, holds, cqs, man, plan, _files = collect(out)
 
     batches = [(b, name, {s for s in col if s in ids or "E" + s.split(".")[0] in ids}, ids) for b, name, ids in read_batches(out)]
     if "--batch" in opts:
-        want = set()
-        for x in opts["--batch"]:
-            m = re.match(r"^(\d+)-(\d+)$", x)
-            want |= {str(i) for i in range(int(m.group(1)), int(m.group(2)) + 1)} if m else {x}
+        want = numbers(opts["--batch"])
         lost = want - {b[0] for b in batches}
         if lost:
             print("batches.md has no batch %s" % ", ".join(sorted(lost, key=key)), file=sys.stderr)
