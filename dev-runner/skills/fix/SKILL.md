@@ -5,7 +5,8 @@ description: |
   sonnet fixer reproduces it with a test, finds the root cause and fixes it on a fix/…
   branch, an opus reviewer checks it, then it is merged locally. Use when the user types
   /dev-runner:fix <description> or says "sửa bug …", "fix lỗi …", "test … bị đỏ, sửa giúp".
-  Reads an investigation case file when one is given. Never runs git push itself.
+  Reads an investigation case file when one is given. Several bugs, or a folder of bug
+  reports → /dev-runner:fix-list. Never runs git push itself.
 allowed-tools: Bash, Read, Agent, SendMessage
 effort: medium
 ---
@@ -32,6 +33,8 @@ Long commands follow "Long commands" in `${CLAUDE_PLUGIN_ROOT}/skills/run/SKILL.
 
 Write every `R …` out in full, as its own shell call (for example `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/runner.py" next`). No shell function or alias for it and nothing chained after it except read-only look-arounds (`git log`, `git worktree list | grep …`): the permission hook approves it in exactly those forms.
 
+0. **More than one bug?** The user gave a folder, or a file with several bug reports → follow
+   `${CLAUDE_PLUGIN_ROOT}/skills/fix-list/SKILL.md` instead. Never ask which one to start with.
 1. **Get the problem in one line**: symptom, where it shows, and the failing test if any. A tour
    that stopped has a ready report: `evidence/tours/<slug>/failure.md` (`R tour failures` lists
    them). Pass it with `--report <path>` below; the fixer reproduces from it. If

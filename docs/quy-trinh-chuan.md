@@ -280,4 +280,5 @@ Không có tiến trình điều phối chạy ngầm. **Chính tab bạn đang 
 | `/dev-runner:pr-fix <số PR>` | `/dev-runner-pr-fix <số PR>` | dev | Sửa theo comment review |
 | `/dev-runner:bugs` | `/dev-runner-bugs` | dev | Soi bug trước PR |
 | `/dev-runner:fix <mô tả>` | `/dev-runner-fix <mô tả>` | dev | Sửa một bug cụ thể |
+| `/dev-runner:fix-list <thư mục>` | `/dev-runner-fix-list <thư mục>` | dev | Xử lý cả danh sách bug của QA |
 | `/dev-runner:tour [J-01]` | `/dev-runner-tour [J-01]` | dev | Quay video hành trình |

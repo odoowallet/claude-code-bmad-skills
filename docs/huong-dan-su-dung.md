@@ -134,6 +134,7 @@ Từ đó nó tự chạy: mỗi story một agent code, một agent review, đ�
 | Chạy tiếp sau khi tắt tab, máy ngủ, hết quota | `/dev-runner:continue` |
 | Dừng tạm | Nói *"dừng lại"* |
 | Sửa một bug | `/dev-runner:fix <mô tả>` |
+| Xử lý cả thư mục bug của QA | `/dev-runner:fix-list <thư mục>` |
 | Sửa theo comment trên PR | `/dev-runner:pr-fix <số PR>` |
 | PR bị conflict với `main` | `/dev-runner:sync` |
 

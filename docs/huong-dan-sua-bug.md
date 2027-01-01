@@ -20,7 +20,8 @@ Bổ sung cho [Quy trình chuẩn](quy-trinh-chuan.md) và [Hướng dẫn theo 
 | Tình huống | Bắt đầu bằng |
 |---|---|
 | Bug đã rõ (biết chỗ nào sai, làm sao thấy lỗi) | `/dev-runner:fix <mô tả>` |
-| QA đã viết tài liệu mô tả bug (file `.md`) | `/dev-runner:fix` kèm đường dẫn file (mục 2), hoặc qua `bmad:investigate` nếu tài liệu mơ hồ |
+| QA gửi **cả thư mục bug**, hoặc một file chứa nhiều bug | `/dev-runner:fix-list <đường dẫn>` (mục 2b) |
+| QA đã viết tài liệu mô tả **một** bug (file `.md`) | `/dev-runner:fix` kèm đường dẫn file (mục 2), hoặc qua `bmad:investigate` nếu tài liệu mơ hồ |
 | Chưa rõ nguyên nhân, chỉ có triệu chứng hoặc log | `/bmad:investigate <triệu chứng>` rồi `/dev-runner:fix <case file>` |
 | Muốn soi bug cả đợt code trước khi mở PR | `/dev-runner:bugs` |
 | Người duyệt hoặc QA để lại góp ý trên PR | `/dev-runner:pr-fix` |
@@ -54,7 +55,7 @@ Chuyện xảy ra theo thứ tự:
 
 ### Đưa tài liệu của QA vào
 
-Skill chưa có bước chuyên đọc tài liệu QA. Cách dùng được ngay là ghi đường dẫn file vào câu lệnh:
+Ghi đường dẫn file vào câu lệnh:
 
 ```
 /dev-runner:fix đọc mô tả bug của QA ở docs/qa/bug-123.md rồi sửa
@@ -63,10 +64,40 @@ Skill chưa có bước chuyên đọc tài liệu QA. Cách dùng được ngay
 Claude đọc file, rút ra triệu chứng và bước tái hiện, rồi đưa vào bản mô tả cho fixer. Để kết quả tốt:
 
 - File nên nêu rõ: **các bước tái hiện, kết quả thực tế, kết quả mong đợi, môi trường** (trình duyệt, tài khoản, dữ liệu mẫu).
-- File có nhiều bug thì chỉ rõ **bug số mấy**. Mỗi lần chạy sửa một bug.
+- File có nhiều bug thì dùng `/dev-runner:fix-list` (mục 2b).
 - Fixer sẽ làm lại việc tái hiện bằng một test. Bước tái hiện của QA càng cụ thể thì bước này càng nhanh.
 
 Khi tài liệu QA mơ hồ, thiếu bước tái hiện, hoặc chỉ có triệu chứng, đi qua mục 3.
+
+---
+
+## 2b. Cả thư mục bug: `/dev-runner:fix-list`
+
+```
+/dev-runner:fix-list ~/Documents/qa-bugs
+```
+
+Cũng nhận câu nói thường: "phân tích bug trong <thư mục> rồi fix".
+
+1. **Đọc hết.** Mỗi bug một file, một file lớn có nhiều bug, hoặc cả hai (bug trùng chỉ tính một lần). Đọc được `.md`, `.txt` và ảnh kèm theo. Excel, Word, PDF thì báo tên file để bạn lưu lại thành `.md`.
+2. **Phân loại.** Các agent opus đối chiếu từng bug với code và kế hoạch, chỉ đọc, không sửa:
+
+   | Nhóm | Nghĩa là |
+   |---|---|
+   | Cần sửa | Code sai thật. Có nguyên nhân, file, test cần viết |
+   | Thiếu tính năng | "Chưa có màn…". Chuyển về kế hoạch bằng `/bmad:correct-course`, không giao cho fixer |
+   | Cần bạn trả lời | Hai cách đều hợp lý, hoặc bug ngược với quy tắc đã chốt. Có sẵn đề xuất |
+   | Đã đúng | Code hiện tại đã làm đúng, có dẫn chứng |
+   | Dữ liệu, cài đặt | Code đúng, môi trường thử thiếu dữ liệu |
+
+   Nhiều bug cùng một nguyên nhân được gộp thành một lần sửa.
+3. **Hỏi bạn một lần** cho cả danh sách. Có thể chọn một phần: theo mã bug hoặc theo mức độ.
+4. **Sửa song song.** Mỗi bug có nhánh và worktree riêng, đi qua fixer, reviewer, merge như mục 2. Hai bug đụng cùng file thì chờ nhau. Bug vướng thì gác lại kèm câu hỏi, các bug khác vẫn chạy tiếp.
+5. **Bảng kết quả** nằm ở `bmad-output/reports/bugs-<tên>.md`.
+
+**Nhánh:** bản sửa vào nhánh tích hợp của lần chạy. Nếu PR của lần chạy đã merge, bản sửa vào nhánh mới `bugfix/<tên>` để bạn push và mở PR. Bước 1 và 2 không cần lần chạy dev; bước 4 thì cần.
+
+QA gửi thêm bug thì chạy lại đúng lệnh đó: chỉ bug mới hoặc vừa sửa nội dung được xem lại.
 
 ---
 
@@ -143,6 +174,7 @@ Nó cập nhật epic và story bị ảnh hưởng, sắp lại `sprint-status.
 | Lệnh | Dùng khi |
 |---|---|
 | `/dev-runner:fix <mô tả hoặc đường dẫn file>` | Sửa một bug cụ thể |
+| `/dev-runner:fix-list <thư mục hoặc file>` | Xử lý cả danh sách bug của QA |
 | `/bmad:investigate <triệu chứng>` | Chưa rõ nguyên nhân, cần case file |
 | `/dev-runner:bugs` | Soi bug cả đợt trước PR |
 | `/dev-runner:pr-fix` | Xử lý comment trên PR |

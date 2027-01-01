@@ -743,6 +743,7 @@ Plugin không tự dán và không tự chạy. Nó chỉ soạn sẵn câu lệ
 | `/dev-runner:bugs` | Soi bug toàn bộ epic, chọn bug cần sửa, fixer sửa từng bug |
 | `/dev-runner:tour [J-01 …]` | Quay video các hành trình (`journeys.md`) chạy trên app với dữ liệu mẫu: chú thích từng bước, ảnh từng bước, checklist. Không cần lượt chạy dev. Mở `evidence/tours/index.html` |
 | `/dev-runner:fix <mô tả>` | Sửa một bug bạn báo, ví dụ `/dev-runner:fix bấm hoàn tiền 2 lần bị trừ 2 lần`. Có case file từ `bmad:investigate` thì đưa kèm |
+| `/dev-runner:fix-list <thư mục hoặc file>` | Xử lý cả danh sách bug: đọc hết, phân loại theo code và kế hoạch, hỏi một lần, sửa song song. Bảng kết quả ở `bmad-output/reports/bugs-<tên>.md` |
 
 Cấu hình thêm trong `dev_runner:`: `fix_attempts: 1` (số lần tự gỡ hoặc tự sửa trước khi gác lại), `auto_fix_bugs: false` (`true` thì tự sửa bug mức critical/high, không hỏi), `sync_main: true`.
 

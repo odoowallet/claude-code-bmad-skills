@@ -50,7 +50,9 @@ again, and stop only at the points that section lists.
 3. Stories in `review`: spawn the reviewer for them first (they already have code).
    Stories in `conflict`: `R resolve <id>` (Resolve flow). Stories in `resolving`: the
    resolve branch exists; spawn the reviewer on it. Fixes with status `fixing` (`R status`
-   lists them): spawn the reviewer on their `fix/…` branch. A sync left in conflict:
+   lists them): spawn the reviewer on their `fix/…` branch; a branch without commits goes back to a
+   fixer with the brief it had. An approved bug list (`R next-step` says `bug-list`): go on with step 5
+   of `${CLAUDE_PLUGIN_ROOT}/skills/fix-list/SKILL.md`. A sync left in conflict:
    `R sync` says so; follow `/dev-runner:sync`.
 4. If the run was approved before, do not ask again for the stories already approved: show
    `R status --line` and go on.
