@@ -106,8 +106,8 @@ vs. completion rate. See [REFERENCE.md](REFERENCE.md) for the split heuristics.
    `bash ${CLAUDE_PLUGIN_ROOT}/scripts/scope-conflict-check.sh bmad-output/stories/`
    Resolve any overlapping Owned Scope before marking stories parallel-safe. Then the size
    check: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/story_size_check.py" bmad-output/stories/`.
-   A story flagged SPLIT (too many routes, owned paths or ACs for one dev session) is split
-   before it can be `ready-for-dev`. Then the hotspot check
+   A story flagged SPLIT (too many routes, owned paths or ACs for one dev session) is split while you
+   write it. One already written is held back only above twice a limit. Then the hotspot check
    (`skills/parallel-plan/scripts/hotspot-check.py bmad-output/stories/`). A file in ≥3
    stories' scope gets a small foundation story that decouples it, rather than a
    1→2→3→4 "Blocked by" chain. A "Blocked by" link must name what is produced and read,
@@ -122,6 +122,7 @@ vs. completion rate. See [REFERENCE.md](REFERENCE.md) for the split heuristics.
    `ready-for-dev` for the stories of that journey.
    Trace: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/trace_check.py" --output <output> --partial`
    (`--partial`: an FR of an epic with no story yet is only a warning; readiness-check runs it without).
+   Only errors that name this story hold it; those of other stories are listed, not waited for.
    Every live FR needs a story, every id a story names must exist, every `[Source: …]` file
    must exist, every `INV-N` a story binds must be declared. Fix errors before `ready-for-dev`;
    one that needs the user (an FR nobody should build yet, a missing rule) is a CQ, and an
@@ -140,7 +141,10 @@ vs. completion rate. See [REFERENCE.md](REFERENCE.md) for the split heuristics.
 ## Workflow — Update / Validate
 
 - **Update:** locate the file by ID, edit non-locked sections freely. Changing a LOCKED
-  section (AC/Dev Notes/Testing) requires explicit user confirmation and a decision-log entry.
+  section (AC/Dev Notes/Testing) of a story that is `ready-for-dev` or later requires explicit user
+  confirmation and a decision-log entry. A `backlog` draft is planning's own: fix it, one log line.
+  **Several drafts to finish** ("hoàn thiện các story backlog") → `bmad:parallel-plan` One go, which does them
+  all and hands off; never one story per turn.
   Re-run the scope-conflict check if Owned Scope changed.
 - **Validate:** for each story confirm all required sections exist, every Task cites an AC,
   Dev Notes carry source citations, Owned Scope is non-empty and conflict-free, the size

@@ -30,30 +30,27 @@ skill produces a *plan*. Your external dev tools execute it.
 
 ## One go (Create and Update)
 
-Asking for the plan is the yes to everything it needs. In ONE turn, ask nothing and end with a
-handoff the user starts with `/dev-runner:run`. Follow `${CLAUDE_PLUGIN_ROOT}/resources/decision-flow.md` §8.
-`BOARD` = `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/scripts/board.py" <output>`.
+Asking for the plan is the yes to everything it needs: no question, no status report halfway. A script holds the
+plan; you do what it prints. `GO` =
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/parallel-plan/scripts/plan_go.py"`.
 
-1. **Scope.** The batch ("đợt"), epics or stories the user named. A batch is a row of `<output>/batches.md`:
-   `| 2 | name | 2.1, 2.4, epic 5 |`. Missing → write the rows from the user's table and the plan. Its list
-   is then fixed: new work goes to a later batch. Nothing named → the first batch with work left; no batches
-   → everything not done, and above ~40 stories cut that into batches by epic first. Say the scope in one line.
-2. **Count.** Run `BOARD` with `--batch N` / `--epics` / `--stories`; show its table once. `done` is done:
-   never re-plan, re-check or reopen it. `check` stories stay out and are listed.
-3. **Close the gaps, one pass each:** `undecided` → `bmad:cq` Decide all (`cq.preflight: ask` → one table, one
-   answer); `unfinished` and `unwritten` → `bmad:epics-and-stories`, independent ones through parallel
-   `story-author` agents. A story that still fails its checks is **left out** with its reason and stays `backlog`.
-   Never hold the others back for it.
-4. **Plan** the ids printed by `BOARD … --ids ready,queued,running,stuck`: pass them as `--only` to
-   `build-dependency-graph.py`, then the four steps below. Hotspots: keep the current edges, name the cost.
-5. **Hand off** with `bmad:dev-handoff`, no model card, only these ids. Integration branch of a batch:
-   `integration/batch-N`. While the manifest still has unmerged stories, keep those and their branch.
-6. **Several batches ("2-12")** go in order. Hand off the first one and say that coding can start; then do
-   steps 2-3 for the next ones. One batch = one run = one PR, so the next is handed off when that run is
-   merged: "plan parallel" again, and it only needs steps 4-5.
-7. **End** with `BOARD` for the scope: handed off, left out and why, decisions made (one line each),
-   then the one thing to type: `/dev-runner:run` in a new session. Nothing to hand off at all → name the exact
-   missing facts and who has them. Never end with "shall I continue?".
+1. **Scope.** The batch ("đợt", "lượt"), epics or stories the user named. A batch is a row of
+   `<output>/batches.md`: `| 2 | name | 2.1, 2.4, epic 5 |`. Row missing → write it from the user's table and the
+   plan; once written it is fixed. Several batches ("2-12") → the first one with work left. Nothing named → that
+   too, or everything not done when there are no batches.
+2. **`GO start <output> --batch 2`** (or `--epics 3`, `--stories 2.1,2.4`). It makes every complete story
+   `ready-for-dev` by itself and prints **NEXT**.
+3. **Do NEXT, then `GO next`, and again**, in the same turn, until it prints **FINISHED**. Trust it: do not re-audit,
+   re-check done stories, compare branches, or hold a story for a whole-plan trace error or a size a little over
+   the limit. Drafts are still owned by planning, so this go may edit their Acceptance Criteria, Dev Notes and Testing.
+   It hands off what is ready first, so coding starts while the rest is completed.
+   A story that needs a fact nobody here has: `GO skip <id> --why "<what, from whom>"`, and go on.
+4. **FINISHED** → its table to the user (handed off; left out and why; decisions made, one line each), then the one
+   thing to type: `/dev-runner:run` in a new session. Several batches: one batch = one run = one PR; the next one
+   starts with "plan parallel" when this run is merged.
+
+A Stop hook sends you back while a go is open. The user wants to stop or asks for something else → `GO end`.
+Hotspots: keep the current edges and name the cost. `done` is done: never reopen it.
 
 ## Inputs
 
