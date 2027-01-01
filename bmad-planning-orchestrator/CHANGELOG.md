@@ -4,6 +4,31 @@ All notable changes to the **BMAD Planning & Orchestrator** plugin are recorded
 here. The plugin tracks the **BMAD Method** by the BMAD Code Organization (v6.x up to
 0.48.1; v6.12 with selected v7.2 ideas from 0.49.0); each release notes the upstream line it follows.
 
+## [0.59.0] — 2027-01-01
+
+### Changed: writing stories ends with stories the dev tool can take
+In a large project over a hundred author-agent runs wrote a whole backlog of drafts, two audits ran, and nothing was
+ready for dev. The skill stopped at drafts, and 25 of 30 agents on a light model returned nothing and were simply started again.
+- **Audited go** for `bmad:epics-and-stories` (`plan_go.py start --audit`; typing the command for a batch, an epic or the
+  backlog opens it): up to 8 stories at a time go through writing, free checks, independent audit, fixes and one re-check.
+  The script makes those that PASS `ready-for-dev` in the story, `sprint-status.yaml` and `epics.md`. Nothing new is
+  written while written stories still wait for their audit, so a go that is interrupted leaves ready stories behind.
+- **PASS must be newer than the last edit.** Still open after `audit.max_rounds` → left out with its report; accepted
+  CONCERNS: `plan_go.py accept <id> --why "D-NNN"`. A FAIL cannot be accepted.
+- **No paying for the same failure again.** The step names the model for each agent on Copilot / Antigravity, and
+  three rounds without any change leave the stories out.
+- `bmad:parallel-plan` no longer makes a story ready whose last audit says FAIL. It still does not audit by itself.
+- The report starts with "N ready, M not ready". `story-author` checks paths, symbols and scope before it returns.
+
+### Fixed
+- `ready_now.py` listed stories as ready that `sprint-status.yaml` already had at `in-progress`, `review` or `done`, or
+  that a `merge story` commit had brought in.
+- A story counted as done when an earlier plan in the same repository had merged another story with the same number, and
+  was silently left out. Merges older than this plan's first decision no longer count (`board.py`).
+- `validate-skill.sh` stopped at its first warning, so the scope check never ran for that skill, and reported missing
+  fields at random on a busy machine.
+- `update-status.sh story` deleted the comments on the `status:` and `last_updated:` lines.
+
 ## [0.58.2] — 2027-01-01
 
 ### Fixed: the plan still went round, because the model never started the driver

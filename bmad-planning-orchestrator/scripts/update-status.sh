@@ -118,6 +118,7 @@ if [ "$SUBCOMMAND" = "story" ]; then
     if (!done && match($0, /^[[:space:]]*-[[:space:]]*id:[[:space:]]*/)) {
       # Extract the id value
       rest = substr($0, RSTART + RLENGTH)
+      sub(/[[:space:]]+#.*$/, "", rest)
       gsub(/^["'"'"']|["'"'"'][[:space:]]*$/, "", rest)
       # Match bare id OR full slug
       if (rest == id || rest == full_id || index(rest, id ".") == 1) {
@@ -133,7 +134,8 @@ if [ "$SUBCOMMAND" = "story" ]; then
     # Replace status in the current block (first occurrence only)
     if (in_block && !done && match($0, /^[[:space:]]*status:[[:space:]]*/)) {
       match($0, /^[[:space:]]*/); indent = substr($0, 1, RLENGTH)
-      print indent "status: " new_status
+      note = match($0, /[[:space:]]+#.*$/) ? substr($0, RSTART) : ""
+      print indent "status: " new_status note
       done = 1
       next
     }
@@ -147,7 +149,8 @@ if [ "$SUBCOMMAND" = "story" ]; then
   # Also update last_updated timestamp
   TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
   TMPFILE2="${SPRINT_STATUS}.tmp2.$$"
-  sed "s/^last_updated:.*/last_updated: \"${TIMESTAMP}\"/" "$SPRINT_STATUS" > "$TMPFILE2"
+  sed -e "/^last_updated:[^#]*$/s/.*/last_updated: \"${TIMESTAMP}\"/" \
+      -e "/^last_updated:.*#/s/^last_updated:[^#]*/last_updated: \"${TIMESTAMP}\"   /" "$SPRINT_STATUS" > "$TMPFILE2"
   mv "$TMPFILE2" "$SPRINT_STATUS"
 
   printf '[update-status] story %s -> %s  (%s)\n' "$STORY_ID" "$NEW_STATUS" "$SPRINT_STATUS"

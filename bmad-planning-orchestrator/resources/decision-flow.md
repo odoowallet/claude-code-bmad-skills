@@ -83,7 +83,8 @@ you are in a loop: apply section 3 or 6 now instead of reporting it again.
 ## 8. Go: straight to code
 
 Once epics exist, `bmad:parallel-plan` One go drives this with `plan_go.py`: it names the next step, makes complete
-stories ready and does not let the turn end before the handoff.
+stories ready and does not let the turn end before the handoff. Go skips the story audits; `bmad:epics-and-stories`
+(audited go) is the one that audits every story. A story whose last audit says FAIL is fixed first in both.
 
 The user asked for speed ("go", "chạy thẳng tới code", "làm luôn", "muốn code nhanh"). It is section 3
 for every planning step up to the handoff. It replaces the softer "ask / confirm" lines of each skill:

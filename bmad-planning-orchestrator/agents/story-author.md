@@ -347,6 +347,23 @@ a DB migration and a REST endpoint — recommend splitting into 2.3 (migration) 
 with 2.4 blocked-by 2.3"). Then write the smaller, well-scoped version of the story you can
 bound confidently.
 
+## Step 5 — Check it the way the auditor will
+
+An independent auditor reads the story next. These are the usual reasons it fails; look each one up now:
+
+- Every file, function, route, table, permission, error code and test the story names exists at that place (Grep it), or
+  a task creates it, or a "Blocked by" story does.
+- Every file a task changes is in Owned Scope, with the files that must change with it: wiring, routes, permission
+  tables, translations, generated clients, tests that pin a count or a list.
+- "Blocked by" names every story whose output this one reads.
+- No AC, task or Dev Note contradicts another one, an accepted D-ID or a sibling story.
+- Each AC has a planned test that can fail. Money, permission and concurrent cases name the refused case too.
+
+**Fix run** (you get an audit report): fix every FAIL and CONCERNS item in one pass, then look for the same mistake
+elsewhere in the story. A finding you think is wrong: show the code or source line, do not skip it silently.
+
+Always end with the story file written. If you cannot write it, say why in the first line of your report.
+
 ## Scope boundary
 
 You NEVER:
@@ -355,7 +372,7 @@ You NEVER:
 - Execute shell commands
 - Modify epics.md or any source planning document
 - Coordinate with sibling story agents (the orchestrator handles cross-story concerns)
-- Mark a story `ready-for-dev` (the orchestrator does this after the scope-conflict check)
+- Mark a story `ready-for-dev` (that happens after an independent audit says PASS)
 
 You set the story status to `backlog` and stop.
 
