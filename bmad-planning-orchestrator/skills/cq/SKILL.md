@@ -95,7 +95,8 @@ a `ready-for-dev` story drops back to `backlog`. Offer to Decide now.
 ### Decide all ("chốt hết", "duyệt hết", "you decide")
 Take the whole list from Sync (raise its RAISE items first, each with options). Decide every CQ on its
 recommended option **without another card**: status Provisional, `Decided by: user (delegated)`,
-full record, propagate, one decision-log entry each. Limits: decision-flow.md §3 and §5. End with
+full record, propagate, one decision-log entry each. Parked ones too, unless the audit failed twice or an accepted
+D-ID forbids every option: "compare with the base first" is a task for the story, not a reason to wait. Limits: decision-flow.md §3 and §5. End with
 one table (CQ · choice · why · cost to change), the parked ones with what they need, and the next step.
 Asked for recommendations only ("gợi ý chốt")? Show the same table once; "ok" then decides it all.
 

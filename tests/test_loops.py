@@ -335,7 +335,7 @@ class PlanGo(Project):
         self.full("1.5", cq="- [ ] CQ-001 (Open)")
         self.full("1.6", "none; 1.4 đã gộp")
         self.full("2.1")
-        self.log(("CQ-001", "Open", "- **Parked:** 2026-01-01 — waits for the bank\n"))
+        self.log(("CQ-001", "Open", "- **Parked:** 2026-01-01 — audit failed twice\n"))
         put(self.root, self.out + "/sprint-status.yaml", 'stories:\n  - id: "1.1.x"\n    title: "t"\n    status: backlog   # note\n')
         out = self.go("start", self.out, "--epics", "1")
         self.assertIn("NEXT: hand off the 3 ready stories", out)
@@ -358,6 +358,47 @@ class PlanGo(Project):
         self.assertIn("1.5: waits for parked CQ-001", last)
         self.assertIn("1.3: 15 acceptance", last)
         self.assertEqual(seen[-1], "")
+
+    def typed(self, prompt, session="s1"):
+        return self.go("prompt-hook", input=json.dumps({"session_id": session, "prompt": prompt}))
+
+    def test_typing_the_command_opens_the_go(self):
+        self.full("1.1")
+        self.full("2.1", acs=0)
+        self.full("3.1")
+        put(self.root, self.out + "/batches.md", "| 1 | Day | 1.1 |\n| 2 | Night | 2.1 |\n| 3 | Late | epic 3 |\n")
+        state = os.path.join(self.root, self.out, ".local", "plan-go.json")
+        for p in ("what does /bmad:parallel-plan do?", "/bmad:status", "/bmad:parallel-plan validate", "/bmad:epics-and-stories 2.1",
+                  "Hoàn thiện story 2.1, giữ backlog", "/bmad:parallel-plan đợt 9"):
+            self.assertEqual(self.typed(p), "", p)
+        self.assertFalse(os.path.exists(state))
+        copilot = 'The user explicitly invoked the "/bmad:%s" skill. Follow.\n<skill-context name="x">\nvalidate đợt 9\n%s</skill-context>'
+        for p, batch in (("/bmad:parallel-plan", "1"), ("/bmad:parallel-plan đợt 2-3", "2"), ("chốt đợt 3", "3"),
+                         (copilot % ("parallel-plan", ""), "1"), (copilot % ("parallel-plan", "\nARGUMENTS: lượt 3\n"), "3"),
+                         (copilot % ("epics-and-stories", "\nARGUMENTS: — hoàn thiện backlog lượt 2\n"), "2")):
+            self.assertIn("OPEN for --batch %s:" % batch, self.typed(p), p)
+            self.assertEqual(json.loads(get(state))["args"], {"--batch": [batch]})
+        self.assertIn("2.1", self.stop())                                    # the model did nothing: sent back at once
+        self.assertEqual(self.stop("another-tab"), "")
+        self.go("start", self.out, "--batch", "2")                           # the model runs start as well: the same go
+        self.assertEqual(json.loads(get(state))["session"], "s1")
+        nudge = ["bash", os.path.join(BMAD, "hooks", "scripts", "suggest-next.sh"), "--context"]
+        self.assertEqual(self.run_(*nudge, input="{}").stdout, "")           # one voice: the driver's
+        self.assertIn("closed", self.typed("dừng lại"))
+        self.assertNotEqual(self.run_(*nudge, input="{}").stdout, "")
+        self.assertEqual(self.stop(), "")
+
+    def test_a_question_parked_for_a_check_is_decided(self):
+        for sid, cq in (("1.1", "CQ-001"), ("1.2", "CQ-002"), ("1.3", "CQ-003")):
+            self.full(sid, cq="- [ ] %s (Open)" % cq)
+        self.log(("CQ-001", "Open", "- **Parked:** needs: đối chiếu API và client trên base (ADR-003).\n"),
+                 ("CQ-002", "Open", "- **Parked:** 2026-01-01 — every option breaks D-012\n"),
+                 ("CQ-003", "Open", "- **Parked:** 2026-01-01 — audit delta trả FAIL lần hai\n"))
+        text = self.go("start", self.out)
+        self.assertIn("Decide all for CQ-001 (they hold 1.1)", text)
+        self.assertIn("2 left out", text)
+        put(self.root, self.out + "/config.yaml", "cq:\n  decider: user   # x\n\n  preflight: \"ask\"   # y\n")
+        self.assertIn("FINISHED", self.go("next", self.out))
 
     def test_it_stays_out_of_the_way(self):
         self.assertEqual(self.stop(), "")                                    # no go open

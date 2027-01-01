@@ -22,6 +22,10 @@ if [ -f "$POINTER" ]; then
   [ "$NIGHT_ACTIVE" = true ] && exit 0
 fi
 
+# A parallel-plan One go is open (touched today): plan_go.py names the next step, not this router.
+GO="$HOME_ROOT/$OUT/.local/plan-go.json"
+if [ -n "$(find "$GO" -mmin -1440 2>/dev/null)" ] && ! grep -q '"finished"' "$GO"; then exit 0; fi
+
 P=$(cd "$(dirname "$0")/../.." && pwd)
 SKILL=""; WHY=""; NOTE=""
 # three states: notes only (no config, no context) · half set up (config, no context) · set up

@@ -12,12 +12,16 @@ Usage: bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/
   skip <id,...> --why TEXT   leave stories out of this go; they stay backlog
   end                        close the go (the user wants to stop or do something else)
   stop-hook                  Stop hook: reads the payload on stdin
+  prompt-hook                UserPromptSubmit hook: the user typed /bmad:parallel-plan (or finishing a batch or the
+                             backlog with /bmad:epics-and-stories) -> opens the go itself, so it never depends on
+                             the model running `start`; "stop" / "dừng" closes it
 
 A story is complete when it has its sections, acceptance criteria, citations, a "Blocked by" line and an
 Owned Scope, no open CQ and no {{placeholder}}, does not say itself that it must stay backlog, and is under
 TWICE the size limits (delivery.story_limits): a little over the limit is no reason to hold a story back.
 
-It ends: a story tried 3 times without a change is left out by itself, and so is one held by a parked CQ.
+It ends: a story tried 3 times without a change is left out by itself. A parked CQ is decided like any other, unless
+it failed its audit, contradicts a D-ID, or (cq.preflight auto) needs a fact only the user has; ask / off: left out.
 State: <output>/.local/plan-go.json. Writes that file and the status of complete stories
 (backlog -> ready-for-dev) in the story file and sprint-status.yaml. Planning files only; never code or git.
 """
@@ -34,10 +38,16 @@ sys.path.insert(0, os.path.join(PLUGIN, "scripts"))
 import board  # noqa: E402
 import story_size_check as size  # noqa: E402
 
-GROUP, TRIES, MAX_AGE = 8, 3, 24 * 3600
+GROUP, CQS, TRIES, MAX_AGE = 8, 15, 3, 24 * 3600
 OPEN = ("undecided", "unfinished", "unwritten")
 SECTIONS = ("Acceptance Criteria", "Tasks", "Dev Notes", "Testing", "Dependency Maps", "Owned File/Module Scope")
 HOLD = re.compile(r"(?:giữ|để)\s+(?:nguyên\s+)?[`*]*backlog|(?:keep|stays?|remain)s?\s+(?:in\s+)?[`*]*backlog", re.I)
+STAYS = re.compile(r"\bD-\d+|audit.{0,40}(?:fail|twice|hai lần)|(?:fail|trượt).{0,20}audit", re.I)   # parked for good
+USER_FACT = re.compile(r"user fact|only the user|chỉ (?:người dùng|user)", re.I)
+TYPED = re.compile(r'^\s*(?:The user explicitly invoked the "/|/|\$)?bmad[:\- ](parallel-plan|epics-and-stories)\b"?', re.I)
+SAID = re.compile(r"^\s*(?:bmad\s+)?(?:plan parallel|lên plan parallel|chốt (?:hết )?(?:đợt|lượt|batch) \d)", re.I)
+BATCH = re.compile(r"(?:đợt|lượt|batch)\s*(\d+)(?:\s*(?:-|–|tới|đến|to)\s*(\d+))?", re.I)
+STOP = re.compile(r"^\s*(?:bmad\s+)?(?:dừng|ngưng|ngừng|khoan|hủy|huỷ|stop|cancel)\b", re.I)
 PY = 'bash "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" "${CLAUDE_PLUGIN_ROOT}/'
 
 
@@ -122,6 +132,17 @@ def make_ready(out, sid, path):
     return True
 
 
+def preflight(out):
+    m = re.search(r"^cq:[^\n]*\n(?:[ \t]+.*\n|[ \t]*\n|#.*\n)*?[ \t]+preflight:[ \t]*[\"']?(\w+)", read_raw(os.path.join(out, "config.yaml")), re.M)
+    return m.group(1).lower() if m else "auto"
+
+
+def stays_parked(cq, mode):
+    """A parked CQ this go may not decide. "Check it against the code first" is none of these reasons."""
+    why = cq.get("Parked", "") if cq.get("parked") else ""
+    return bool(why and (mode in ("ask", "off") or STAYS.search(why) or (mode != "all" and USER_FACT.search(why))))
+
+
 def scope_ids(out, st, col):
     a = st["args"]
     if "--batch" in a:
@@ -148,7 +169,7 @@ def step(out, st, count=False):
     """(done?, text). Makes complete stories ready, leaves hopeless ones out, names the next thing to do.
 
     count: this look was forced by the Stop hook, so the work it names counts as tried."""
-    lim, files, pulled = size.limits(), story_files(out), set(st.get("pulled", []))
+    lim, files, pulled, mode = size.limits(), story_files(out), set(st.get("pulled", [])), preflight(out)
     while True:
         col, why, _late, holds, cqs, man, _plan, texts = board.collect(out)
         ids = (scope_ids(out, st, col) | pulled) & set(col)
@@ -163,9 +184,9 @@ def step(out, st, count=False):
             break
     st["pulled"] = sorted(pulled, key=board.key)
     for s in ids:
-        hs = holds.get(s, []) if col[s] == "undecided" else []
-        if hs and s not in st["skipped"] and all((cqs.get(c) or {}).get("parked") for c in hs):
-            st["skipped"][s] = "waits for parked " + ", ".join(hs)
+        hs = [c for c in holds.get(s, []) if stays_parked(cqs.get(c) or {}, mode)] if col[s] == "undecided" else []
+        if hs:
+            st["skipped"].setdefault(s, "waits for parked " + ", ".join(hs))
     todo = {c: sorted((s for s in ids if col[s] == c and s not in st["skipped"]), key=board.key) for c in OPEN}
     ready = sorted((s for s in ids if col[s] == "ready"), key=board.key)
 
@@ -200,12 +221,21 @@ def step(out, st, count=False):
             "2. bmad:dev-handoff for exactly these ids, no model card, integration branch: %s;\n"
             "3. `plan_go.py next`.") % (len(ready), ", the rest follows" if any(todo.values()) else "", plan_ids, branch)
     if todo["undecided"]:
-        group = todo["undecided"]
+        group, names = [], set()
+        for s in todo["undecided"]:               # a turn's worth of questions, whole stories
+            if group and len(names | set(holds.get(s, []))) > CQS:
+                continue
+            group.append(s)
+            names |= set(holds.get(s, []))
         if tried(group, lambda s: ",".join(holds.get(s, []))):
             return step(out, st)
-        names = sorted({c for s in group for c in holds.get(s, [])})
-        return False, head + ("NEXT: bmad:cq Decide all for %s, on the recommended options, without a question to the user "
-                              "(a decided one that waits for its audit: run that audit once). Then `plan_go.py next`.") % ", ".join(names)
+        return False, head + (
+            "NEXT: bmad:cq Decide all for %s (they hold %s). Take the option each one recommends: Status Provisional, Decided by the "
+            "user (delegated), delete its Parked line, tick it in the stories, then cq_sync.py --fix. \"Compare with the base / contract / "
+            "app first\" is no reason to keep one open: look once in the code, and what stays unsure becomes the first task of the story. "
+            "Raise no new CQ and park nothing; no question to the user (a decided one that waits for its audit: run that audit once). "
+            "Only an option that breaks an accepted decision stays parked, with that D-ID in the Parked line. A story that truly waits for someone outside (a bank, a lawyer): `plan_go.py skip`. Then `plan_go.py next`.") % (
+                ", ".join(sorted(names)), ", ".join(group))
     for kind in ("unfinished", "unwritten"):
         group = todo[kind][:GROUP]
         if not group:
@@ -216,7 +246,7 @@ def step(out, st, count=False):
         return False, head + (
             "NEXT: complete these %d of %d stories, all of them, in parallel story-author agents where the host has agents. Fix ONLY what is "
             "listed. Planning still owns these drafts, so Acceptance Criteria / Dev Notes / Testing may be edited; one decision-log line "
-            "covers the go. Do not audit, do not re-check the base branch, do not change their status: this script does it.\n%s\n"
+            "covers the go. An unclear point takes its best option as a Dev Note: raise no CQ, park nothing. Do not audit, do not re-check the base branch, do not change their status: this script does it.\n%s\n"
             "Then `plan_go.py next`. Truly impossible: `plan_go.py skip <id> --why \"...\"`.") % (len(group), len(todo[kind]), "\n".join(lines))
 
     st["finished"] = time.strftime("%Y-%m-%d %H:%M")
@@ -292,6 +322,80 @@ def stop_hook():
     return 0
 
 
+def asked_for(prompt):
+    """The words after the command when this prompt asks for a go, else None."""
+    m = TYPED.match(prompt)
+    if m:
+        words = prompt[m.end():]
+        if "<skill-context" in words:             # Copilot sends the whole skill text, the user's words last
+            a = re.search(r"\nARGUMENTS:([^\0]*?)(?:</skill-context>\s*)?$", words[words.rfind("\nARGUMENTS:"):]) if "\nARGUMENTS:" in words else None
+            words = a.group(1) if a else ""
+        if re.search(r"\b(?:validate|kiểm tra|audit)\b", words, re.I):
+            return None
+        if m.group(1).lower() == "epics-and-stories" and not re.search(r"backlog|đợt|lượt|batch", words, re.I):
+            return None
+        return words
+    return prompt if SAID.match(prompt) else None
+
+
+def scope_of(out, words):
+    """Options for a go from the user's words; None = the script cannot tell, the model starts it."""
+    col, rows, m = board.collect(out)[0], board.read_batches(out), BATCH.search(words)
+    if not m and len(words) < 300:
+        ids = sorted(s for s in set(re.findall(r"(?<![\w.])" + board.SID, words)) if s in col)
+        epics = re.findall(r"\bepics?\s+(\d+(?:\s*,\s*\d+)*)", words, re.I)
+        if ids:
+            return {"--stories": ids}
+        if epics:
+            return {"--epics": sorted({n for e in epics for n in re.findall(r"\d+", e)})}
+    want = board.numbers({m.group(1) + ("-" + m.group(2) if m.group(2) else "")}) if m else None
+    for b, _name, _ids in rows:                   # several batches: the first one with work left
+        opts = {"--batch": [b]}
+        if (want is None or b in want) and any(
+                col[s] in OPEN + ("ready", "waiting") for s in scope_ids(out, {"args": opts}, col)):
+            return opts
+    return None if rows or want else {}
+
+
+def prompt_hook():
+    try:
+        data = json.loads(sys.stdin.read() or "{}")
+    except ValueError:
+        return 0
+    prompt, sess = str(data.get("prompt") or ""), data.get("session_id") or ""
+    words, stop = asked_for(prompt), STOP.match(prompt)
+    if words is None and not stop:
+        return 0
+    out = board.find_out(None)
+    if not out or not sess or night(out):
+        return 0
+    st = board.load(state_path(out))
+    is_open = bool(st) and not st.get("finished") and time.time() - st.get("touched", 0) < MAX_AGE
+    if stop:
+        if is_open and st.get("session") == sess:
+            st["finished"] = "ended"
+            save(out, st)
+            print("The bmad:parallel-plan One go was closed: the user asked to stop.")
+        return 0
+    opts = scope_of(out, words)
+    if opts is None:
+        return 0
+    if not is_open or st["args"] != opts:
+        st = new_state(opts)
+    st["session"], st["touched"] = sess, time.time()
+    _done, text = step(out, st)
+    save(out, st)
+    print("bmad:parallel-plan One go is OPEN for %s: this hook ran `plan_go.py start`. Do its NEXT now, then `plan_go.py next`, until "
+          "it prints FINISHED. This replaces the other steps of the skill; no status report in between.\n%s" % (
+              " ".join("%s %s" % (k, ",".join(v)) for k, v in opts.items()) or "the whole plan", text))
+    return 0
+
+
+def new_state(opts):
+    return {"args": opts, "token": "plan-go-%x" % int(time.time() * 1000), "session": "", "started": time.strftime("%Y-%m-%d %H:%M"),
+            "skipped": {}, "tries": {}, "made_ready": [], "pulled": [], "ship_tries": 0}
+
+
 def night(out):
     return os.path.exists(os.path.join(out, "night", ".active"))
 
@@ -302,9 +406,9 @@ def main():
         print(__doc__)
         return 0 if args else 2
     cmd = args.pop(0)
-    if cmd == "stop-hook":
+    if cmd in ("stop-hook", "prompt-hook"):
         try:
-            return stop_hook()
+            return stop_hook() if cmd == "stop-hook" else prompt_hook()
         except Exception as e:                    # a hook must never trap the tab
             print("plan-go: %s" % e, file=sys.stderr)
             return 0
@@ -328,8 +432,9 @@ def main():
         print("a night charter is open: only bmad:night makes stories ready", file=sys.stderr)
         return 2
     if cmd == "start":
-        st = {"args": opts, "token": "plan-go-%x" % int(time.time() * 1000), "session": "", "started": time.strftime("%Y-%m-%d %H:%M"),
-              "skipped": {}, "tries": {}, "made_ready": [], "pulled": [], "ship_tries": 0}
+        st = board.load(state_path(out))
+        if not st or st.get("finished") or st["args"] != opts or time.time() - st.get("touched", 0) > MAX_AGE:
+            st = new_state(opts)                  # the same go is open (the prompt hook did it): go on with it
         col = board.collect(out)[0]
         if "--batch" in opts and not board.numbers(opts["--batch"]) <= {b[0] for b in board.read_batches(out)}:
             print("batches.md does not have that batch: write its row first (| 2 | name | 2.1, 2.4, epic 5 |)", file=sys.stderr)
