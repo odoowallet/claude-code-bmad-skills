@@ -273,6 +273,13 @@ so research and planning do not stall.
   or close; `gh api` with a write method or fields; `gh release`;
 - edits outside the project or the temp folder, and edits in `.git/` or
   `.claude/settings*.json`;
+  To open one more folder for edits (say, a plan kept in another worktree), list it in
+  `~/.claude/dev-runner.yaml`; a project's own config cannot do this. `handoff-manifest.json`,
+  `.local/`, `.git/` and `.claude/settings*.json` in it still ask:
+  ```yaml
+  edit_dirs:
+    - /absolute/path/to/the/folder
+  ```
 - reads of credential folders: `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.kube`, `~/.docker`,
   `~/.config/gh`, `.netrc`, Keychains.
 

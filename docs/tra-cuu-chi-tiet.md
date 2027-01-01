@@ -804,7 +804,7 @@ dev_runner:
   - `rm -r` ra ngoài dự án, `sudo`, `curl … | sh`;
   - `kubectl`, `terraform apply`, `helm`, `docker push`, publish package, `gh release`;
   - mọi lệnh ghi lên GitHub: comment, review, tạo, merge, sửa, đóng PR hay issue, `gh api` có ghi;
-  - sửa file ngoài dự án, trong `.git/` hoặc `.claude/settings*.json`.
+  - sửa file ngoài dự án, trong `.git/` hoặc `.claude/settings*.json`. Muốn mở thêm một thư mục ngoài dự án thì ghi đường dẫn đầy đủ vào `edit_dirs:` (mỗi dòng một `- đường dẫn`) trong `~/.claude/dev-runner.yaml`; `handoff-manifest.json` và `.local/` trong thư mục đó vẫn được hỏi.
 - Mọi quyết định (*allow* hoặc *ask*) được ghi vào `bmad-output/.local/dev-run/permission-log.jsonl`, chỉ trên máy bạn, không commit. Muốn xem lại thì gõ `/dev-runner:status` rồi nhờ tóm tắt log.
 - Luật deny hoặc ask bạn tự đặt trong settings vẫn được ưu tiên.
 - **Bật cho cả máy**, không phải thêm vào từng dự án: tạo file `~/.claude/dev-runner.yaml` với nội dung
