@@ -125,7 +125,7 @@ table{font-size:13px}th,td{padding:8px 6px}
     <h1>Lập kế hoạch, chạy dev, rồi mở PR</h1>
     <p class="lead">Hai tab. <b>bmad</b> lập kế hoạch, <b>dev-runner</b> code, test và đưa tới PR. Người làm bốn việc: chốt quyết định, duyệt hành trình và kế hoạch, <b>tự tay đi thử app</b>, rồi OK cho push và merge PR.</p>
     <p style="margin-top:10px;font-weight:600">Ví dụ cụ thể, có lệnh gõ nguyên văn: <a href="#vi-du" style="color:var(--skyInk)">app “Sổ thu chi” (nhỏ)</a> · <a href="#cam-do" style="color:var(--skyInk)">phần mềm tiệm cầm đồ (Next.js + Tauri + sidecar)</a></p>
-    <p style="margin-top:6px">Chạy qua đêm không dừng: <a href="chay-dem.html" style="color:var(--skyInk)">Chạy qua đêm — quy trình và cách chạy hiệu quả</a></p>
+    <p style="margin-top:6px">Chạy qua đêm không dừng: <a href="chay-dem.html" style="color:var(--skyInk)">Chạy qua đêm — quy trình và cách chạy hiệu quả</a><a href="tra-cuu-chi-tiet.html">Tra cứu</a></p>
     <nav class="pages" aria-label="Các trang hướng dẫn"><a href="quy-trinh-chuan.html" aria-current="page"><span>Quy trình chuẩn</span></a><a href="huong-dan-su-dung.html"><span>Hướng dẫn sử dụng</span></a><a href="huong-dan-theo-vai-tro.html"><span>Theo vai trò</span></a><a href="huong-dan-du-an-co-san.html"><span>Dự án có sẵn</span></a><a href="huong-dan-sua-bug.html"><span>Sửa bug</span></a><a href="chay-dem.html"><span>Chạy qua đêm</span></a></nav>
     <div class="map" aria-label="Sơ đồ quy trình">
       <div class="lineName"><span class="chip" style="background:var(--plan)"></span>Tab lập kế hoạch · plugin bmad · không nhớ bước thì gõ <code>/bmad:next</code></div>
@@ -290,7 +290,7 @@ dev_runner:
 </section>
 
 <footer class="band">
-  <div class="wrap">Bản đầy đủ nằm trong repo: <code>docs/quy-trinh-chuan.md</code>; tra cứu chi tiết ở <a href="huong-dan-su-dung.html">Hướng dẫn sử dụng</a>. Plugin <b>bmad</b> không viết code. Plugin <b>dev-runner</b> chỉ push nhánh tích hợp sau một lần OK, không force push, không deploy, chỉ tự merge PR khi nhóm bật <code>auto_merge</code>.</div>
+  <div class="wrap">Bản đầy đủ nằm trong repo: <code>docs/quy-trinh-chuan.md</code>; tra cứu chi tiết ở <a href="tra-cuu-chi-tiet.html">Tra cứu chi tiết</a>. Plugin <b>bmad</b> không viết code. Plugin <b>dev-runner</b> chỉ push nhánh tích hợp sau một lần OK, không force push, không deploy, chỉ tự merge PR khi nhóm bật <code>auto_merge</code>.</div>
 </footer>
 
 <script>
@@ -303,7 +303,7 @@ const plan=[
  ["3","Kiến trúc","`bmad:architecture`, có mục dữ liệu mẫu · có giao diện: `bmad:ux` (Sketch xem thử, hoặc Full) · Enterprise thêm `bmad:devops`, `bmad:threat-model`"],
  ["4","Chia story","`bmad:epics-and-stories`: AC dạng ví dụ (hoặc EARS), Invariants & Boundaries, Journey, E2E, Security; kiểm tra truy vết FR → story"],
  ["5","Cổng kiểm tra","`bmad:readiness-check` phải PASS; FR chưa có story, hành trình critical thiếu story hay E2E là FAIL"],
- ["6","Bàn giao","`bmad:sprint-planning` → `bmad:parallel-plan` → `bmad:dev-handoff`"]];
+ ["6","Bàn giao","`bmad:parallel-plan` (chốt phần thiếu, chia wave, bàn giao một mạch)"]];
 const dev=[
  ["7","Chạy dev","`/dev-runner:run`: code, review, merge, test, gỡ xung đột, sửa lỗi, bảo mật, soi bug, chụp tour"],
  ["✓","Duyệt một lần","Trả lời “ok” cho kế hoạch chạy",1],
@@ -322,7 +322,7 @@ const ex=[
   "Lập epic 1 với 4 story: 1.1 dữ liệu và dữ liệu mẫu, 1.2 ghi khoản (hành trình 1), 1.3 tổng tháng (hành trình 2), 1.4 sửa và xoá (hành trình 3). AC viết dạng ví dụ: “Given số dư 2.000.000đ, when chi 45.000đ, then số dư 1.955.000đ”.","`epics.md`, `stories/1.1…1.4.story.md`","Duyệt danh sách epic trước khi Claude viết từng story."],
  ["5","plan","Cổng kiểm tra","/bmad:readiness-check",
   "Opus soát chéo: bước nào của hành trình chưa có story, hành trình nào chưa có E2E, story nào thiếu dòng Security.","PASS, hoặc danh sách cần sửa","CONCERNS hay FAIL thì nói “sửa theo báo cáo”, rồi soát lại chỉ các mục còn mở, tối đa 3 lần; còn lại thì bạn quyết."],
- ["6","plan","Xếp wave và bàn giao","/bmad:sprint-planning\n/bmad:parallel-plan\n/bmad:dev-handoff",
+ ["6","plan","Xếp wave và bàn giao","/bmad:parallel-plan",
   "Wave 1: 1.1. Wave 2: 1.2 và 1.3 chạy song song. Wave 3: 1.4. Ghi bản bàn giao cho tab dev.","`parallelization-plan.md`, `handoff-manifest.json`","Không cần quyết gì, chỉ đọc lướt."],
  ["7","dev","Mở tab dev, chạy","/dev-runner:run",
   "In kế hoạch chạy: các wave, model (code sonnet, review opus), lệnh test, cách chạy app, dòng PR (`integration/next → main`, finish: pr).","Một tin nhắn kế hoạch, chờ bạn OK","Mở tab mới, chọn chế độ Auto dưới ô chat. Kiểm lệnh test và cách chạy app, rồi trả lời “ok” (hoặc “ok, test là npm test”)."],
@@ -353,7 +353,7 @@ const ex2=[
   "Epic 1 nền tảng (vỏ Tauri, SQLite, dữ liệu mẫu, khung sidecar). Epic 2 nhận cầm. Epic 3 lãi, gia hạn, chuộc. Epic 4 quá hạn, báo cáo. Story đụng tiền hoặc CCCD có `Security: sensitive`, AC bảo mật và test bảo mật. Mỗi story chỉ sở hữu thư mục của nó.","`epics.md`, `stories/*.story.md`","Duyệt danh sách epic. Kiểm AC tiền: “Given vay 7.000.000đ, lãi 3%/tháng, ngày 15, then lãi 105.000đ”."],
  ["8","plan","Cổng kiểm tra","/bmad:readiness-check",
   "Opus soát chéo. Story tiền hoặc CCCD thiếu AC bảo mật là FAIL. Hành trình critical (nhận cầm, chuộc) thiếu story hay E2E là FAIL.","PASS, hoặc danh sách cần sửa","“sửa theo báo cáo”, soát lại chỉ các mục còn mở, tối đa 3 lần; còn lại thì bạn quyết."],
- ["9","plan","Bàn giao epic 2","/bmad:sprint-planning\n/bmad:parallel-plan\n/bmad:dev-handoff",
+ ["9","plan","Bàn giao epic 2","/bmad:parallel-plan",
   "Ví dụ wave 1 của epic 2 chạy song song 3 story không đụng file nhau: 2.1 form nhận cầm (Next.js), 2.2 đọc CCCD (Python), 2.3 in biên nhận (Rust). PR của epic đi vào `develop`.","`handoff-manifest.json`","Mỗi lần chỉ bàn giao một epic."],
  ["10","dev","Chạy dev","/dev-runner:run\nok, test: pnpm test · pixi run pytest · cargo test",
   "Kế hoạch có app `web` (Next.js, `pnpm dev`, cổng 3000), model, lệnh test của từng phần, và dòng PR (`epic-2 → develop`). Story nhạy cảm được opus review riêng phần bảo mật; mỗi lần merge đều quét secret; cuối epic kiểm thư viện (pnpm, Python, Cargo).","Báo cáo, tour các hành trình nhận cầm","Chế độ Auto. Kiểm lệnh test của cả ba phần rồi “ok”."],
@@ -413,7 +413,7 @@ const roles=[
 document.getElementById("roles").innerHTML=roles.map(([n,c,k,what,cmd,dec])=>`<div class="role${k?" key":""}" style="--c:${c}"><h3><i></i>${esc(n)}</h3><dl><dt>Làm gì</dt><dd>${code(what)}</dd><dt>Lệnh</dt><dd>${code(cmd)}</dd><dt>Quyết định</dt><dd>${code(dec)}</dd></dl></div>`).join("");
 
 const cases=[
- ["Thêm task giữa chừng","“thêm story cho epic N: …” → `bmad:parallel-plan` → `bmad:dev-handoff`, rồi `/dev-runner:continue` và trả lời “ok” cho story mới","kế hoạch → dev"],
+ ["Thêm task giữa chừng","“thêm story cho epic N: …” → `bmad:parallel-plan`, rồi `/dev-runner:continue` và trả lời “ok” cho story mới","kế hoạch → dev"],
  ["Muốn xem giao diện trước khi quyết làm","`bmad:ux`, chọn Sketch: ra UX board (`ux/ux-board.html`) theo luồng nghiệp vụ để xem, rồi chốt Go / No-go. Go thì nâng lên Full","kế hoạch"],
  ["Yêu cầu thay đổi","`bmad:correct-course`, rồi như dòng trên","kế hoạch"],
  ["Có bug","Đang chạy: `/dev-runner:fix <mô tả>`. Chưa rõ nguyên nhân: `bmad:investigate`. Có tài liệu QA mô tả bug: ghi đường dẫn file vào lệnh `/dev-runner:fix`. Chi tiết: trang Sửa bug","dev / kế hoạch"],
