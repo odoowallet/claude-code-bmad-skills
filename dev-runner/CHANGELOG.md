@@ -2,19 +2,30 @@
 
 ## [0.35.0] — 2027-01-02
 
-### Changed: developer, fixer and resolver agents use fewer tokens
-Measured on two long bug-fix runs: the agents used about 90% of the tokens and the orchestrating tab about 9%. Fixers alone used
-59%. Three settings in the agent files, nothing to configure:
-- `cacheTtl: 1h`. An agent that waited more than 5 minutes for a test or a review lost its prompt cache and paid for its whole
-  conversation again: 539 times in those runs, 29% of the fixers' cost. Claude Code ignores this while a subscription runs on usage credits.
-- `autoCompactWindow: 225000`. An agent compacts itself earlier (the default is 400k) and goes on with its work. Lower is not better:
-  a compacted agent still holds about 124k, so a window near 150k compacts again and again and costs more.
-- `disallowedTools: Skill`. The list of every installed skill is no longer in each agent's context. No agent in those runs used a skill.
-  MCP tools stay.
-- Replaying those runs with these settings gives about 19% fewer tokens in total and 29% fewer for fixers (an estimate, not a measured run).
-- Needs Claude Code 2.1.296 or later for all three; older versions ignore what they do not know.
-- Claude Code only. Antigravity and Copilot have no such agent options; their builds leave these out (see `antigravity/README.md`,
-  `copilot/README.md`).
+### Changed: bug-fix runs cost less
+From two long runs, at list prices: the agents were about 87% of the cost (fixers 46%, reviewers 28%, developers 11%), the
+orchestrating tab about 13%. Savings below are estimates from those runs, they overlap, and a subscription may count differently.
+- **Longer prompt cache** (`cacheTtl: 1h` for developer, fixer, resolver, reviewer). Fixers came back after more than 5 minutes (a test, a
+  review) 424 times within the hour and paid for their whole conversation again. Together with the next point about 13%. Claude Code
+  ignores it while a subscription runs on usage credits; the user's own `subagentPromptCacheTtl` or `FORCE_PROMPT_CACHING_5M` wins over it.
+- **No skill list** for developer, fixer and resolver (`disallowedTools: Skill`, about 19k tokens per agent). MCP tools stay. An agent can no
+  longer call a skill; in the runs looked at, one fixer had used a Figma skill.
+- **Project rules once** (`omitClaudeMd` for the same four agents). In a worktree inside another checkout they were loaded two or three
+  times. The brief now names each rule file once: CLAUDE.md, its imports, AGENTS.md, rules without `paths:`, a parent workspace's and the
+  user's own. About 7% where they were doubled.
+- **No polling.** The test guard denies a bare `sleep` of 30 seconds or more inside an agent; its command's end wakes it. About 3%.
+- **Round 2 goes to the same reviewer**, with the old and the new commit, for the difference only. About 2-4%.
+- **Sweep before the commit.** 52% of first reviews were blocking, about half of them for a sibling path, caller or state next to the fixed
+  one. Developers and fixers now check those and report `Swept:` lines, which the reviewer checks.
+- **One agent, one unit.** A merged unit's agent gets no new work, and a story never goes to a fixer.
+- No earlier compaction on purpose: an agent still holds about 105k after compacting, so a lower window hardly helps or costs more.
+
+### Fixed
+- `reviewer` and `bug-hunter` were told to write their report with the Write tool but did not have it, so the text landed in the
+  orchestrating tab.
+
+The agent settings need Claude Code 2.1.271 or later (older versions ignore them) and do not exist on Antigravity and Copilot (see their
+READMEs). The other changes apply on all three, except the `sleep` rule where the host does not tell the hook which agent is calling.
 
 ## [0.34.0] — 2027-01-02
 

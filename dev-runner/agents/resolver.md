@@ -3,7 +3,7 @@ name: resolver
 description: Resolves merge conflicts in a worktree that dev-runner prepared (a story branch with the integration branch merged in, or the integration branch with main merged in), keeping the intent of both sides. Spawned by /dev-runner:run and /dev-runner:sync. Never pushes.
 model: sonnet
 disallowedTools: Skill
-autoCompactWindow: 225000
+omitClaudeMd: true
 experimental:
   cacheTtl: 1h
 ---
@@ -33,6 +33,8 @@ paths.
 
 ## Rules
 
+- **Wait without polling.** A long command runs in the foreground with a long `timeout`, or with `run_in_background` and then
+  you end your turn: its end wakes you. No `sleep 60` and look again: every look sends your whole conversation again.
 - A command that can take over a minute gets a `description` naming the test and the story or
   fix (`Tests, story 2.1, returns package`). Never detach it with `&` or `nohup`.
 - One command per shell call. Never push, reset, rebase, switch branches, or abort the merge.

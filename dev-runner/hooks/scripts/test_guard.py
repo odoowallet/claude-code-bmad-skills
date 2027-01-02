@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """dev-runner — shell guard during a dev run (PreToolUse on Bash / PowerShell, main tab AND agents).
 
-Active only in a project that has a dev run (<output>/.local/dev-run/state.json). Two rules:
+Active only in a project that has a dev run (<output>/.local/dev-run/state.json). Three rules:
 
 1. A background command (`run_in_background`) needs a `description`. Without one the task list
    shows the raw command ("cd /Users/…") and nobody can tell what has been running for an hour.
@@ -12,6 +12,9 @@ Active only in a project that has a dev run (<output>/.local/dev-run/state.json)
    whole-suite forms with no package / file / filter (`go test ./...`, bare `pytest`, `cargo
    test`, `flutter test`, `mvn test`, `gradle test`, `npm test`, `dotnet test`).
    Named packages / files (`go test ./internal/orders/...`, `pytest tests/test_x.py`) pass.
+
+3. An agent does not poll: a bare `sleep` of 30 seconds or more (not inside an until / while / for loop) is
+   denied. Every look at a running command sends the agent's whole conversation again; its end wakes it.
 
 Commands run by runner.py itself never reach this hook. dev_runner.test_guard: off turns it off.
 Reads the hook JSON on stdin; writes nothing. Denies with a reason the model can act on.
@@ -133,6 +136,18 @@ def whole_suite(w):
     return False
 
 
+def polls(cmd):
+    """A long bare sleep: `sleep 120; tail log`. A loop that waits for a server is one call and passes."""
+    if re.search(r"\b(until|while|for)\b", cmd):
+        return False
+    unit = {"": 1, "s": 1, "m": 60, "h": 3600}
+    for s in segments(cmd):
+        m = re.match(r"sleep\s+(\d+(?:\.\d+)?)([smh]?)$", s)
+        if m and float(m.group(1)) * unit[m.group(2)] >= 30:
+            return True
+    return False
+
+
 def deny(reason):
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                              "permissionDecisionReason": reason}}, ensure_ascii=False))
@@ -158,6 +173,11 @@ def main():
                     "what (e.g. \"Smoke re-run, task 12, on the epic head\"), so the task list shows its name "
                     "instead of raw shell text. Add it and run the command again. Long test runs go through "
                     "`runner.py test …`, which names them itself.")
+    if data.get("agent_id") and polls(cmd):
+        return deny("dev-runner: do not sleep and look again; every look sends your whole conversation again. Run the "
+                    "command in the foreground with a long `timeout`, or with `run_in_background` and a "
+                    "`description`, then end your turn: its end wakes you. Waiting for a server to start: one "
+                    "`until <check>; do sleep 2; done` call.")
     full = norm(cfg(text, "dev_runner", "test_full"))
     hit = False
     for s in segments(cmd):

@@ -55,6 +55,7 @@ Write every `R …` out in full, as its own shell call (for example `bash "${CLA
    - When a fixer is done, run `R fix-review bug-<n>` and spawn the reviewer with its prompt line.
      - PASS → `R merge-fix bug-<n>`.
      - BLOCKING → one more round via SendMessage to the same fixer, then
+       the SAME reviewer by SendMessage ("Round 2: new head <sha>, was <sha>"); still BLOCKING →
        `R fix-set bug-<n> parked --note "…"`.
      - `NEEDS-DECISION` → `R fix-set bug-<n> parked --note "<question>"`.
 5. After the fixes, re-run the tests covering the fixed files in the integration worktree.

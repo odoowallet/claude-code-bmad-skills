@@ -55,7 +55,8 @@ report before its triage (some describe rules the plan chose on purpose); edit c
      as printed with `R`, and spawn `subagent_type: "dev-runner:fixer"` (implement model, default sonnet / medium, background)
      with its `agent prompt:` line.
    - A fixer is done → `R fix-review <name>`, then `subagent_type: "dev-runner:reviewer"` (review model) with its prompt line.
-     PASS → `R merge-fix <name>`. BLOCKING → one more round via SendMessage to the same fixer, then a new review.
+     PASS → `R merge-fix <name>`. BLOCKING → one more round via SendMessage to the same fixer, then
+     the SAME reviewer by SendMessage ("Round 2: new head <sha>, was <sha>").
    - Still BLOCKING, "cannot reproduce" or `NEEDS-DECISION` → `R fix-set <name> parked --note "<the question or what was tried>"`.
      Ask nothing now; go on with the next bug.
    - A merge frees a slot and its files: call `R bug-list next` again right away.

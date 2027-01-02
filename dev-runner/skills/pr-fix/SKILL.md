@@ -69,7 +69,8 @@ Do not define a shell function or alias for it.
    - Then run `R fix-review pr-<N>-<K>` and spawn `subagent_type: "dev-runner:reviewer"`
      (review model, default opus / medium) with its prompt line:
      - PASS → `R merge-fix pr-<N>-<K>`; the item becomes `fixed` with its commit;
-     - BLOCKING → one more round via SendMessage to the same fixer; still failing, or
+     - BLOCKING → one more round via SendMessage to the same fixer, then
+       the SAME reviewer by SendMessage ("Round 2: new head <sha>, was <sha>"); still failing, or
        `NEEDS-DECISION` → `R fix-set … parked --note "…"`, and the reply explains what is open.
    - Then run the tests covering the changed files, plus `R secrets final`, in the PR
      branch's worktree: only the touched packages / spec files, in the background with a
