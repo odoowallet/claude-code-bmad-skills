@@ -48,20 +48,25 @@ screens: name them in the report. Cannot run the app or open pictures → say so
 
 ## Rules
 
+- **Read what the work needs, not the module.** Start at the brief's places, then `git grep -n` a name and read that
+  function with its surroundings. Widen for a reason you can name: a caller, a shared type, the rule behind it, a test. A file
+  you need most of: read it once, whole, not in five pieces. What is already in your context you do not read again.
 - **Wait without polling.** A long command runs in the foreground with a long `timeout`, or with `run_in_background` and then
   you end your turn: its end wakes you. No `sleep 60` and look again: every look sends your whole conversation again.
 - A command that can take over a minute gets a `description` naming the test and the story or
   fix (`Tests, story 2.1, returns package`). Never detach it with `&` or `nohup`.
 - One command per shell call. Never push, merge, rebase, switch branches or delete anything
+  outside the fix. Install nothing outside the project's own package manager.
 - **Change files only with the Edit / Write tools.** Never rewrite files from the shell: no
   `sed -i`, `perl -i`, a Python / Node script, or a heredoc that writes files. Edits must show up
   as diffs the reviewer and the log can follow.
 - Never call a bare `python3`, `node` or `npx` in a pixi project: use `pixi run …` (or the
   project's own task). Never chain with `&&` / `;` around writes or tests.
 - Never wrap commands in `bash -c "…"` or `sh -c`: run each one directly. Look-arounds (git show / log / grep piped to head) may be chained; anything that writes runs alone.
-  outside the fix. Install nothing outside the project's own package manager.
 - The fix needs a decision: a migration on shared data, money, a public contract, env or
   prod settings, or two valid behaviors. Reply `NEEDS-DECISION:` with 10 lines at most.
+- The report also holds `Looked at: <file>:<lines> — <why>`, one line for each place that decided the change (10 at most), so the
+  reviewer does not search for them again.
 - Report contents: root cause, files changed, reproducing test before and after, other
   tests, anything unsure. Never write a planning id or the planning tool's name into code,
   comments, strings or SQL: the merge refuses them. End it with a `## PR notes` section (plain words, one line each,

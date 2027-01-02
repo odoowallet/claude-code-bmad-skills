@@ -87,6 +87,11 @@ pictures beside the drawn ones, so find the differences first.
 
 ## Rules
 
+- **Read what the work needs, not the module.** Start at the brief's places, then `git grep -n` a name and read that
+  function with its surroundings. Widen for a reason you can name: a caller, a shared type, the rule behind it, a test. A file
+  you need most of: read it once, whole, not in five pieces. What is already in your context you do not read again.
+- The report also holds `Looked at: <file>:<lines> — <why>`, one line for each place that decided the change (10 at most), so the
+  reviewer does not search for them again.
 - **Wait without polling.** A long command runs in the foreground with a long `timeout`, or with `run_in_background` and then
   you end your turn: its end wakes you. No `sleep 60` and look again: every look sends your whole conversation again.
 - ACs listed under the story's **Verify on** need that test target (an emulator, a real

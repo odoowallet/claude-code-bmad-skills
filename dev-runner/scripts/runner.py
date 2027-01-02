@@ -1462,7 +1462,7 @@ Branch: {s['branch']} — diff: `git diff {st['integration']}...{s['branch']}` (
 Focus: {'conflict resolution (both sides kept, no markers)' if kind == 'resolve' else 'the story'}{' + SECURITY PASS (story is sensitive)' if sensitive(st, s) else ''}
 Files outside the Owned Scope: {', '.join(outside) or 'none'}
 Secret scan lines to confirm are not real secrets: {'; '.join(checks) or 'none'}
-{invariant_review(s)}{target_review(st, s)}{lessons_review(st, s)}Reply format: PASS or BLOCKING, then numbered findings `file:line — what — fix`."""
+{code_map('diff', s['branch'], base=st['integration'])}{handed_over(('resolve-' if kind == 'resolve' else '') + s['short'], 'resolver' if kind == 'resolve' else 'developer')}{invariant_review(s)}{target_review(st, s)}{lessons_review(st, s)}Reply format: PASS or BLOCKING, then numbered findings `file:line — what — fix`."""
     emit_brief(s["short"], "reviewer", text)
     print(f"({host_model('review', rv)})")
     if kind == "resolve" or not look_on() or (s.get("look") or {}).get("set"):
@@ -2988,6 +2988,30 @@ def cmd_bug_list(args):
     return 1
 
 
+def code_map(kind, rev, texts=(), base=""):
+    """Where the code of a fix or a diff is, found with git grep before the agent starts (codemap.py)."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import codemap as cm
+    skip = OUT_REL if not OUT_REL.startswith("..") else ""
+    if kind == "fix":
+        rows = cm.lines(ROOT, rev, cm.seeds(ROOT, rev, texts), (), skip)
+        head = ("CODE MAP — where the names in this brief are defined, used and tested, found by a text search. Start there; it can\n"
+                "miss a place and it does not prove the cause:\n")
+    else:
+        names, files = cm.changed(ROOT, base, rev)
+        rows = cm.lines(ROOT, rev, names, set(files), skip)
+        head = ("CODE MAP — places OUTSIDE this diff that use what it changes, found by a text search (it can miss some). Check that\n"
+                "each still fits:\n")
+    return "\n" + head + "\n".join(rows) + "\n" if rows else ""
+
+
+def handed_over(name, role):
+    """Name the coding agent's report to its reviewer: the Swept and Looked at lines are in it."""
+    p = os.path.join(REPORTS, f"{name}-{role}.md")
+    return (f"The {role}'s own report: {p} — its `Looked at:` and `Swept:` lines save you the search. They are claims, not proof: "
+            "judge the code yourself.\n") if os.path.isfile(p) else ""
+
+
 def bug_brief(bl, ids):
     """What the fixer and the reviewer get about the bugs behind a fix: the reports and the triage."""
     out = []
@@ -3049,12 +3073,16 @@ def cmd_fix(args):
 3. Picture again and compare; run the tests around the change. Commit on {fx['branch']}. Never push."""
     what = (f"failing test: {fx['test']}" if fx["test"] else "") + (f"; bug: {fx['bug']}" if fx["bug"] else "")
     sfile = st["stories"][find(st, fx["story"])]["file"] if fx["story"] else ""
+    seeds = [fx["test"], fx["bug"]]
+    for x in ids if bl else []:
+        t = bl["bugs"][x].get("triage") or {}
+        seeds = [str(w) for w in t.get("where") or []] + seeds + [str(t.get("cause") or ""), str(t.get("test") or "")]
     emit_brief(f"fix-{name}", "fixer", f"""Fixer brief — {name}
 Work only in: {fx['dir']}  (branch {fx['branch']}, cut from {base})
 Problem: {what or 'see the request'}
 {('Story behind it: ' + sfile) if sfile else ''}
 {('Failure report (read it first): ' + fx['report'] + ' — the step, the failed requests, console errors, matching server log lines, the Need it points to and the trace; reproduce from it instead of guessing.') if fx.get('report') else ''}
-{bug_brief(bl, ids) if bl else ''}
+{bug_brief(bl, ids) if bl else ''}{code_map('fix', fx['branch'], seeds)}
 {steps}
 Reply format: root cause, files changed, tests and result, anything unsure — or NEEDS-DECISION.
 {PR_NOTES_FIX}{look_build(st, fix_look(name, fx))}
@@ -3078,8 +3106,8 @@ def cmd_fix_review(args):
     emit_brief(f"fix-{name}", "reviewer", f"""Review fix {name}
 Branch: {fx['branch']} — diff: `git diff {base}...{fx['branch']}`
 Problem it fixes: {what}
-{bug_brief(bl_find(["--list", fx["list"]]), fx["bugs"]) if fx.get("bugs") else ""}
-Focus: {focus}.
+{bug_brief(bl_find(["--list", fx["list"]]), fx["bugs"]) if fx.get("bugs") else ""}{code_map('diff', fx['branch'], base=base)}
+{handed_over('fix-' + name, 'fixer')}Focus: {focus}.
 Reply format: PASS or BLOCKING, then numbered findings `file:line — what — fix`.""")
     rv = st["models"]["review"]
     print(f"({host_model('review', rv)})")

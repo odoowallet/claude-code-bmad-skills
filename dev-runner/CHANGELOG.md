@@ -1,5 +1,20 @@
 # Changelog — dev-runner
 
+## [0.36.0] — 2027-01-02
+
+### Added: agents go straight to the code that matters
+In two measured runs agents already read by `grep` and ranges (looking around before the first edit was about 6% of the cost), but they
+searched for the same places again and again: about 39% of a reviewer's files had been read by its fixer.
+- **Code map in the brief** (`scripts/codemap.py`, git only, no model call). Fixer: where the functions and types named by the bug, its
+  triage or the failing test are defined, used and tested. Reviewer: what uses the changed code outside the diff. At most 12 names;
+  documents, data, generated files and names that are everywhere are left out. Nothing found = no map.
+- **Reading rule** for developer, fixer and reviewer: read the function, not the module; widen for a reason such as a caller or a shared type;
+  nothing twice.
+- **Hand-over.** Developers and fixers report `Looked at: <file>:<lines> — <why>`.
+
+### Fixed
+- The reviewer was told to check the `Swept:` lines, but its brief did not say where that report is. It does now.
+
 ## [0.35.0] — 2027-01-02
 
 ### Changed: bug-fix runs cost less
