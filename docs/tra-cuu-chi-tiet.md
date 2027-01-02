@@ -773,6 +773,7 @@ Khi mở phiên mới, nếu còn lượt chạy dở, Claude sẽ nhắc.
 - Phần dặn việc cho agent nằm trong file (`…/briefs/`), không dán vào hội thoại.
 - Phiên điều phối mỗi bước chỉ viết một dòng tiến độ.
 - (Claude Code) Agent viết code (`developer`, `fixer`, `resolver`) giữ cache 1 giờ, nên chờ test lâu không phải trả lại cả hội thoại, không nạp danh sách skill, và chỉ đọc bộ quy tắc dự án (CLAUDE.md, AGENTS.md…) một lần theo danh sách trong brief. Không cần cấu hình gì. Antigravity và Copilot tự cache và tự nén, không có các tùy chọn này.
+- Brief của `fixer` và `reviewer` có sẵn **bản đồ code** (hàm liên quan nằm ở đâu, nơi nào gọi, test nào), runner tìm bằng `git grep` nên không tốn token model. Agent đọc đúng hàm cần đọc, chỉ mở rộng khi có lý do, và ghi lại chỗ đã xem để reviewer khỏi tìm lại.
 - Agent không được `sleep` rồi ngó lại khi chờ test: lệnh chạy xong sẽ tự đánh thức nó. Vòng review thứ hai quay lại đúng reviewer cũ và chỉ xem phần vừa đổi.
 - Khi phần hội thoại của tab vượt khoảng 150k token (`dev_runner.context_warn`), tab báo (rồi báo lại sau mỗi 50k token thêm) và chạy tiếp; Claude Code tự nén. Plugin không gõ `/clear` thay bạn được.
 - Muốn đổi sang tab mới để tiết kiệm thêm: đặt `dev_runner.auto_handoff: true`. Khi đó tab **ngừng bắt đầu story mới**, để các agent đang chạy làm xong (tab mới không thấy agent của tab cũ), rồi hiện thẻ bàn giao: lúc đó mới mở tab mới, chọn Auto và gõ `/dev-runner:continue`. Trạng thái nằm trong file nên không mất gì.

@@ -18,7 +18,9 @@ run the full suite.
 1. Read the story file named in the brief: Acceptance Criteria, Dev Notes, Testing, Owned
    File/Module Scope, Invariants & Boundaries.
 2. Read the diff: `git diff <integration>...<branch>` (use `git -C <repo>` if needed), and
-   `git diff --stat` for the file list. Read surrounding code only where the diff needs it.
+   `git diff --stat` for the file list. Read surrounding code only where the diff needs it: the
+   brief's CODE MAP (users of the changed code outside the diff) and the report's `Looked at:` lines first, then your own
+   `git grep -n`. Read the function, not the file, and nothing twice. Saving tokens is never a reason to pass a doubt.
 3. Check, in this order:
    - each Acceptance Criterion is met by the code (not only by a test name);
    - bugs: wrong logic, missing error / empty / boundary handling, data loss, security holes,
