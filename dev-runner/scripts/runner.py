@@ -1036,7 +1036,59 @@ REPLY = ("\n\nREPORT: write your full report (everything the reply format above 
          "  then the commit SHA (if any), and the report path. No other text, no recap.")
 
 
-def emit_brief(name, role, text):
+def project_rules(base=ROOT):
+    """The project's instruction files an agent reads by itself: the coding and review agents start without
+    them (omitClaudeMd), because a worktree inside another checkout loaded every one of them twice."""
+    out, seen = [], set()
+
+    def add(p, depth=0):
+        real = os.path.realpath(p)
+        if real in seen or not os.path.isfile(p) or depth > 5:
+            return
+        seen.add(real)
+        out.append(p)
+        if p.endswith(".md"):       # @path imports
+            body = re.sub(r"(?s)```.*?```|`[^`\n]*`", "", read_text(p))
+            for m in re.findall(r"(?:^|\s)@((?:~/|/|\.{0,2}/)?[\w./-]+\.\w+)", body):
+                add(os.path.join(os.path.dirname(p), os.path.expanduser(m)), depth + 1)
+
+    def folder(d):
+        for n in ("CLAUDE.md", os.path.join(".claude", "CLAUDE.md"), "AGENTS.md", "CLAUDE.local.md"):
+            add(os.path.join(d, n))
+        for p in sorted(glob.glob(os.path.join(d, ".claude", "rules", "**", "*.md"), recursive=True)):
+            if not re.match(r"(?s)^---\n(?:(?!\n---).)*?\bpaths:", read_text(p)):   # those load with their files
+                add(p)
+
+    def repo(d):                    # same first commit = same repository, also when it is another clone
+        return git("rev-list", "--max-parents=0", "HEAD", cwd=d).stdout.split()[-1:]
+
+    home, d, mine = os.path.realpath(os.path.expanduser("~")), os.path.dirname(ROOT), None
+    add(os.path.join(home, ".claude", "CLAUDE.md"))
+    up = []
+    while d not in (home, os.path.dirname(d)):
+        up.append(d)
+        d = os.path.dirname(d)
+    for d in reversed(up):
+        if not any(os.path.isfile(os.path.join(d, n)) for n in ("CLAUDE.md", "AGENTS.md")):
+            continue
+        mine = repo(ROOT) if mine is None else mine
+        if not mine or repo(d) != mine:
+            folder(d)               # a real parent (a workspace folder), not another checkout of this repository
+    folder(base)
+    if base != ROOT:
+        add(os.path.join(ROOT, "CLAUDE.local.md"))      # git-ignored: not in the worktree
+    return out
+
+
+def rules_text(role, base):
+    files = project_rules(base) if role in ("developer", "fixer", "resolver", "reviewer") else []
+    if not files:
+        return ""
+    return ("\n\nPROJECT RULES — they bind you like this brief. Before anything else, read each file below with the Read tool, once;\n"
+            "skip one whose text is already in your context, and never open another copy of it:\n" + "\n".join(f"- {p}" for p in files))
+
+
+def emit_brief(name, role, text, base=ROOT):
     """Write a brief to a file and print only its path (the agent reads it), the report path and any
     'Then:' line meant for the orchestrator. Keeps briefs out of the orchestrator's context twice."""
     os.makedirs(BRIEFS, exist_ok=True)
@@ -1046,7 +1098,7 @@ def emit_brief(name, role, text):
     path = os.path.join(BRIEFS, f"{name}-{role}.md")
     then = [ln for ln in text.splitlines() if ln.startswith("Then:")]
     body = "\n".join(ln for ln in text.splitlines() if not ln.startswith("Then:"))
-    open(path, "w", encoding="utf-8").write(body + REPLY.format(report=report) + "\n")
+    open(path, "w", encoding="utf-8").write(body + rules_text(role, base) + REPLY.format(report=report) + "\n")
     print(f"brief {os.path.relpath(path, ROOT)} · report {os.path.relpath(report, ROOT)}")
     print(f"agent prompt: Read your brief at {path} and follow it.")
     for ln in then:
@@ -2566,7 +2618,7 @@ Keep the intent of BOTH stories: read both story files before editing. Do not ta
 Then run this story's tests{(' (' + st['commands']['focused'] + ')') if st['commands'].get('focused') else ''} and the tests covering the conflicted files,
 `git -C {os.path.relpath(d, ROOT)} add <files>` and `git -C {os.path.relpath(d, ROOT)} commit --no-edit`. Never push.
 Reply format: files resolved and how, tests and result, anything unsure.
-Then: `runner.py brief {s['short']} --role reviewer` and the reviewer on {rb} vs {st['integration']} (conflict resolution focus) → PASS: `runner.py merge {s['short']}`; else `runner.py set {s['short']} parked --note '…'`.""")
+Then: `runner.py brief {s['short']} --role reviewer` and the reviewer on {rb} vs {st['integration']} (conflict resolution focus) → PASS: `runner.py merge {s['short']}`; else `runner.py set {s['short']} parked --note '…'`.""", d)
     return 3
 
 
@@ -2650,7 +2702,7 @@ Conflicted files: {', '.join(files)}
 Stories on this side: {', '.join(touching(st, files)) or 'see git log'}
 Keep what {src} changed AND what the stories changed. Run the tests covering these files,
 then `git -C {os.path.relpath(d, ROOT)} add <files>` — no commit. Reply format: files resolved and how, tests and result.
-Then: reviewer on `git -C {os.path.relpath(d, ROOT)} diff --cached` → PASS: `runner.py sync --commit`; else `runner.py sync --abort`.""")
+Then: reviewer on `git -C {os.path.relpath(d, ROOT)} diff --cached` → PASS: `runner.py sync --commit`; else `runner.py sync --abort`.""", d)
     return 3
 
 
@@ -3006,7 +3058,7 @@ Problem: {what or 'see the request'}
 {steps}
 Reply format: root cause, files changed, tests and result, anything unsure — or NEEDS-DECISION.
 {PR_NOTES_FIX}{look_build(st, fix_look(name, fx))}
-Then: `runner.py fix-review {name}` and the reviewer → PASS: `runner.py merge-fix {name}`.""")
+Then: `runner.py fix-review {name}` and the reviewer → PASS: `runner.py merge-fix {name}`.""", d)
     return 0
 
 

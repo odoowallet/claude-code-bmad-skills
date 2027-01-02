@@ -202,8 +202,12 @@ Repeat until `R next` prints `[]` and no agent is running:
      user's word.
    - A listed test fails → **Fix** below (its dependents wait until the fix is merged).
    - `BLOCKING`, first time → `R set <id> fixing`, then SendMessage the findings to that
-     story's developer agent (same agent, same worktree), and review again when it replies.
+     story's developer agent (same agent, same worktree). When it replies, run `R set <id> review --sha <sha>`,
+     `R scope <id>` and `R secrets <id>` again, then message the SAME reviewer by SendMessage ("Round 2: new head <sha>, was <sha>").
    - `BLOCKING` after one fix round → `R set <id> parked --note "review failed twice: <top finding>"`.
+   **One agent, one unit.** A merged story's or fix's agent gets no new work: its conversation is long and every call
+   pays for it. A new bug or follow-up = `R fix …` and a new fixer. A story always goes to a `developer` through
+   `R start`, never to a `fixer`, and never before `R next` lists it.
 5. After every event print the progress line (`R set` and `R merge` print it) and go to 1.
    A slot that frees starts the next story at once. Do not wait for the rest of a wave.
    **Wave closed** (`R merge`, `R tested` or `R set` prints `WAVE <n> CLOSED — run notes …`):

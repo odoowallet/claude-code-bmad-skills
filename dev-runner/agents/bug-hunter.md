@@ -1,7 +1,7 @@
 ---
 name: bug-hunter
 description: Read-only bug hunt over everything a dev run merged (main...integration branch), focused on bugs BETWEEN stories that per-story reviews miss. Returns ranked findings with file:line, repro and the fix in one line. Spawned by /dev-runner:bugs.
-tools: Read, Grep, Glob, Bash
+tools: Read, Grep, Glob, Bash, Write
 model: opus
 ---
 

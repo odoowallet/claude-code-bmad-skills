@@ -53,7 +53,8 @@ Write every `R …` out in full, as its own shell call (for example `bash "${CLA
 4. `R fix-review <short-name>`, then spawn `subagent_type: "dev-runner:reviewer"` (review
    model, default opus / medium) with its prompt line.
    - PASS → `R merge-fix <short-name>`.
-   - BLOCKING → one more round via SendMessage to the same fixer, then re-review.
+   - BLOCKING → one more round via SendMessage to the same fixer, then
+     the SAME reviewer by SendMessage ("Round 2: new head <sha>, was <sha>").
    - Still BLOCKING, or `NEEDS-DECISION` → `R fix-set <short-name> parked --note "…"` and show
      the question.
 5. Re-run the reproducing test in the integration worktree (`cd` there, one command, `cd`

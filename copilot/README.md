@@ -25,6 +25,7 @@ git push origin copilot                                          # publish (your
 | `.claude-plugin/plugin.json` | `plugin.json` (Agent Plugins 1.0 `$schema`, no `userConfig`) + root `.github/plugin/marketplace.json` |
 | `skills/<x>/SKILL.md`, `name: x` | unchanged folder and name. Copilot adds the plugin name itself, so the command is `/bmad:<x>`, the same as in Claude Code. |
 | frontmatter `effort`, `allowed-tools`, `context`, `model` | dropped (Copilot `SKILL.md`: `name`, `description`, `argument-hint`, `user-invocable`, `disable-model-invocation`, `license`, `compatibility`) |
+| agent frontmatter `disallowedTools`, `omitClaudeMd`, `experimental.cacheTtl` | dropped on purpose: the agent options in the Copilot docs have none of them. In past dev runs most input already came from the cache (about 70k tokens a call on average, developers about 100k), and compaction is automatic. Copilot caps the skill list at 15,000 characters itself. |
 | description > 1024 chars | cut at a sentence / clause boundary |
 | `agents/<x>.md` | `com.github.copilot/agents/<x>.agent.md` (`user-invocable: false`; `model` never written: on an Auto-only account it makes every call of the agent fail; `scripts/host_models.py` finds what the account can use) |
 | agents `tools: Read, Grep, Glob, Bash, Edit, Write` | `['read', 'search', 'execute', 'edit']` |

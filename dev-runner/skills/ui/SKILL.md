@@ -56,7 +56,8 @@ with `--changed`. **The run's PR is already merged** → do not fix on its old b
      `R fix-review <name>` prints two briefs: spawn `dev-runner:reviewer` (code) and
      `dev-runner:look-reviewer` (pictures) in one message.
      - both PASS → `R merge-fix <name>`;
-     - either BLOCKING → one round: SendMessage both lists to the same fixer, then review again;
+     - either BLOCKING → one round: SendMessage both lists to the same fixer, then the new commit to the
+       same two reviewers;
      - the pictures still differ after it → `R look fix-<name> later --reason "<top difference>"`, then
        merge: it is better than before, and the report lists the rest;
      - the code still BLOCKING → `R fix-set <name> parked --note "…"`.

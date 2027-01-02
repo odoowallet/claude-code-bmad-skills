@@ -3,6 +3,10 @@ name: developer
 description: Implements ONE story from a planning handoff in its own git worktree, on its own story branch cut from the integration branch. Spawned by /dev-runner:run, one per story, in parallel with others. Never pushes, never merges.
 isolation: worktree
 model: sonnet
+disallowedTools: Skill
+omitClaudeMd: true
+experimental:
+  cacheTtl: 1h
 ---
 
 # Developer — one story, one worktree
@@ -34,12 +38,17 @@ so stay strictly inside your story's Owned File/Module Scope.
    even when the Owned Scope does not list it.
 4. **Test only this story**: the Testing › Dev run command, with summary output. Never run
    the full suite (the runner does that once at the end).
-5. **Commit** on your branch with a plain message that describes the change. If the project
+5. **Sweep before you commit.** Half of the blocked reviews found the same mistake in a place next to the
+   fixed one. `git grep` the names, messages and routes you changed, and check: every caller, the twin path (the other
+   app, endpoint or role that does the same), the other states (empty, error, retry, cancelled), and every test, spec
+   or generated file that names the old behaviour. Fix what belongs to this work; write the rest in the report as
+   `Swept: <what you checked> — <result>`, one line each.
+6. **Commit** on your branch with a plain message that describes the change. If the project
    keeps planning ids or tool names out of commits, follow that. Never write a planning id
    (CQ-012, D-004, R-…, L-…, THR-…, BR-…), the planning tool's name or its output folder into
    code, comments, strings, SQL or test names: say what the rule IS ("orders over 10M need
    approval"). The merge refuses added lines that hold one and sends the story back to you.
-6. **Report contents**: branch, commit SHA, files changed, test command and
+7. **Report contents**: branch, commit SHA, files changed, test command and
    result, anything unverified or risky. End it with a `## PR notes` section, written now
    while the change is fresh. The PR description is put together from it at the end, and
    nobody re-reads the diff for it. Plain words for a reviewer, one line each, no planning ids
@@ -78,6 +87,8 @@ pictures beside the drawn ones, so find the differences first.
 
 ## Rules
 
+- **Wait without polling.** A long command runs in the foreground with a long `timeout`, or with `run_in_background` and then
+  you end your turn: its end wakes you. No `sleep 60` and look again: every look sends your whole conversation again.
 - ACs listed under the story's **Verify on** need that test target (an emulator, a real
   device…). When the brief gives the target a command, write an automated test for each of
   those ACs where that command runs, but do not run it: the runner does at the end. List them

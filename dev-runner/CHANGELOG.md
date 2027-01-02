@@ -1,5 +1,32 @@
 # Changelog — dev-runner
 
+## [0.35.0] — 2027-01-02
+
+### Changed: bug-fix runs cost less
+From two long runs, at list prices: the agents were about 87% of the cost (fixers 46%, reviewers 28%, developers 11%), the
+orchestrating tab about 13%. Savings below are estimates from those runs, they overlap, and a subscription may count differently.
+- **Longer prompt cache** (`cacheTtl: 1h` for developer, fixer, resolver, reviewer). Fixers came back after more than 5 minutes (a test, a
+  review) 424 times within the hour and paid for their whole conversation again. Together with the next point about 13%. Claude Code
+  ignores it while a subscription runs on usage credits; the user's own `subagentPromptCacheTtl` or `FORCE_PROMPT_CACHING_5M` wins over it.
+- **No skill list** for developer, fixer and resolver (`disallowedTools: Skill`, about 19k tokens per agent). MCP tools stay. An agent can no
+  longer call a skill; in the runs looked at, one fixer had used a Figma skill.
+- **Project rules once** (`omitClaudeMd` for the same four agents). In a worktree inside another checkout they were loaded two or three
+  times. The brief now names each rule file once: CLAUDE.md, its imports, AGENTS.md, rules without `paths:`, a parent workspace's and the
+  user's own. About 7% where they were doubled.
+- **No polling.** The test guard denies a bare `sleep` of 30 seconds or more inside an agent; its command's end wakes it. About 3%.
+- **Round 2 goes to the same reviewer**, with the old and the new commit, for the difference only. About 2-4%.
+- **Sweep before the commit.** 52% of first reviews were blocking, about half of them for a sibling path, caller or state next to the fixed
+  one. Developers and fixers now check those and report `Swept:` lines, which the reviewer checks.
+- **One agent, one unit.** A merged unit's agent gets no new work, and a story never goes to a fixer.
+- No earlier compaction on purpose: an agent still holds about 105k after compacting, so a lower window hardly helps or costs more.
+
+### Fixed
+- `reviewer` and `bug-hunter` were told to write their report with the Write tool but did not have it, so the text landed in the
+  orchestrating tab.
+
+The agent settings need Claude Code 2.1.271 or later (older versions ignore them) and do not exist on Antigravity and Copilot (see their
+READMEs). The other changes apply on all three, except the `sleep` rule where the host does not tell the hook which agent is calling.
+
 ## [0.34.0] — 2027-01-02
 
 ### Added: a whole folder of bug reports
