@@ -25,6 +25,7 @@ git push origin antigravity                                            # publish
 | `.claude-plugin/plugin.json` | `plugin.json` (no `userConfig`) |
 | `skills/<x>/SKILL.md`, `name: x` | `skills/<prefix><x>/SKILL.md`, `name: <prefix><x>`: `bmad-`, `dev-runner-`, none for cq-gate / pixi-env. Only SKILL.md moves; REFERENCE.md, scripts and templates stay in `skills/<x>/` because the scripts reach each other through those paths. |
 | frontmatter `effort`, `allowed-tools`, `context`, `model` | dropped (Antigravity: name, description, disable-model-invocation, license, compatibility) |
+| agent frontmatter `disallowedTools`, `autoCompactWindow`, `experimental.cacheTtl` | dropped on purpose: Antigravity agents have no such options. It caches and compacts by itself, and a `tools:` list does not hide the skill list from a subagent (tried on agy 1.6.7). |
 | description > 1024 chars | cut at a sentence / clause boundary |
 | agents `model: sonnet / opus / haiku` | `flash / pro / flash_lite`, `mainAgent: false`, `subagent: true` |
 | agents `tools: Read, Grep, Bash` | `[read_file, run_command]` |

@@ -13,6 +13,8 @@ Measured on two long bug-fix runs: the agents used about 90% of the tokens and t
   MCP tools stay.
 - Replaying those runs with these settings gives about 19% fewer tokens in total and 29% fewer for fixers (an estimate, not a measured run).
 - Needs Claude Code 2.1.296 or later for all three; older versions ignore what they do not know.
+- Claude Code only. Antigravity and Copilot have no such agent options; their builds leave these out (see `antigravity/README.md`,
+  `copilot/README.md`).
 
 ## [0.34.0] — 2027-01-02
 
