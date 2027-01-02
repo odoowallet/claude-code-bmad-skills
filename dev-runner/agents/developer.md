@@ -3,6 +3,10 @@ name: developer
 description: Implements ONE story from a planning handoff in its own git worktree, on its own story branch cut from the integration branch. Spawned by /dev-runner:run, one per story, in parallel with others. Never pushes, never merges.
 isolation: worktree
 model: sonnet
+disallowedTools: Skill
+autoCompactWindow: 225000
+experimental:
+  cacheTtl: 1h
 ---
 
 # Developer — one story, one worktree

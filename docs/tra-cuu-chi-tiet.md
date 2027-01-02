@@ -772,7 +772,9 @@ Khi mở phiên mới, nếu còn lượt chạy dở, Claude sẽ nhắc.
 - Agent ghi báo cáo đầy đủ vào `bmad-output/.local/dev-run/reports/` và chỉ trả về tối đa 5 dòng.
 - Phần dặn việc cho agent nằm trong file (`…/briefs/`), không dán vào hội thoại.
 - Phiên điều phối mỗi bước chỉ viết một dòng tiến độ.
-- Khi phần hội thoại vượt khoảng 150k token (`dev_runner.context_warn`), tab đang chạy **ngừng bắt đầu story mới** và để các agent đang chạy làm xong ngay trong tab đó (agent thuộc về tab đã tạo ra nó, tab mới không thấy). Xong hết, tab hiện thẻ bàn giao: lúc đó mới mở tab mới, chọn Auto và gõ `/dev-runner:continue`. Đừng mở tab mới khi còn agent đang chạy. Trạng thái nằm trong file nên không mất gì.
+- Agent viết code (`developer`, `fixer`, `resolver`) tự nén hội thoại ở khoảng 225k token rồi làm tiếp, giữ cache 1 giờ nên chờ test lâu không phải trả lại từ đầu, và không nạp danh sách skill. Không cần cấu hình gì.
+- Khi phần hội thoại của tab vượt khoảng 150k token (`dev_runner.context_warn`), tab báo một lần rồi chạy tiếp; Claude Code tự nén. Plugin không gõ `/clear` thay bạn được.
+- Muốn đổi sang tab mới để tiết kiệm thêm: đặt `dev_runner.auto_handoff: true`. Khi đó tab **ngừng bắt đầu story mới**, để các agent đang chạy làm xong (tab mới không thấy agent của tab cũ), rồi hiện thẻ bàn giao: lúc đó mới mở tab mới, chọn Auto và gõ `/dev-runner:continue`. Trạng thái nằm trong file nên không mất gì.
 
 **Làm thêm task giữa chừng.** Lập kế hoạch ở phiên `bmad`, rồi để `dev-runner` chạy tiếp. Không bảo agent dev tự làm thêm ngoài kế hoạch.
 

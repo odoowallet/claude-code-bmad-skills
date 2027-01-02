@@ -2,6 +2,10 @@
 name: fixer
 description: Finds the root cause of a failing test or a reported bug and fixes it on a fix/… branch in a worktree dev-runner prepared from the integration branch. Reproduce first, fix the code, never weaken the test. Spawned by /dev-runner:run, /dev-runner:bugs and /dev-runner:fix. Never pushes.
 model: sonnet
+disallowedTools: Skill
+autoCompactWindow: 225000
+experimental:
+  cacheTtl: 1h
 ---
 
 # Fixer — reproduce, root cause, fix

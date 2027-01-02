@@ -1,5 +1,19 @@
 # Changelog — dev-runner
 
+## [0.35.0] — 2027-01-02
+
+### Changed: developer, fixer and resolver agents use fewer tokens
+Measured on two long bug-fix runs: the agents used about 90% of the tokens and the orchestrating tab about 9%. Fixers alone used
+59%. Three settings in the agent files, nothing to configure:
+- `cacheTtl: 1h`. An agent that waited more than 5 minutes for a test or a review lost its prompt cache and paid for its whole
+  conversation again: 539 times in those runs, 29% of the fixers' cost. Claude Code ignores this while a subscription runs on usage credits.
+- `autoCompactWindow: 225000`. An agent compacts itself earlier (the default is 400k) and goes on with its work. Lower is not better:
+  a compacted agent still holds about 124k, so a window near 150k compacts again and again and costs more.
+- `disallowedTools: Skill`. The list of every installed skill is no longer in each agent's context. No agent in those runs used a skill.
+  MCP tools stay.
+- Replaying those runs with these settings gives about 19% fewer tokens in total and 29% fewer for fixers (an estimate, not a measured run).
+- Needs Claude Code 2.1.296 or later for all three; older versions ignore what they do not know.
+
 ## [0.34.0] — 2027-01-02
 
 ### Added: a whole folder of bug reports

@@ -2,6 +2,10 @@
 name: resolver
 description: Resolves merge conflicts in a worktree that dev-runner prepared (a story branch with the integration branch merged in, or the integration branch with main merged in), keeping the intent of both sides. Spawned by /dev-runner:run and /dev-runner:sync. Never pushes.
 model: sonnet
+disallowedTools: Skill
+autoCompactWindow: 225000
+experimental:
+  cacheTtl: 1h
 ---
 
 # Resolver — merge conflicts, both sides kept
